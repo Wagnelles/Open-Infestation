@@ -19814,6 +19814,565 @@ def timer_pair_rearm_437984(handle_466f6c: int, handle_466f70: int,
             "store_466f70": timer2_ret & 0xFFFFFFFF, "steps": steps}
 
 
+def timer_cb_accum_437ad4(obj28: int, obj38: int,
+                          eax_in: int) -> dict:
+    """Timer accum cb @437ad4 (slice 521):
+    ebx=[466f68]; [ebx+0x28]==0 -> ret
+    eax_in (@437adf-e3); ecx=[ebx+0x38]
+    signed >=0x1388 (5000) -> ret eax_in
+    (@437ae5-ee jge); eax=1000/edx sign
+    idiv [ebx+0x28] trunc quotient
+    (@437af0-fd); edi=ecx+quotient,
+    [ebx+0x38]=edi ret quotient
+    (@437aff-b02)."""
+    steps = ["cmp_field28_zero"]
+    if (obj28 & 0xFFFFFFFF) == 0:
+        return {"branch": "field28_zero_ret", "ret": eax_in & 0xFFFFFFFF,
+                "steps": steps}
+    steps.append("cmp_elapsed_5000")
+    if _s32(obj38 & 0xFFFFFFFF) >= 5000:
+        return {"branch": "elapsed_ge5000_ret",
+                "ret": eax_in & 0xFFFFFFFF, "steps": steps}
+    q = _trunc_div(1000, _s32(obj28 & 0xFFFFFFFF))
+    return {"branch": "accumulate_ret_quotient",
+            "ret": q & 0xFFFFFFFF,
+            "new_field38": (obj38 + q) & 0xFFFFFFFF,
+            "steps": steps + ["idiv1000_field28", "add_store_field38"]}
+
+
+def timer_counter_inc_437568(count_466f18: int, eax_in: int) -> dict:
+    """Counter inc @437568 (slice 521):
+    inc DWORD [466f18] (@437568-6e);
+    ret eax passthrough (@43756e)."""
+    return {"ret": eax_in & 0xFFFFFFFF,
+            "new_466f18": (count_466f18 + 1) & 0xFFFFFFFF}
+
+
+def timer_cb_main_437454(r411_1: int, r411_3: int, count1: int,
+                         count2: int, r4178d8: int, obj_c: int,
+                         obj10: int, obj14: int, obj18: int,
+                         obj54: int, obj58: int, obj5c: int,
+                         obj60: int, ret41729c: int) -> dict:
+    """Timer main cb @437454 (slice 521):
+    434fe0; 4117f4(1)->[obj+4c],
+    4117f4(3)->[obj+48] (@43745a-89);
+    [466f18]=0; 425f00(1d,cb437568,edx1)
+    count1 read+zero ->[obj+3c]
+    (@43748e-bb); 425f00 again count2
+    ->[obj+40], [obj+44]=count2+3 if
+    !=0 else 0 (@4374be-e7); 417784
+    lea-field args (@4374ea-50a);
+    4178d8(1,edx40)->[obj+68]
+    (@43750f-25); [obj+76]=[obj+c]-
+    [obj+54] (@43752b-30); [obj+7a]=
+    obj18+obj10+obj14-obj58-obj5c-
+    obj60 (@437533-54); 41729c(eax2,
+    edx437434) ret (@43754f-67)."""
+    m = 0xFFFFFFFF
+    stores = {0x48: r411_3 & m, 0x4C: r411_1 & m,
+              0x3C: count1 & m, 0x40: count2 & m,
+              0x44: ((count2 + 3) & m) if (count2 & m) != 0 else 0,
+              0x68: r4178d8 & m,
+              0x76: (obj_c - obj54) & m,
+              0x7A: (obj18 + obj10 + obj14 - obj58 - obj5c
+                     - obj60) & m}
+    steps = ["call434fe0", "call4117f4_eax1", "call4117f4_eax3",
+             "zero466f18", "call425f00_cb437568", "store_obj3c_count1",
+             "call425f00_cb437568_2", "store_obj40_count2",
+             "call417784", "call4178d8", "arith_stores",
+             "call41729c_eax2"]
+    return {"ret": ret41729c & m, "stores": stores, "steps": steps}
+
+
+def search_dispatch_425f00(si_type: int, mode_ecx: int,
+                           repeat_arg: int, nodes: list,
+                           eax_in: int) -> dict:
+    """Search dispatch @425f00 (slice 522):
+    esi=eax type; [esp]=ebx callback;
+    [esp+4]=edx repeat saved; walk list
+    [465dc0] via [node+4] (@425f0d-6a):
+    edx=[node] data; si!=0 and si!=
+    word[edx+0x12] -> next (@425f19-22);
+    ecx!=0 and [edx+0x34]!=0 -> next
+    (@425f24-34); ecx==1: 425d74 ax==0
+    -> callback (@425f36-45); ecx==2:
+    425d74 ax!=0 -> callback (@425f47-
+    56); ecx==0 -> callback (@425f26);
+    callback eax=edx call [esp]
+    (@425f58-5a); word[esp+4]==0 ->
+    done ret (@425f5d-63); else next.
+    nodes: (type12, field34, check_ret,
+    cb_ret) tuples."""
+    si = si_type & 0xFFFF
+    mode = mode_ecx & 0xFFFFFFFF
+    steps = []
+    fired = 0
+    last = eax_in & 0xFFFFFFFF
+    for type12, field34, check_ret, cb_ret in nodes:
+        if si != 0 and (type12 & 0xFFFF) != si:
+            steps.append("skip_type")
+            continue
+        fire = True
+        if mode != 0:
+            if (field34 & 0xFFFFFFFF) != 0:
+                steps.append("skip_field34")
+                continue
+            if mode == 1:
+                steps.append("call425d74")
+                last = check_ret & 0xFFFFFFFF
+                fire = (check_ret & 0xFFFF) == 0
+            elif mode == 2:
+                steps.append("call425d74")
+                last = check_ret & 0xFFFFFFFF
+                fire = (check_ret & 0xFFFF) != 0
+            else:
+                fire = False
+        if fire:
+            steps.append("call_callback")
+            fired += 1
+            last = cb_ret & 0xFFFFFFFF
+        if (repeat_arg & 0xFFFF) == 0:
+            return {"branch": "repeat_stop_ret", "ret": last,
+                    "callbacks_fired": fired, "steps": steps}
+    return {"branch": "list_exhausted_ret", "ret": last,
+            "callbacks_fired": fired, "steps": steps}
+
+
+def node_flag38_425d74(field38: int, eax_in: int) -> dict:
+    """Flag38 getter @425d74 (slice 523):
+    cmp [eax+0x38],0 setne al; xor ah,ah
+    ret (@425d74-7d): ax = field38!=0,
+    upper eax bits passthrough."""
+    ax = 1 if (field38 & 0xFFFFFFFF) != 0 else 0
+    return {"ret": (eax_in & 0xFFFF0000) | ax, "ax": ax}
+
+
+def node_field38_425d80(field38: int) -> dict:
+    """Field38 getter @425d80 (slice 523):
+    eax=[eax+0x38] ret (@425d80-83)."""
+    return {"ret": field38 & 0xFFFFFFFF}
+
+
+def node_flag34_425d84(field34: int, eax_in: int) -> dict:
+    """Flag34 getter @425d84 (slice 523):
+    cmp [eax+0x34],0 setne al; xor ah,ah
+    ret (@425d84-8d): ax = field34!=0,
+    upper eax bits passthrough."""
+    ax = 1 if (field34 & 0xFFFFFFFF) != 0 else 0
+    return {"ret": (eax_in & 0xFFFF0000) | ax, "ax": ax}
+
+
+def node_typecheck_425d90(word62: int, word12: int) -> dict:
+    """Typecheck @425d90 (slice 523):
+    dx=word[eax+0x62]; in {1c,21,1f,24,
+    26,27} -> xor eax ret0 (@425d91-b9
+    je 425dc0); word[eax+0x12]==0x51 ->
+    ret0 (@425db9-be); else eax=1 ret
+    (@425dc4-ca). push/pop edx."""
+    steps = ["cmp_word62_set"]
+    if (word62 & 0xFFFF) in (0x1C, 0x21, 0x1F, 0x24, 0x26, 0x27):
+        return {"branch": "type_in_set_zero", "ret": 0, "steps": steps}
+    steps.append("cmp_word12_51")
+    if (word12 & 0xFFFF) == 0x51:
+        return {"branch": "type51_zero", "ret": 0, "steps": steps}
+    return {"branch": "pass_one", "ret": 1, "steps": steps}
+
+
+def node_gate_425dcc(field_e0: int, word_e4: int, ebx_arg: int,
+                     ax416cd4: int, ret416734: int,
+                     ax41cc: int) -> dict:
+    """Node gate @425dcc (slice 524):
+    esi=eax obj, edi=edx; [obj+0xe0]!=0
+    -> 416cd4(edi) ax==0 pathA: ebx!=0
+    -> 4162ec([obj+e0]) + 402fe0(0x1f53)
+    (@425dd2-e04), ret0 const either way;
+    ax!=0/e0==0 -> pathB: word[obj+e4]
+    ==0 -> ret1 (@425e0c-1b); 416734(edi)
+    ==0 -> di=0 (@425e1e-2b); else
+    word_e4<0x17 unsigned -> 41cc10 else
+    41cc90 (@425e2d-3c), di=(ax==word_e4)
+    (@425e43-4d); di!=0 -> ret1
+    (@425e51-54 to 425e78); di==0 and
+    ebx!=0 -> 41cc5c(word_e4)+402fe0
+    (0x1f54) (@425e56-75); ret eax=edi."""
+    steps = ["test_field_e0"]
+    w4 = word_e4 & 0xFFFF
+    if (field_e0 & 0xFFFFFFFF) != 0:
+        steps.append("call416cd4")
+        if (ax416cd4 & 0xFFFF) == 0:
+            if (ebx_arg & 0xFFFFFFFF) != 0:
+                steps += ["call4162ec", "call402fe0_1f53"]
+            return {"branch": "pathA_ret0", "ret": 0, "steps": steps}
+    steps.append("cmp_word_e4_zero")
+    if w4 == 0:
+        return {"branch": "word_e4_zero_ret1", "ret": 1,
+                "steps": steps}
+    steps.append("call416734")
+    di = 0
+    if (ret416734 & 0xFFFFFFFF) != 0:
+        steps.append("cmp_word_e4_17")
+        steps.append("call41cc10" if w4 < 0x17 else "call41cc90")
+        di = 1 if (ax41cc & 0xFFFF) == w4 else 0
+    steps.append("test_di")
+    if di != 0:
+        return {"branch": "matched_ret1", "ret": 1, "steps": steps}
+    if (ebx_arg & 0xFFFFFFFF) == 0:
+        return {"branch": "no_report_ret_di", "ret": 0, "steps": steps}
+    steps += ["call41cc5c", "call402fe0_1f54"]
+    return {"branch": "reported_ret_di", "ret": 0, "steps": steps}
+
+
+def node_flag_ee_425e80(field_ee: int, eax_in: int) -> dict:
+    """FlagEE getter @425e80 (slice 524):
+    cmp [eax+0xee],0 setg al; xor ah,ah
+    ret (@425e80-8c): ax = signed
+    field_ee > 0, upper eax passthrough."""
+    ax = 1 if _s32(field_ee & 0xFFFFFFFF) > 0 else 0
+    return {"ret": (eax_in & 0xFFFF0000) | ax, "ax": ax}
+
+
+def node_field_d6_416734(field_d6: int) -> dict:
+    """FieldD6 getter @416734 (slice 525):
+    eax=[eax+0xd6] ret (@416734-73a)."""
+    return {"ret": field_d6 & 0xFFFFFFFF}
+
+
+def node_word22_41cc10(ptr24: int, word22: int) -> dict:
+    """Word22 getter @41cc10 (slice 525):
+    eax=[eax+0x24]; ax=word[eax+0x22]
+    ret (@41cc10-17): upper eax bits are
+    ptr24 dword upper half passthrough."""
+    return {"ret": (ptr24 & 0xFFFF0000) | (word22 & 0xFFFF)}
+
+
+def node_word20_41cc90(ptr24: int, word20: int) -> dict:
+    """Word20 getter @41cc90 (slice 525):
+    eax=[eax+0x24]; ax=word[eax+0x20]
+    ret (@41cc90-97): upper eax bits are
+    ptr24 dword upper half passthrough."""
+    return {"ret": (ptr24 & 0xFFFF0000) | (word20 & 0xFFFF)}
+
+
+def value_string_41cc5c(value_eax: int, far_ret: int) -> dict:
+    """Value string @41cc5c (slice 525):
+    ecx=eax; cmp eax,0x18 jne far
+    handler 41ce5c (@41cc61-64); ==0x18
+    -> eax=0x46570e ret (@41cc6a-72).
+    far_ret = 41ce5c handler ret."""
+    if (value_eax & 0xFFFFFFFF) == 0x18:
+        return {"branch": "value18_ret_46570e", "ret": 0x46570E,
+                "steps": ["cmp_value_18"]}
+    return {"branch": "value_far_ret", "ret": far_ret & 0xFFFFFFFF,
+            "steps": ["cmp_value_18"]}
+
+
+def value_far_dispatch_41ce5c(value_eax: int,
+                              table_word22s: list) -> dict:
+    """Far dispatch @41ce5c (slice 526):
+    cmp eax,0x17 je ret 465646
+    (@41ce5c-69); cmp 0x19 je ret
+    4655e2 (@41ce6a-77); cmp 0x1a je
+    ret 4656dc (@41ce78-85); else scan
+    table 464ec0 stride 0x48 idx<0x17
+    signed jl (@41ce86-a0): word22 zx
+    == ecx(value) -> ret entry addr;
+    loop end -> ret 45c300 default."""
+    v = value_eax & 0xFFFFFFFF
+    steps = ["cmp_value_17"]
+    if v == 0x17:
+        return {"branch": "value17_ret_465646", "ret": 0x465646,
+                "steps": steps}
+    steps.append("cmp_value_19")
+    if v == 0x19:
+        return {"branch": "value19_ret_4655e2", "ret": 0x4655E2,
+                "steps": steps}
+    steps.append("cmp_value_1a")
+    if v == 0x1A:
+        return {"branch": "value1a_ret_4656dc", "ret": 0x4656DC,
+                "steps": steps}
+    steps.append("scan_table_464ec0")
+    for i in range(min(0x17, len(table_word22s))):
+        if (table_word22s[i] & 0xFFFF) == v:
+            return {"branch": "table_found",
+                    "ret": (0x464EC0 + 0x48 * i) & 0xFFFFFFFF,
+                    "index": i, "steps": steps}
+    return {"branch": "table_default_45c300", "ret": 0x45C300,
+            "steps": steps}
+
+
+def value_reverse_41ceac(value_eax: int, table: list) -> dict:
+    """Reverse lookup @41ceac (slice 526):
+    ecx=eax; signed eax>=0x17 jge ->
+    ret eax value (@41ceac-b4, cedf);
+    scan table 464ec0 stride 0x48
+    idx<0x17 signed: word22==ecx ->
+    ax=word[eax+0x20] and 0xffff ret
+    (@41cebf-cb); miss -> xor eax ret0
+    (@41cedd). table: (word22,word20)."""
+    v = value_eax & 0xFFFFFFFF
+    steps = ["cmp_value_17_signed"]
+    if _s32(v) >= 0x17:
+        return {"branch": "ge17_ret_value", "ret": v, "steps": steps}
+    steps.append("scan_table_464ec0")
+    for i in range(min(0x17, len(table))):
+        w22, w20 = table[i]
+        if (w22 & 0xFFFF) == v:
+            return {"branch": "table_found_word20", "ret": w20 & 0xFFFF,
+                    "index": i, "steps": steps}
+    return {"branch": "table_miss_ret0", "ret": 0, "steps": steps}
+
+
+def node_compare_416744(dx_word: int, obj_a4: int, obj_a6: int,
+                      ax415238: int) -> dict:
+    """Node compare @416744 (slice 526):
+    ebx=eax obj; cmp dx,0x17 jne pair
+    (@416747-4b); ==0x17: call 415238
+    ax!=0 -> eax=0x64 ret100 (@41674d-
+    5d); ax==0 fallthrough pair cmp dx,
+    word[obj+0xa4] jne ret0 (@41675e-65);
+    == -> xor eax ax=word[obj+0xa6] ret
+    zero-extended (@416767-71)."""
+    steps = ["cmp_dx_17"]
+    dx = dx_word & 0xFFFF
+    if dx == 0x17:
+        steps.append("call415238")
+        if (ax415238 & 0xFFFF) != 0:
+            return {"branch": "type17_check100_ret", "ret": 100,
+                    "steps": steps}
+    steps.append("cmp_dx_obj_a4")
+    if dx == (obj_a4 & 0xFFFF):
+        return {"branch": "pair_match_ret_a6", "ret": obj_a6 & 0xFFFF,
+                "steps": steps}
+    return {"branch": "mismatch_ret0", "ret": 0, "steps": steps}
+
+
+def node_word118_415238(word118: int, eax_in: int) -> dict:
+    """Word118 getter @415238 (slice 527):
+    ax=word[eax+0x118] ret (@415238-3f):
+    upper eax bits passthrough."""
+    return {"ret": (eax_in & 0xFFFF0000) | (word118 & 0xFFFF),
+            "ax": word118 & 0xFFFF}
+
+
+def node_word10a_415240(word10a: int, eax_in: int) -> dict:
+    """Word10a getter @415240 (slice 527):
+    ax=word[eax+0x10a] ret (@415240-47):
+    upper eax bits passthrough."""
+    return {"ret": (eax_in & 0xFFFF0000) | (word10a & 0xFFFF),
+            "ax": word10a & 0xFFFF}
+
+
+def node_word112_415248(word112: int, eax_in: int) -> dict:
+    """Word112 getter @415248 (slice 527):
+    ax=word[eax+0x112] ret (@415248-4f):
+    upper eax bits passthrough."""
+    return {"ret": (eax_in & 0xFFFF0000) | (word112 & 0xFFFF),
+            "ax": word112 & 0xFFFF}
+
+
+def node_word114_415250(word114: int, eax_in: int) -> dict:
+    """Word114 getter @415250 (slice 527):
+    ax=word[eax+0x114] ret (@415250-57):
+    upper eax bits passthrough."""
+    return {"ret": (eax_in & 0xFFFF0000) | (word114 & 0xFFFF),
+            "ax": word114 & 0xFFFF}
+
+
+def node_flag_e6le_415258(field_e6: int, eax_in: int) -> dict:
+    """FlagE6<=0 @415258 (slice 527):
+    cmp [eax+0xe6],0 setle al; xor ah,ah
+    ret (@415258-64): ax = signed
+    field_e6 <= 0, upper passthrough."""
+    ax = 1 if _s32(field_e6 & 0xFFFFFFFF) <= 0 else 0
+    return {"ret": (eax_in & 0xFFFF0000) | ax, "ax": ax}
+
+
+def node_both_nonpos_415268(field_e6: int, field_ea: int) -> dict:
+    """Both-nonpos @415268 (slice 527):
+    [eax+0xe6]>0 signed jg -> ret0
+    (@415268-80); [eax+0xea]>0 jg ->
+    ret0 (@415271-78); else eax=1 ret
+    (@41527a-82)."""
+    if _s32(field_e6 & 0xFFFFFFFF) > 0 \
+            or _s32(field_ea & 0xFFFFFFFF) > 0:
+        return {"ret": 0, "steps": ["cmp_field_e6_pos",
+                                    "cmp_field_ea_pos"]}
+    return {"ret": 1, "steps": ["cmp_field_e6_pos", "cmp_field_ea_pos"]}
+
+
+def node_eligible_415284(field_fe: int, ax_e6le: int, field_e2: int,
+                          field_10e: int, word_11a: int,
+                          ax417268: int, field_ea: int,
+                          ax418_0f: int, ax418_21: int,
+                          ax418_14: int) -> dict:
+    """Node eligible @415284 (slice 528):
+    ebx=eax obj; [obj+0xfe]!=0 fail
+    (@415288-8f); 415258 ax==0 fail
+    (@415295-9d); [obj+0xe2]!=0 fail
+    (@4152a3-aa); [obj+0x10e]!=0 fail
+    (@4152b0-b7); word[obj+0x11a]==0
+    fail (@4152b9-c1); 417268 ax!=0
+    fail (@4152c3-cd); [obj+0xea]<=0
+    signed jle fail (@4152cf-d6);
+    418ccc edx=0xf ax!=0 fail
+    (@4152d8-e7); edx=0x21 (@4152e9-f8);
+    edx=0x14 (@4152fa-309); all pass
+    eax=1 ret (@41530b-12), fail path
+    xor eax ret0 (@415313-17)."""
+    steps = ["cmp_field_fe_zero"]
+    if (field_fe & 0xFFFFFFFF) != 0:
+        return {"branch": "fail_field_fe_nonzero", "ret": 0,
+                "steps": steps}
+    steps.append("call415258_e6le")
+    if (ax_e6le & 0xFFFF) == 0:
+        return {"branch": "fail_e6le_zero", "ret": 0, "steps": steps}
+    steps.append("cmp_field_e2_zero")
+    if (field_e2 & 0xFFFFFFFF) != 0:
+        return {"branch": "fail_field_e2_nonzero", "ret": 0,
+                "steps": steps}
+    steps.append("cmp_field_10e_zero")
+    if (field_10e & 0xFFFFFFFF) != 0:
+        return {"branch": "fail_field_10e_nonzero", "ret": 0,
+                "steps": steps}
+    steps.append("cmp_word_11a_zero")
+    if (word_11a & 0xFFFF) == 0:
+        return {"branch": "fail_word_11a_zero", "ret": 0,
+                "steps": steps}
+    steps.append("call417268")
+    if (ax417268 & 0xFFFF) != 0:
+        return {"branch": "fail_417268_nonzero", "ret": 0,
+                "steps": steps}
+    steps.append("cmp_field_ea_pos")
+    if _s32(field_ea & 0xFFFFFFFF) <= 0:
+        return {"branch": "fail_field_ea_nonpos", "ret": 0,
+                "steps": steps}
+    for name, ax in (("call418ccc_0f", ax418_0f),
+                     ("call418ccc_21", ax418_21),
+                     ("call418ccc_14", ax418_14)):
+        steps.append(name)
+        if (ax & 0xFFFF) != 0:
+            return {"branch": "fail_" + name + "_nonzero", "ret": 0,
+                    "steps": steps}
+    return {"branch": "eligible_ret1", "ret": 1, "steps": steps}
+
+
+def node_word104_415318(word104: int, eax_in: int) -> dict:
+    """Word104 getter @415318 (slice 528):
+    ax=word[eax+0x104] ret (@415318-1f):
+    upper eax bits passthrough."""
+    return {"ret": (eax_in & 0xFFFF0000) | (word104 & 0xFFFF),
+            "ax": word104 & 0xFFFF}
+
+
+def node_flag10e_415320(field_10e: int, eax_in: int) -> dict:
+    """Flag10e getter @415320 (slice 528):
+    cmp [eax+0x10e],0 setne al; xor ah,ah
+    ret (@415320-2c): ax = field_10e!=0,
+    upper eax bits passthrough."""
+    ax = 1 if (field_10e & 0xFFFFFFFF) != 0 else 0
+    return {"ret": (eax_in & 0xFFFF0000) | ax, "ax": ax}
+
+
+def node_check74_417268(word74: int, ax416cd4: int) -> dict:
+    """Check74 @417268 (slice 529):
+    cmp word[obj+0x74],0 jne ret0
+    (@417269-6e to 417286 xor); ==0:
+    edx=0x80 call 416cd4 (@417270-75);
+    ax==0 -> ret0 (@41727a-7d je);
+    ax!=0 -> eax=1 ret (@41727f-85).
+    push/pop edx preserved."""
+    steps = ["cmp_word74_zero"]
+    if (word74 & 0xFFFF) != 0:
+        return {"branch": "word74_nonzero_ret0", "ret": 0,
+                "steps": steps}
+    steps.append("call416cd4_80")
+    if (ax416cd4 & 0xFFFF) == 0:
+        return {"branch": "check416cd4_zero_ret0", "ret": 0,
+                "steps": steps}
+    return {"branch": "check_pass_ret1", "ret": 1, "steps": steps}
+
+
+def query418ccc_recheck() -> dict:
+    """Query418ccc recheck (slice 529):
+    fresh disasm @418ccc-d4f matches
+    query418ccc_params/case (s374):
+    kind 3e8 -> ecx=0xb edi=1; 3e9 ->
+    ecx=0xb esi=7 mode=1 (never ret1);
+    else ecx=kind; walk list head
+    [unit+0x174] via [node+4], bx=
+    word[data] cmp ecx/esi, edi-mode
+    dword[data+2]==3 gate, exhaust
+    ret0 (@418d0d-4d)."""
+    return {"matches_slice374": True, "param_3e8": "ecx=0xb,edi=1",
+            "param_3e9": "ecx=0xb,esi=7,mode=1",
+            "walk_head_field": 0x174, "exhaust_ret": 0}
+
+
+def flags_mask_416cd4(field_ce: int, field_98: int, field_d2: int,
+                      mask_edx: int, eax_in: int) -> dict:
+    """Flags mask @416cd4 (slice 530):
+    ebx=edx mask; edx=[obj+0xce] or
+    ecx=[obj+0x98]; and esi=[obj+0xd2];
+    and ebx; cmp edx,ebx sete al; xor ah
+    ret (@416cd4-fb): ax=1 iff mask bits
+    all covered by ((ce|98)&d2), upper
+    eax bits passthrough."""
+    m = mask_edx & 0xFFFFFFFF
+    covered = (((field_ce | field_98) & 0xFFFFFFFF)
+               & (field_d2 & 0xFFFFFFFF) & m) & 0xFFFFFFFF
+    ax = 1 if covered == m else 0
+    return {"ret": (eax_in & 0xFFFF0000) | ax, "ax": ax,
+            "covered": covered}
+
+
+def node_field120_416cfc(field120: int) -> dict:
+    """Field120 getter @416cfc (slice 530):
+    eax=[eax+0x120] ret (@416cfc-d02)."""
+    return {"ret": field120 & 0xFFFFFFFF}
+
+
+def node_add24_416d04(eax_in: int) -> dict:
+    """Add24 @416d04 (slice 530):
+    eax+=0x24 ret (@416d04-07)."""
+    return {"ret": (eax_in + 0x24) & 0xFFFFFFFF}
+
+
+def node_add44_416d08(eax_in: int) -> dict:
+    """Add44 @416d08 (slice 530):
+    eax+=0x44 ret (@416d08-0b)."""
+    return {"ret": (eax_in + 0x44) & 0xFFFFFFFF}
+
+
+def node_wordcc_416d0c(wordcc: int, eax_in: int) -> dict:
+    """WordCC getter @416d0c (slice 530):
+    ax=word[eax+0xcc] ret (@416d0c-13):
+    upper eax bits passthrough."""
+    return {"ret": (eax_in & 0xFFFF0000) | (wordcc & 0xFFFF),
+            "ax": wordcc & 0xFFFF}
+
+
+def node_field68_416d14(field68: int) -> dict:
+    """Field68 getter @416d14 (slice 530):
+    eax=[eax+0x68] ret (@416d14-17)."""
+    return {"ret": field68 & 0xFFFFFFFF}
+
+
+def node_field210_set_416d18(new210: int, tail_ret: int) -> dict:
+    """Field210 setter @416d18 (slice 530):
+    [eax+0x210]=edx; eax=[eax+0x68];
+    jmp 40bdf0 tail ret passthrough
+    (@416d18-21)."""
+    return {"ret": tail_ret & 0xFFFFFFFF,
+            "store_210": new210 & 0xFFFFFFFF,
+            "steps": ["store_field210", "load_field68", "jmp40bdf0"]}
+
+
+def node_field210_get_416d28(field210: int) -> dict:
+    """Field210 getter @416d28 (slice 530):
+    eax=[eax+0x210] ret (@416d28-2e)."""
+    return {"ret": field210 & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

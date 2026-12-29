@@ -14335,6 +14335,236 @@ UNVERIFIED: timer callbacks 437454/
 437ad4 bodies, struct-field readers
 of session-name pointer via base.
 
+## 5g337. Slice 521 results (timer callbacks @437454/ad4)
+
+Accum cb: field28==0 or elapsed38
+signed>=5000 -> ret eax_in; else
+1000/field28 trunc idiv added to
+field38, ret quotient. Counter inc
+@437568: [466f18]++ passthrough.
+Main cb: 434fe0, 4117f4(1)->+4c,
+4117f4(3)->+48, counter zero +
+425f00 x2 -> +3c/+40 counts,
++44=count+3 if nonzero, 417784,
+4178d8 -> +68, arith stores
++76/+7a, 41729c ret.
+Modelled: timer_cb_accum_437ad4,
+timer_counter_inc_437568,
+timer_cb_main_437454.
+
+Tests: assets 565/565 (accum incl.
+trunc discriminator 1000/-3, counter,
+main stores exact both count2 cases),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: 425f00/417784/4178d8/
+41729c bodies, session-name struct
+field readers via base+0x30.
+
+## 5g338. Slice 522 results (search dispatch @425f00)
+
+List walk [465dc0] nodes: si WORD
+type match (0 wildcard), mode!=0
+requires field34==0, mode1 cb on
+425d74 ax==0, mode2 cb on ax!=0,
+mode0 always cb; repeat WORD arg
+zero stops after first processed
+node else walks all. Ret = last
+callback/check eax passthrough.
+Modelled: search_dispatch_425f00.
+
+Tests: assets 566/566 (mode0/1/2
+fire senses exact, type word match
+0x1001D discriminator, field34 skip,
+repeat word 0x10000 stop), engine
+66/66, sdl 19/19, viewer 6/6, blk0
+17/17.
+UNVERIFIED: 425d74 check body,
+417784/4178d8 bodies behind main
+callback, session-name field readers.
+
+## 5g339. Slice 523 results (node getters @425d74 cluster)
+
+Flag38: ax=([obj+38]!=0), upper eax
+passthrough. Field38 raw getter.
+Flag34 same shape offset 0x34.
+Typecheck: word62 in {1c,21,1f,24,
+26,27} -> 0; word12==0x51 -> 0;
+else 1.
+Modelled: node_flag38_425d74,
+node_field38_425d80,
+node_flag34_425d84,
+node_typecheck_425d90.
+
+Tests: assets 567/567 (upper-bits
+passthrough pins, raw getter, type
+set/51/pass branches), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: 425dcc following fn
+body, 417784/4178d8 bodies,
+session-name struct readers.
+
+## 5g340. Slice 524 results (node gate @425dcc + flagEE)
+
+Gate: field_e0 nonzero + 416cd4 ax0
+-> pathA ret0 (402fe0 side-call if
+ebx!=0). Else word_e4==0 -> ret1;
+416734==0 -> di0; else 41cc10/90 by
+word_e4<0x17 unsigned, di=(ax==
+word_e4); matched ret1; mismatch +
+ebx -> 41cc5c+402fe0_1f54 report,
+ret di. FlagEE: ax=(signed>0) upper
+passthrough.
+Modelled: node_gate_425dcc,
+node_flag_ee_425e80.
+
+Tests: assets 568/568 (pathA both,
+word0 ret1, matched via 41cc10,
+reported via 41cc90, no-report,
+flagEE signed cases), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: 416734/41cc10/41cc90
+value-source bodies, 402fe0 side
+effect semantics (steps only).
+
+## 5g341. Slice 525 results (node getters @416734 cluster)
+
+FieldD6 raw dword getter. Word22/
+word20 getters via [obj+0x24] ptr:
+ax replaced by word, upper eax =
+ptr dword upper half passthrough.
+Value-string: value==0x18 ->
+0x46570e else far handler ret.
+Modelled: node_field_d6_416734,
+node_word22_41cc10,
+node_word20_41cc90,
+value_string_41cc5c.
+
+Tests: assets 569/569 (raw get,
+upper-passthrough both word
+getters, value18/far branches),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: far handler @41ce5c
+dispatch body, 416744 compare fn.
+
+## 5g342. Slice 526 results (far dispatch + compare)
+
+Far dispatch: 0x17/19/1a -> fixed
+addrs 465646/4655e2/4656dc; else
+scan table 464ec0 stride 0x48
+idx<0x17 word22 match -> entry
+addr, miss -> 45c300. Reverse:
+signed >=0x17 -> value ret; scan
+word22 -> word20 zero-extended;
+miss -> 0. Compare: dx==0x17 +
+415238 ax!=0 -> 100; pair word
+a4 match -> word a6; else 0.
+Modelled: value_far_dispatch_41ce5c,
+value_reverse_41ceac,
+node_compare_416744.
+
+Tests: assets 570/570 (far branches
++ scan found/limit/miss, reverse
+ge17/found/miss, compare 3 paths),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: table entry semantics
+beyond word20/22, 415238 body.
+
+## 5g343. Slice 527 results (word getters @415238 cluster)
+
+Word getters at +0x118/+0x10a/+0x112/
++0x114: ax replaced, upper eax
+passthrough. FlagE6le: ax=(signed
+field_e6<=0) upper passthrough.
+Both-nonpos: either field_e6/e_a
+signed>0 -> ret0 else eax=1.
+Modelled: node_word118_415238,
+node_word10a_415240,
+node_word112_415248,
+node_word114_415250,
+node_flag_e6le_415258,
+node_both_nonpos_415268.
+
+Tests: assets 571/571 (upper
+passthrough all getters, signed
+boundary 0/-1 cases), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: 415284 following fn
+body, table entry semantics.
+
+## 5g344. Slice 528 results (node eligibility @415284)
+
+Ten-gate predicate: field_fe==0,
+415258 e6le ax!=0, field_e2==0,
+field_10e==0, word_11a!=0, 417268
+ax==0, field_ea signed>0, 418ccc
+checks (0xf/0x21/0x14) ax==0 ->
+ret1 else ret0 at first fail.
+Neighbour getters word104/flag10e
+upper-passthrough shape.
+Modelled: node_eligible_415284,
+node_word104_415318,
+node_flag10e_415320.
+
+Tests: assets 572/572 (eligible
+exact steps len10, fail stages fe/
+e6le/11a/ea/418ccc21, getters),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: 417268/418ccc check
+bodies, table entry semantics
+beyond word20/22.
+
+## 5g345. Slice 529 results (check74 @417268 + 418ccc recheck)
+
+Check74: word[obj+74]!=0 -> ret0;
+==0 -> 416cd4(edx=0x80) ax==0 ->
+ret0; ax!=0 -> ret1 const. 418ccc
+fresh disasm re-verified vs s374
+params/walk no-change.
+Modelled: node_check74_417268,
+query418ccc_recheck.
+
+Tests: assets 573/573 (word74 fail,
+check zero/pass branches incl. ax
+word mask 0x10000, recheck census),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: 416cd4 body, table
+entry semantics beyond word20/22.
+
+## 5g346. Slice 530 results (flags mask @416cd4 + neighbours)
+
+Flags mask: covered=((ce|98)&d2&
+mask); ax=1 iff covered==mask
+(sete, upper eax passthrough).
+Neighbour getters: dword@120,
+eax+0x24, eax+0x44, word@cc
+(upper passthrough), dword@68,
+field210 get/set (store edx,
+load dword@68, jmp 40bdf0 tail).
+Modelled: flags_mask_416cd4,
+node_field120_416cfc,
+node_add24_416d04,
+node_add44_416d08,
+node_wordcc_416d0c,
+node_field68_416d14,
+node_field210_set_416d18,
+node_field210_get_416d28.
+
+Tests: assets 574/574 (mask hit/
+miss/covered exact, getters exact
+incl. passthrough + setter steps),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+CHECKPOINT: slices 521-530
+committed+pushed.
+UNVERIFIED: 40bdf0 tail body,
+table entry semantics beyond
+word20/22.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

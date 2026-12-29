@@ -10903,6 +10903,252 @@ class TestPathfind410a08(unittest.TestCase):
                          ["word461450_zero", "cancel443d84_466f6c",
                           "zero_466f6c"])
 
+    def test_timerprobe_437454(self):
+        # slice 521: timer callbacks accum/inc/main-update
+        ac = assets.timer_cb_accum_437ad4
+        self.assertEqual(ac(4, 100, 0xAB),
+                         {"branch": "accumulate_ret_quotient",
+                          "ret": 250, "new_field38": 350,
+                          "steps": ["cmp_field28_zero",
+                                    "cmp_elapsed_5000",
+                                    "idiv1000_field28",
+                                    "add_store_field38"]})
+        self.assertEqual(ac(0, 100, 0xAB)["ret"], 0xAB)
+        self.assertEqual(ac(4, 5000, 0xAB)["branch"], "elapsed_ge5000_ret")
+        # signed idiv trunc: 1000/-3 -> -333 (floor would be -334)
+        r = ac(0xFFFFFFFD, 1000, 0xAB)
+        self.assertEqual((r["ret"], r["new_field38"]), (0xFFFFFEB3, 667))
+        self.assertEqual(assets.timer_counter_inc_437568(41, 0x77),
+                         {"ret": 0x77, "new_466f18": 42})
+        mn = assets.timer_cb_main_437454
+        r = mn(0x11, 0x33, 7, 0, 0x99, 0x100, 1, 2, 4, 0x30, 10, 20, 40,
+               0x55)
+        self.assertEqual(r["ret"], 0x55)
+        self.assertEqual(r["stores"],
+                         {0x48: 0x33, 0x4C: 0x11, 0x3C: 7, 0x40: 0,
+                          0x44: 0, 0x68: 0x99, 0x76: 0xD0,
+                          0x7A: 0xFFFFFFC1})
+        r = mn(0x11, 0x33, 7, 5, 0x99, 0x100, 1, 2, 4, 0x30, 10, 20, 40,
+               0x55)
+        self.assertEqual(r["stores"][0x44], 8)
+
+    def test_search425f00(self):
+        # slice 522: search+dispatch list walk modes
+        sd = assets.search_dispatch_425f00
+        nodes = [(0x1D, 0, 0, 0xA), (0x1D, 0, 0, 0xB)]
+        self.assertEqual(sd(0x1D, 0, 1, nodes, 0x77),
+                         {"branch": "list_exhausted_ret", "ret": 0xB,
+                          "callbacks_fired": 2,
+                          "steps": ["call_callback", "call_callback"]})
+        self.assertEqual(sd(0x1D, 0, 0, nodes, 0x77)["callbacks_fired"], 1)
+        r = sd(0x1D, 0, 1, [(0x99, 0, 0, 0xA)], 0x77)
+        self.assertEqual((r["callbacks_fired"], r["ret"], r["steps"]),
+                         (0, 0x77, ["skip_type"]))
+        # word compare: type 0x1001D low word matches si 0x1D
+        self.assertEqual(sd(0x1D, 0, 1, [(0x1001D, 0, 0, 0xA)], 0x77)
+                         ["callbacks_fired"], 1)
+        r = sd(0x1D, 1, 0, [(0x1D, 0, 9, 0xA)], 0x77)
+        self.assertEqual((r["callbacks_fired"], r["ret"]), (0, 9))
+        self.assertEqual(sd(0x1D, 1, 0, [(0x1D, 0, 0, 0xA)], 0x77)
+                         ["callbacks_fired"], 1)
+        self.assertEqual(sd(0x1D, 2, 0, [(0x1D, 0, 9, 0xA)], 0x77)
+                         ["callbacks_fired"], 1)
+        self.assertEqual(sd(0x1D, 2, 0, [(0x1D, 0, 0, 0xA)], 0x77)
+                         ["callbacks_fired"], 0)
+        r = sd(0x1D, 1, 1, [(0x1D, 7, 0, 0xA)], 0x77)
+        self.assertEqual((r["callbacks_fired"], r["steps"]),
+                         (0, ["skip_field34"]))
+        # repeat test is WORD: 0x10000 stops after first
+        self.assertEqual(sd(0x1D, 0, 0x10000, nodes, 0x77)
+                         ["callbacks_fired"], 1)
+
+    def test_nodeflags_425d74(self):
+        # slice 523: node flag getters + typecheck cluster
+        f38 = assets.node_flag38_425d74
+        self.assertEqual(f38(0x5000, 0x12340000),
+                         {"ret": 0x12340001, "ax": 1})
+        self.assertEqual(f38(0, 0x12340000), {"ret": 0x12340000, "ax": 0})
+        self.assertEqual(assets.node_field38_425d80(0xABC),
+                         {"ret": 0xABC})
+        self.assertEqual(assets.node_flag34_425d84(0, 0x12340000),
+                         {"ret": 0x12340000, "ax": 0})
+        self.assertEqual(assets.node_flag34_425d84(9, 0)["ax"], 1)
+        tc = assets.node_typecheck_425d90
+        self.assertEqual(tc(0x1C, 0x52),
+                         {"branch": "type_in_set_zero", "ret": 0,
+                          "steps": ["cmp_word62_set"]})
+        self.assertEqual(tc(0x99, 0x51)["branch"], "type51_zero")
+        self.assertEqual(tc(0x99, 0x52),
+                         {"branch": "pass_one", "ret": 1,
+                          "steps": ["cmp_word62_set", "cmp_word12_51"]})
+        self.assertEqual(tc(0x27, 0x52)["ret"], 0)
+
+    def test_nodegate_425dcc(self):
+        # slice 524: node gate paths + flagEE getter
+        ng = assets.node_gate_425dcc
+        self.assertEqual(ng(0x5000, 5, 0, 0, 0, 0),
+                         {"branch": "pathA_ret0", "ret": 0,
+                          "steps": ["test_field_e0", "call416cd4"]})
+        r = ng(0x5000, 5, 0x5000, 0, 0, 0)
+        self.assertEqual(r["steps"][-2:], ["call4162ec", "call402fe0_1f53"])
+        self.assertEqual(ng(0, 0, 0, 0, 0, 0),
+                         {"branch": "word_e4_zero_ret1", "ret": 1,
+                          "steps": ["test_field_e0", "cmp_word_e4_zero"]})
+        self.assertEqual(ng(0x5000, 0, 0, 9, 0, 0)["branch"],
+                         "word_e4_zero_ret1")
+        r = ng(0, 0x10, 0x5000, 0, 9, 0x10)
+        self.assertEqual((r["branch"], r["ret"]), ("matched_ret1", 1))
+        self.assertIn("call41cc10", r["steps"])
+        r = ng(0, 0x20, 0x5000, 0, 9, 0x99)
+        self.assertEqual((r["branch"], r["ret"]), ("reported_ret_di", 0))
+        self.assertEqual(r["steps"][-2:], ["call41cc5c", "call402fe0_1f54"])
+        self.assertIn("call41cc90", r["steps"])
+        r = ng(0, 0x20, 0, 0, 0, 0)
+        self.assertEqual((r["branch"], r["ret"]), ("no_report_ret_di", 0))
+        fe = assets.node_flag_ee_425e80
+        self.assertEqual(fe(5, 0x12340000), {"ret": 0x12340001, "ax": 1})
+        self.assertEqual(fe(0xFFFFFFFF, 0x12340000)["ax"], 0)
+        self.assertEqual(fe(0, 0)["ax"], 0)
+
+    def test_nodegetters_416734(self):
+        # slice 525: node value getters + value-string lookup
+        # R1 s525: full-dword ret (word-mask mutant must fail)
+        self.assertEqual(assets.node_field_d6_416734(0x12345678),
+                         {"ret": 0x12345678})
+        self.assertEqual(assets.node_word22_41cc10(0x12340000, 0x99),
+                         {"ret": 0x12340099})
+        self.assertEqual(assets.node_word20_41cc90(0x12340000, 0x77),
+                         {"ret": 0x12340077})
+        vs = assets.value_string_41cc5c
+        self.assertEqual(vs(0x18, 0xAB),
+                         {"branch": "value18_ret_46570e", "ret": 0x46570E,
+                          "steps": ["cmp_value_18"]})
+        self.assertEqual(vs(0x17, 0xAB),
+                         {"branch": "value_far_ret", "ret": 0xAB,
+                          "steps": ["cmp_value_18"]})
+
+    def test_farvalue_41ce5c(self):
+        # slice 526: far value dispatch + reverse lookup + node compare
+        fd = assets.value_far_dispatch_41ce5c
+        self.assertEqual(fd(0x17, [])["ret"], 0x465646)
+        self.assertEqual(fd(0x19, [])["ret"], 0x4655E2)
+        self.assertEqual(fd(0x1A, [])["ret"], 0x4656DC)
+        tbl = [1, 2, 0x99] + [0] * 30
+        self.assertEqual(fd(0x99, tbl),
+                         {"branch": "table_found", "ret": 0x464F50,
+                          "index": 2,
+                          "steps": ["cmp_value_17", "cmp_value_19",
+                                    "cmp_value_1a", "scan_table_464ec0"]})
+        self.assertEqual(fd(0x77, tbl)["ret"], 0x45C300)
+        tbl23 = [0] * 23 + [0x99]
+        self.assertEqual(fd(0x99, tbl23)["branch"], "table_default_45c300")
+        vr = assets.value_reverse_41ceac
+        self.assertEqual(vr(0x17, []),
+                         {"branch": "ge17_ret_value", "ret": 0x17,
+                          "steps": ["cmp_value_17_signed"]})
+        self.assertEqual(vr(0x05, [(1, 0x11), (5, 0x12345677)]),
+                         {"branch": "table_found_word20", "ret": 0x5677,
+                          "index": 1,
+                          "steps": ["cmp_value_17_signed",
+                                    "scan_table_464ec0"]})
+        self.assertEqual(vr(0x09, [(1, 0x11)])["branch"], "table_miss_ret0")
+        nc = assets.node_compare_416744
+        self.assertEqual(nc(0x17, 0x17, 0x99, 5),
+                         {"branch": "type17_check100_ret", "ret": 100,
+                          "steps": ["cmp_dx_17", "call415238"]})
+        self.assertEqual(nc(0x17, 0x17, 0x99, 0)["branch"],
+                         "pair_match_ret_a6")
+        self.assertEqual(nc(5, 0x10005, 0x77, 0)["ret"], 0x77)
+        self.assertEqual(nc(5, 6, 0x77, 0)["branch"], "mismatch_ret0")
+
+    def test_nodewords_415238(self):
+        # slice 527: word getters cluster + signed flag checks
+        self.assertEqual(assets.node_word118_415238(0x99, 0x12340000),
+                         {"ret": 0x12340099, "ax": 0x99})
+        self.assertEqual(assets.node_word10a_415240(0x77, 0x12340000)
+                         ["ret"], 0x12340077)
+        self.assertEqual(assets.node_word112_415248(0x55, 0)["ax"], 0x55)
+        self.assertEqual(assets.node_word114_415250(0x33, 0xABCD0000)
+                         ["ret"], 0xABCD0033)
+        le = assets.node_flag_e6le_415258
+        self.assertEqual(le(0, 0x12340000), {"ret": 0x12340001, "ax": 1})
+        self.assertEqual(le(0xFFFFFFFF, 0)["ax"], 1)
+        self.assertEqual(le(1, 0)["ax"], 0)
+        bp = assets.node_both_nonpos_415268
+        self.assertEqual(bp(0, 0)["ret"], 1)
+        self.assertEqual(bp(1, 0)["ret"], 0)
+        self.assertEqual(bp(0, 0xFFFFFFFF)["ret"], 1)
+        self.assertEqual(bp(0, 5)["ret"], 0)
+
+    def test_nodeelig_415284(self):
+        # slice 528: node eligibility predicate + neighbour getters
+        ne = assets.node_eligible_415284
+        ok = ne(0, 1, 0, 0, 9, 0, 5, 0, 0, 0)
+        self.assertEqual((ok["branch"], ok["ret"]), ("eligible_ret1", 1))
+        # R1 s528: exact step order (418ccc 0f before 21 before 14)
+        self.assertEqual(ok["steps"],
+                         ["cmp_field_fe_zero", "call415258_e6le",
+                          "cmp_field_e2_zero", "cmp_field_10e_zero",
+                          "cmp_word_11a_zero", "call417268",
+                          "cmp_field_ea_pos", "call418ccc_0f",
+                          "call418ccc_21", "call418ccc_14"])
+        self.assertEqual(ne(1, 1, 0, 0, 9, 0, 5, 0, 0, 0),
+                         {"branch": "fail_field_fe_nonzero", "ret": 0,
+                          "steps": ["cmp_field_fe_zero"]})
+        self.assertEqual(ne(0, 0, 0, 0, 9, 0, 5, 0, 0, 0)["branch"],
+                         "fail_e6le_zero")
+        self.assertEqual(ne(0, 1, 0, 0, 0, 0, 5, 0, 0, 0)["branch"],
+                         "fail_word_11a_zero")
+        self.assertEqual(ne(0, 1, 0, 0, 9, 0, 0, 0, 0, 0)["branch"],
+                         "fail_field_ea_nonpos")
+        self.assertEqual(ne(0, 1, 0, 0, 9, 0, 0xFFFFFFFF, 0, 0, 0)
+                         ["branch"], "fail_field_ea_nonpos")
+        self.assertEqual(ne(0, 1, 0, 0, 9, 0, 5, 0, 7, 0)["branch"],
+                         "fail_call418ccc_21_nonzero")
+        self.assertEqual(assets.node_word104_415318(0x99, 0x12340000),
+                         {"ret": 0x12340099, "ax": 0x99})
+        self.assertEqual(assets.node_flag10e_415320(3, 0x12340000)["ax"], 1)
+        self.assertEqual(assets.node_flag10e_415320(0, 0)["ax"], 0)
+
+    def test_check74_417268(self):
+        # slice 529: check74 predicate + 418ccc recheck census
+        kc = assets.node_check74_417268
+        self.assertEqual(kc(5, 9),
+                         {"branch": "word74_nonzero_ret0", "ret": 0,
+                          "steps": ["cmp_word74_zero"]})
+        self.assertEqual(kc(0, 0),
+                         {"branch": "check416cd4_zero_ret0", "ret": 0,
+                          "steps": ["cmp_word74_zero", "call416cd4_80"]})
+        self.assertEqual(kc(0, 9)["branch"], "check_pass_ret1")
+        self.assertEqual(kc(0, 9)["ret"], 1)
+        self.assertEqual(kc(0, 0x10000)["branch"], "check416cd4_zero_ret0")
+        self.assertEqual(assets.query418ccc_recheck(),
+                         {"matches_slice374": True,
+                          "param_3e8": "ecx=0xb,edi=1",
+                          "param_3e9": "ecx=0xb,esi=7,mode=1",
+                          "walk_head_field": 0x174, "exhaust_ret": 0})
+
+    def test_flagsmask_416cd4(self):
+        # slice 530: flags mask test + neighbour getters/setter
+        fm = assets.flags_mask_416cd4
+        self.assertEqual(fm(0xFF, 0, 0xFF, 0x80, 0x12340000),
+                         {"ret": 0x12340001, "ax": 1, "covered": 0x80})
+        self.assertEqual(fm(0xFF, 0, 0xFF, 0x100, 0)["ax"], 0)
+        self.assertEqual(fm(0, 0xF0, 0xFF, 0xF0, 0)["covered"], 0xF0)
+        self.assertEqual(fm(0, 0, 0xFF, 0xF0, 0)["ax"], 0)
+        self.assertEqual(assets.node_field120_416cfc(0xABC), {"ret": 0xABC})
+        self.assertEqual(assets.node_add24_416d04(0x1000), {"ret": 0x1024})
+        self.assertEqual(assets.node_add44_416d08(0x1000), {"ret": 0x1044})
+        self.assertEqual(assets.node_wordcc_416d0c(0x99, 0x12340000),
+                         {"ret": 0x12340099, "ax": 0x99})
+        self.assertEqual(assets.node_field68_416d14(0x77), {"ret": 0x77})
+        self.assertEqual(assets.node_field210_get_416d28(0x55),
+                         {"ret": 0x55})
+        self.assertEqual(assets.node_field210_set_416d18(0x1234, 0xAB),
+                         {"ret": 0xAB, "store_210": 0x1234,
+                          "steps": ["store_field210", "load_field68",
+                                    "jmp40bdf0"]})
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
