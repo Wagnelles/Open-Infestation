@@ -90,6 +90,10 @@ python3 -B tools/test_viewer.py    # 6 tests — viewer
 (§1 … §5g309), one per investigation slice, each ending with what remains
 UNVERIFIED. If you want to follow the story, read it forwards.
 
+Curious how a project like this is run day-to-day? See
+[`LLM_USAGE.md`](LLM_USAGE.md) — how cheap models, frozen contracts, and
+independent audits produce this work for about eight dollars.
+
 ## Legal note
 
 Enemy Infestation is abandonware; this project works from a
