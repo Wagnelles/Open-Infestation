@@ -25710,6 +25710,496 @@ def signed_body_454e32(flags14: int, cell_val: int, arg_dword: int,
             "cell_new": cell, "eax_arg": arg_dword & 0xFFFFFFFF}
 
 
+def common_tail_454e0c(prec8: int, first_byte_edi: int,
+                       ret454aa6: int) -> dict:
+    """Common tail @454e0c (slice
+    601): cmp [esi+8],0 jne 454e1f
+    (@454e0c-10); eax=0 al=[edi]
+    first digit cmp eax,30 jne
+    454e1f (@454e12-19); ==30:
+    [es:ecx]=0 NUL store (@454e1b).
+    454e1f: ebx=-1 edx=es eax=ecx
+    call 454aa6 strlen (-1 limit)
+    (@454e1f-28); jmp 45507e common
+    post SEAM. Prec==0 + first '0'
+    -> empty string (zero value
+    suppressed); any other -> skip
+    store. Ret = 454aa6 result."""
+    steps = ["cmp_prec8_zero_jne_skip"]
+    store_nul = False
+    if (prec8 & 0xFFFFFFFF) == 0:
+        steps.append("load_first_byte_cmp30")
+        if (first_byte_edi & 0xFF) == 0x30:
+            steps.append("store_nul_es_ecx_empty")
+            store_nul = True
+        else:
+            steps.append("first_not_zero_skip")
+    else:
+        steps.append("prec_nonzero_skip")
+    steps += ["ebx_minus1_call454aa6_strlen", "jmp_45507e_post_seam"]
+    return {"steps": steps, "store_nul": store_nul,
+            "branch": ("zero_suppressed" if store_nul else "skip_store"),
+            "ret": ret454aa6 & 0xFFFFFFFF}
+
+
+def octal_body_454dee(flags14: int, edi_ptr: int, ebp_arg: int,
+                      ret458ea6: int) -> dict:
+    """Octal body @454dee (slice
+    602): al=flags[14] ebx=8 radix
+    (@454dee-f1); al&=1 and eax,ff
+    je 454e03 (@454df6-fd); '#' flag:
+    [edi]=30 '0' inc edi (@454dff-02).
+    454e03: edx=edi eax=ebp call
+    458ea6 (@454e03-07); fallthrough
+    454e0c common tail (s601).
+    ebp = value register at body
+    entry (fetch SEAM). Ret = tail/
+    458ea6 result passthrough."""
+    steps = ["load_flags_ebx8_radix"]
+    edi = edi_ptr & 0xFFFFFFFF
+    prefixed = False
+    if flags14 & 0x01:
+        steps.append("hash_flag1_store_zero_inc_edi")
+        prefixed = True
+        edi = (edi + 1) & 0xFFFFFFFF
+    else:
+        steps.append("no_hash_je_454e03")
+    steps.append("call458ea6_radix8")
+    return {"steps": steps, "prefix_zero_written": prefixed,
+            "edi_new": edi, "eax_arg": ebp_arg & 0xFFFFFFFF,
+            "radix": 8, "branch": "fallthrough_common_tail",
+            "ret": ret458ea6 & 0xFFFFFFFF}
+
+
+def post_tail_45507e(esp0_flag: int, first_char_ecx: int, flags14: int,
+                     len_eax: int, lenfield8: int, field_c: int,
+                     pad16: int, conv15: int,
+                     prefix_strlen_ret: int) -> dict:
+    """Post tail @45507e (slice
+    603): cmp [esp],0 je 4550d3
+    (@45507e-82). Sign block:
+    dl=[es:ecx] cmp 2d jne 455096;
+    '-': ecx++ [buf+17]=2d eax--
+    jmp 4550bc (@455084-94). flags&2
+    space: [buf+17]=20 jmp bc
+    (@455096-a8). flags&4 plus:
+    [buf+17]=2b (@4550aa-b8).
+    bc: [buf+18]=0 (@4550bc).
+    Zero-pad count @4550c0: edx=
+    [+8] cmp eax,edx jle 4550cc;
+    len>lenfield: [+8]=eax jmp
+    4550d3 (@4550c0-ca); else
+    [+c]=lenfield-len (@4550cc-d0).
+    Pad-star @4550d3: [+16] cmp 2a
+    jne 4550ea; '*': [+17]=0
+    flags&=f9 (@4550d3-e7).
+    Len adjust @4550ea: ebx=[+8]
+    cmp -1 je 4550f6; eax>=ebx jge
+    455103; conv[+15] cmp 63 'c'
+    je 455103; else [+8]=eax
+    (@4550ea-100). 455103: ebx=-1
+    eax=&buf+17 call 454aa6 prefix
+    strlen; eax+= [+8] + [+c]
+    SEAM tail continues."""
+    steps = ["cmp_esp0_je_4550d3"]
+    flags = flags14 & 0xFF
+    eax = len_eax & 0xFFFFFFFF
+    len8 = lenfield8 & 0xFFFFFFFF
+    fc = field_c & 0xFFFFFFFF
+    prefix17 = None
+    store18 = False
+    if (esp0_flag & 0xFFFFFFFF) != 0:
+        steps.append("sign_block_enter")
+        if (first_char_ecx & 0xFF) == 0x2D:
+            prefix17 = 0x2D
+            eax = (eax - 1) & 0xFFFFFFFF
+            steps.append("minus_prefix_len_dec")
+        elif flags & 0x02:
+            prefix17 = 0x20
+            steps.append("space_flag_prefix20")
+        elif flags & 0x04:
+            prefix17 = 0x2B
+            steps.append("plus_flag_prefix2b")
+        else:
+            steps.append("no_prefix_skip_bc_store")
+        if prefix17 is not None:
+            store18 = True
+            steps.append("store_buf18_zero")
+        steps.append("len_compare_lenfield8")
+        if _s32(eax) > _s32(len8):
+            len8 = eax
+            steps.append("len_gt_store_lenfield8")
+        else:
+            fc = (len8 - eax) & 0xFFFFFFFF
+            steps.append("len_le_fieldc_diff")
+    else:
+        steps.append("esp0_zero_skip_sign")
+    if (pad16 & 0xFF) == 0x2A:
+        prefix17 = 0
+        flags = flags & 0xF9
+        steps.append("pad_star_clear_prefix17_flags_f9")
+    steps.append("len_adjust_gate")
+    if (len8 & 0xFFFFFFFF) == 0xFFFFFFFF:
+        steps.append("lenfield_minus1_to_conv_check")
+    elif _s32(eax) >= _s32(len8):
+        steps.append("eax_ge_lenfield_skip_store")
+        eax_total = (prefix_strlen_ret + len8 + fc) & 0xFFFFFFFF
+        return {"steps": steps, "prefix17": prefix17,
+                "store18_zero": store18, "flags14_new": flags,
+                "len8_new": len8, "field_c_new": fc,
+                "eax_len": eax, "eax_total_seam": eax_total,
+                "branch": "to_455103_len_sum_seam"}
+    steps.append("conv_c_check")
+    if (conv15 & 0xFF) == 0x63:
+        steps.append("conv_c_skip_store")
+    else:
+        len8 = eax
+        steps.append("store_len8_eax")
+    eax_total = (prefix_strlen_ret + len8 + fc) & 0xFFFFFFFF
+    return {"steps": steps, "prefix17": prefix17,
+            "store18_zero": store18, "flags14_new": flags,
+            "len8_new": len8, "field_c_new": fc, "eax_len": eax,
+            "eax_total_seam": eax_total,
+            "branch": "to_455103_len_sum_seam"}
+
+
+def width_tail_45511f(prefix_strlen_ret: int, len8_new: int,
+                      field_c_new: int, width4_in: int,
+                      ecx_ptr: int) -> dict:
+    """Width tail @45511f (slice
+    604): ebp=[+8] edx=[+c] eax+=ebp
+    (@455112-18); ebx=[+4] width
+    eax+=edx total content len
+    (@45511a-1d); edx=es ebx-=eax
+    remaining width (@45511f-21);
+    eax=ecx string ptr ([+4]=ebx
+    store @455123-25); add esp,c
+    pops ret (@455128-2f). Closes
+    454c47 frame: returns converted
+    string ptr, width field now
+    holds remaining pad count
+    (may go negative)."""
+    total = (prefix_strlen_ret & 0xFFFFFFFF)
+    total = (total + (len8_new & 0xFFFFFFFF)) & 0xFFFFFFFF
+    total = (total + (field_c_new & 0xFFFFFFFF)) & 0xFFFFFFFF
+    remaining = ((width4_in & 0xFFFFFFFF) - total) & 0xFFFFFFFF
+    return {"steps": ["load_len8_fieldc_add_total", "load_width_sub_total",
+                      "store_remaining_width4", "ret_ecx_string_ptr"],
+            "total_len": total, "remaining_width": remaining,
+            "ret": ecx_ptr & 0xFFFFFFFF}
+
+
+def char_default_bodies_455029(kind: str, arg_byte: int, conv15: int,
+                               flags14: int, width4_in: int,
+                               cell_val: int) -> dict:
+    """Char/default bodies (slice
+    605, probed s603 @455029-7e):
+    Char @455029: ebp=[eax]+4 store
+    cell advance; al=[ebp-4] arg low
+    byte; [edi+1]=0 [edi]=al out
+    string; [+8]=1 len; dh=flags&f9;
+    [esp]=0; eax=1; flags=dh; jmp
+    45507e post. Default @455055:
+    [+4]=0 width zeroed; al=[+15]
+    conv char; [edi+1]=0 [edi]=al;
+    [+8]=1; flags&=f9; [esp]=0;
+    eax=1; fallthrough 45507e.
+    Both: 1-byte output, len field 1,
+    sign block skipped via [esp]=0."""
+    steps = []
+    flags = flags14 & 0xFF
+    cell = cell_val & 0xFFFFFFFF
+    width4 = width4_in & 0xFFFFFFFF
+    if kind == "char":
+        steps.append("char_cell_add4_load_byte")
+        out_byte = arg_byte & 0xFF
+        cell = (cell + 4) & 0xFFFFFFFF
+    elif kind == "default":
+        steps.append("default_width4_zero_store")
+        out_byte = conv15 & 0xFF
+        width4 = 0
+    else:
+        raise ValueError(kind)
+    steps += ["write_byte_nul_edi", "len8_store1",
+              "flags_and_f9_esp0_zero", "eax1_to_post45507e"]
+    return {"steps": steps, "kind": kind, "out_byte": out_byte,
+            "out_len8_new": 1, "flags14_new": flags & 0xF9,
+            "esp0_new": 0, "eax_ret": 1, "width4_new": width4,
+            "cell_new": cell, "branch": "to_post_tail_45507e"}
+
+
+def hex_unsigned_head_454f4c(kind: str, flags14: int, conv15: int,
+                             ebp_value: int, ret458e5c: int) -> dict:
+    """Hex/unsigned head @454f4c
+    (slice 606): hex @454f4c: flags&1
+    je 454f6a; test ebp,ebp je skip
+    zero (@454f4c-5a); '#' nonzero:
+    [buf+17]=30 '0' [buf+19]=0
+    [buf+18]=conv (@454f5c-67).
+    454f6a ebx=10 radix16 (@454f6a).
+    Shared @454f6f: edx=edi eax=ebp
+    call 458e5c unsigned converter
+    SEAM (@454f6f-73); al=conv cmp
+    58 'X' jne 454e0c tail; 'X':
+    eax=edi call 455130 uppercase
+    in-place SEAM (@454f78-8d) jmp
+    tail. Unsigned entry radix =
+    dispatch preset ebx=10 (@454cee)."""
+    steps = []
+    prefix = None
+    if kind == "hex":
+        steps.append("hex_radix16")
+        radix = 16
+        if (flags14 & 0x01) and (ebp_value & 0xFFFFFFFF) != 0:
+            prefix = (0x30, conv15 & 0xFF, 0)
+            steps.append("hash_nonzero_0x_prefix")
+        else:
+            steps.append("no_prefix_skip")
+    elif kind == "unsigned":
+        steps.append("unsigned_radix10_preset")
+        radix = 10
+    else:
+        raise ValueError(kind)
+    steps.append("call458e5c_unsigned_seam")
+    upper = (conv15 & 0xFF) == 0x58
+    steps.append("uppercase_transform_455130" if upper
+                 else "not_X_skip_upper")
+    return {"steps": steps, "kind": kind, "radix": radix,
+            "prefix_bytes": prefix, "uppercase": upper,
+            "eax_arg": ebp_value & 0xFFFFFFFF,
+            "branch": "to_common_tail_454e0c",
+            "ret": ret458e5c & 0xFFFFFFFF}
+
+
+def pointer_body_454f92(width4_in: int, flags14: int, conv15: int,
+                        arg1_dword: int, arg2_seg: int,
+                        cell_val: int) -> dict:
+    """Pointer body @454f92 (slice
+    607): cmp [+4],0 jne 454fb6 keep
+    (@454f92-96); width0: flags&80
+    je near8 else far13 (@454f98-af).
+    flags&=f9
+    (@454fb6). Fetch: ebx=[eax]+4
+    store ebp=[ebx-4] arg1 dword;
+    far-save flags&80 (@454fba-d1).
+    Far: cell+=4 again eax=arg2&
+    ffff ebx=4 edx=edi call 454aed
+    hexword SEAM; ebx=8 edx=edi+5
+    eax=ebp [edi+4]=3a ':' (@454fd8-
+    00). Near: ebx=8 edx=edi eax=ebp
+    (@455001-08). Call 454aed
+    (@45500a). conv cmp 50 'P' jne
+    454e1f post-sign; 'P' uppercase
+    455130 SEAM (@45500f-24)."""
+    steps = []
+    width4 = width4_in & 0xFFFFFFFF
+    flags = flags14 & 0xFF
+    cell = (cell_val + 4) & 0xFFFFFFFF
+    far = (flags & 0x80) != 0
+    if width4 == 0:
+        if far:
+            width4 = 0xD
+            steps.append("width0_far_default13")
+        else:
+            width4 = 0x8
+            steps.append("width0_near_default8")
+    else:
+        steps.append("width_nonzero_keep")
+    flags_new = flags & 0xF9
+    steps.append("flags_and_f9")
+    steps.append("fetch_arg1_dword_cell4")
+    calls = []
+    colon = False
+    if far:
+        steps.append("far_fetch_seg_word")
+        cell = (cell + 4) & 0xFFFFFFFF
+        steps.append("call454aed_segment")
+        calls.append(0x454AED)
+        steps.append("store_colon_edi4")
+        colon = True
+    steps.append("call454aed_offset")
+    calls.append(0x454AED)
+    upper = (conv15 & 0xFF) == 0x50
+    steps.append("uppercase_455130_P" if upper else "not_P_skip_upper")
+    steps.append("jmp_post_sign_454e1f")
+    return {"steps": steps, "width4_new": width4,
+            "flags14_new": flags_new, "cell_new": cell,
+            "far": far, "colon_written": colon, "calls454aed": calls,
+            "seg_arg": arg2_seg & 0xFFFF, "uppercase": upper,
+            "branch": "to_post_tail_sign_454e1f"}
+
+
+def string_body_454e83(flags14: int, conv15: int, far_off: int,
+                       far_seg: int, near_ptr: int, default_ptr: int,
+                       cell_val: int, first_char_value: int,
+                       ret454aca: int, ret454aa6: int) -> dict:
+    """String body @454e83 (slice
+    608): flags&80 test je 454eb4
+    (@454e83-8f). Far: edi=[eax]+8
+    store ecx=[edi-8] dx=[edi-4] seg
+    (@454e91-9b); ecx!=0 or dx!=0 ->
+    es=dx ecx=off (@454e9f-a8); both
+    0 -> eax=ds ecx=[esp+4] default
+    (@454eac-b2). Near40 @454eb4-c0
+    je plain 454ed4; both cell+=4
+    ecx=arg ptr; ptr0 -> ds/default
+    (@454ec2-e2, @454ed4-ee8).
+    454eea: flags&=f9 [esp]=0;
+    conv cmp 53 'S' jne 454f24
+    (@454eea-fd-00). 'S': flags(bl)&
+    20 wide: ax=word es:[ecx] ecx+=2
+    jmp post; plain al=byte ecx++
+    (@454f02-1f). 's' @454f24: wide
+    call 454aca(ecx,es,prec) len;
+    narrow jmp 454e28 strlen prec-
+    limit (@454f24-47, @454e28)."""
+    steps = []
+    flags = flags14 & 0xFF
+    cell = cell_val & 0xFFFFFFFF
+    conv = conv15 & 0xFF
+    if flags & 0x80:
+        steps.append("far_fetch8")
+        cell = (cell + 8) & 0xFFFFFFFF
+        if (far_off & 0xFFFFFFFF) != 0 or (far_seg & 0xFFFF) != 0:
+            es_mode = "far_seg"
+            ecx_src = "arg_off"
+            steps.append("far_nonnull_es_seg")
+        else:
+            es_mode = "ds"
+            ecx_src = "default_buffer"
+            steps.append("far_null_ds_default")
+    else:
+        steps.append("near_fetch4")
+        cell = (cell + 4) & 0xFFFFFFFF
+        if (near_ptr & 0xFFFFFFFF) != 0:
+            es_mode = "ds"
+            ecx_src = "arg_ptr"
+            steps.append("near_nonnull_ds_ptr")
+        else:
+            es_mode = "ds"
+            ecx_src = "default_buffer"
+            steps.append("near_null_ds_default")
+    flags_new = flags & 0xF9
+    steps.append("flags_and_f9_esp0")
+    wide = (flags_new & 0x20) != 0
+    eax_val = None
+    ecx_adv = 0
+    if conv == 0x53:
+        if wide:
+            branch = "long_S_firstchar_wide"
+            ecx_adv = 2
+        else:
+            branch = "plain_S_firstchar"
+            ecx_adv = 1
+        eax_val = first_char_value & 0xFFFFFFFF
+        steps.append("S_firstchar_to_post")
+    elif wide:
+        branch = "s_wide_len454aca"
+        eax_val = ret454aca & 0xFFFFFFFF
+        steps.append("call454aca_wlen")
+    else:
+        branch = "s_narrow_len454aa6_prec"
+        eax_val = ret454aa6 & 0xFFFFFFFF
+        steps.append("strlen_prec_limit_454e28")
+    steps.append("jmp_post_45507e")
+    return {"steps": steps, "es_mode": es_mode, "ecx_source": ecx_src,
+            "cell_new": cell, "flags14_new": flags_new,
+            "branch": branch, "eax_value": eax_val,
+            "ecx_advance": ecx_adv,
+            "default_ptr": default_ptr & 0xFFFFFFFF}
+
+
+def widelen_454aca(words: list, limit: int) -> dict:
+    """Wide strlen @454aca (slice
+    609): push ecx,esi,edi,es;
+    ecx=eax ptr esi=ebx limit
+    (@454aca-d2); es=edx (@454ad4).
+    Loop @454ad8: di=word[ecx]
+    ebx+=2; di==0 je done 454ac5
+    (@454ada-e4); eax==esi je done
+    (@454ae6-e8); eax++ jmp loop
+    (@454aea-eb). Returns min(
+    wcslen, limit) count in eax;
+    limit signed-compared via cmp
+    je (equality only)."""
+    steps = ["push_regs", "setup_ptr_limit_es"]
+    eax = 0
+    lim = limit & 0xFFFFFFFF
+    i = 0
+    while True:
+        steps.append("load_word_adv_ptr")
+        w = words[i] & 0xFFFF if i < len(words) else 0
+        i += 1
+        if w == 0:
+            steps.append("word_zero_done")
+            break
+        steps.append("cmp_count_limit_je_done")
+        if eax == lim:
+            steps.append("limit_reached_done")
+            break
+        steps.append("inc_count")
+        eax += 1
+    return {"steps": steps, "ret_count": eax}
+
+
+def hexword_454aed(width: int, digits: bytes) -> dict:
+    """Hexword fmt @454aed (slice
+    609): ebp=edx buf [esp]=ebx
+    width ebx=10 edi=ebp call
+    458e0a converter SEAM (@454aed-
+    00) digits in buf; scasb strlen
+    ecx=len (@454b05-13). eax=width
+    -1 edx=ebp+len ebx=ebp+width-1
+    (@454b15-1e). Copy-back loop
+    @454b23-2c: while edx!=ebp dec
+    edx/ebx move byte (right-justify
+    digits to field end). Zero-fill
+    @454b2e-3a: remaining eax>=0:
+    [eax+ebp]='0' dec (leading zeros).
+    [ebp+width]=0 NUL (@454b3c-3f).
+    Assumes len<=width (call sites
+    seg4/off8; longer overflows buf
+    in binary, out of seam scope)."""
+    w = width & 0xFFFFFFFF
+    d = bytes(digits)
+    field = b"0" * (w - len(d)) + d if len(d) <= w else d[:w]
+    return {"steps": ["call458e0a_hex_seam", "strlen_scasb",
+                      "copy_back_rightjustify", "zero_fill_leading",
+                      "store_nul_at_width"],
+            "field_bytes": field + b"\x00", "field_len": w,
+            "digits_len": len(d)}
+
+
+def uppercase_pass_455130(src_bytes: list, results453d1e: list) -> dict:
+    """Uppercase pass @455130
+    (slice 610): push edx; edx=eax
+    buf (@455130-31); loop @455133:
+    [edx]==0 je done 455146;
+    eax=0 al=[edx] call 453d1e
+    (toupper SEAM); [edx]=al
+    (@455138-41); edx++ jmp loop;
+    done: pop edx ret (@455146-47).
+    In-place transform until NUL;
+    results453d1e per non-NUL byte."""
+    steps = ["push_edx", "set_ptr_eax"]
+    out = []
+    k = 0
+    i = 0
+    while True:
+        steps.append("load_byte_test_zero")
+        b = src_bytes[i] & 0xFF if i < len(src_bytes) else 0
+        if b == 0:
+            steps.append("done_pop_ret")
+            break
+        steps.append("call453d1e_transform_store")
+        out.append(results453d1e[k] & 0xFF if k < len(results453d1e)
+                   else b)
+        k += 1
+        i += 1
+    return {"steps": steps, "out_bytes": bytes(out) + b"\x00",
+            "transformed_count": k}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

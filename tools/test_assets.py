@@ -13322,6 +13322,191 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["branch"], r["eax_arg"]),
                          ("long_call458ea6", 0xABC))
 
+    def test_commontail_454e0c(self):
+        # slice 601: common tail 454e0c (prec0+first'0' suppress)
+        ct = assets.common_tail_454e0c
+        r = ct(0, 0x30, 0x1234)
+        self.assertEqual((r["branch"], r["store_nul"], r["ret"]),
+                         ("zero_suppressed", True, 0x1234))
+        r = ct(0, 0x35, 0x1234)
+        self.assertEqual((r["branch"], r["store_nul"]),
+                         ("skip_store", False))
+        r = ct(5, 0x30, 0x99)
+        self.assertEqual((r["branch"], r["store_nul"], r["ret"]),
+                         ("skip_store", False, 0x99))
+        r = ct(0xFFFFFFFF, 0x30, 0)
+        self.assertEqual(r["branch"], "skip_store")
+        r = ct(0, 0x00, 7)
+        self.assertEqual((r["branch"], r["ret"]), ("skip_store", 7))
+
+    def test_octalbody_454dee(self):
+        # slice 602: octal body 454dee (# prefix + radix8 call)
+        ob = assets.octal_body_454dee
+        r = ob(0x01, 0x5000, 0xABC, 0x77)
+        self.assertEqual((r["prefix_zero_written"], r["edi_new"],
+                          r["eax_arg"], r["radix"], r["ret"]),
+                         (True, 0x5001, 0xABC, 8, 0x77))
+        r = ob(0x00, 0x5000, 0xABC, 0x77)
+        self.assertEqual((r["prefix_zero_written"], r["edi_new"]),
+                         (False, 0x5000))
+        r = ob(0xFE, 0x5000, 0, 0)
+        self.assertEqual(r["prefix_zero_written"], False)
+        r = ob(0x03, 0x5000, 0, 0)
+        self.assertEqual(r["prefix_zero_written"], True)
+
+    def test_posttail_45507e(self):
+        # slice 603: post tail 45507e (sign prefix, len fields, pad-star)
+        pt = assets.post_tail_45507e
+        r = pt(0, 0x2D, 0x02, 3, 5, 9, 0x20, 0x64, 0)
+        self.assertEqual((r["prefix17"], r["len8_new"], r["field_c_new"]),
+                         (None, 3, 9))
+        r = pt(1, 0x2D, 0x00, 4, 2, 9, 0x20, 0x64, 1)
+        self.assertEqual((r["prefix17"], r["eax_len"], r["len8_new"],
+                          r["field_c_new"], r["store18_zero"]),
+                         (0x2D, 3, 3, 9, True))
+        r = pt(1, 0x35, 0x02, 2, 5, 9, 0x20, 0x64, 1)
+        self.assertEqual((r["prefix17"], r["field_c_new"],
+                          r["len8_new"]), (0x20, 3, 2))
+        r = pt(1, 0x35, 0x04, 2, 5, 9, 0x20, 0x64, 1)
+        self.assertEqual(r["prefix17"], 0x2B)
+        r = pt(1, 0x35, 0x00, 2, 5, 9, 0x20, 0x64, 1)
+        self.assertEqual((r["prefix17"], r["store18_zero"]),
+                         (None, False))
+        r = pt(1, 0x35, 0x06, 2, 5, 9, 0x2A, 0x64, 1)
+        self.assertEqual((r["prefix17"], r["flags14_new"],
+                          r["eax_total_seam"]), (0, 0x00, 6))
+        r = pt(1, 0x35, 0x00, 2, 0xFFFFFFFF, 9, 0x20, 0x63, 1)
+        self.assertEqual((r["len8_new"], r["field_c_new"]), (2, 9))
+
+    def test_widthtail_45511f(self):
+        # slice 604: width tail 45511f (remaining width + ret ptr)
+        wt = assets.width_tail_45511f
+        r = wt(1, 2, 3, 10, 0x9000)
+        self.assertEqual((r["total_len"], r["remaining_width"],
+                          r["ret"]), (6, 4, 0x9000))
+        r = wt(1, 2, 3, 3, 0x9000)
+        self.assertEqual(r["remaining_width"], 0xFFFFFFFD)
+        r = wt(0, 0, 0, 0, 0x9000)
+        self.assertEqual((r["total_len"], r["remaining_width"]),
+                         (0, 0))
+        r = wt(0xFFFFFFFF, 1, 1, 0, 0x9000)
+        self.assertEqual((r["total_len"], r["remaining_width"]),
+                         (1, 0xFFFFFFFF))
+
+    def test_chardefault_455029(self):
+        # slice 605: char/default bodies 455029/455055 (1-byte outputs)
+        cd = assets.char_default_bodies_455029
+        r = cd("char", 0x41, 0x63, 0xFF, 10, 0x1000)
+        self.assertEqual((r["out_byte"], r["out_len8_new"],
+                          r["flags14_new"], r["esp0_new"], r["eax_ret"],
+                          r["width4_new"], r["cell_new"]),
+                         (0x41, 1, 0xF9, 0, 1, 10, 0x1004))
+        r = cd("default", 0x41, 0x25, 0xFF, 10, 0x1000)
+        self.assertEqual((r["out_byte"], r["width4_new"],
+                          r["cell_new"], r["flags14_new"]),
+                         (0x25, 0, 0x1000, 0xF9))
+        self.assertEqual(cd("char", 0x1FF, 0x63, 0x06, 0, 0)
+                         ["out_byte"], 0xFF)
+        self.assertEqual(cd("default", 0, 0x71, 0x06, 7, 0)
+                         ["flags14_new"], 0x00)
+
+    def test_hexunsigned_454f4c(self):
+        # slice 606: hex/unsigned head 454f4c (0x prefix, radix, %X upper)
+        hu = assets.hex_unsigned_head_454f4c
+        r = hu("hex", 0x01, 0x78, 0x1234, 0x77)
+        self.assertEqual((r["radix"], r["prefix_bytes"], r["uppercase"],
+                          r["eax_arg"], r["ret"]),
+                         (16, (0x30, 0x78, 0), False, 0x1234, 0x77))
+        r = hu("hex", 0x01, 0x58, 0x1234, 0x77)
+        self.assertEqual((r["prefix_bytes"], r["uppercase"]),
+                         ((0x30, 0x58, 0), True))
+        self.assertEqual(hu("hex", 0x01, 0x78, 0, 0)["prefix_bytes"],
+                         None)
+        self.assertEqual(hu("hex", 0x00, 0x78, 0x1234, 0)["prefix_bytes"],
+                         None)
+        r = hu("unsigned", 0x01, 0x75, 42, 0x55)
+        self.assertEqual((r["radix"], r["prefix_bytes"], r["ret"]),
+                         (10, None, 0x55))
+
+    def test_pointerbody_454f92(self):
+        # slice 607: pointer body 454f92 (width defaults, far seg:off)
+        pb = assets.pointer_body_454f92
+        r = pb(0, 0x00, 0x70, 0x1234, 0xABCD, 0x6000)
+        self.assertEqual((r["width4_new"], r["cell_new"], r["far"],
+                          r["colon_written"], r["calls454aed"],
+                          r["uppercase"]),
+                         (8, 0x6004, False, False, [0x454AED], False))
+        r = pb(0, 0x80, 0x50, 0x1234, 0x1ABCD, 0x6000)
+        self.assertEqual((r["width4_new"], r["cell_new"], r["far"],
+                          r["colon_written"], r["seg_arg"],
+                          r["uppercase"], r["flags14_new"]),
+                         (13, 0x6008, True, True, 0xABCD, True, 0x80))
+        self.assertEqual(pb(5, 0x80, 0x70, 0, 0, 0x6000)["width4_new"], 5)
+        self.assertEqual(pb(0, 0x86, 0x70, 0, 0, 0)["flags14_new"], 0x80)
+
+    def test_stringbody_454e83(self):
+        # slice 608: string body 454e83 (far/near fetch, S/s len select)
+        sb = assets.string_body_454e83
+        r = sb(0xA0, 0x73, 0x1234, 0x5678, 0, 0x7000, 0x2000, 0x41, 7, 5)
+        self.assertEqual((r["es_mode"], r["ecx_source"], r["cell_new"],
+                          r["flags14_new"], r["branch"], r["eax_value"]),
+                         ("far_seg", "arg_off", 0x2008, 0xA0,
+                          "s_wide_len454aca", 7))
+        r = sb(0x80, 0x73, 0, 0, 0, 0x7000, 0x2000, 0x41, 7, 5)
+        self.assertEqual((r["es_mode"], r["ecx_source"], r["branch"],
+                          r["eax_value"]),
+                         ("ds", "default_buffer",
+                          "s_narrow_len454aa6_prec", 5))
+        r = sb(0x40, 0x73, 0, 0, 0x9000, 0x7000, 0x2000, 0x41, 7, 5)
+        self.assertEqual((r["es_mode"], r["ecx_source"], r["cell_new"]),
+                         ("ds", "arg_ptr", 0x2004))
+        r = sb(0x00, 0x73, 0, 0, 0, 0x7000, 0x2000, 0x41, 7, 5)
+        self.assertEqual(r["ecx_source"], "default_buffer")
+        r = sb(0x20, 0x53, 0, 0, 0x9000, 0x7000, 0x2000, 0x0041, 7, 5)
+        self.assertEqual((r["branch"], r["eax_value"], r["ecx_advance"]),
+                         ("long_S_firstchar_wide", 0x41, 2))
+        r = sb(0x00, 0x53, 0, 0, 0x9000, 0x7000, 0x2000, 0x42, 7, 5)
+        self.assertEqual((r["branch"], r["ecx_advance"], r["eax_value"]),
+                         ("plain_S_firstchar", 1, 0x42))
+        r = sb(0x80, 0x73, 0x1234, 0, 0, 0x7000, 0x2000, 0x41, 7, 5)
+        self.assertEqual((r["es_mode"], r["ecx_source"]),
+                         ("far_seg", "arg_off"))
+        r = sb(0x80, 0x73, 0, 0x5678, 0, 0x7000, 0x2000, 0x41, 7, 5)
+        self.assertEqual((r["es_mode"], r["ecx_source"]),
+                         ("far_seg", "arg_off"))
+        r = sb(0xA6, 0x73, 0x1234, 0x5678, 0, 0x7000, 0x2000, 0x41, 7, 5)
+        self.assertEqual(r["flags14_new"], 0xA0)
+
+    def test_widelen_hexword_454aca(self):
+        # slice 609: wide-len 454aca + hexword fmt 454aed
+        wl = assets.widelen_454aca
+        self.assertEqual(wl([0x41, 0x42, 0], 0xFFFFFFFF)["ret_count"], 2)
+        self.assertEqual(wl([0x41, 0x42, 0], 1)["ret_count"], 1)
+        self.assertEqual(wl([0x41, 0x42, 0], 0)["ret_count"], 0)
+        self.assertEqual(wl([0], 5)["ret_count"], 0)
+        self.assertEqual(wl([0x41, 0x42, 0], 2)["ret_count"], 2)
+        hw = assets.hexword_454aed
+        r = hw(4, b"AB")
+        self.assertEqual(r["field_bytes"], b"00AB\x00")
+        self.assertEqual(hw(8, b"12345678")["field_bytes"],
+                         b"12345678\x00")
+        self.assertEqual(hw(4, b"ABCD")["field_bytes"], b"ABCD\x00")
+        self.assertEqual(hw(4, b"")["field_bytes"], b"0000\x00")
+
+    def test_upperpass_455130(self):
+        # slice 610: uppercase pass 455130 (in-place until NUL)
+        up = assets.uppercase_pass_455130
+        r = up([0x61, 0x62, 0, 0x63], [0x41, 0x42])
+        self.assertEqual((r["out_bytes"], r["transformed_count"]),
+                         (b"AB\x00", 2))
+        r = up([], [])
+        self.assertEqual((r["out_bytes"], r["transformed_count"]),
+                         (b"\x00", 0))
+        r = up([0x61, 0x62], [0x41, 0x42])
+        self.assertEqual(r["out_bytes"], b"AB\x00")
+        r = up([0x61], [0x141])
+        self.assertEqual(r["out_bytes"], b"A\x00")
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

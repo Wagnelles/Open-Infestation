@@ -16610,6 +16610,262 @@ UNVERIFIED: 458ea6/458e0a converters,
 454e0c common tail, other dispatch
 bodies, session consumption paths.
 
+## 5g417. Slice 601 results (common tail)
+
+Tail @454e0c: prec[+8]!=0 jne skip;
+prec==0: first output byte [edi]
+cmp '0' jne skip; =='0' -> [es:ecx]
+=0 NUL store (zero value suppressed
+to empty at prec0). Then ebx=-1,
+call 454aa6 strlen, jmp 45507e
+post SEAM. Ret passthrough.
+Modelled: common_tail_454e0c.
+
+Tests: assets 645/645 (prec0+'0'
+suppressed ret, prec0+'5' skip,
+prec5 skip, prec-1 skip, prec0+0
+skip), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.3 GiB avail ·
+after: 10.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45507e post tail,
+458ea6/458e0a converters, octal
+body 454dee, session paths.
+
+## 5g418. Slice 602 results (octal body)
+
+Octal @454dee: ebx=8 radix;
+flags&1 ('#') -> [edi]='0' inc edi
+(leading zero); then edx=edi'
+eax=ebp call 458ea6; fallthrough
+common tail @454e0c (s601). ebp arg
+register at entry is a seam (fetch
+stage modelled s597 for fetch
+group; octal entry value param).
+Modelled: octal_body_454dee.
+
+Tests: assets 646/646 (# prefix
+edi+1 radix8 ret, no-# unchanged,
+0xFE no-prefix, 0x03 prefix),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.4 GiB avail ·
+after: 10.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45507e post tail,
+458ea6 converter body, remaining
+dispatch bodies, session paths.
+
+## 5g419. Slice 603 results (post tail)
+
+Post @45507e: [esp]==0 je skip
+sign block. Else first char '-':
+prefix[buf+17]='-', len--; flags&2
+space prefix; flags&4 plus prefix;
+prefix path zeroes [buf+18]. Len
+vs [+8] signed: len>field ->
+[+8]=len; else [+c]=field-len.
+Pad '*' [+16]: prefix cleared,
+flags&=f9. Len adjust: [+8]==-1
+or len<field (conv!='c') ->
+[+8]=len. Then prefix strlen +
+[+8] + [+c] sum SEAM (width tail).
+Modelled: post_tail_45507e.
+
+Tests: assets 647/647 (esp0 skip,
+minus prefix len3, space prefix
+fc3, plus prefix, no-prefix, pad-
+star clear+total6, lenfield-1
+signed-gt store), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.3 GiB avail ·
+after: 10.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45511f width tail,
+458ea6/458e0a converters, hex/
+unsigned/pointer/char/string/
+float bodies, session paths.
+
+## 5g420. Slice 604 results (width tail)
+
+Width tail @45511f: total =
+prefixlen + [+8] + [+c] (each add
+wraps 32-bit); remaining = [+4]
+width - total; [+4]=remaining
+store; eax=ecx converted-string
+ptr; frame teardown ret. Closes
+454c47 frame (dispatch head s597,
+routing s599, signed s600, octal
+s602, tails s601/s603; other
+bodies + converters seams).
+Modelled: width_tail_45511f.
+
+Tests: assets 648/648 (total6
+remain4 ret ptr, negative remain
+0xFFFFFFFD, zero, wrap total1),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 9.3 GiB avail ·
+after: 9.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458ea6/458e0a converter
+bodies, hex/unsigned/pointer/char/
+string/float bodies, session paths.
+
+## 5g421. Slice 605 results (char/default)
+
+Char @455029: cell+4 fetch arg byte;
+[edi]=byte [edi+1]=0; len[+8]=1;
+flags&=f9; [esp]=0; eax=1; jmp post.
+Default @455055: width[+4]=0;
+[edi]=conv[+15] char; [edi+1]=0;
+len=1; flags&=f9; [esp]=0; eax=1;
+fallthrough post. Both skip sign
+block ([esp]=0). Probe evidence
+from s603 disasm @455029-7e.
+Modelled: char_default_bodies_455029.
+
+Tests: assets 649/649 (char A cell+4
+width kept flags F9, default % width
+0 cell kept, byte mask, flags06->0),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 9.6 GiB avail ·
+after: 9.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458ea6/458e0a converters,
+hex/unsigned/pointer/string/float
+bodies, session consumption paths.
+
+## 5g422. Slice 606 results (hex/unsigned)
+
+Hex @454f4c: '#' flag + value!=0 ->
+prefix [buf+17]='0' [buf+18]=conv
+[buf+19]=0; ebx=0x10 radix. Shared
+unsigned @454f6f: call 458e5c
+(unsigned converter SEAM) with
+ebp value; conv=='X' -> uppercase
+pass 455130 SEAM; jmp common tail.
+Unsigned radix = dispatch preset
+ebx=10 @454cee.
+Modelled: hex_unsigned_head_454f4c.
+
+Tests: assets 650/650 (x # nonzero
+prefix 0x radix16, X prefix+upper,
+zero no-prefix, no-# no-prefix,
+unsigned radix10), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 9.1 GiB avail ·
+after: 9.2 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458e5c converter body,
+455130 uppercase body, pointer/
+string/float bodies, session paths.
+
+## 5g423. Slice 607 results (pointer body)
+
+Pointer @454f92: width[+4]==0 ->
+default 13 far (flags&80) / 8 near;
+flags&=f9. Fetch arg1 dword (cell+4).
+Far: fetch arg2 word seg (&FFFF),
+call 454aed seg at edi width4, then
+[edi+4]=':' and call 454aed offset
+ebp at edi+5 width8. Near: single
+call offset width8. Conv 'P' (0x50)
+-> uppercase 455130 SEAM; jmp post
+sign block 454e1f (skips prec0
+suppress). RAM watch: slab checked
+s607 (767MB total healthy).
+Modelled: pointer_body_454f92.
+
+Tests: assets 651/651 (near w8 1call,
+far w13 seg mask colon 2calls upper,
+width keep5, flags86->80), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 8.5 GiB avail ·
+after: 8.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454aed hexword body,
+455130 uppercase, string/float
+bodies, converters, session paths.
+
+## 5g424. Slice 608 results (string body)
+
+String @454e83: far flag80 fetch8
+(off,seg word); both-zero -> ds +
+default buffer [esp+4]; else es=seg.
+Near (40 or plain): cell+4 ptr;
+null -> ds/default. flags&=f9,
+[esp]=0. 'S': wide (flags20) first
+word char ecx+=2 / plain first byte
+ecx+=1 -> post. 's': wide len via
+454aca; narrow strlen prec-limit
+via 454e28. 454aca body SEAM.
+Modelled: string_body_454e83.
+
+Tests: assets 652/652 (far wide
+seg+off cell+8 flagsA0 len7, far
+null default narrow len5, near40
+ptr, plain null default, S wide
+firstchar+2, S plain +1 eax, far
+off-only/seg-only, flagsA6->A0),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 8.9 GiB avail ·
+after: 9.2 GiB avail ✓ (run_suites.sh)
+R1 audit: 2 pin-gaps BLOCKING (far
+off!=0/seg==0 unpinned; flags bits
+0x06 unset); pins added, delta sent.
+UNVERIFIED: 454aca wide-len body,
+454aed/455130 helpers, float
+bodies, converters, session paths.
+
+## 5g425. Slice 609 results (wide-len/hexword)
+
+Widelen @454aca: loop word load,
+ptr+=2; word0 -> done ret count;
+count==limit (cmp je) -> done;
+else count++. Ret min(wcslen,
+limit) (-1 limit never equal).
+Hexword @454aed: call 458e0a hex
+SEAM digits, strlen, copy-back
+right-justify into width field,
+leading-zero fill, NUL at width.
+Assumes len<=width (seg4/off8
+call sites; longer overflows in
+binary — declared out of scope).
+Modelled: widelen_454aca,
+hexword_454aed.
+
+Tests: assets 653/653 (wlen2,
+limit1, limit0, empty, exact2;
+00AB, full8, full4, empty0000),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 8.8 GiB avail ·
+after: 10.2 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 455130 uppercase body,
+float bodies, 458e5c/458ea6/458e0a
+converter bodies, session paths.
+
+## 5g426. Slice 610 results (uppercase pass)
+
+Uppercase @455130: edx=eax buf;
+loop byte==0 done; al=byte call
+453d1e (toupper SEAM) store result
+byte back; edx++ loop. In-place
+until NUL. Callers: %X hex (s606),
+%P pointer (s607).
+Modelled: uppercase_pass_455130.
+
+Tests: assets 654/654 (ab->AB stop
+at NUL count2, empty, unterminated
+list, result mask 0x141->A), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.4 GiB avail ·
+after: 10.4 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 601-610
+committed+pushed.
+UNVERIFIED: 453d1e toupper body,
+float bodies, converter bodies
+458e5c/458ea6/458e0a, session paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
