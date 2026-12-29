@@ -10,10 +10,14 @@ runnable on modern systems.
 
 ## What is this game?
 
-Enemy Infestation is a 1998 real-time tactics game by Ei Interactive
-(Watcom C++). You command space marines through infested stations,
-issuing orders to crew members whose behavior is driven by template-based
-AI ("MIND" behaviours).
+Enemy Infestation is a 1998 real-time tactics game developed by
+**Micro Forté** (Canberra, Australia) and published by **Ripcord Games**
+(Panasonic), released October 30, 1998. It runs on Micro Forté's own
+in-house isometric engine — custom Watcom C++ with DirectDraw, no licensed
+middleware (the studio's later BigWorld technology came after this game).
+You command space marines through infested stations, issuing orders to
+crew members whose behavior is driven by template-based AI
+("MIND" behaviours).
 
 ### How this project is operated (LLM usage note)
 
