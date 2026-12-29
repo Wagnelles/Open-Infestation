@@ -1,8 +1,10 @@
 # Enemy Infestation — Decompilation Project
 
 A clean-room decompilation of **Enemy Infestation** (1998), reverse-engineered
-from a legally-owned copy of the original game, with the goal of making it
-runnable on modern systems.
+from a legally-owned copy of the original game, with the goal to eventually
+build a decompiler that enables countless quality of life improvements, mods,
+online play and whenever the fanbase (there are dozens of us! dozens!) wants.
+check out the reddit: https://www.reddit.com/r/enemyinfestation/
 
 > ⚠️ **No game assets live here.** The original `Ei.exe` and `.res` files are
 > not (and will never be) in this repository — only our own code, tests, and
