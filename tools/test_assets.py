@@ -13667,6 +13667,233 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["branch"], r["cell_new"], r["callee"]),
                          ("default_459260_seam", 0x8000, None))
 
+    def test_exptail_45926c(self):
+        # slice 621: exp tail trim 45926c (%g trailing zeros)
+        tt = assets.exp_tail_trim_45926c
+        S = lambda s: list(s.encode())
+        self.assertEqual(tt(S("1.2300e+05"), 0x67, 0)["out_bytes"],
+                         b"1.23e+05")
+        self.assertEqual(tt(S("1.000e+05"), 0x67, 0)["out_bytes"],
+                         b"1e+05")
+        self.assertEqual(tt(S("100e5"), 0x47, 0)["out_bytes"], b"1e5")
+        self.assertEqual(tt(S("1.2300"), 0x65, 0)["out_bytes"], b"1.2300")
+        r = tt(S("1.2300e+05"), 0x67, 1)
+        self.assertEqual((r["out_bytes"], r["branch"]),
+                         (b"1.2300e+05", "hash_keep"))
+        self.assertEqual(tt(S("1.2300E+05"), 0x65, 0)["out_bytes"],
+                         b"1.2300E+05")
+
+    def test_siblingstore_4592cb(self):
+        # slice 622: sibling store 4592cb (convert + fstp double)
+        ss = assets.sibling_store_4592cb
+        r = ss(0x9000, 0x3FF0000000000000)
+        self.assertEqual((r["call_arg_edx"], r["callee"], r["store_ptr"],
+                          r["stored_qword"], r["store_width"]),
+                         (0, 0x453D99, 0x9000, 0x3FF0000000000000, 8))
+        r = ss(0x9000, 0x1FFFFFFFFFFFFFFFF)
+        self.assertEqual(r["stored_qword"], 0xFFFFFFFFFFFFFFFF)
+
+    def test_strtodhead_453d99(self):
+        # slice 623: strtod parse head 453d99 (ws/sign/scan/exp/endptr)
+        ph = assets.strtod_parse_head_453d99
+        S = lambda s: list(s.encode())
+        r = ph(S("  -12.340e2xyz"))
+        self.assertEqual((r["neg_sign"], r["sig_buf"], r["sig_count"],
+                          r["frac_count"], r["exp_val"],
+                          r["seen_exp_digit"], r["end_index"]),
+                         (True, b"12340", 5, 3, 2, True, 11))
+        r = ph(S("0.00123e-2"))
+        self.assertEqual((r["sig_buf"], r["sig_count"], r["frac_count"],
+                          r["exp_val"], r["end_index"]),
+                         (b"123", 3, 5, -2, 10))
+        r = ph(S(".5e"))
+        self.assertEqual((r["sig_buf"], r["frac_count"], r["exp_val"],
+                          r["seen_exp_digit"], r["end_index"]),
+                         (b"5", 1, 0, False, 2))
+        r = ph(S("abc"))
+        self.assertEqual((r["seen_digit"], r["end_index"],
+                          r["endptr_unchanged"]), (False, 0, True))
+        r = ph(S("-abc"))
+        self.assertEqual((r["neg_sign"], r["endptr_unchanged"]), (True, True))
+        self.assertEqual(ph(S("  42x"))["end_index"], 4)
+        self.assertEqual(ph(S("1e+"))["end_index"], 1)
+        self.assertEqual(ph(S("1e12345"))["exp_val"], 1234)
+        r = ph(S("12345678901234567890123"))
+        self.assertEqual((len(r["sig_buf"]), r["sig_count"],
+                          r["end_index"]), (17, 23, 23))
+        self.assertEqual(ph(S("1.2.3"))["end_index"], 3)
+
+    def test_strtodtail_453ebc(self):
+        # slice 624: strtod scaling tail 453ebc (strip/range/huge/zero)
+        import struct as _st
+        st = assets.strtod_scale_tail_453ebc
+        CB = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = st(2, 3, b"12340", 5, False, CB(1234.0), True)
+        self.assertEqual((r["branch"], r["exp_adj"], r["cnt_final"],
+                          r["result_bits"], r["errno_call"], r["scaled"],
+                          r["endptr_written"]),
+                         ("converted", 0, 4, CB(1234.0), False, False, True))
+        r = st(2, 3, b"12340", 5, True, CB(1234.0), True)
+        self.assertEqual(r["result_bits"], CB(-1234.0))
+        r = st(0, 0, b"1", 1, False, CB(1.0), False)
+        self.assertEqual((r["branch"], r["result_bits"],
+                          r["endptr_written"]),
+                         ("converted", CB(1.0), False))
+        r = st(400, 0, b"1", 1, False, 0, False)
+        self.assertEqual((r["branch"], r["result_bits"], r["errno_call"]),
+                         ("overflow_huge", 0x7FF0000000000000, True))
+        r = st(400, 0, b"1", 1, True, 0, False)
+        self.assertEqual(r["result_bits"], 0xFFF0000000000000)
+        r = st(308, 0, b"1", 1, False, CB(1.0), False)
+        self.assertEqual((r["branch"], r["scaled"]), ("scaled", True))
+        r = st(309, 0, b"1", 1, False, 0, False)
+        self.assertEqual((r["branch"], r["result_bits"], r["errno_call"]),
+                         ("overflow_huge", 0x7FF0000000000000, True))
+        r = st(-400, 0, b"1", 1, False, 0, False)
+        self.assertEqual((r["branch"], r["result_bits"], r["errno_call"]),
+                         ("underflow_zero", 0, True))
+        r = st(-308, 0, b"1", 1, False, CB(1.0), False)
+        self.assertEqual(r["branch"], "scaled")
+        r = st(-309, 0, b"1", 1, False, 0, False)
+        self.assertEqual((r["branch"], r["result_bits"], r["errno_call"]),
+                         ("underflow_zero", 0, True))
+        r = st(5, 2, b"", 0, True, 0, True)
+        self.assertEqual((r["branch"], r["result_bits"], r["errno_call"],
+                          r["endptr_written"]),
+                         ("zero_result", 0, False, True))
+        r = st(0, 0, b"12345678901234567", 23, False, CB(1.0), False)
+        self.assertEqual((r["exp_adj"], r["cnt_final"], r["range_val"],
+                          r["branch"]), (6, 17, 22, "scaled"))
+
+    def test_digitconv_4589d6(self):
+        # slice 625: digit convert 4589d6 (acc*10+(b&15), 64-bit wrap)
+        dc = assets.digit_convert_4589d6
+        r = dc(list(b"1234"))
+        self.assertEqual((r["acc_int"], r["acc_lo"], r["acc_hi"],
+                          r["edi_const"], r["callee"]),
+                         (1234, 1234, 0, 0x43300000, 0x458A21))
+        self.assertEqual(dc(list(b""))["acc_int"], 0)
+        r = dc(list(b"99999999999999999"))
+        self.assertEqual((r["acc_int"], r["acc_hi"]),
+                         (99999999999999999, 0x1634578))
+        self.assertEqual(dc(list(b"12\x0034"))["acc_int"], 12)
+        self.assertEqual(dc([0x31, 0xFF])["acc_int"], 25)
+        self.assertEqual(dc(list(b"99999999999999999999"))["acc_int"],
+                         7766279631452241919)
+
+    def test_u64double_458a21(self):
+        # slice 626: u64->double 458a21 (bit-exact sim, half-up quirk)
+        cv = assets.u64_double_458a21
+        def sim(v):
+            r = cv(v & 0xFFFFFFFF, (v >> 32) & 0xFFFFFFFF, 0x43300000)
+            return (r["edx"] << 32) | r["eax"], r["branch"]
+        self.assertEqual(sim(0), (0, "zero"))
+        self.assertEqual(sim(1)[0], 0x3FF0000000000000)
+        self.assertEqual(sim(1234)[0], 0x4093480000000000)
+        self.assertEqual(sim(2**52), (0x4330000000000000, "big_direct"))
+        # binary rounds half UP (adc), unlike round-half-even float()
+        self.assertEqual(sim(2**53 + 1)[0], 0x4340000000000001)
+        self.assertEqual(sim(10**17 - 1)[0], 0x4376345785D8A000)
+        # mantissa-overflow quirk at 2^64-1 (unreachable via 4589d6)
+        self.assertEqual(sim(2**64 - 1)[0], 0x43E0000000000000)
+
+    def test_pow10scale_458ab3(self):
+        # slice 627: pow10 scale 458ab3 (inf clamp, chunk, table loop)
+        import struct as _st
+        ps = assets.pow10_scale_458ab3
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        U = lambda b: _st.unpack("<d", _st.pack("<Q", b))[0]
+        self.assertEqual(U(ps(B(1.0), 0, False)["result_bits"]), 1.0)
+        self.assertEqual(U(ps(B(1.0), 2, False)["result_bits"]), 100.0)
+        self.assertEqual(U(ps(B(2.5), 2, False)["result_bits"]), 250.0)
+        self.assertEqual(ps(B(1.0), -2, False)["result_bits"],
+                         B(0.01))
+        r = ps(0x7FF0000000000000, 0, False)
+        self.assertEqual((r["result_bits"], "posinf_to_dblmax" in r["steps"]),
+                         (0x7FEFFFFFFFFFFFFF, True))
+        r = ps(0xFFF0000000000000, 0, False)
+        self.assertEqual(r["result_bits"], 0xFFEFFFFFFFFFFFFF)
+        r = ps(0x7FF0000000000000, 1, False)
+        self.assertEqual(r["result_bits"], 0x7FF0000000000000)
+        self.assertEqual(ps(B(1.0), 400, False)["result_bits"],
+                         0x7FF0000000000000)
+        self.assertEqual(ps(B(1.0), -400, False)["result_bits"], 0)
+        self.assertEqual(ps(B(1.0), 216, False)["result_bits"], B(1e216))
+        self.assertIn("final_div_ext459fb0_seam",
+                      ps(B(1.0), -2, True)["steps"])
+        self.assertEqual(ps(B(0.0), 5, False)["result_bits"], 0)
+
+    def test_floatcore_45a448(self):
+        # slice 628: float core head 45a448 (convert seam, error copy, G gate)
+        import struct as _st
+        fc = assets.float_core_head_45a448
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        S = lambda s: list(s.encode())
+        r = fc(1, S("1.2345e+06"), 5, 0x47, B(1.5))
+        self.assertEqual((r["branch"], r["copied_bytes"], r["scan_len"]),
+                         ("error_copy", b"1.234", 10))
+        self.assertEqual(fc(1, S("1.2345e+06"), 0, 0x47, B(1.5))
+                         ["copied_bytes"], b"")
+        r = fc(9, S("ab") + [0] + S("cd"), 10, 0x45, B(1.5))
+        self.assertEqual((r["copied_bytes"], r["scan_len"]), (b"ab", 2))
+        r = fc(0, S(""), 0, 0x47, 0x8000000000000000)
+        self.assertEqual((r["branch"], r["conv_out"]), ("g_zero", 0x46))
+        self.assertEqual(fc(0, S(""), 0, 0x47, B(1.5))["branch"],
+                         "g_exp_decide_seam")
+        self.assertEqual(fc(0, S(""), 0, 0x65, B(1.5))["branch"],
+                         "non_g_seam")
+        self.assertEqual(fc(0, S(""), 0, 0x67, B(1.5))["branch"],
+                         "non_g_seam")
+        r = fc(1, S("ab"), 0xFFFFFFFF, 0x47, B(1.5))
+        self.assertEqual((r["copied_bytes"], r["scan_len"]), (b"", 2))
+        r = fc(1, S("ab"), 0x80000000, 0x47, B(1.5))
+        self.assertEqual(r["copied_bytes"], b"")
+        self.assertEqual(fc(0, S(""), 0, 0x47, B(-0.0))["branch"], "g_zero")
+
+    def test_floatbody_45a4fd(self):
+        # slice 629: float body decide 45a4fd (star range, prec adj, scale gate)
+        import struct as _st
+        fb = assets.float_body_decide_45a4fd
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        self.assertEqual(fb(0x45, 0x45, 6, 20, B(1.5))["branch"],
+                         "star_fill")
+        self.assertEqual(fb(0x45, 0x45, 6, -6, B(1.5))["branch"],
+                         "star_fill")
+        r = fb(0x45, 0x45, 6, -5, B(1.5))
+        self.assertEqual((r["branch"], r["esi_prec"],
+                          r["scale_skip_reason"]),
+                         ("normal", 1, "exp_conv"))
+        r = fb(0x45, 0x45, 6, 7, B(1.5))
+        self.assertEqual((r["branch"], r["esi_prec"]), ("normal", 7))
+        self.assertEqual(fb(0x45, 0x45, 6, 8, B(1.5))["branch"],
+                         "star_fill")
+        r = fb(0x46, 0x46, 2, 0, B(1.5))
+        self.assertEqual((r["esi_prec"], r["scale_skip_reason"]),
+                         (2, "exp_zero"))
+        self.assertTrue(fb(0x46, 0x46, 2, 3, B(1.5))["scale_call"])
+        r = fb(0x46, 0x46, 2, 3, B(0.0))
+        self.assertEqual((r["scale_call"], r["scale_skip_reason"]),
+                         (False, "zero"))
+        r = fb(0x46, 0x47, 0, 0, B(0.0))
+        self.assertEqual((r["esi_prec"], r["scale_skip_reason"]),
+                         (0, "zero"))
+
+    def test_memfill_44fa50(self):
+        # slice 630: memset fill 44fa50 + float epilogue gate 45a665
+        mf = assets.memset_fill_44fa50
+        ep = assets.float_epilogue_45a665
+        r = mf(0x9000, 5, 0x2A)
+        self.assertEqual((r["fill_dword"], r["count"], r["ret_eax"],
+                          r["callee"]),
+                         (0x2A2A2A2A, 5, 0x9000, 0x452730))
+        self.assertEqual(mf(0x9000, 5, 0)["fill_dword"], 0)
+        self.assertEqual(mf(0x9000, 5, 0xAB)["fill_dword"], 0xABABABAB)
+        self.assertEqual(ep(10, 5)["branch"], "star_refill")
+        self.assertEqual(ep(5, 5)["branch"], "tail_call")
+        self.assertEqual(ep(3, 5)["branch"], "tail_call")
+        self.assertEqual(ep(0xFFFFFFFF, 5)["branch"], "tail_call")
+        self.assertEqual(ep(0x80000000, 0x7FFFFFFF)["branch"], "tail_call")
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

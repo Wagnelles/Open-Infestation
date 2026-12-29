@@ -17111,6 +17111,288 @@ UNVERIFIED: 45a448 float core,
 45926c tail, 459260 default,
 4592cb sibling, session paths.
 
+## 5g437. Slice 621 results (exp tail trim)
+
+G-tail @45926c: '#' flag&1 keep
+zeros done. Else scan to 'e'/'E'/
+NUL end; conv g/G: strip trailing
+'0's back from end-1 to first
+non-'0'; write pos = dot position
+if s[trim-1]=='.' (dot overwritten)
+else trim end; copy exp suffix
+(or NUL) over strip zone. Lead
+preview caught dot off-by-one
+(1.000e05 -> 1.e05 wrong; fixed
+write_pos=dot index). Default
+@459260 is shared epilogue.
+Modelled: exp_tail_trim_45926c.
+
+Tests: assets 665/665 (g 1.2300e05
+->1.23e05, 1.000e05->1e05 dot-
+overwrite, 100e5->1e5, e no-trim,
+# keep, E uppercase no-trim),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 11.1 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45a448 float core,
+4592cb sibling, session paths.
+
+## 5g438. Slice 622 results (sibling store)
+
+Sibling @4592cb (slot [462974]
+init s618): push ebx; ebx=edx out;
+edx=0 call arg; call 453d99
+convert SEAM; fstp QWORD [ebx]
+double store; pop ret. Tiny FPU
+store wrapper; 453d99 body SEAM.
+Modelled: sibling_store_4592cb.
+
+Tests: assets 666/666 (call arg0
+callee453d99 ptr kept width8
+stored1.0bits, qword mask),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.9 GiB avail ·
+after: 10.9 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 453d99 converter body,
+45a448 float core, session paths.
+
+## 5g439. Slice 623 results (strtod parse head)
+
+Strtod @453d99 (2 callers: 44aa8f,
+4592d0): WS skip {9-13,32}; sign
+('+', '-'=flag1); scan: dot first
+sets flag8 (2nd dot breaks), digit
+after dot frac[ebp-1c]++, dh=0x30|
+digit leading-zero skip, store to
+buf[ebp-38] while ebx<0x11 but ebx
+counts past cap, flag4 seen. Exit:
+no digit -> 453ebc endptr local
+UNCHANGED. Exp (last e/E only):
+epos backup, sign flag2, digits
+esi*10+d while esi<0x3e8; neg-exp
+negate; seen-exp endptr=eax else
+epos; non-e endptr=eax-1. Scaling
+@453ebc SEAM. Closes s622 seam head.
+Modelled: strtod_parse_head_453d99.
+
+Tests: assets 667/667 (-12.340e2xyz
+buf12340 frac3 exp2 end11,
+0.00123e-2 frac5 exp-2, .5e end=epos,
+abc/-abc unchanged, 42x end4, 1e+
+end1, exp cap 1234, 23-digit buf17/
+count23, 1.2.3 end3), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.9 GiB avail ·
+after: 11.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 453ebc scaling + 4589d6
+convert, 45a448 float core, session
+paths.
+
+## 5g440. Slice 624 results (strtod scale tail)
+
+Tail @453ebc: esi=exp-frac; ebx>17
+esi+=ebx-17, ebx=17; strip trailing
+'0's (esi++/ebx--); cnt0 -> +0.0
+result (neg ignored) jmp end. Else
+NUL buf, call 4589d6 SEAM convert
+stripped digits. range=esi+ebx-1:
+>308 overflow call 45515b SEAM
+(eax=14 ERANGE @45515b) result
+QWORD[45e01c]=+inf (bytes read
+7ff0..), neg fchs; <-308 underflow
+errno + zero. In-range: esi!=0 call
+458ab3 SEAM scale; neg fchs. End:
+endptr written iff arg nonnull.
+Closes s623 scaling seam (4589d6/
+458ab3 bodies SEAM).
+Modelled: strtod_scale_tail_453ebc.
+
+Tests: assets 668/668 (12340 strip
+exp0 converted, neg flip, plain1,
+overflow +-inf errno, +308 scaled
+boundary, underflow zero, -308
+scaled boundary, zero branch +0.0,
+cap23 exp6/cnt17/range22), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.8 GiB avail ·
+after: 11.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 4589d6 convert body,
+458ab3 scale body, 45a448 float
+core, session paths.
+
+## 5g441. Slice 625 results (digit convert)
+
+Convert @4589d6: esi=str, 64-bit acc
+edx:ecx=0; loop byte 0 done else
+acc=acc*10+(byte&0xf) via shifts/
+adds (@4589ea-fe: <<1,<<2,+old,*2
+with adc chain, digit add adc hi);
+NO digit range check. Done eax=lo
+edi=0x43300000 call 458a21 SEAM
+uint64->double; pop ebp loads out
+ptr from pushed-edx slot, stores
+result [ebp]/[ebp+4]. Closes s624
+convert seam head.
+Modelled: digit_convert_4589d6.
+
+Tests: assets 669/669 (1234 lo/hi,
+empty0, 17x9 hi1634578, NUL stop,
+0xff&f=15 quirk ->25, 20x9 wrap
+7766279631452241919), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.9 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458a21 u64->double body,
+458ab3 scale body, 45a448 float
+core, session paths.
+
+## 5g442. Slice 626 results (u64->double)
+
+U64->double @458a21 bit-exact sim:
+esi=lo|hi zero -> ret +0.0 (edi
+ignored). hi&fff00000==0 small path:
+edi-=100000 per shl64 until hi bits
+20+ set, pack no rounding. Big:
+hi&ffe00000==0 direct pack; else
+shr/rcr loop (edi+=100000, sticky
+esi via rcr) then adc esi,esi /
+adc eax / adc edx round-half-UP;
+pack edx=(hi&fffff)|edi. Lead sim
+carry bug caught+fixed pre-audit.
+Quirks vs float(): 2^53+1 rounds UP
+(4340..0001), 2^64-1 loses mantissa
+overflow -> 43e0.. (unreachable via
+4589d6 <=17 digits). Closes s625
+seam fully.
+Modelled: u64_double_458a21.
+
+Tests: assets 670/670 (0 zero, 1,
+1234, 2^52 big_direct, 2^53+1 half-
+up, 10^17-1, 2^64-1 overflow quirk),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.8 GiB avail ·
+after: 10.8 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458ab3 scale body,
+45a448 float core, session paths.
+
+## 5g443. Slice 627 results (pow10 scale)
+
+Scale @458ab3 (ret 12): value==+inf
+[45e024] -> DBL_MAX [45e034]; -inf
+-> -DBL_MAX; still scales after.
+|exp|>308 chunk x//=1e216 [45e046]
+rem-=216 (neg+flag[4629ec]&1 ext
+call 459fb0 SEAM). Table @45e044
+stride a read from binary: steps
+216/108/54/27/14/8/4/1 factors
+1e216/1e108/1e54/1e27/1e14/1e8/1e4/
+10; acc greedy while rem>=step.
+Final exp<0 value/=acc else *=acc.
+Closes s624 scale seam; strtod
+453d99 now modelled head..ret
+modulo 459fb0 ext seam.
+Modelled: pow10_scale_458ab3.
+
+Tests: assets 671/671 (1e0=1, 1e2,
+2.5e2=250, 1e-2 bits, +inf->DBL_MAX
+step, -inf, inf exp1 -> inf, 1e400
+chunk inf, 1e-400 chunk 0, 1e216
+table, ext seam step, 0e5), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 11.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 459fb0 ext divide body,
+45a448 float core, session paths.
+
+## 5g444. Slice 628 results (float core head)
+
+Float core @45a448: frame sub38,
+edi=width[ebp+8], out=eax[ebp-c];
+pushes scratch[ebp-40] + double
+[edx] call 45aa1b SEAM convert.
+eax!=0 error: copy loop dh to out
+only while esi<edi (scan to NUL
+regardless) -> 45a665 epilogue
+SEAM. Success: conv[ebp+18]==47h
+'G' only: fabs, hi&7fffffff==0 &&
+lo==0 -> zero @45a4f6 cl='F' prec0;
+else exp-decide @45aaf5/45ab1d
+SEAM (cl='E' if exp10<-4||prec<=exp).
+Non-G -> 45a4fd SEAM.
+Modelled: float_core_head_45a448.
+
+Tests: assets 672/672 (error copy
+w5 '1.234' scan10, w0 empty, NUL
+stop 'ab', -0.0 g_zero conv_out F,
+1.5 g_exp_decide, 'e' non_g), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.7 GiB avail ·
+after: 10.8 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45aa1b dec-convert,
+45a4fd non-G body, 45a665 epilogue,
+459fb0 ext divide, session paths.
+
+## 5g445. Slice 629 results (float body decide)
+
+Body @45a4fd: eff 'E': star-fill iff
+exp<=-prec (neg cmp jge) or
+exp>=prec+2 (fallthrough) signed ->
+44fa50 fill SEAM '*' jmp epilogue.
+Normal: esi=prec; orig 'E' adjusts
+exp>0 -> prec+1, exp<0 -> exp+prec.
+Scale gate: zero value / eff-E /
+exp==0 skip; else 458ab3 (s627)
+scale. Then 45ab59 emit call SEAM.
+Closes s628 non-G seam head.
+Modelled: float_body_decide_45a4fd.
+
+Tests: assets 673/673 (E exp20 star,
+exp-6 boundary star, exp-5 normal
+esi1 conv-skip, exp7 esi7, exp8 star,
+F exp0 skip, F exp3 scale_call, zero
+skip, G-zero entry), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.4 GiB avail ·
+after: 10.8 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45aa1b dec-convert,
+45ab59 emit body, 44fa50 fill,
+45a665 epilogue, session paths.
+
+## 5g446. Slice 630 results (memset fill + epilogue)
+
+Fill @44fa50 (Watcom reg memset):
+push eax,ecx; dh=dl shl8 dl=dh
+shl8 dl=dh byte replicated x4 fill
+dword; ecx=ebx count; call 452730
+core SEAM; pops ret eax=dst.
+Epilogue @45a665: cmp esi,edi jg
+45a518 star-refill (signed written>
+width loops back to '*' fill); else
+call 45a3d7 tail SEAM, pops ret 14h.
+Closes s629 star-fill seam head.
+Modelled: memset_fill_44fa50,
+float_epilogue_45a665.
+
+Tests: assets 674/674 (fill 2a2a2a2a
+cnt5 ret dst callee452730, byte0,
+byteAB, epi 10>5 star, 5=5 tail,
+3<5 tail, signed -1/INT_MIN tail),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.8 GiB avail ·
+after: 10.8 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 621-630
+committed+pushed.
+UNVERIFIED: 452730 memset core,
+45aa1b dec-convert, 45ab59 emit,
+45a3d7 tail, session paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
