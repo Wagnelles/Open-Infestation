@@ -11509,6 +11509,373 @@ class TestPathfind410a08(unittest.TestCase):
                           "clear_word_66", "clear_word_6a", "call44e804",
                           "notify42f030", "call44e708_count"])
 
+    def test_waketail2_40c63f(self):
+        # slice 541: wake tail2 count gate + zero path 40c65c + scan 40c690
+        t2 = assets.node_wake_tail2_40c63f
+        self.assertEqual((t2(0, 0x1000, 0x99)["branch"], t2(0, 0x1000, 0x99)
+                          ["ret"]), ("count_nonpos_exit40c7de", None))
+        self.assertEqual(t2(0xFFFFFFFF, 0x1000, 0x99)["branch"],
+                         "count_nonpos_exit40c7de")
+        pos = t2(3, 0x1000, 0x99)
+        self.assertEqual(pos["branch"], "count_pos_register_timer")
+        self.assertEqual(pos["ret"], 0x99)
+        self.assertEqual(pos["timer_args"],
+                         {"edx": 0x40BF70, "ebx": 0x1000, "eax": 0})
+        self.assertEqual(pos["steps"],
+                         ["test_count_jle", "call443c5c_register",
+                          "epilogue_ret"])
+        wz = assets.node_wake_zero_40c65c
+        self.assertEqual((wz(0, 7, 0)["branch"], wz(0, 7, 0)["local8"]),
+                         ("subc0_zero_exit40c7de", None))
+        self.assertEqual((wz(5, 0, 0)["branch"], wz(5, 0, 0)["local8"]),
+                         ("localc_word_zero_skip_call40c7e8", 0))
+        self.assertEqual(wz(5, 0x10000, 0)["local8"], 0)
+        self.assertEqual(wz(5, 7, 0)["local8"], 1)
+        self.assertEqual(wz(5, 7, 9)["local8"], 0)
+        sc = assets.node_wake_scan_40c690
+        self.assertEqual(sc([]), {"branch": "head_null_ret0", "ret": 0,
+                                   "index": None,
+                                   "steps": ["load_head_field8",
+                                             "test_head_je_ret0"]})
+        self.assertEqual(sc([2, 4, 9]),
+                         {"branch": "found_kind4_ret1", "ret": 1,
+                          "index": 1,
+                          "steps": ["load_head_field8", "test_head_jne",
+                                    "call40ad04_check4",
+                                    "next_node_field4",
+                                    "call40ad04_check4"]})
+        ex = sc([1, 2])
+        self.assertEqual((ex["branch"], ex["ret"], ex["index"]),
+                         ("exhaust_ret0", 0, None))
+
+    def test_waketick_40c6b9(self):
+        # slice 542: tick gate 40c6b9 + tick delta loop 40c6eb + tail3 40c764
+        tg = assets.node_wake_tick_gate_40c6b9
+        self.assertEqual(tg(3, 0xFFFFFFFF, 0xAB),
+                         {"branch": "init_local20_from_saved",
+                          "steps": ["test_ax_jne_taken", "xor_eax_al_saved",
+                                    "store_local20_saved",
+                                    "cmp_fieldd4_ff_jne"],
+                          "local20": 0xAB, "store_d4": 0xAB})
+        self.assertEqual(tg(0, 5, 0xAB)["branch"], "tick_compare_40c6eb")
+        self.assertEqual(tg(0, 5, 0xAB)["local20"], None)
+        fall = tg(0, 0xFFFFFFFF, 0xAB)
+        self.assertEqual((fall["branch"], fall["store_d4"]),
+                         ("init_local20_from_saved", 0xAB))
+        self.assertIn("fallthrough_40c6c9", fall["steps"])
+        self.assertEqual(tg(3, 5, 0xAB)["store_d4"], None)
+        td = assets.node_wake_tick_delta_40c6eb
+        self.assertEqual(td(0x50, 0x10, [], 0),
+                         {"branch": "below100_to40c764",
+                          "steps": ["xor_eax_ecx", "mov_al_saved",
+                                    "sub_edx_field_saved",
+                                    "store_local20_field",
+                                    "cmp_edx_64_jle", "cmp_eax_field_jle",
+                                    "cmp_field_100_jl"],
+                          "local20": 0x50, "unlinks": 0, "bl_end": None})
+        self.assertEqual(td(0x150, 0x10, [], 0)["local20"], 0x50)
+        self.assertEqual(td(0x150, 0x10, [], 0)["branch"],
+                         "wrap_sub100_to40c764")
+        lp = td(0x10, 0x90, [2, 2, 0], 5)
+        self.assertEqual((lp["branch"], lp["unlinks"], lp["bl_end"],
+                          lp["local20"]),
+                         ("to40c764_after_loop", 2, 0x7E, 0x90))
+        # R1 s542: signed edx<=0x64 must NOT add 0x100 (exact steps pin)
+        self.assertEqual(lp["steps"],
+                         ["xor_eax_ecx", "mov_al_saved",
+                          "sub_edx_field_saved", "store_local20_field",
+                          "cmp_edx_64_jle", "cmp_eax_field_jle",
+                          "byte_sub_bl_saved_minus_fieldlow",
+                          "loop_call44e708", "call44e5a4_unlink",
+                          "loop_call44e708", "call44e5a4_unlink",
+                          "loop_call44e708", "final_call44e708_subc0"])
+        self.assertEqual(td(0x10, 0x90, [2], 0)["branch"],
+                         "exit40c7de_after_loop")
+        t3 = assets.node_wake_tail3_40c764
+        self.assertEqual((t3(2, 9, 9, 0x1AB)["branch"],
+                          t3(2, 9, 9, 0x1AB)["call434b9c"],
+                          t3(2, 9, 9, 0x1AB)["cl_arg"]),
+                         ("state2_call434b9c", True, 0xAB))
+        self.assertEqual(t3(9, 0, 9, 0x33)["branch"],
+                         "word80_zero_call434b9c")
+        self.assertEqual((t3(9, 5, 0, 0x33)["branch"],
+                          t3(9, 5, 0, 0x33)["call434b9c"]),
+                         ("word80_nonzero_ax0_skip434b9c", False))
+        self.assertEqual(t3(9, 5, 7, 0x33)["branch"],
+                         "word80_nonzero_axnonzero_call434b9c")
+
+    def test_waketail4_40c79f(self):
+        # slice 543: wake tail4 sete/store + purge1 40c7e8 + purge loop 40c82c
+        t4 = assets.node_wake_tail4_40c79f
+        z = t4(0, 0x99, 0, 0x55, 0x1AB, 0x1000)
+        self.assertEqual((z["branch"], z["ret"], z["store_d4"]),
+                         ("local8_zero_exit", 0x99, None))
+        self.assertEqual(z["args418a2c"],
+                         {"pushed_sete": 1, "cl": 0xAB, "ebx": 0x10C0,
+                          "ecx": 0})
+        nz = t4(7, 0x99, 3, 0x55, 0x33, 0x1000)
+        self.assertEqual((nz["branch"], nz["ret"], nz["store_d4"],
+                          nz["args418a2c"]["pushed_sete"]),
+                         ("local8_nonzero_store_tick", 0x56, 0x56, 0))
+        p1 = assets.wake_purge1_40c7e8
+        self.assertEqual(p1(0, 9, 1)["ret"], 0)
+        self.assertEqual(p1(5, 1, 1)["branch"], "headcount_le1_ret0")
+        self.assertEqual(p1(5, 2, 9)["branch"], "type_ne1_ret0")
+        ok1 = p1(5, 2, 1)
+        self.assertEqual((ok1["branch"], ok1["ret"]), ("unlink_ret1", 1))
+        self.assertEqual(ok1["steps"],
+                         ["call44e708_count", "test_eax_je",
+                          "load_head_deref", "call44e708", "cmp_eax_1_jle",
+                          "call40ad04_type", "cmp_eax_1_jne",
+                          "call44e5a4_unlink", "mov_eax_1"])
+        lp = assets.wake_purge_loop_40c82c
+        e = lp(2, [5, 5, 5])
+        self.assertEqual((e["branch"], e["ret"], e["unlinks"], e["cl_end"]),
+                         ("cl_zero_exit", 5, 2, 0))
+        neg = lp(3, [0xFFFFFFFF])
+        self.assertEqual((neg["branch"], neg["ret"], neg["unlinks"]),
+                         ("count_nonpos_exit", 0xFFFFFFFF, 0))
+        self.assertEqual(lp(1, [4, 0])["unlinks"], 1)
+        # R1 s543: cl test is UNSIGNED jbe — dl=0x80 must NOT exit early
+        hi = lp(0x80, [5, 0])
+        self.assertEqual((hi["branch"], hi["ret"], hi["unlinks"],
+                          hi["cl_end"]),
+                         ("count_nonpos_exit", 0, 1, 127))
+
+    def test_wakecase6copy_40c324(self):
+        # slice 544: wake case6 copychain + kind1c gate + chain exit
+        cp = assets.node_wake_case6_copy_40c324
+        full = cp(0, 0, 0x1000, 0x77, 0x66, 0x2000)
+        self.assertEqual(full["branch"], "kind1c_taken_chain")
+        self.assertEqual(full["steps"],
+                         ["push_local24", "compute_sum1b4",
+                          "call40fd70_mask5f", "test_ax_jne",
+                          "call40f7d0_copy_src1b4",
+                          "call40f7d0_copy_to_local28",
+                          "cmp_word_esi6a_zero", "call434900_kind1c",
+                          "call40e4d4_chain"])
+        self.assertEqual(full["kind1c_args"],
+                         {"edx": 0x1C, "ebx": 0x66, "eax": 0x1000,
+                          "ecx": 0, "pushed": 0})
+        self.assertEqual(full["fd70_args"],
+                         {"ecx": 0x5F, "edx": 2, "ebx": 0x11B4,
+                          "eax": 0x77})
+        self.assertEqual(full["chain_args"],
+                         {"ecx": 0x40E834, "ebx": 3, "edx": 0x20C0,
+                          "eax": 0x1000})
+        self.assertEqual((full["exit_cont_local"], full["exit_target"]),
+                         (0x40CA20, 0x40C608))
+        sk = cp(7, 9, 0x1000, 0x77, 0x66, 0x2000)
+        self.assertEqual((sk["branch"], sk["kind1c_args"]),
+                         ("kind1c_skipped_chain", None))
+        self.assertNotIn("call40f7d0_copy_src1b4", sk["steps"])
+        self.assertIn("call40f7d0_copy_to_local28", sk["steps"])
+        self.assertEqual(cp(0x10000, 0, 0x1000, 0x77, 0x66, 0x2000)
+                         ["kind1c_args"]["edx"], 0x1C)
+
+    def test_typeword_40ad04(self):
+        # slice 545: type word zx + excluded set + 418a2c head gate
+        self.assertEqual(assets.node_type_word_40ad04(0x12345678),
+                         {"ret": 0x5678, "ax": 0x5678})
+        ex = assets.node_type_excluded_40ad10
+        self.assertEqual(ex(6), {"branch": "word_6_ret0", "ret": 0,
+                                  "steps": ["load_word_dx", "cmp_word_6"]})
+        self.assertEqual(ex(0xE)["branch"], "word_e_ret0")
+        self.assertEqual(ex(0x17)["branch"], "word_17_ret0")
+        self.assertEqual(ex(0x18)["ret"], 0)
+        self.assertEqual((ex(5)["branch"], ex(5)["ret"], len(ex(5)
+                                                          ["steps"])),
+                         ("other_ret1", 1, 5))
+        self.assertEqual(ex(0x10006)["branch"], "word_6_ret0")
+        hd = assets.node_a2c_head_418a2c
+        self.assertEqual(hd(0, 0x10, 0x10, 7)["branch"], "e6le_far418c2d")
+        self.assertEqual(hd(0xFFFFFFFF, 0x10, 0x10, 7)["branch"],
+                         "e6le_far418c2d")
+        self.assertEqual(hd(5, 0x10, 0x10, 0)["branch"],
+                         "a58gate_zero_418ace")
+        self.assertEqual(hd(5, 0x10, 0x10, 7)["branch"],
+                         "a58gate_nonzero_continue418ab6")
+        un = hd(5, 0x10, 0x90, 7)
+        self.assertEqual((un["branch"], un["local_cl"],
+                          un["local_byte180"]),
+                         ("locals_unequal_418ad9", 0x110, 0x90))
+        self.assertIn("add_local8_100", un["steps"])
+        self.assertNotIn("add_ecx_100", un["steps"])
+        un2 = hd(5, 0x90, 0x10, 7)
+        self.assertEqual((un2["local_cl"], un2["local_byte180"]),
+                         (0x90, 0x110))
+        self.assertIn("add_ecx_100", un2["steps"])
+        bnd = hd(5, 100, 0, 7)
+        self.assertNotIn("add_ecx_100", bnd["steps"])
+        self.assertEqual(bnd["branch"], "locals_unequal_418ad9")
+
+    def test_a2ctail_418ab6(self):
+        # slice 546: 418a2c tailA dispose gate + join compare + consume head
+        ta = assets.node_a2c_tail_a_418ab6
+        self.assertEqual(ta(0), {"branch": "a58_zero_skip186",
+                                  "steps": ["call40be48_field68",
+                                            "test_ax_je", "dispose144"],
+                                  "disposed_offsets": [0x144]})
+        self.assertEqual(ta(3)["disposed_offsets"], [0x186, 0x144])
+        jn = assets.node_a2c_join_418ad9
+        self.assertEqual((jn(5, 10, 2, 5, 5)["branch"], jn(5, 10, 2, 5, 5)
+                          ["delta"]), ("ecx_le_local_418c36", None))
+        self.assertEqual(jn(0xFFFFFFFF, 0, 2, 5, 5)["branch"],
+                         "ecx_le_local_418c36")
+        nz = jn(100, 10, 2, 5, 5)
+        self.assertEqual((nz["branch"], nz["delta"]),
+                         ("sub144_nonzero_418b36", 90))
+        self.assertEqual(jn(100, 10, 0, 0, 5)["branch"],
+                         "gate434_zero_418c2d")
+        self.assertEqual(jn(100, 10, 0, 5, 0)["branch"], "a58_zero_418c2d")
+        fin = jn(100, 10, 0, 5, 5)
+        self.assertEqual((fin["branch"], fin["delta"]),
+                         ("dispose186_418c2d", 90))
+        cs = assets.node_a2c_consume_418b36
+        self.assertEqual((cs(3, 0xAB)["branch"], cs(3, 0xAB)
+                          ["store_byte180"]), ("delta_lt4_418b68", None))
+        self.assertEqual((cs(4, 0x1AB)["branch"], cs(4, 0x1AB)
+                          ["store_byte180"]),
+                         ("delta_ge4_store_call418bfb", 0xAB))
+        self.assertEqual(cs(0xFFFFFFFF, 0xAB)["branch"], "delta_lt4_418b68")
+
+    def test_a2cloop_418b68(self):
+        # slice 547: 418a2c loop gate/body + afterloop inc-store + final register
+        lp = assets.node_a2c_loop_418b68
+        self.assertEqual(lp(10, 10, [5]),
+                         {"branch": "ecx_ge_localc_skip_loop_418ba9",
+                          "steps": ["call40f698_sum", "cmp_ecx_localc_jl",
+                                    "jmp418ba9"],
+                          "ecx_end": 10, "iterations": 0})
+        self.assertEqual((lp(8, 10, [0])["branch"], lp(8, 10, [0])
+                          ["ecx_end"], lp(8, 10, [0])["iterations"]),
+                         ("count_zero_418ba9", 8, 0))
+        # R1 s547: initial compare is SIGNED (-1 < 10 enters loop)
+        self.assertEqual(lp(0xFFFFFFFF, 10, [0])["branch"],
+                         "count_zero_418ba9")
+        self.assertEqual(lp(0xFFFFFFFF, 10, [0])["ecx_end"], 0xFFFFFFFF)
+        rch = lp(8, 10, [5, 5, 5])
+        self.assertEqual((rch["branch"], rch["iterations"], rch["ecx_end"]),
+                         ("ecx_reached_localc_418ba9", 2, 10))
+        self.assertEqual((lp(8, 10, [5, 0])["branch"], lp(8, 10, [5, 0])
+                          ["ecx_end"], lp(8, 10, [5, 0])["iterations"]),
+                         ("count_zero_418ba9", 9, 1))
+        al = assets.node_a2c_afterloop_418ba9
+        self.assertEqual(al(3, 5, 0xAB)["branch"],
+                         "count_nonzero_dispose144_418bfb")
+        self.assertEqual(al(0, 0, 0xAB)["branch"],
+                         "a58_zero_dispose144_418bfb")
+        inc = al(0, 5, 0xAB)
+        self.assertEqual((inc["branch"], inc["store_byte180"],
+                          inc["ret8"]), ("store_inc_byte180_ret8", 0xAC,
+                                          True))
+        self.assertEqual(inc["disposed"], [0x144])
+        fn = assets.node_a2c_final_418bfb
+        self.assertEqual(fn(0, 0x77, 0x99),
+                         {"branch": "count_zero_store182_ret8",
+                          "steps": ["call44e830_sub144",
+                                    "store_field182_stack28",
+                                    "call44e708_sub144", "test_eax_je"],
+                          "store_182": 0x77, "ret": 0})
+        nz = fn(2, 0x77, 0x99)
+        self.assertEqual((nz["branch"], nz["ret"], nz["store_182"]),
+                         ("count_nonzero_register443c5c", 0x99, 0x77))
+        self.assertEqual(nz["timer_args"], {"edx": 0x4195DC, "eax": 0})
+
+    def test_a2carm36_418c36(self):
+        # slice 548: 418a2c arm36 zero/sum/delta exits + unlink loop
+        arm = assets.node_a2c_arm36_418c36
+        self.assertEqual(arm(10, 100, 0xAB, 0, 5, []),
+                         {"branch": "count144_zero_store_origcl_418bfb",
+                          "steps": ["call44e708_sub144_first",
+                                    "test_eax_jne",
+                                    "store_byte180_origcl"],
+                          "store_byte180": 0xAB, "disposed144": False,
+                          "unlinks": 0})
+        lt = arm(10, 100, 0xAB, 2, 5, [])
+        self.assertEqual((lt["branch"], lt["store_byte180"],
+                          lt["disposed144"]),
+                         ("sum_lt_local_dispose_dec_418bfb", 0xAA, True))
+        ge = arm(10, 100, 0xAB, 2, 95, [])
+        self.assertEqual((ge["branch"], ge["store_byte180"], ge["delta2"]),
+                         ("delta_ge4_dispose_store_call_418bfb", 100, 90))
+        lp = arm(98, 100, 0xAB, 2, 5, [5, 1])
+        self.assertEqual((lp["branch"], lp["unlinks"], lp["delta2"],
+                          lp["store_byte180"]),
+                         ("loop_done_418bfb", 1, 2, None))
+        self.assertEqual(arm(0xFFFFFFF0, 10, 0xAB, 2, 5, [])["branch"],
+                         "sum_lt_local_dispose_dec_418bfb")
+        self.assertEqual(arm(98, 100, 0xAB, 2, 5, [1])["unlinks"], 0)
+        # R1 s548: delta2==4 takes ge4 path; res3==delta2 exits loop
+        self.assertEqual(arm(96, 100, 0xAB, 2, 10, [])["branch"],
+                         "delta_ge4_dispose_store_call_418bfb")
+        self.assertEqual(arm(96, 100, 0xAB, 2, 10, [])["delta2"], 4)
+        self.assertEqual((arm(98, 100, 0xAB, 2, 5, [2])["branch"],
+                          arm(98, 100, 0xAB, 2, 5, [2])["unlinks"]),
+                         ("loop_done_418bfb", 0))
+
+    def test_kindpacket_434900(self):
+        # slice 549: kind packet gate 434900 + kind set + 41890c head gates
+        pk = assets.kind_packet_gate_434900
+        s2 = pk(0x11C, 2, 0xA1, 0xA2, 0xA3, 0xB0)
+        self.assertEqual((s2["branch"], s2["call44c900"]),
+                         ("state2_skip_packet", False))
+        self.assertEqual(s2["packet"],
+                         {"byte0": 0x11, "dword2": 0xB0, "word6": 0x1C,
+                          "dword8": 0xA1, "dwordc": 0xA2,
+                          "dword10": 0xA3})
+        ne = pk(0x1C, 3, 0xA1, 0xA2, 0xA3, 0xB0)
+        self.assertEqual((ne["branch"], ne["call44c900"], ne["packet_args"]),
+                         ("state_ne2_packet44c900", True,
+                          {"ebx": 1, "edx": 0x14}))
+        kg = assets.kind_set_gate_43499e
+        for k in (0xC, 0x1B, 0x14, 0x1F):
+            self.assertEqual((kg(k)["branch"], kg(k)["ebx_arg"]),
+                             ("kind_in_set_4349b2", 0x64))
+        self.assertEqual(kg(0xD)["branch"], "kind_other_fallthrough")
+        self.assertEqual(kg(0x10C)["branch"], "kind_in_set_4349b2")
+        hd = assets.node_41890c_head_41890c
+        self.assertEqual(hd(0, 5, 99, [])["branch"], "gate434_zero_4189b0")
+        self.assertEqual(hd(5, 0, 99, [])["branch"], "a58_zero_4189b0")
+        self.assertEqual(hd(5, 5, 30, [])["branch"], "count_le_1e_418965")
+        lp = hd(5, 5, 31, [11, 5])
+        self.assertEqual((lp["branch"], lp["unlinks"]),
+                         ("loop_count_le_a_418965", 1))
+        self.assertEqual(hd(5, 5, 0xFFFFFFFF, [])["branch"],
+                         "count_le_1e_418965")
+
+    def test_scan418965(self):
+        # slice 550: 41890c scan found/miss + 4189b8 gate + byte scan 4189e0
+        sc = assets.node_41890c_scan_418965
+        self.assertEqual(sc([(1, 0xA0), (7, 0xB0)], 7, 0x99, 0x55),
+                         {"branch": "found_call40f698", "index": 1,
+                          "steps": ["load_head_18e", "test_head_jne",
+                                    "cmp_byte_bl_data0",
+                                    "next_node_field4",
+                                    "cmp_byte_bl_data0",
+                                    "call40f698_found"],
+                          "ret": 0x99})
+        miss = sc([(1, 0xA0), (2, 0xB0)], 7, 0x99, 0x55)
+        self.assertEqual((miss["branch"], miss["ret"], miss["index"]),
+                         ("miss_insert44e310", 0x55, None))
+        self.assertEqual(miss["steps"][-2:],
+                         ["call40f698_miss", "call44e310_insert186"])
+        self.assertEqual(sc([], 7, 0x99, 0x55)["steps"][1],
+                         "test_head_je_miss")
+        gt = assets.node_4189b8_gate_4189b8
+        self.assertEqual((gt(0, 5)["branch"], gt(0, 5)["disposed186"]),
+                         ("gate434_zero_exit", False))
+        self.assertEqual(gt(5, 0)["branch"], "a58_zero_exit")
+        self.assertEqual((gt(5, 5)["branch"], gt(5, 5)["disposed186"]),
+                         ("dispose186_exit", True))
+        sb = assets.node_scan_byte_4189e0
+        self.assertEqual(sb([(9, 0xA0), (7, 0xB0)], 7)["ret"], 0xB2)
+        self.assertEqual(sb([(9, 0xA0), (7, 0xB0)], 7)["index"], 1)
+        self.assertEqual((sb([], 7)["branch"], sb([], 7)["ret"]),
+                         ("miss_ret0", 0))
+        self.assertEqual(sb([(1, 0xA0)], 7)["steps"][-1],
+                         "next_node_field4")
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

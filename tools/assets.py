@@ -21235,6 +21235,852 @@ def node_wake_tail_40c608(word_edi6: int) -> dict:
             "cleared_words": [0x66, 0x6A], "set_word4": True}
 
 
+def node_wake_tail2_40c63f(res44e708: int, esi_ptr: int,
+                             ret443c5c: int) -> dict:
+    """Wake tail2 @40c63f (slice 541):
+    test eax,eax jle 40c7de signed
+    (@40c63d-3f, count from 44e708 on
+    esi+4 sublist); <=0 exit 40c7de;
+    >0: edx=0x40bf70 ebx=esi eax=0
+    call 443c5c (@40c645-4e timer
+    register); mov esp,ebp pops ret
+    (@40c653-5b): ret = 443c5c result."""
+    steps = ["test_count_jle"]
+    if _s32(res44e708 & 0xFFFFFFFF) <= 0:
+        return {"branch": "count_nonpos_exit40c7de", "steps": steps,
+                "ret": None}
+    steps += ["call443c5c_register", "epilogue_ret"]
+    return {"branch": "count_pos_register_timer", "steps": steps,
+            "ret": ret443c5c & 0xFFFFFFFF,
+            "timer_args": {"edx": 0x40BF70, "ebx": esi_ptr & 0xFFFFFFFF,
+                           "eax": 0}}
+
+
+def node_wake_zero_40c65c(res44e708_c0: int, local_c_word: int,
+                            ax40c7e8: int) -> dict:
+    """Wake zero path @40c65c (slice 541,
+    word6==0 entry from tail 40c608):
+    edx=esi+c0 eax=edx call 44e708
+    (@40c65c-64); test eax je 40c7de
+    (@40c669-6b); !=0: ebx=0 ecx=
+    [ebp-0xc] [ebp-8]=0 (@40c671-76);
+    test cx,cx je 40c690 (@40c679-7c
+    WORD test); !=0: eax=edx call
+    40c7e8 (@40c67e-80); test ax
+    sete al xor ah [ebp-8]=eax
+    (@40c685-8d): local8 = (ax==0)."""
+    steps = ["call44e708_subc0", "test_eax_je"]
+    if (res44e708_c0 & 0xFFFFFFFF) == 0:
+        return {"branch": "subc0_zero_exit40c7de", "steps": steps,
+                "local8": None}
+    steps += ["init_local8_zero", "test_cx_word_je"]
+    if (local_c_word & 0xFFFF) == 0:
+        return {"branch": "localc_word_zero_skip_call40c7e8",
+                "steps": steps, "local8": 0}
+    steps.append("call40c7e8_sete")
+    return {"branch": "call40c7e8_sete_local8",
+            "steps": steps, "local8": 1 if (ax40c7e8 & 0xFFFF) == 0 else 0}
+
+
+def node_wake_scan_40c690(type_vals: list) -> dict:
+    """Wake scan @40c690 (slice 541):
+    edx=[[esi+c0]+8] test edx je
+    40c6b7 eax=0 (@40c690-9b);
+    loop: eax=[edx] call 40ad04
+    (@40c69d-9f); cmp eax,4 jne next
+    (@40c6a4-a7); ==4 eax=1 jmp
+    40c6b9 (@40c6a9-ae); next:
+    edx=[edx+4] test jne loop
+    (@40c6b0-b5); exhaust eax=0
+    (@40c6b7). type_vals abstracts
+    the [node] dword per chain node."""
+    if len(type_vals) == 0:
+        return {"branch": "head_null_ret0", "ret": 0, "index": None,
+                "steps": ["load_head_field8", "test_head_je_ret0"]}
+    steps = ["load_head_field8", "test_head_jne"]
+    for i, v in enumerate(type_vals):
+        steps.append("call40ad04_check4")
+        if (v & 0xFFFFFFFF) == 4:
+            return {"branch": "found_kind4_ret1", "ret": 1, "index": i,
+                    "steps": steps}
+        steps.append("next_node_field4")
+    return {"branch": "exhaust_ret0", "ret": 0, "index": None,
+            "steps": steps}
+
+
+def node_wake_tick_gate_40c6b9(scan_ax: int, field_d4: int,
+                                 saved_byte: int) -> dict:
+    """Wake tick gate @40c6b9 (slice 542):
+    test ax,ax jne 40c6c9 (@40c6b9-bc);
+    ax==0: ecx=[esi+d4] cmp -1 jne
+    40c6eb tick-compare (@40c6be-c7);
+    ==-1 falls into 40c6c9: xor eax;
+    al=[ebp-4] saved byte (@40c6c9-cb);
+    ebx=[esi+d4] [ebp-20]=eax
+    (@40c6ce-d4); cmp ebx,-1 jne
+    40c764 (@40c6d7-da); ==-1:
+    [esi+d4]=eax (@40c6e0) jmp
+    40c764 (@40c6e6)."""
+    saved = saved_byte & 0xFF
+    f = field_d4 & 0xFFFFFFFF
+    if (scan_ax & 0xFFFF) != 0:
+        steps = ["test_ax_jne_taken", "xor_eax_al_saved",
+                 "store_local20_saved", "cmp_fieldd4_ff_jne"]
+        return {"branch": "init_local20_from_saved", "steps": steps,
+                "local20": saved,
+                "store_d4": saved if f == 0xFFFFFFFF else None}
+    steps = ["test_ax_je", "load_field_d4", "cmp_fieldd4_ff_jne"]
+    if f != 0xFFFFFFFF:
+        return {"branch": "tick_compare_40c6eb", "steps": steps,
+                "local20": None, "store_d4": None}
+    steps += ["fallthrough_40c6c9", "xor_eax_al_saved",
+              "store_local20_saved", "cmp_fieldd4_ff_jne"]
+    return {"branch": "init_local20_from_saved", "steps": steps,
+            "local20": saved, "store_d4": saved}
+
+
+def node_wake_tick_delta_40c6eb(field_d4: int, saved_byte: int,
+                                  loop_res: list, final_res: int) -> dict:
+    """Wake tick delta @40c6eb (slice 542):
+    eax=ecx xor eax,ecx (=0); edx=ecx;
+    al=saved (@40c6eb-f1): eax=saved&ff;
+    sub edx,eax (@40c6f4): edx=
+    field-saved; [ebp-20]=ecx(field)
+    (@40c6f6); cmp edx,0x64 jle
+    40c703 (@40c6f9-fc SIGNED); >100:
+    eax+=0x100 (@40c6fe); 40c703:
+    edi=[ebp-20] edx=eax cmp eax,edi
+    jle 40c753 (@40c703-0a SIGNED);
+    eax>field: ah=byte[ebp-20]
+    bl=al bl-=ah (@40c70c-17 byte);
+    loop edi=esi+c0: eax=edi call
+    44e708 test jle 40c736 (@40c719-
+    22); test bl,bl jbe 40c736
+    (@40c724-26 UNSIGNED); eax=edi
+    edx=[edi+8] call 44e5a4 dec bl
+    (@40c728-34); 40c736: eax=saved
+    [ebp-20]=eax call 44e708(esi+c0)
+    test je 40c7de (@40c736-4b) else
+    jmp 40c764; eax<=field path
+    40c753: cmp edi,0x100 jl 40c764
+    (@40c753-59 SIGNED); >=100:
+    [ebp-20]=edi-0x100 (@40c75b-61)."""
+    f = field_d4 & 0xFFFFFFFF
+    eax = saved_byte & 0xFF
+    steps = ["xor_eax_ecx", "mov_al_saved", "sub_edx_field_saved",
+             "store_local20_field", "cmp_edx_64_jle"]
+    edx = (f - eax) & 0xFFFFFFFF
+    if _s32(edx) > 0x64:
+        eax = (eax + 0x100) & 0xFFFFFFFF
+        steps.append("add_eax_100")
+    steps.append("cmp_eax_field_jle")
+    if _s32(eax) <= _s32(f):
+        steps.append("cmp_field_100_jl")
+        if _s32(f) < 0x100:
+            return {"branch": "below100_to40c764", "steps": steps,
+                    "local20": f, "unlinks": 0, "bl_end": None}
+        return {"branch": "wrap_sub100_to40c764",
+                "steps": steps + ["store_local20_field_minus100"],
+                "local20": (f - 0x100) & 0xFFFFFFFF, "unlinks": 0,
+                "bl_end": None}
+    steps.append("byte_sub_bl_saved_minus_fieldlow")
+    bl = (eax - (f & 0xFF)) & 0xFF
+    unlinks = 0
+    for res in loop_res:
+        steps.append("loop_call44e708")
+        if _s32(res & 0xFFFFFFFF) <= 0 or bl == 0:
+            break
+        steps.append("call44e5a4_unlink")
+        unlinks += 1
+        bl = (bl - 1) & 0xFF
+    steps.append("final_call44e708_subc0")
+    if (final_res & 0xFFFFFFFF) == 0:
+        return {"branch": "exit40c7de_after_loop", "steps": steps,
+                "local20": saved_byte & 0xFF, "unlinks": unlinks,
+                "bl_end": bl}
+    return {"branch": "to40c764_after_loop", "steps": steps,
+            "local20": saved_byte & 0xFF, "unlinks": unlinks,
+            "bl_end": bl}
+
+
+def node_wake_tail3_40c764(ret433f38: int, word80: int, ax4151ac: int,
+                             local20_val: int) -> dict:
+    """Wake tail3 @40c764 (slice 542,
+    seam stops at 40c79f):
+    call 433f38 (@40c764); cmp eax,2
+    jne 40c772 (@40c769-6c); ==2:
+    xor eax (@40c76e) jmp 40c779;
+    !=2: ax=word[esi+80] (@40c772);
+    40c779: test ax,ax je 40c78a
+    (@40c779-7c); !=0: eax=[esi] call
+    4151ac (@40c77e-80); test ax je
+    40c79f skip (@40c785-88); 40c78a:
+    edx=ebp-34 ebx=esi+c0 ecx=0
+    eax=[esi] cl=[ebp-20] (@40c78a-97)
+    call 434b9c (@40c79a); 40c79f
+    seam (push [ebp-1c] call 40be48)."""
+    steps = ["call433f38", "cmp_eax_2_jne"]
+    if (ret433f38 & 0xFFFFFFFF) == 2:
+        steps.append("state2_xor_ax")
+        ax = 0
+        branch = "state2_call434b9c"
+    else:
+        steps.append("load_ax_word80")
+        ax = word80 & 0xFFFF
+        branch = None
+    steps.append("test_ax_je")
+    if ax != 0:
+        steps += ["call4151ac", "test_ax_je_skip"]
+        if (ax4151ac & 0xFFFF) == 0:
+            return {"branch": "word80_nonzero_ax0_skip434b9c",
+                    "steps": steps, "call434b9c": False,
+                    "cl_arg": local20_val & 0xFF}
+        branch = "word80_nonzero_axnonzero_call434b9c"
+    else:
+        branch = "state2_call434b9c" if (ret433f38 & 0xFFFFFFFF) == 2 \
+            else "word80_zero_call434b9c"
+    steps.append("call434b9c")
+    return {"branch": branch, "steps": steps, "call434b9c": True,
+            "cl_arg": local20_val & 0xFF}
+
+
+def node_wake_tail4_40c79f(ax40be48: int, ret418a2c: int,
+                             local8_word: int, saved_byte: int,
+                             local20_val: int, esi_ptr: int) -> dict:
+    """Wake tail4 @40c79f (slice 543):
+    ecx=[ebp-1c] push ecx eax=esi call
+    40be48 (@40c79f-a5); test ax sete
+    al (@40c7aa-ad); edx=ebp-34 and
+    eax,0xff ebx=esi+c0 ecx=0 push eax
+    cl=[ebp-20] eax=[esi] call 418a2c
+    (@40c7b0-c6); cmp word[ebp-8],0 je
+    40c7de epilogue (@40c7cb-d0);
+    !=0: eax=saved inc eax [esi+d4]=
+    eax (@40c7d2-d8) epilogue ret
+    (@40c7de-e6). Zero path ret =
+    418a2c result; nonzero ret =
+    saved+1."""
+    sete = 1 if (ax40be48 & 0xFFFF) == 0 else 0
+    steps = ["push_cont_local1c", "call40be48", "test_ax_sete",
+             "and_eax_ff", "call418a2c"]
+    args = {"pushed_sete": sete, "cl": local20_val & 0xFF,
+            "ebx": (esi_ptr + 0xC0) & 0xFFFFFFFF, "ecx": 0}
+    if (local8_word & 0xFFFF) == 0:
+        return {"branch": "local8_zero_exit", "steps": steps,
+                "args418a2c": args, "store_d4": None,
+                "ret": ret418a2c & 0xFFFFFFFF}
+    return {"branch": "local8_nonzero_store_tick",
+            "steps": steps + ["cmp_local8_word_jne", "store_d4_saved_plus1"],
+            "args418a2c": args, "store_d4": (saved_byte & 0xFF) + 1,
+            "ret": (saved_byte & 0xFF) + 1}
+
+
+def wake_purge1_40c7e8(res_count: int, res_headcount: int,
+                        ret40ad04: int) -> dict:
+    """Wake purge1 @40c7e8 (slice 543):
+    ebx=eax call 44e708 test je
+    40c823 (@40c7e8-f4); edx=[ebx+8]
+    eax=ebx ecx=[edx] call 44e708
+    (@40c7f6-fd); cmp eax,1 jle
+    40c823 (@40c802-05 SIGNED);
+    eax=ecx call 40ad04 (@40c807-09);
+    cmp eax,1 jne 40c823 (@40c80e-11);
+    eax=ebx call 44e5a4 (@40c813-15);
+    eax=1 ret (@40c81a-22); fail path
+    xor eax ret (@40c823-28)."""
+    steps = ["call44e708_count", "test_eax_je"]
+    if (res_count & 0xFFFFFFFF) == 0:
+        return {"branch": "count_zero_ret0", "ret": 0, "steps": steps}
+    steps += ["load_head_deref", "call44e708", "cmp_eax_1_jle"]
+    if _s32(res_headcount & 0xFFFFFFFF) <= 1:
+        return {"branch": "headcount_le1_ret0", "ret": 0, "steps": steps}
+    steps += ["call40ad04_type", "cmp_eax_1_jne"]
+    if (ret40ad04 & 0xFFFFFFFF) != 1:
+        return {"branch": "type_ne1_ret0", "ret": 0, "steps": steps}
+    steps += ["call44e5a4_unlink", "mov_eax_1"]
+    return {"branch": "unlink_ret1", "ret": 1, "steps": steps}
+
+
+def wake_purge_loop_40c82c(dl_in: int, res_list: list) -> dict:
+    """Wake purge loop @40c82c (slice 543):
+    ebx=eax cl=dl (@40c82c-30); loop:
+    eax=ebx call 44e708 (@40c832-34);
+    test eax jle 40c826 shared ret
+    (@40c839-3b SIGNED, eax=res kept);
+    test cl,cl jbe 40c826 (@40c83d-3f
+    UNSIGNED byte); eax=ebx edx=
+    [ebx+8] call 44e5a4 (@40c841-46);
+    dec cl (@40c84b) jmp loop. Ret =
+    last 44e708 result on exit."""
+    steps = ["mov_cl_dl"]
+    cl = dl_in & 0xFF
+    unlinks = 0
+    last = None
+    for res in res_list:
+        steps.append("loop_call44e708")
+        last = res & 0xFFFFFFFF
+        if _s32(last) <= 0:
+            steps.append("test_jle_exit")
+            return {"branch": "count_nonpos_exit", "ret": last,
+                    "steps": steps, "unlinks": unlinks, "cl_end": cl}
+        steps.append("test_cl_jbe")
+        if cl == 0:
+            return {"branch": "cl_zero_exit", "ret": last,
+                    "steps": steps, "unlinks": unlinks, "cl_end": cl}
+        steps.append("call44e5a4_unlink")
+        unlinks += 1
+        cl = (cl - 1) & 0xFF
+    return {"branch": "inputs_exhausted", "ret": last, "steps": steps,
+            "unlinks": unlinks, "cl_end": cl}
+
+
+def node_wake_case6_copy_40c324(ax40fd70: int, word_esi6a: int,
+                                  local10_val: int, field1b0_val: int,
+                                  local28_val: int, esi_ptr: int) -> dict:
+    """Wake case6 copychain+tail @40c324
+    (slice 544): eax=ebp-24 push;
+    eax=[ebp-10]+0x1b4 [ebp-14]=eax
+    (@40c324-35); eax=[ebp-10]
+    edx=2 ebx=[ebp-14] eax=[[ebp-10]
+    +1b0] ecx=5f call 40fd70
+    (@40c338-49); test ax jne 40c35e
+    (@40c34e-51); ==0: edx=[ebp-14]
+    eax=ebp-24 call 40f7d0 (@40c353-
+    59); ALWAYS edx=ebp-24 eax=ebp-28
+    call 40f7d0 (@40c35e-64); cmp
+    word[esi+6a],0 jne 40c384
+    (@40c369-6e); ==0: push 0 ebx=
+    [ebp-28] edx=0x1c eax=[ebp-10]
+    ecx=0 call 434900 (@40c370-7f);
+    ALWAYS chain 40e4d4 ecx=40e834
+    ebx=3 push edi edx=esi+c0 eax=
+    [ebp-10] (@40c384-9a); cont
+    40ca20 (@40c39f) jmp 40c608."""
+    steps = ["push_local24", "compute_sum1b4", "call40fd70_mask5f",
+             "test_ax_jne"]
+    if (ax40fd70 & 0xFFFF) == 0:
+        steps.append("call40f7d0_copy_src1b4")
+    steps.append("call40f7d0_copy_to_local28")
+    steps.append("cmp_word_esi6a_zero")
+    kind = None
+    if (word_esi6a & 0xFFFF) == 0:
+        steps.append("call434900_kind1c")
+        kind = {"edx": 0x1C, "ebx": local28_val & 0xFFFFFFFF,
+                "eax": local10_val & 0xFFFFFFFF, "ecx": 0, "pushed": 0}
+    steps.append("call40e4d4_chain")
+    return {"branch": "kind1c_taken_chain" if kind else
+            "kind1c_skipped_chain",
+            "steps": steps, "kind1c_args": kind,
+            "fd70_args": {"ecx": 0x5F, "edx": 2,
+                          "ebx": (local10_val + 0x1B4) & 0xFFFFFFFF,
+                          "eax": field1b0_val & 0xFFFFFFFF},
+            "chain_args": {"ecx": 0x40E834, "ebx": 3,
+                           "edx": (esi_ptr + 0xC0) & 0xFFFFFFFF,
+                           "eax": local10_val & 0xFFFFFFFF},
+            "exit_cont_local": 0x40CA20, "exit_target": 0x40C608}
+
+
+def node_type_word_40ad04(word_at: int) -> dict:
+    """Type word @40ad04 (slice 545):
+    ax=word[eax]; and eax,0xffff ret
+    (@40ad04-0c): ZERO-EXTENDED
+    (unlike ax passthrough getters)."""
+    return {"ret": word_at & 0xFFFF, "ax": word_at & 0xFFFF}
+
+
+def node_type_excluded_40ad10(word_at: int) -> dict:
+    """Type excluded @40ad10 (slice 545):
+    push edx; dx=word[eax] (@40ad10-11);
+    cmp dx,6 je ret0 (@40ad14-1a xor);
+    cmp 0xe je ret0 (@40ad1e-24);
+    cmp 0x17 je ret0 (@40ad28-2e);
+    cmp 0x18 je ret0 (@40ad32-38);
+    else eax=1 ret (@40ad3c-42)."""
+    w = word_at & 0xFFFF
+    steps = ["load_word_dx"]
+    for val, name in ((6, "cmp_word_6"), (0xE, "cmp_word_e"),
+                      (0x17, "cmp_word_17"), (0x18, "cmp_word_18")):
+        steps.append(name)
+        if w == val:
+            return {"branch": f"word_{val:x}_ret0", "ret": 0,
+                    "steps": steps}
+    return {"branch": "other_ret1", "ret": 1, "steps": steps}
+
+
+def node_a2c_head_418a2c(field_e6: int, cl_in: int, byte180: int,
+                           ax434df8: int) -> dict:
+    """418a2c head @418a2c (slice 545,
+    seam at 418ab6): edi=eax ebp=edx
+    esi=ebx; [esp+10]=cl; eax=cl&ff
+    [esp+8]=eax; ecx=byte[edi+180]
+    [esp+c]=ecx (@418a32-52);
+    edx=[edi+e6] test setle al xor ah
+    (@418a42-5b); test ax jne 418c2d
+    (@418a5d-60): e6<=0 (ax1) far exit;
+    ax==0 (e6>0): eax=ebx call 44e708
+    push eax push 45c2dc push edi call
+    418764 (@418a66-74); eax=byte180
+    ebx=[esp+8] sub eax,ebx (@418a7c-
+    88 eax=byte180-cl); cmp eax,
+    ffffff9c jge skip (@418a8a-8d
+    SIGNED >=-100) else ecx+=100
+    [esp+c]=ecx (@418a8f-95); cmp
+    eax,0x64 jle skip (@418a99-9c
+    SIGNED) else [esp+8]+=100
+    (@418a9e); cmp ecx,[esp+8] jne
+    418ad9 (@418aa6-aa); equal: call
+    434df8 test ax je 418ace
+    (@418aac-b4); !=0 continue
+    418ab6 ([edi+68] call 40be48)."""
+    cl = cl_in & 0xFF
+    b180 = byte180 & 0xFF
+    steps = ["save_cl_local", "load_field_e6", "setle_ax", "test_ax_jne"]
+    if _s32(field_e6 & 0xFFFFFFFF) <= 0:
+        return {"branch": "e6le_far418c2d", "steps": steps,
+                "local_cl": cl, "local_byte180": b180}
+    steps += ["call44e708_count", "call418764_trace",
+              "compute_byte180_minus_cl", "cmp_minus100_jge"]
+    eax = (b180 - cl) & 0xFFFFFFFF
+    ecx_local = b180
+    if _s32(eax) < -100:
+        steps.append("add_ecx_100")
+        ecx_local = (ecx_local + 0x100) & 0xFFFFFFFF
+    steps.append("cmp_eax_64_jle")
+    cl_local = cl
+    if _s32(eax) > 100:
+        steps.append("add_local8_100")
+        cl_local = (cl_local + 0x100) & 0xFFFFFFFF
+    steps.append("cmp_locals_eq")
+    if ecx_local != cl_local:
+        return {"branch": "locals_unequal_418ad9", "steps": steps,
+                "local_cl": cl_local, "local_byte180": ecx_local}
+    steps += ["call434df8", "test_ax_je"]
+    if (ax434df8 & 0xFFFF) == 0:
+        return {"branch": "a58gate_zero_418ace", "steps": steps,
+                "local_cl": cl_local, "local_byte180": ecx_local}
+    return {"branch": "a58gate_nonzero_continue418ab6", "steps": steps,
+            "local_cl": cl_local, "local_byte180": ecx_local}
+
+
+def node_a2c_tail_a_418ab6(ax40be48: int) -> dict:
+    """418a2c tailA @418ab6 (slice 546):
+    eax=[edi+68] call 40be48 (@418ab6-
+    b9); test ax je 418ace (@418abe-c1);
+    !=0: eax=edi+186 call 44e670
+    (@418ac3-c9); 418ace: eax=edi+144
+    call 44e670 (@418ace-d4); fall to
+    join 418ad9."""
+    steps = ["call40be48_field68", "test_ax_je"]
+    if (ax40be48 & 0xFFFF) == 0:
+        return {"branch": "a58_zero_skip186", "steps": steps + [
+            "dispose144"], "disposed_offsets": [0x144]}
+    return {"branch": "a58_nonzero_dispose186",
+            "steps": steps + ["dispose186", "dispose144"],
+            "disposed_offsets": [0x186, 0x144]}
+
+
+def node_a2c_join_418ad9(ret_ecx: int, local_cl: int,
+                           res44e708_144: int, ax434df8: int,
+                           ax40be48: int) -> dict:
+    """418a2c join @418ad9 (slice 546):
+    edx=ebp ebx=byte[esp+10] eax=edi
+    call 41890c (@418ad9-e3); eax=
+    [esp+8] ebx=edi+144 cmp ecx,eax
+    jle 418c36 (@418ae8-f4 SIGNED);
+    ecx-=eax (@418afa); eax=ebx call
+    44e708 test jne 418b36 (@418afe-
+    b05); ==0: call 434df8 test ax je
+    418c2d (@418b07-0f); eax=[edi+68]
+    call 40be48 test ax je 418c2d
+    (@418b15-20); eax=edi+186 call
+    44e670 jmp 418c2d (@418b26-31)."""
+    steps = ["call41890c_join", "cmp_ecx_local_jle"]
+    if _s32(ret_ecx & 0xFFFFFFFF) <= _s32(local_cl & 0xFFFFFFFF):
+        return {"branch": "ecx_le_local_418c36", "steps": steps,
+                "delta": None}
+    steps += ["sub_ecx_local", "call44e708_sub144", "test_eax_jne"]
+    delta = (ret_ecx - local_cl) & 0xFFFFFFFF
+    if (res44e708_144 & 0xFFFFFFFF) != 0:
+        return {"branch": "sub144_nonzero_418b36", "steps": steps,
+                "delta": delta}
+    steps += ["call434df8", "test_ax_je"]
+    if (ax434df8 & 0xFFFF) == 0:
+        return {"branch": "gate434_zero_418c2d", "steps": steps,
+                "delta": delta}
+    steps += ["call40be48", "test_ax_je2"]
+    if (ax40be48 & 0xFFFF) == 0:
+        return {"branch": "a58_zero_418c2d", "steps": steps,
+                "delta": delta}
+    return {"branch": "dispose186_418c2d",
+            "steps": steps + ["dispose186", "jmp418c2d"],
+            "delta": delta}
+
+
+def node_a2c_consume_418b36(delta_ecx: int, local_cl: int) -> dict:
+    """418a2c consume head @418b36
+    (slice 546, seam at 418bfb):
+    cmp ecx,4 jl 418b68 (@418b36-39
+    SIGNED); >=4: eax=ebx(edi+144)
+    call 44e670 (@418b3b-3d);
+    al=byte[esp+8] [edi+180]=al
+    (@418b42-46); eax=byte[edi+180]
+    [esp+c]=eax ebx=eax eax=edi call
+    41890c (@418b4e-5e) jmp 418bfb
+    (@418b63). 418b68 loop body NOT
+    modelled here."""
+    steps = ["cmp_ecx_4_jl"]
+    if _s32(delta_ecx & 0xFFFFFFFF) < 4:
+        return {"branch": "delta_lt4_418b68", "steps": steps,
+                "store_byte180": None}
+    steps += ["dispose144", "store_byte180_localcl", "call41890c_second"]
+    return {"branch": "delta_ge4_store_call418bfb", "steps": steps,
+            "store_byte180": local_cl & 0xFF}
+
+
+def node_a2c_loop_418b68(ret_ecx: int, local_c: int,
+                            esi_counts: list) -> dict:
+    """418a2c loop @418b68 (slice 547):
+    eax=esp edx=ebp ecx=[esp+8] call
+    40f698 (@418b68-70); cmp ecx,
+    [esp+c] jl 418b9e (@418b75-79
+    SIGNED); >= jmp 418ba9 skip.
+    418b9e: eax=esi call 44e708 test
+    jne 418b7d (@418b9e-a7); ==0 fall
+    418ba9. Body 418b7d: edx=[[esi+8]]
+    ebx=esp eax=edi inc ecx call
+    418e08 (@418b7d-87); eax=esi edx=
+    [esi+8] ebx=[esp+c] call 44e5a4
+    (@418b8c-95); cmp ecx,ebx jge
+    418ba9 (@418b9a-9c SIGNED) else
+    loop back to 418b9e count test."""
+    steps = ["call40f698_sum", "cmp_ecx_localc_jl"]
+    ecx = ret_ecx & 0xFFFFFFFF
+    if _s32(ecx) >= _s32(local_c & 0xFFFFFFFF):
+        return {"branch": "ecx_ge_localc_skip_loop_418ba9",
+                "steps": steps + ["jmp418ba9"], "ecx_end": ecx,
+                "iterations": 0}
+    iterations = 0
+    for res in esi_counts:
+        steps.append("call44e708_esi_test")
+        if (res & 0xFFFFFFFF) == 0:
+            return {"branch": "count_zero_418ba9", "steps": steps,
+                    "ecx_end": ecx, "iterations": iterations}
+        steps += ["call418e08_inc_ecx", "call44e5a4_unlink",
+                  "cmp_ecx_localc_jge"]
+        iterations += 1
+        ecx = (ecx + 1) & 0xFFFFFFFF
+        if _s32(ecx) >= _s32(local_c & 0xFFFFFFFF):
+            return {"branch": "ecx_reached_localc_418ba9",
+                    "steps": steps, "ecx_end": ecx,
+                    "iterations": iterations}
+    return {"branch": "inputs_exhausted", "steps": steps,
+            "ecx_end": ecx, "iterations": iterations}
+
+
+def node_a2c_afterloop_418ba9(res44e708_esi: int, ax40be48: int,
+                                orig_cl: int) -> dict:
+    """418a2c after-loop @418ba9 (slice 547):
+    edx=esp ebx=byte[esp+c] eax=edi
+    call 41890c (@418ba9-b3); eax=esi
+    call 44e708 test jne 418bf0
+    (@418bb8-c1); ==0: eax=[edi+68]
+    call 40be48 test ax je 418bf0
+    (@418bc3-ce); !=0: al=byte[esp+10]
+    inc al [edi+180]=al (@418bd0-d6);
+    eax=edi+144 call 44e670 (@418bdc-
+    e2) epilogue ret8 (@418be7-ed);
+    418bf0: eax=edi+144 call 44e670
+    (@418bf0-f6) fallthrough 418bfb."""
+    steps = ["call41890c_afterloop", "call44e708_esi", "test_eax_jne"]
+    if (res44e708_esi & 0xFFFFFFFF) != 0:
+        return {"branch": "count_nonzero_dispose144_418bfb",
+                "steps": steps + ["dispose144"],
+                "store_byte180": None, "disposed": [0x144],
+                "ret8": False}
+    steps += ["call40be48", "test_ax_je"]
+    if (ax40be48 & 0xFFFF) == 0:
+        return {"branch": "a58_zero_dispose144_418bfb",
+                "steps": steps + ["dispose144"],
+                "store_byte180": None, "disposed": [0x144],
+                "ret8": False}
+    steps += ["inc_byte180_store", "dispose144", "epilogue_ret8"]
+    return {"branch": "store_inc_byte180_ret8", "steps": steps,
+            "store_byte180": (orig_cl + 1) & 0xFF, "disposed": [0x144],
+            "ret8": True}
+
+
+def node_a2c_final_418bfb(res44e708_144: int, stack28_val: int,
+                            ret443c5c: int) -> dict:
+    """418a2c final @418bfb (slice 547):
+    ebx=edi+144 edx=esi eax=ebx call
+    44e830 (@418bfb-c05); eax=[esp+28]
+    [edi+182]=eax (@418c0a-0e);
+    eax=ebx call 44e708 test je
+    418c2d epilogue (@418c14-1d);
+    !=0: edx=0x4195dc ebx=edi eax=0
+    call 443c5c (@418c1f-28); epilogue
+    add esp,14 pops ret 8 (@418c2d-33).
+    Zero path ret = count result 0."""
+    steps = ["call44e830_sub144", "store_field182_stack28",
+             "call44e708_sub144", "test_eax_je"]
+    if (res44e708_144 & 0xFFFFFFFF) == 0:
+        return {"branch": "count_zero_store182_ret8", "steps": steps,
+                "store_182": stack28_val & 0xFFFFFFFF, "ret": 0}
+    steps += ["call443c5c_register_ms"]
+    return {"branch": "count_nonzero_register443c5c", "steps": steps,
+            "store_182": stack28_val & 0xFFFFFFFF,
+            "ret": ret443c5c & 0xFFFFFFFF,
+            "timer_args": {"edx": 0x4195DC, "eax": 0}}
+
+
+def node_a2c_arm36_418c36(ret_ecx: int, local_cl: int, orig_cl: int,
+                             res1: int, res2: int,
+                             res3_list: list) -> dict:
+    """418a2c arm36 @418c36 (slice 548,
+    join ecx<=local entry; ebx=edi+144,
+    ecx=ret_ecx, [esp+8]=local_cl,
+    [esp+10]=orig cl):
+    eax=ebx call 44e708 test jne
+    418c4d (@418c36-3f); ==0:
+    al=[esp+10] [edi+180]=al jmp
+    418bfb (@418c41-4b); 418c4d:
+    eax=ebx edx=[esp+8] call 44e708
+    (@418c4d-53); add eax,ecx
+    (@418c58 sum=res2+ret_ecx); cmp
+    eax,edx jge 418c73 (@418c5a-5c
+    SIGNED); < : eax=ebx call 44e670
+    dispose144; al=[esp+10] dec al
+    [edi+180]=al jmp 418bfb
+    (@418c5e-71); 418c73: eax=edx
+    sub eax,ecx (@418c73-75 delta2=
+    local-ret_ecx); ecx=eax cmp eax,4
+    jl 418cab (@418c79-7c SIGNED);
+    >=4: eax=ebx call 44e670;
+    al=byte[esp+8] [edi+180]=al
+    (@418c85-89); eax=byte[edi+180]
+    [esp+c]=eax ebx=eax eax=edi call
+    41890c (@418c91-a1) jmp 418bfb;
+    418cab loop: eax=ebx call 44e708
+    cmp eax,ecx jle 418bfb (@418cab-
+    b4 SIGNED); >: eax=ebx edx=
+    [edi+150] call 44e5a4 (@418cba-
+    c2) jmp loop."""
+    steps = ["call44e708_sub144_first", "test_eax_jne"]
+    if (res1 & 0xFFFFFFFF) == 0:
+        return {"branch": "count144_zero_store_origcl_418bfb",
+                "steps": steps + ["store_byte180_origcl"],
+                "store_byte180": orig_cl & 0xFF, "disposed144": False,
+                "unlinks": 0}
+    steps += ["call44e708_sub144_second", "add_eax_ecx", "cmp_sum_jge"]
+    total = (res2 + ret_ecx) & 0xFFFFFFFF
+    if _s32(total) < _s32(local_cl & 0xFFFFFFFF):
+        return {"branch": "sum_lt_local_dispose_dec_418bfb",
+                "steps": steps + ["dispose144", "dec_byte180_store"],
+                "store_byte180": (orig_cl - 1) & 0xFF,
+                "disposed144": True, "unlinks": 0}
+    steps += ["sub_local_ecx_delta2", "cmp_delta2_4_jl"]
+    delta2 = (local_cl - ret_ecx) & 0xFFFFFFFF
+    if _s32(delta2) >= 4:
+        return {"branch": "delta_ge4_dispose_store_call_418bfb",
+                "steps": steps + ["dispose144", "store_byte180_localcl",
+                                  "call41890c_again"],
+                "store_byte180": local_cl & 0xFF, "disposed144": True,
+                "unlinks": 0, "delta2": delta2}
+    unlinks = 0
+    for res3 in res3_list:
+        steps.append("loop_call44e708")
+        if _s32(res3 & 0xFFFFFFFF) <= _s32(delta2):
+            return {"branch": "loop_done_418bfb", "steps": steps,
+                    "store_byte180": None, "disposed144": False,
+                    "unlinks": unlinks, "delta2": delta2}
+        steps.append("call44e5a4_unlink150")
+        unlinks += 1
+    return {"branch": "inputs_exhausted", "steps": steps,
+            "store_byte180": None, "disposed144": False,
+            "unlinks": unlinks, "delta2": delta2}
+
+
+def kind_packet_gate_434900(kind_dl: int, ret433f38: int,
+                               frame16: int, frame1a: int,
+                               frame1e: int, obj_deref0: int) -> dict:
+    """Kind packet gate @434900 (slice 549,
+    head seam to 43498e): esi=eax edi=
+    ebx; [esp+34]=dl kind byte
+    (@434900-0b); ebx=0x14 eax=esp
+    edx=0 call 44fa50 zero-init
+    (@43490d-16); edx=[esp+44] push;
+    ebx=edi dl=byte[esp+38](kind) call
+    40acf0 (@43491b-2c); edx=esp+14
+    eax=esp+24 call 40add0 (@434931-39);
+    byte[esp]=0x11 dword[esp+2]=[esi]
+    word[esp+6]=kind (xor ah) (@43493e-
+    4e); dwords [esp+16/1a/1e] copied
+    to +8/+c/+10 (@434953-67); call
+    433f38 (@43496b); cmp eax,2 setne
+    al xor ah test ax je 43498e
+    (@434970-7b); !=2 (ax1): ebx=1
+    edx=0x14 eax=esp call 44c900
+    (@43497d-89)."""
+    steps = ["save_kind_dl", "call44fa50_init14", "call40acf0_kindbyte",
+             "call40add0", "build_packet_fields", "call433f38",
+             "cmp_eax_2_setne", "test_ax_je"]
+    packet = {"byte0": 0x11, "dword2": obj_deref0 & 0xFFFFFFFF,
+              "word6": kind_dl & 0xFF,
+              "dword8": frame16 & 0xFFFFFFFF,
+              "dwordc": frame1a & 0xFFFFFFFF,
+              "dword10": frame1e & 0xFFFFFFFF}
+    if (ret433f38 & 0xFFFFFFFF) == 2:
+        return {"branch": "state2_skip_packet", "steps": steps,
+                "packet": packet, "call44c900": False}
+    return {"branch": "state_ne2_packet44c900",
+            "steps": steps + ["call44c900_packet"], "packet": packet,
+            "call44c900": True,
+            "packet_args": {"ebx": 1, "edx": 0x14}}
+
+
+def kind_set_gate_43499e(kind_dl: int) -> dict:
+    """Kind set gate @43499e (slice 549):
+    after 416d14([esi+68] getter) +
+    40bda0 calls (@43498e-99) with
+    dl=saved kind: cmp dl,0xc je
+    4349b2 (@43499e-a1); cmp 0x1b je
+    (@4349a3-a6); cmp 0x14 je
+    (@4349a8-ab); cmp 0x1f jne
+    fallthrough (@4349ad-b0); match:
+    ebx=0x64 edx=esp+24 eax=esi jmp
+    4349c7 (@4349b2-bd)."""
+    steps = ["cmp_kind_c", "cmp_kind_1b", "cmp_kind_14", "cmp_kind_1f"]
+    if (kind_dl & 0xFF) in (0xC, 0x1B, 0x14, 0x1F):
+        return {"branch": "kind_in_set_4349b2", "steps": steps,
+                "ebx_arg": 0x64}
+    return {"branch": "kind_other_fallthrough", "steps": steps,
+            "ebx_arg": None}
+
+
+def node_41890c_head_41890c(ax434df8: int, ax40be48: int,
+                              count186_first: int,
+                              count186_loop: list) -> dict:
+    """41890c head @41890c (slice 549,
+    seam at 418965): ecx=eax esi=edx
+    [esp+c]=bl; call 434df8 (@41890c-
+    19); test ax je 4189b0 (@41891e-21);
+    eax=[ecx+68] call 40be48 test ax
+    je 4189b0 (@418927-32); ebx=ecx+186
+    eax=ebx call 44e708 cmp eax,0x1e
+    jle 418965 (@418938-48 SIGNED);
+    >: loop eax=ebx call 44e708 cmp
+    eax,0xa jle 418965 (@41894a-54
+    SIGNED); >: eax=ebx edx=[ecx+18e]
+    call 44e5a4 (@418956-5e) jmp loop."""
+    steps = ["call434df8_gate", "test_ax_je"]
+    if (ax434df8 & 0xFFFF) == 0:
+        return {"branch": "gate434_zero_4189b0", "steps": steps,
+                "unlinks": 0}
+    steps += ["call40be48_field68", "test_ax_je2"]
+    if (ax40be48 & 0xFFFF) == 0:
+        return {"branch": "a58_zero_4189b0", "steps": steps, "unlinks": 0}
+    steps += ["call44e708_count186", "cmp_count_1e_jle"]
+    if _s32(count186_first & 0xFFFFFFFF) <= 0x1E:
+        return {"branch": "count_le_1e_418965", "steps": steps,
+                "unlinks": 0}
+    unlinks = 0
+    for res in count186_loop:
+        steps += ["loop_call44e708", "cmp_count_a_jle"]
+        if _s32(res & 0xFFFFFFFF) <= 0xA:
+            return {"branch": "loop_count_le_a_418965", "steps": steps,
+                    "unlinks": unlinks}
+        steps.append("call44e5a4_unlink")
+        unlinks += 1
+    return {"branch": "inputs_exhausted", "steps": steps,
+            "unlinks": unlinks}
+
+
+def node_41890c_scan_418965(chain: list, saved_bl: int,
+                               ret_40f698_found: int,
+                               ret_44e310_insert: int) -> dict:
+    """41890c scan @418965 (slice 550):
+    eax=[ecx+18e] test je 41898c
+    (@418965-6d); loop: edx=[eax]
+    cmp bh(saved bl),byte[edx] jne
+    next (@418973-77); match:
+    eax=edx+2 edx=esi call 40f698
+    (@418979-7e) jmp epilogue
+    4189b0 (@418983); next:
+    eax=[eax+4] test jne loop
+    (@418985-8a); miss 41898c:
+    al=[esp+c] byte[esp]=al eax=esp+2
+    ebx=0xa call 40f698 (@41898c-9e);
+    edx=esp eax=ecx+186 call 44e310
+    (@4189a3-ab) epilogue add esp,10
+    pops ret (@4189b0-b5). chain =
+    [(byte_at_data, data_ptr)...]."""
+    steps = ["load_head_18e"]
+    if len(chain) == 0:
+        steps.append("test_head_je_miss")
+    else:
+        steps.append("test_head_jne")
+    for i, (bval, _ptr) in enumerate(chain):
+        steps.append("cmp_byte_bl_data0")
+        if (bval & 0xFF) == (saved_bl & 0xFF):
+            steps.append("call40f698_found")
+            return {"branch": "found_call40f698", "index": i,
+                    "steps": steps, "ret": ret_40f698_found & 0xFFFFFFFF}
+        steps.append("next_node_field4")
+    steps += ["call40f698_miss", "call44e310_insert186"]
+    return {"branch": "miss_insert44e310", "index": None,
+            "steps": steps, "ret": ret_44e310_insert & 0xFFFFFFFF}
+
+
+def node_4189b8_gate_4189b8(ax434df8: int, ax40be48: int) -> dict:
+    """4189b8 gate @4189b8 (slice 550):
+    push edx; edx=eax call 434df8
+    (@4189b8-bb); test ax je 4189dd
+    (@4189c0-c3); eax=[edx+68] call
+    40be48 test ax je 4189dd
+    (@4189c5-d0); eax=edx+186 call
+    44e670 (@4189d2-d8); 4189dd pop
+    edx ret (@4189dd-de)."""
+    steps = ["call434df8_gate", "test_ax_je"]
+    if (ax434df8 & 0xFFFF) == 0:
+        return {"branch": "gate434_zero_exit", "steps": steps,
+                "disposed186": False}
+    steps += ["call40be48_field68", "test_ax_je2"]
+    if (ax40be48 & 0xFFFF) == 0:
+        return {"branch": "a58_zero_exit", "steps": steps,
+                "disposed186": False}
+    return {"branch": "dispose186_exit", "steps": steps + ["dispose186"],
+            "disposed186": True}
+
+
+def node_scan_byte_4189e0(chain: list, dl_in: int) -> dict:
+    """Scan byte @4189e0 (slice 550):
+    push ebx; bl=dl (@4189e0-e1);
+    eax=[eax+18e] test je 4189ff
+    (@4189e3-eb); loop: edx=[eax]
+    cmp bl,byte[edx] jne next
+    (@4189ed-f1); match: eax=edx+2
+    pop ebx ret (@4189f3-f7); next:
+    eax=[eax+4] test jne loop
+    (@4189f8-fd); miss: xor eax pop
+    ret (@4189ff-a02). chain =
+    [(byte_at_data, data_ptr)...]."""
+    steps = ["save_bl_dl", "load_head_18e"]
+    if len(chain) == 0:
+        steps.append("test_head_je_ret0")
+        return {"branch": "miss_ret0", "ret": 0, "index": None,
+                "steps": steps}
+    steps.append("test_head_jne")
+    for i, (bval, ptr) in enumerate(chain):
+        steps.append("cmp_byte_bl_data0")
+        if (bval & 0xFF) == (dl_in & 0xFF):
+            return {"branch": "found_ret_data_plus2",
+                    "ret": (ptr + 2) & 0xFFFFFFFF, "index": i,
+                    "steps": steps}
+        steps.append("next_node_field4")
+    return {"branch": "miss_ret0", "ret": 0, "index": None,
+            "steps": steps}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

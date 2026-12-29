@@ -14872,6 +14872,294 @@ tail past 40c63f, callee bodies
 (434900/4466cc/40fd70 family),
 session consumption paths.
 
+## 5g357. Slice 541 results (wake tail continuation)
+
+Tail2: count(44e708 on esi+4)
+signed<=0 -> exit 40c7de; >0 ->
+443c5c(timer edx=40bf70, ebx=esi,
+eax=0) + epilogue ret. Zero-word
+path @40c65c: count(esi+c0)==0 ->
+exit 40c7de; local[ebp-c] word==0
+-> local8 stays 0; !=0 -> 40c7e8
+sete into local8 (ax==0 -> 1).
+Scan @40c690: chain from
+[esi+c0]+8, 40ad04 type==4 ->
+ret1 else walk [node+4], exhaust
+ret0.
+Modelled: node_wake_tail2_40c63f,
+node_wake_zero_40c65c,
+node_wake_scan_40c690.
+
+Tests: assets 585/585 (signed
+count bounds, timer args exact,
+sete local8 both senses, scan
+found-at-index/exhaust steps),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: tail @40c6b9 tick
+compare onward, 40c7e8 body,
+case6 copychain/tail.
+
+## 5g358. Slice 542 results (wake tick seams @40c6b9+)
+
+Tick gate: scan ax!=0 or field_d4
+==-1 -> local20=saved byte, store
+d4 if was -1; scan ax==0 + field
+set -> tick compare @40c6eb.
+Tick delta: edx=field-saved
+signed>0x64 -> eax+=0x100; eax<=
+field signed -> wrap check
+(field<0x100 keep, else -0x100);
+eax>field -> byte bl=saved-
+fieldlow loop unlinking 44e5a4
+while count>0 signed and bl!=0
+unsigned, then final count gate.
+Tail3 @40c764: 433f38==2 -> ax0
+-> 434b9c; word80/4151ac gates
+skip-or-call 434b9c (seam 40c79f).
+Modelled: node_wake_tick_gate_40c6b9,
+node_wake_tick_delta_40c6eb,
+node_wake_tail3_40c764.
+
+Tests: assets 586/586 (gate entries
+exact, delta below100/wrap/loop
+unlinks=2 bl=0x7e, tail3 4 paths),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: tail past 40c79f
+(40be48 sete onward), 40c7e8 body,
+case6 copychain/tail.
+
+## 5g359. Slice 543 results (wake tail end + purges)
+
+Tail4 @40c79f: 40be48 ax sete
+pushed to 418a2c (cl=local20 low,
+ebx=esi+c0); local8 word==0 ->
+epilogue ret418a2c; !=0 ->
+[esi+d4]=saved+1 ret. Purge1
+@40c7e8: count==0/headcount<=1
+signed/type!=1 -> ret0; else
+44e5a4 unlink ret1. Purge loop
+@40c82c: cl=dl byte budget loop:
+count signed<=0 or cl unsigned
+==0 exit ret=last count; else
+unlink dec cl. Wake tail path
+40bf70..40c7e6 now modelled end
+to end at seam level.
+Modelled: node_wake_tail4_40c79f,
+wake_purge1_40c7e8,
+wake_purge_loop_40c82c.
+
+Tests: assets 587/587 (sete args,
+store tick both paths, purge1 4
+gates exact steps, loop cl budget
++ negative-count ret passthrough),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: case6 copychain/tail
+(@40c324/40c369), 40ad04/418a2c
+bodies, session consumption.
+
+## 5g360. Slice 544 results (case6 copychain @40c324)
+
+Copychain: 40fd70(ecx=5f, edx=2,
+ebx=local10+1b4, eax=[local10+1b0],
+pushed local24); ax==0 -> first
+40f7d0 copy from 1b4; ALWAYS second
+40f7d0 copy local24->local28; dst
+word[esi+6a]==0 -> 434900 kind
+0x1c (ebx=local28, eax=local10);
+ALWAYS chain 40e4d4 cont 40ca20
+jmp 40c608. Case6 now modelled
+gate1+gate2+copychain end to end.
+Modelled: node_wake_case6_copy_40c324.
+
+Tests: assets 588/588 (taken path
+exact steps/args, skipped path
+copy presence/absence, ax word
+mask), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: 40ad04/418a2c/40fd70
+bodies, session consumption
+paths, 434900 kind semantics.
+
+## 5g361. Slice 545 results (type checks + 418a2c head)
+
+Type word 40ad04: word zero-
+extended (and 0xffff). Excluded
+40ad10: words 6/e/17/18 -> ret0,
+else ret1 (sequential cmp chain).
+418a2c head: saved cl + byte180
+locals; field_e6 setle ax!=0 ->
+far 418c2d; else 44e708/418764
+trace, eax=byte180-cl signed
+compares vs -100/+100 adjust
+locals by 0x100, equal locals ->
+434df8 gate (zero -> 418ace,
+nonzero -> continue 418ab6).
+Modelled: node_type_word_40ad04,
+node_type_excluded_40ad10,
+node_a2c_head_418a2c.
+
+Tests: assets 589/589 (zx pin,
+excluded set exact branches,
+a2c far/equal/unequal paths incl.
+-100 boundary no-add + both
+adjust directions), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: 418a2c past 418ab6,
+418ad9/418ace arms, 434900 kinds,
+session consumption paths.
+
+## 5g362. Slice 546 results (418a2c tailA/join/consume)
+
+TailA: 40be48 ax==0 -> skip dispose
+186, dispose 144 only; !=0 ->
+dispose 186+144. Join: ecx<=local
+signed -> 418c36; else delta=
+ecx-local, sub144 count!=0 ->
+418b36; ==0 -> 434df8/40be48 gates
+-> 418c2d exits (dispose186 last).
+Consume head: delta signed<4 ->
+418b68 loop (not modelled); >=4 ->
+dispose144, store byte180=local
+low byte, second 41890c call.
+Modelled: node_a2c_tail_a_418ab6,
+node_a2c_join_418ad9,
+node_a2c_consume_418b36.
+
+Tests: assets 590/590 (dispose sets
+exact, join signed branches incl.
+negative ecx, consume threshold),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 9.0 GiB avail ·
+after: 9.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 418a2c loop @418b68 +
+tail @418bfb onward, 41890c body,
+434900 kinds, session consumption.
+
+## 5g363. Slice 547 results (418a2c loop/afterloop/final)
+
+Loop @418b68: 40f698 ecx>=local_c
+signed -> skip to 418ba9; else
+44e708(esi) count test per round:
+zero -> exit 418ba9; nonzero ->
+418e08 inc ecx + 44e5a4 unlink,
+ecx>=local_c signed -> exit.
+Afterloop: count!=0 or 40be48
+ax==0 -> dispose144 to 418bfb;
+else byte180=orig_cl+1 store +
+dispose144 + ret8. Final @418bfb:
+44e830, store [edi+182]=[esp+28]
+always; count144==0 -> ret8 ret0;
+!=0 -> 443c5c(edx=4195dc) ret.
+418a2c modelled head..final except
+418b68 loop interior calls shared.
+Modelled: node_a2c_loop_418b68,
+node_a2c_afterloop_418ba9,
+node_a2c_final_418bfb.
+
+Tests: assets 591/591 (loop skip/
+zero/reached iterations exact,
+afterloop inc-store, final both),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 8.9 GiB avail ·
+after: 9.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 418c36 arm (@418aa6
+le path), 41890c/418e08 bodies,
+434900 kinds, session consumption.
+
+## 5g364. Slice 548 results (418a2c arm36 @418c36)
+
+Entry (join le path): count144
+first call ==0 -> store byte180=
+orig cl, go final. Else sum=
+res2+ret_ecx signed < local ->
+dispose144 + byte180=orig-1.
+Sum>=local -> delta2=local-ret:
+>=4 signed -> dispose144 +
+byte180=local low + 41890c call;
+<4 -> unlink loop @418cab while
+count144 signed > delta2.
+All exits jmp 418bfb (final s547).
+Modelled: node_a2c_arm36_418c36.
+418a2c now modelled head..final
+complete at seam level.
+
+Tests: assets 592/592 (zero store
+exact, sum-lt dec, delta-ge4,
+loop unlinks=1, signed-sum edge),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 8.8 GiB avail ·
+after: 9.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 41890c/418e08 bodies,
+434900 kinds, session consumption
+paths, 40ad04-adjacent @40ad44.
+
+## 5g365. Slice 549 results (kind packet + 41890c head)
+
+Kind packet @434900 head: kind byte
+saved, 44fa50 init, 40acf0(kind),
+40add0 frame, packet built (byte0
+0x11, dword2=[obj], word6=kind,
+frame dwords at +8/c/10); 433f38
+==2 -> skip, !=2 -> 44c900 packet
+(ebx=1, edx=0x14). Kind set gate:
+dl in {c,1b,14,1f} -> ebx=0x64
+path 4349b2. 41890c head: 434df8
+ax==0 / 40be48 ax==0 -> exits
+4189b0; count186 first >0x1e signed
+-> loop while count>0xa signed
+unlink 44e5a4, exit 418965.
+Modelled: kind_packet_gate_434900,
+kind_set_gate_43499e,
+node_41890c_head_41890c.
+
+Tests: assets 593/593 (packet
+fields exact both branches, kind
+set 4 in + fallthrough, 41890c
+gates incl. count==0x1e boundary
++ signed negative), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 9.2 GiB avail ·
+after: 10 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 434900 past 4349c7,
+41890c past 418965 scan, 418e08
+body, session consumption paths.
+
+## 5g366. Slice 550 results (41890c scan complete)
+
+Scan @418965: head [ecx+18e] null ->
+miss path; per node cmp saved bl
+vs byte[data+0], match -> 40f698(
+data+2) ret, miss -> 40f698 miss
+form (ebx=0xa) + 44e310 insert at
++186 ret. Gate @4189b8: 434df8/
+40be48 zero exits else dispose186.
+Byte scan @4189e0: same chain
+walk, found ret data+2 else 0.
+41890c modelled head..scan end
+to end at seam level.
+Modelled: node_41890c_scan_418965,
+node_4189b8_gate_4189b8,
+node_scan_byte_4189e0.
+
+Tests: assets 594/594 (found exact
+steps/index, miss insert ret,
+gate dispositions, byte-scan
+data+2 ret), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10 GiB avail ·
+after: 10 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 541-550
+committed+pushed.
+UNVERIFIED: 434900 past 4349c7,
+418e08 body, session consumption
+paths, 40ad44 neighbour getter.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
