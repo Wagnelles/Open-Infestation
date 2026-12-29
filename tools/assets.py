@@ -18335,6 +18335,40 @@ def timer_census_443c6c() -> dict:
             "palette41bb50": [0x41BABD]}
 
 
+def timer_arm_449d30(obj_eax: int, field0: int, field4_delay: int,
+                     field8_cb: int, ret_443c6c: int) -> dict:
+    """Timer arm @449d30 (slice 494):
+    ecx=eax obj; [eax]!=0 -> ret obj eax
+    (@449d35-38,49); ==0 -> ebx=obj,
+    edx=[obj+8] cb, eax=[obj+4] delay,
+    call 443c6c, [obj]=eax (@449d3a-47).
+    Delay 0 defaults to 1 inside 443c6c
+    (slice 493)."""
+    if (field0 & 0xFFFFFFFF) != 0:
+        return {"branch": "already_armed_ret_obj",
+                "ret": obj_eax & 0xFFFFFFFF, "steps": []}
+    delay = field4_delay & 0xFFFFFFFF
+    return {"branch": "armed_via_443c6c",
+            "ret": ret_443c6c & 0xFFFFFFFF,
+            "delay_to_callee": delay if delay != 0 else 1,
+            "steps": ["call443c6c_timerreg"]}
+
+
+def device_handle_census_465594() -> dict:
+    """Device handle census (slice 494):
+    [465594] 2 refs: store @41bba8
+    (palette 449e44 ret), load @41bad0
+    (teardown 449d6c arg). Arm 449d30
+    x6 sites; cancel-pair 443d84 via
+    449d50 twin. Re-verified no-change:
+    timer_insert @443cb8 (s367),
+    expand614 @440614 (s361),
+    cancel_all @443d5c (s367)."""
+    return {"refs": 2, "store_site": 0x41BBA8, "load_site": 0x41BAD0,
+            "arm_sites": [0x41BBB1, 0x431C1C, 0x431C4D, 0x431C7F,
+                          0x43BB28, 0x43BD91]}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

@@ -10084,6 +10084,24 @@ class TestPathfind410a08(unittest.TestCase):
                           "init41ba90": [0x40211C],
                           "palette41bb50": [0x41BABD]})
 
+    def test_timerarm_449d30(self):
+        # slice 494: timer arm + device handle census
+        ta = assets.timer_arm_449d30
+        self.assertEqual(ta(0x5000, 0x99, 100, 0x41C5B4, 0x77),
+                         {"branch": "already_armed_ret_obj", "ret": 0x5000,
+                          "steps": []})
+        self.assertEqual(ta(0x5000, 0, 0, 0x41C5B4, 0x77),
+                         {"branch": "armed_via_443c6c", "ret": 0x77,
+                          "delay_to_callee": 1,
+                          "steps": ["call443c6c_timerreg"]})
+        self.assertEqual(ta(0x5000, 0, 250, 0x41C5B4, 0x77)["delay_to_callee"],
+                         250)
+        self.assertEqual(assets.device_handle_census_465594(),
+                         {"refs": 2, "store_site": 0x41BBA8,
+                          "load_site": 0x41BAD0,
+                          "arm_sites": [0x41BBB1, 0x431C1C, 0x431C4D,
+                                        0x431C7F, 0x43BB28, 0x43BD91]})
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

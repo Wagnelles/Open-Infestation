@@ -13656,6 +13656,36 @@ UNVERIFIED: 440614 palette-set body,
 449e44/449d30 device bodies, 443cb8
 timer core body, [465594] readers.
 
+## 5g310. Slice 494 results (timer arm @449d30 + device handle)
+
+Arm: [obj]!=0 -> ret obj; ==0 ->
+443c6c(delay=[obj+4], cb=[obj+8],
+arg=obj), [obj]=handle ret. Delay 0
+defaults 1 inside 443c6c (s493).
+[465594] device handle: 2 refs (store
+palette @41bba8, load teardown
+@41bad0); arm sites x6. Re-verified
+no-change: timer_insert/fields/cancel
+-all @443cb8/@443d5c (s367) and
+expand614 @440614 (s361) match fresh
+disasm exactly.
+Modelled: timer_arm_449d30,
+device_handle_census_465594.
+
+Tests: assets 538/538 (armed/already,
+delay default 1 + passthrough, census),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RULE (owner, 2026-12-29): commit +
+push every 10 slices (checkpoint at
+each multiple of 10; first at s500,
+plus this s494 checkpoint).
+UNVERIFIED: 449e44 device-open body
+(local 0x1e struct fill continued),
+449d6c release body, 443cb8 ret 4
+convention callers, [465594] writer
+other than palette store.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
