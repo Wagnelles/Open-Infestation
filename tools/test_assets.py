@@ -11149,6 +11149,366 @@ class TestPathfind410a08(unittest.TestCase):
                           "steps": ["store_field210", "load_field68",
                                     "jmp40bdf0"]})
 
+    def test_tail40bdf0_415338(self):
+        # slice 531: 40bdf0 tail cluster + 415338/415380 kind checks
+        tl = assets.node_tail_40bdf0
+        self.assertEqual(tl(0x1000, 0x77, 0x99),
+                         {"ret": 0x99, "dispose_arg": 0x1004,
+                          "deref_arg": 0x77, "cleared_words": [0x66, 0x6A],
+                          "steps": ["push_edx_save_ptr", "clear_word_orig66",
+                                    "clear_word_orig6a",
+                                    "call44e670_dispose", "call42f030_deref",
+                                    "call40bf70_tail"]})
+        bz = assets.node_busy_40be18
+        self.assertEqual(bz(5, 0x12340000), {"ret": 0x12340001, "ax": 1})
+        self.assertEqual(bz(0, 0)["ax"], 0)
+        self.assertEqual(bz(0xFFFFFFFF, 0x12340000),
+                         {"ret": 0x12340000, "ax": 0})
+        hd = assets.node_head_40be28
+        self.assertEqual(hd(0, 0xABC),
+                         {"branch": "count_nonpos_ret16", "ret": 0x16,
+                          "steps": ["call44e708", "test_jle"]})
+        self.assertEqual(hd(3, 0xABC)["ret"], 0xABC)
+        self.assertEqual(hd(0xFFFFFFFF, 0xABC)["branch"],
+                         "count_nonpos_ret16")
+        k56 = assets.node_kind56_415338
+        self.assertEqual(k56(5, 0, 0),
+                         {"branch": "kind56_ok_ret1", "ret": 1,
+                          "steps": ["cmp_wordcc_5", "cmp_wordcc_6",
+                                    "call418ccc_3e9", "call418ccc_0f"]})
+        self.assertEqual(k56(7, 0, 0)["branch"], "kind_not56_ret0")
+        self.assertEqual(k56(6, 1, 0)["branch"], "fail_3e9_nonzero")
+        self.assertEqual(k56(5, 0, 2)["branch"], "fail_0f_nonzero")
+        self.assertEqual(k56(0x10005, 0, 0)["branch"], "kind56_ok_ret1")
+        k11 = assets.node_kind11_415380
+        self.assertEqual(k11(0xB, 0, 0)["branch"], "kind11_ok_ret1")
+        self.assertEqual(k11(0xB, 1, 0)["branch"], "fail_e6le_nonzero")
+        self.assertEqual(k11(0xC, 0, 0)["branch"], "kind_not11_ret0")
+        self.assertEqual(k11(0xB, 0, 3)["branch"], "fail_3e9_nonzero")
+        self.assertEqual(assets.node_field4_tail_415330(0x44, 0x99),
+                         {"ret": 0x99, "arg_field4": 0x44,
+                          "steps": ["load_field4", "jmp446880"]})
+
+    def test_notifygate_42f030(self):
+        # slice 532: notify gate + charge word + wake head/gate2 + getters
+        ng = assets.notify_gate_42f030
+        self.assertEqual(ng(1, 0x77, 0x55, 0x77, 0x99),
+                         {"branch": "match_notify_ret", "ret": 0x99,
+                          "steps": ["cmp_glob4661f0_1", "load_edx",
+                                    "cmp_arg_edx", "call4482b4_18",
+                                    "call447e64"],
+                          "edx": 0x77, "notify_arg": 0x55})
+        z = ng(0, 0x77, 0, 0x1234, 0x99)
+        self.assertEqual((z["branch"], z["ret"], z["edx"]),
+                         ("glob460c9c_zero_ret", 0x1234, 0))
+        self.assertEqual(ng(1, 0x77, 0x55, 0x78, 0x99)["branch"],
+                         "arg_mismatch_ret")
+        self.assertEqual(ng(1, 0x77, 0x55, 0x78, 0x99)["ret"], 0x78)
+        cw = assets.charge_word_42f06c
+        self.assertEqual(cw(2)["branch"], "word_lt3_ret0")
+        self.assertEqual(cw(2)["ret"], 0)
+        self.assertEqual(cw(3),
+                         {"branch": "word_eq3_call44986c_ret1", "ret": 1,
+                          "steps": ["cmp_word_3", "cmp_word_3_jbe",
+                                    "call44986c_ee"],
+                          "call_args": {"eax": 0xEE, "edx": 0x2C,
+                                        "ebx": 0x4662B0}})
+        self.assertEqual(cw(4)["call_args"], {"eax": 0x3AA4})
+        self.assertEqual(cw(4)["ret"], 1)
+        self.assertEqual(cw(9)["branch"], "word_other_ret0")
+        wh = assets.node_wake_head_40bf70
+        self.assertEqual(wh(1)["branch"],
+                         "e6le_nonzero_clear_notify_jmp40c7de")
+        self.assertEqual(wh(1)["cleared_words"], [0x66, 0x6A])
+        self.assertEqual(wh(0), {"branch": "e6le_zero_loop40bfc5",
+                                  "steps": ["dispose_sub_c0",
+                                            "call40ee98",
+                                            "call415258_objfield",
+                                            "test_dx_word"],
+                                  "cleared_words": []})
+        g2 = assets.node_wake_gate2_40bf70
+        self.assertEqual(g2(1, 0)["branch"], "sub4_nonzero_proceed40c021")
+        self.assertEqual(g2(0, 0)["branch"], "subc0_zero_exit40c7de")
+        self.assertEqual(g2(0, 5)["branch"], "subc0_nonzero_proceed40c021")
+        self.assertEqual(assets.node_deref_aa_word_446898(0x12345678, 0x99,
+                                                         0),
+                         {"ret": 0x12340099, "ax": 0x99,
+                          "ptr": 0x12345678})
+        self.assertEqual(assets.node_field7e_4468a4(0xAB), {"ret": 0xAB})
+        self.assertEqual(assets.node_word18_4468cc(0x77, 0x12340000),
+                         {"ret": 0x12340077, "ax": 0x77})
+
+    def test_wakedispatch_40bf70(self):
+        # slice 533: wake dispatch head + case index table + case5 head
+        wd = assets.node_wake_dispatch_40bf70
+        self.assertEqual(wd(0x1AB, 0xFFFFFFFF, 0),
+                         {"branch": "init_done_dispatch",
+                          "steps": ["call4188f0", "cmp_field_d4_ff",
+                                    "store_d4_al", "call4188f8",
+                                    "cmp_word_edi4", "call40c878",
+                                    "call40e4d4", "set_local1"],
+                          "store_d4": 0xAB, "saved_byte": 0xAB})
+        sk = wd(0x1AB, 5, 9)
+        self.assertEqual((sk["branch"], sk["store_d4"], sk["saved_byte"]),
+                         ("skip_init_dispatch", None, 0xAB))
+        self.assertEqual(len(sk["steps"]), 4)
+        wc = assets.node_wake_case_40bf70
+        self.assertEqual(wc(1), {"branch": "case_table_jump", "index": 0,
+                                  "target": 0x40C132})
+        self.assertEqual(wc(6)["target"], 0x40C08E)
+        self.assertEqual(wc(20)["target"], 0x40C0D3)
+        self.assertEqual(wc(21)["target"], 0x40C608)
+        self.assertEqual(wc(0)["branch"], "case_gt13_jmp40c608")
+        self.assertEqual(wc(4)["target"], 0x40C608)
+        self.assertEqual(len(assets.WAKE_CASE_TABLE_40BF20), 20)
+        c5 = assets.node_wake_case5_40c08e
+        full = c5(0, 0, 7)
+        self.assertEqual(full["branch"], "call40c904_jmp40c601")
+        self.assertEqual((full["ebx_saved_byte"], len(full["copies"])),
+                         (7, 4))
+        self.assertEqual(full["steps"],
+                         ["cmp_word_edi4", "set_word_4c_1",
+                          "copy_field_4e", "call40f7d0_copy",
+                          "copy_field_5c", "cmp_word_edi6", "call40c904"])
+        self.assertEqual(c5(9, 3, 7),
+                         {"branch": "word6_nonzero_jmp40c601",
+                          "steps": ["cmp_word_edi4", "cmp_word_edi6"],
+                          "copies": []})
+
+    def test_wakecases_40c132(self):
+        # slice 534: wake cases 0/1/2 (98-family) + case19 trailer (scout-fed, lead-verified)
+        c0 = assets.node_wake_case0_40c132
+        self.assertEqual(c0(0, 0),
+                         {"steps": ["cmp_word_edi4_zero", "store_98_cx0",
+                                    "store_9c_cx0", "call40ca5c",
+                                    "cmp_word_edi6_zero", "call_secondary",
+                                    "set_cont_local_40c958", "jmp40c608"],
+                          "store_98": 0, "store_9c": 0,
+                          "secondary_call": 0x40CC1C,
+                          "exit_cont_local": 0x40C958,
+                          "exit_target": 0x40C608})
+        sk = c0(9, 9)
+        self.assertEqual((sk["store_98"], sk["store_9c"],
+                          sk["secondary_call"]), (None, None, None))
+        c1 = assets.node_wake_case1_40c176(0, 0)
+        self.assertEqual((c1["store_98"], c1["store_9c"],
+                          c1["secondary_call"]), (1, 0, 0x40CC1C))
+        c2 = assets.node_wake_case2_40c1bc(0, 0)
+        self.assertEqual((c2["store_98"], c2["store_9c"],
+                          c2["secondary_call"]), (0, 1, 0x40CB30))
+        c19 = assets.node_wake_case19_40c0d3
+        f19 = c19(0, 0)
+        self.assertEqual((f19["secondary_call"], f19["trailer_edx"],
+                          len(f19["copies"])), (0x40C904, None, 4))
+        self.assertEqual(c19(9, 3),
+                         {"steps": ["cmp_word_edi4_zero",
+                                    "cmp_word_edi6_zero",
+                                    "set_cont_local_40c958",
+                                    "cmp_word_edi6_retest",
+                                    "call414e0c_edx0a", "jmp40c608"],
+                          "copies": [], "secondary_call": 0x414E0C,
+                          "trailer_edx": 0xA, "exit_cont_local": 0x40C958,
+                          "exit_target": 0x40C608})
+        self.assertEqual(c19(0, 3)["secondary_call"], 0x414E0C)
+
+    def test_wakehelpers_40c878(self):
+        # slice 535: wake init 40c878 + chain 40e4d4 + event 40c904 (scout-fed, lead-verified)
+        init = assets.wake_init_40c878(0x1000, 0x1AB)
+        self.assertEqual((init["ret"], init["store_d4"],
+                          init["dispose_arg"]), (0xAB, 0xAB, 0x1018))
+        self.assertEqual(init["steps"],
+                         ["call44e670_sub18", "clear_word_5a",
+                          "clear_dword_5c", "set_word_4c_1",
+                          "clear_dword_56", "clear_word_94",
+                          "call4188f0_deref", "clear_word_60",
+                          "clear_word_72", "clear_dword_78",
+                          "clear_dword_74", "and_eax_ff", "clear_dword_62",
+                          "store_d4"])
+        ch = assets.wake_chain_40e4d4
+        self.assertEqual(ch(0x11, 0x22, 0x33, 11, 0x5000, 0x77),
+                         {"branch": "count_gt10_ret", "ret": 11,
+                          "steps": ["call44e708_count", "cmp_count_10_jg"]})
+        self.assertEqual(ch(0x11, 0x22, 0x33, 10, 0, 0x77)["branch"],
+                         "alloc_null_ret0")
+        self.assertEqual(ch(0x11, 0x22, 0x33, 10, 0, 0x77)["ret"], 0)
+        full = ch(0x11, 0x22, 0x33, 0xFFFFFFFF, 0x5000, 0x77)
+        self.assertEqual(full["branch"], "chain_call40acf0_ret")
+        self.assertEqual(full["ret"], 0x77)
+        self.assertEqual(full["call_args"],
+                         {"eax_deref": 0x5000, "edx": 0x11, "ecx": 0x22,
+                          "pushed": 0x33})
+        ev = assets.wake_event_40c904
+        a5 = ev(0x1000, 0x2000, 0x99, 0xAAAA, 0xBBBB, 5, 0, 0)
+        self.assertEqual((a5["branch"], a5["set_word6"], a5["ret"]),
+                         ("ax5_set_word6", True, 5))
+        dz = ev(0x1000, 0x2000, 0x99, 0xAAAA, 0xBBBB, 9, 0, 7)
+        self.assertEqual((dz["branch"], dz["set_word6"]),
+                         ("db98_zero_set_word6", True))
+        ns = ev(0x1000, 0x2000, 0x99, 0xAAAA, 0xBBBB, 9, 3, 0)
+        self.assertEqual((ns["branch"], ns["set_word6"]),
+                         ("e098_zero_noset", False))
+        self.assertEqual(ns["call_args"],
+                         {"edx": 0x1052, "eax": 0x2004, "ecx": 0xAAAA,
+                          "ebx": 0xBBBB})
+        nz = ev(0x1000, 0x2000, 0x99, 0xAAAA, 0xBBBB, 9, 3, 7)
+        self.assertEqual((nz["branch"], nz["set_word6"], nz["ret"]),
+                         ("e098_nonzero_set_word6", True, 7))
+
+    def test_wakecases4_40c202(self):
+        # slice 536: wake case4 (stores+2 calls) + case8/9 call-pair
+        c4 = assets.node_wake_case4_40c202
+        full = c4(0, 0, 0x77, 0x11, 0x22)
+        self.assertEqual(full["stores"],
+                         {"field_5c": 3, "field_4e": 0x11,
+                          "field_a8": 0x77})
+        self.assertEqual(full["secondary_call"], 0x40CF1C)
+        self.assertEqual(full["steps"],
+                         ["cmp_word_edi4_zero", "load_ebx_edi8",
+                          "set_field_5c_3", "call41ccac", "store_field_4e",
+                          "store_field_a8", "call41c9b4", "call40f7d0_copy",
+                          "cmp_word_edi6_zero", "call40cf1c", "jmp40c601"])
+        sk = c4(9, 9, 0x77, 0x11, 0x22)
+        self.assertEqual((sk["stores"], sk["secondary_call"]), ({}, None))
+        self.assertEqual(assets.node_wake_case8_40c257(0, 0),
+                         {"steps": ["cmp_word_edi4_zero", "call40ef74",
+                                    "cmp_word_edi6_zero", "call_secondary",
+                                    "jmp40c601"],
+                          "secondary_call": 0x40EFD0,
+                          "exit_target": 0x40C601})
+        self.assertEqual(assets.node_wake_case9_40c288(0, 9)
+                         ["secondary_call"], None)
+        self.assertEqual(assets.node_wake_case9_40c288(0, 0)
+                         ["secondary_call"], 0x40F20C)
+        self.assertEqual(assets.node_wake_case8_40c257(9, 0)["steps"],
+                         ["cmp_word_edi4_zero", "cmp_word_edi6_zero",
+                          "call_secondary", "jmp40c601"])
+
+    def test_wakecase6_40c2b9(self):
+        # slice 537: wake case6 gate1 (416734) + gate2 (grid mask/pathcheck)
+        g1 = assets.node_wake_case6_gate1_40c2b9
+        self.assertEqual(g1(0),
+                         {"branch": "field0_zero_set_event6_jmp40c608",
+                          "set_word6": True,
+                          "steps": ["load_field_esi0_save_local10",
+                                    "call416734", "test_eax_jne",
+                                    "set_event_word6_1", "jmp40c608"]})
+        nz = g1(0x11)
+        self.assertEqual((nz["branch"], nz["set_word6"]),
+                         ("field0_nonzero_call40f698", False))
+        g2 = assets.node_wake_case6_gate2_40c308
+        self.assertEqual(g2(0x01, 0)["branch"],
+                         "grid_nonzero_to_copychain40c324")
+        self.assertEqual(g2(0x5F, 0)["branch"],
+                         "grid_nonzero_to_copychain40c324")
+        self.assertEqual(g2(0xA0, 0)["branch"],
+                         "pathcheck_zero_to_copychain40c324")
+        self.assertEqual(g2(0xA0, 3),
+                         {"branch": "pathcheck_nonzero_to40c369",
+                          "steps": ["call404d38", "test_al_5f",
+                                    "call410fe0", "test_ax_jne"]})
+        self.assertEqual(g2(0, 0x10000)["branch"],
+                         "pathcheck_zero_to_copychain40c324")
+
+    def test_wakecases13_40c3ab(self):
+        # slice 538: wake case13/7/15 standard pair + case14 unconditional set
+        self.assertEqual(assets.node_wake_case13_40c3ab(0, 0),
+                         {"steps": ["cmp_word_edi4_zero", "call40d460",
+                                    "cmp_word_edi6_zero", "call_secondary",
+                                    "jmp40c601"],
+                          "secondary_call": 0x40D4A8,
+                          "exit_target": 0x40C601})
+        self.assertEqual(assets.node_wake_case7_40c3f7(0, 0)
+                         ["secondary_call"], 0x40D308)
+        self.assertEqual(assets.node_wake_case15_40c428(0, 0)["steps"][1],
+                         "call40d388")
+        self.assertEqual(assets.node_wake_case15_40c428(0, 0)
+                         ["secondary_call"], 0x40D3D0)
+        c14 = assets.node_wake_case14_40c3dc
+        self.assertEqual(c14(0), {"steps": ["cmp_word_edi4_zero",
+                                             "call40d1ac",
+                                             "set_event_word6_1",
+                                             "jmp40c608"],
+                                  "primary_call": 0x40D1AC,
+                                  "set_word6": True,
+                                  "exit_target": 0x40C608})
+        self.assertEqual(c14(9), {"steps": ["cmp_word_edi4_zero",
+                                             "set_event_word6_1",
+                                             "jmp40c608"],
+                                  "primary_call": None, "set_word6": True,
+                                  "exit_target": 0x40C608})
+        self.assertEqual(assets.node_wake_case7_40c3f7(9, 9)
+                         ["secondary_call"], None)
+
+    def test_wakecases11_40c459(self):
+        # slice 539: wake case11 (dst-gate + chain) + case12 (ret-gated set) + case16
+        c11 = assets.node_wake_case11_40c459
+        full = c11(0, 0x77, 0x55, 0x1000)
+        self.assertEqual(full["primary_args"],
+                         {"edx": 0xF, "ebx": 0x77, "eax": 0x55, "ecx": 0,
+                          "pushed": 0})
+        self.assertEqual(full["chain_args"],
+                         {"ecx": 0x40E834, "ebx": 3, "edx": 0x10C0,
+                          "eax": 0x55})
+        self.assertEqual((full["exit_cont_local"], full["exit_target"]),
+                         (0x40CA20, 0x40C608))
+        self.assertEqual(c11(9, 0x77, 0x55, 0x1000)["primary_args"], None)
+        self.assertEqual(c11(9, 0x77, 0x55, 0x1000)["steps"],
+                         ["cmp_word_esi6a_zero", "call40e4d4_chain"])
+        c12 = assets.node_wake_case12_40c499
+        z = c12(0, 0, 0x1000, 0xAB, 0)
+        self.assertEqual((z["set_word6"], z["stores"],
+                          z["secondary_call"]), (True,
+                          {"word_4c": 1, "field_4e": 0xAB}, 0x40D738))
+        self.assertEqual(z["primary_args"], {"ebx": 0x10B0, "edx": 0x1052})
+        self.assertEqual(c12(0, 9, 0x1000, 0xAB, 7)["set_word6"], False)
+        self.assertEqual(c12(9, 0, 0x1000, 0xAB, 0)["stores"], {})
+        self.assertEqual(c12(9, 0, 0x1000, 0xAB, 0)["primary_args"], None)
+        c16 = assets.node_wake_case16_40c4e8(0, 0, 0x77, 0x11, 0x22)
+        self.assertEqual(c16["stores"], {"field_5c": 1, "field_4e": 0x11,
+                                          "field_a8": 0x77})
+        self.assertEqual(c16["secondary_call"], 0x40D0B4)
+
+    def test_wakecase17_40c53d(self):
+        # slice 540: wake case17 (a58 gate + kind0d + chain) + case18 + tail 40c608
+        c17 = assets.node_wake_case17_40c53d
+        self.assertEqual(c17(0, 0, 0, 0x55, 0x1000, 0x66),
+                         {"branch": "a58_zero_set6_jmp40c608",
+                          "set_word6": True,
+                          "steps": ["call416a58_deref", "test_eax_jne",
+                                    "set_event_word6_1", "jmp40c608"],
+                          "kind0d_args": None, "chain_args": None,
+                          "exit_cont_local": None,
+                          "exit_target": 0x40C608})
+        full = c17(5, 0, 0, 0x55, 0x1000, 0x66)
+        self.assertEqual(full["branch"], "chain_exit40c608")
+        self.assertEqual(full["kind0d_args"],
+                         {"edx": 0xD, "ebx": 0x66, "eax": 0x55, "ecx": 0,
+                          "pushed": 0})
+        self.assertEqual(full["chain_args"],
+                         {"ecx": 0x40E834, "ebx": 3, "edx": 0x10C0,
+                          "eax": 0x55})
+        self.assertIn("call40f7d0_copy_1b4", full["steps"])
+        sk = c17(5, 3, 9, 0x55, 0x1000, 0x66)
+        self.assertEqual(sk["kind0d_args"], None)
+        self.assertNotIn("call40f7d0_copy_1b4", sk["steps"])
+        self.assertEqual(assets.node_wake_case18_40c5d9(0, 0),
+                         {"steps": ["cmp_word_edi4_zero", "call40d7a0",
+                                    "cmp_word_edi6_zero", "call_secondary",
+                                    "jmp40c601"],
+                          "secondary_call": 0x40D8E4,
+                          "exit_target": 0x40C601})
+        tl = assets.node_wake_tail_40c608
+        self.assertEqual(tl(0), {"branch": "word6_zero_exit40c65c",
+                                  "steps": ["load_dx_word6",
+                                            "set_word_edi4_1",
+                                            "test_dx_je"],
+                                  "cleared_words": [], "set_word4": True})
+        self.assertEqual(tl(7)["cleared_words"], [0x66, 0x6A])
+        self.assertEqual(tl(7)["steps"],
+                         ["load_dx_word6", "set_word_edi4_1", "test_dx_jne",
+                          "clear_word_66", "clear_word_6a", "call44e804",
+                          "notify42f030", "call44e708_count"])
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

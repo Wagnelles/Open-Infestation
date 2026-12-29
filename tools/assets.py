@@ -20373,6 +20373,868 @@ def node_field210_get_416d28(field210: int) -> dict:
     return {"ret": field210 & 0xFFFFFFFF}
 
 
+def node_tail_40bdf0(ptr_eax: int, deref_val: int, tail_ret: int) -> dict:
+    """Node tail @40bdf0 (slice 531):
+    push edx; edx=eax; eax+=4;
+    word[eax+0x62]=0 word[eax+0x66]=0
+    (@40bdf0-dfc: cleared words at
+    orig+0x66 and orig+0x6a);
+    call 44e670 dispose-wrapper with
+    eax=orig+4 (@40be02);
+    eax=[edx] call 42f030 (@40be07-09);
+    eax=edx call 40bf70 (@40be0e-10);
+    pop edx ret (@40be15-16): ret is
+    40bf70 result passthrough."""
+    return {"ret": tail_ret & 0xFFFFFFFF,
+            "dispose_arg": (ptr_eax + 4) & 0xFFFFFFFF,
+            "deref_arg": deref_val & 0xFFFFFFFF,
+            "cleared_words": [0x66, 0x6A],
+            "steps": ["push_edx_save_ptr", "clear_word_orig66",
+                      "clear_word_orig6a", "call44e670_dispose",
+                      "call42f030_deref", "call40bf70_tail"]}
+
+
+def node_busy_40be18(res_44e708: int, eax_in: int) -> dict:
+    """Busy check @40be18 (slice 531):
+    eax+=4; call 44e708 (@40be18-20);
+    test eax,eax setg al; xor ah,ah
+    ret (@40be20-27): ax=1 iff signed
+    44e708 result > 0, upper eax bits
+    (from eax+4 arg) passthrough."""
+    ax = 1 if _s32(res_44e708 & 0xFFFFFFFF) > 0 else 0
+    return {"ret": (eax_in & 0xFFFF0000) | ax, "ax": ax}
+
+
+def node_head_40be28(res_44e708: int, final_val: int) -> dict:
+    """Head deref @40be28 (slice 531):
+    push edx; edx=eax; eax+=4;
+    call 44e708 (@40be28-2e);
+    test eax,eax jle ret 0x16
+    (@40be33-45 signed <=0);
+    eax=[edx+0xc] eax=[eax] eax=[eax]
+    ret (@40be37-3f): final triple
+    deref value passthrough."""
+    if _s32(res_44e708 & 0xFFFFFFFF) <= 0:
+        return {"branch": "count_nonpos_ret16", "ret": 0x16,
+                "steps": ["call44e708", "test_jle"]}
+    return {"branch": "deref3_ret", "ret": final_val & 0xFFFFFFFF,
+            "steps": ["call44e708", "test_jle", "deref_field_c",
+                      "deref1", "deref2"]}
+
+
+def node_kind56_415338(wordcc: int, ax418_3e9: int,
+                          ax418_0f: int) -> dict:
+    """Kind56 check @415338 (slice 531):
+    ebx=eax; dx=word[eax+0xcc]
+    (@415338-43); cmp dx,5 je checks
+    (@415347); cmp dx,6 jne fail ret0
+    (@415349-4d); checks: 418ccc
+    edx=0x3e9 ax!=0 fail (@41534f-5e);
+    418ccc edx=0xf ax!=0 fail
+    (@415360-6f); eax=1 ret
+    (@415371-78); fail xor ret0
+    (@415379-7d)."""
+    steps = ["cmp_wordcc_5", "cmp_wordcc_6"]
+    if (wordcc & 0xFFFF) not in (5, 6):
+        return {"branch": "kind_not56_ret0", "ret": 0, "steps": steps}
+    steps.append("call418ccc_3e9")
+    if (ax418_3e9 & 0xFFFF) != 0:
+        return {"branch": "fail_3e9_nonzero", "ret": 0, "steps": steps}
+    steps.append("call418ccc_0f")
+    if (ax418_0f & 0xFFFF) != 0:
+        return {"branch": "fail_0f_nonzero", "ret": 0, "steps": steps}
+    return {"branch": "kind56_ok_ret1", "ret": 1, "steps": steps}
+
+
+def node_kind11_415380(wordcc: int, ax415258: int,
+                          ax418_3e9: int) -> dict:
+    """Kind11 check @415380 (slice 531):
+    cmp word[eax+0xcc],0xb jne fail
+    (@415384-8c); call 415258 test ax
+    jne fail (@41538e-96: ax must be 0);
+    418ccc edx=0x3e9 ax!=0 fail
+    (@415398-a7); eax=1 ret
+    (@4153a9-b0); fail xor ret0
+    (@4153b1-b5)."""
+    steps = ["cmp_wordcc_11"]
+    if (wordcc & 0xFFFF) != 0xB:
+        return {"branch": "kind_not11_ret0", "ret": 0, "steps": steps}
+    steps.append("call415258_test")
+    if (ax415258 & 0xFFFF) != 0:
+        return {"branch": "fail_e6le_nonzero", "ret": 0, "steps": steps}
+    steps.append("call418ccc_3e9")
+    if (ax418_3e9 & 0xFFFF) != 0:
+        return {"branch": "fail_3e9_nonzero", "ret": 0, "steps": steps}
+    return {"branch": "kind11_ok_ret1", "ret": 1, "steps": steps}
+
+
+def node_field4_tail_415330(field4: int, tail_ret: int) -> dict:
+    """Field4 tail @415330 (slice 531):
+    eax=[eax+4]; jmp 446880 tail
+    (@415330-33): ret is 446880
+    result passthrough, field4 is
+    the loaded arg value."""
+    return {"ret": tail_ret & 0xFFFFFFFF,
+            "arg_field4": field4 & 0xFFFFFFFF,
+            "steps": ["load_field4", "jmp446880"]}
+
+
+def notify_gate_42f030(glob_4661f0: int, glob_4661e0_deref: int,
+                         glob_460c9c: int, eax_in: int,
+                         ret_447e64: int) -> dict:
+    """Notify gate @42f030 (slice 532):
+    cmp [4661f0],1 jne edx=0 else
+    edx=[[4661e0]] (@42f032-47);
+    ebx=[460c9c] test ebx je ret
+    (@42f047-4f, eax unchanged);
+    cmp eax,edx jne ret (@42f051-53);
+    match: edx=0x18 eax=ebx call
+    4482b4 (@42f055-5c); call 447e64
+    (@42f061); pop ret eax=447e64 ret.
+    Non-match ret = eax_in arg."""
+    steps = ["cmp_glob4661f0_1", "load_edx"]
+    if (glob_460c9c & 0xFFFFFFFF) == 0:
+        return {"branch": "glob460c9c_zero_ret", "ret": eax_in & 0xFFFFFFFF,
+                "steps": steps, "edx": glob_4661e0_deref & 0xFFFFFFFF
+                if (glob_4661f0 & 0xFFFFFFFF) == 1 else 0}
+    steps.append("cmp_arg_edx")
+    edx = glob_4661e0_deref & 0xFFFFFFFF \
+        if (glob_4661f0 & 0xFFFFFFFF) == 1 else 0
+    if (eax_in & 0xFFFFFFFF) != edx:
+        return {"branch": "arg_mismatch_ret", "ret": eax_in & 0xFFFFFFFF,
+                "steps": steps, "edx": edx}
+    steps += ["call4482b4_18", "call447e64"]
+    return {"branch": "match_notify_ret", "ret": ret_447e64 & 0xFFFFFFFF,
+            "steps": steps, "edx": edx,
+            "notify_arg": glob_460c9c & 0xFFFFFFFF}
+
+
+def charge_word_42f06c(word_edx: int) -> dict:
+    """Charge word @42f06c (slice 532):
+    ax=word[edx] (@42f06e); ecx=1;
+    cmp ax,3 jb ret0 (@42f076-7a to
+    42f0ac xor ecx); jbe ==3: ebx=
+    4662b0 edx=0x2c eax=0xee call
+    44986c (@42f093-a2) eax=ecx=1 ret;
+    cmp ax,4 jne ret0 (@42f07e-82);
+    ==4: eax=0x3aa4 call 4498ec
+    (@42f084-89) eax=ecx=1 ret."""
+    w = word_edx & 0xFFFF
+    if w < 3:
+        return {"branch": "word_lt3_ret0", "ret": 0,
+                "steps": ["cmp_word_3"]}
+    if w == 3:
+        return {"branch": "word_eq3_call44986c_ret1", "ret": 1,
+                "steps": ["cmp_word_3", "cmp_word_3_jbe",
+                          "call44986c_ee"],
+                "call_args": {"eax": 0xEE, "edx": 0x2C, "ebx": 0x4662B0}}
+    if w == 4:
+        return {"branch": "word_eq4_call4498ec_ret1", "ret": 1,
+                "steps": ["cmp_word_3", "cmp_word_3_jbe",
+                          "cmp_word_4", "call4498ec_3aa4"],
+                "call_args": {"eax": 0x3AA4}}
+    return {"branch": "word_other_ret0", "ret": 0,
+            "steps": ["cmp_word_3", "cmp_word_3_jbe", "cmp_word_4"]}
+
+
+def node_wake_head_40bf70(ax415258: int) -> dict:
+    """Wake head @40bf70 (slice 532,
+    head only — body continues past
+    40c021 dispatch table @40bf20):
+    esi=eax; eax+=0xc0 call 44e670
+    (@40bf7b-82); eax=esi edx=0 call
+    40ee98 (@40bf87-8b); eax=[esi]
+    call 415258 (@40bf90-95); edx=eax;
+    lea eax,[esi+4]; test dx je
+    40bfc1 loop (@40bf9c-a2 WORD test);
+    dx!=0: word[esi+66]=0 word[esi+6a]
+    =0 (@40bfa4-aa direct esi offsets);
+    eax=esi+4 call 44e670 (@40bfb0);
+    eax=[esi] call 42f030 (@40bfb5-b7);
+    jmp 40c7de (@40bfbc)."""
+    steps = ["dispose_sub_c0", "call40ee98", "call415258_objfield",
+             "test_dx_word"]
+    if (ax415258 & 0xFFFF) != 0:
+        return {"branch": "e6le_nonzero_clear_notify_jmp40c7de",
+                "steps": steps + ["clear_word_66", "clear_word_6a",
+                                  "dispose_sub_4", "notify42f030",
+                                  "jmp40c7de"],
+                "cleared_words": [0x66, 0x6A]}
+    return {"branch": "e6le_zero_loop40bfc5", "steps": steps,
+            "cleared_words": []}
+
+
+def node_wake_gate2_40bf70(res_sub4: int, res_subc0: int) -> dict:
+    """Wake gate2 @40c002 (slice 532):
+    lea eax,[esi+4] call 44e708 test
+    jne 40c021 (@40c002-0c); ==0:
+    lea eax,[esi+c0] call 44e708 test
+    je 40c7de exit (@40c00e-1b); !=0
+    fallthrough 40c021 (@40c021)."""
+    steps = ["call44e708_sub4"]
+    if (res_sub4 & 0xFFFFFFFF) != 0:
+        return {"branch": "sub4_nonzero_proceed40c021", "steps": steps}
+    steps.append("call44e708_subc0")
+    if (res_subc0 & 0xFFFFFFFF) == 0:
+        return {"branch": "subc0_zero_exit40c7de", "steps": steps}
+    return {"branch": "subc0_nonzero_proceed40c021", "steps": steps}
+
+
+def node_deref_aa_word_446898(ptr_aa: int, word_at: int,
+                                eax_in: int) -> dict:
+    """DerefAA word @446898 (slice 532):
+    eax=[eax+0xaa]; ax=word[eax] ret
+    (@446898-a1): upper eax bits are
+    deref pointer high bits, ax from
+    word at pointed location."""
+    return {"ret": (ptr_aa & 0xFFFF0000) | (word_at & 0xFFFF),
+            "ax": word_at & 0xFFFF, "ptr": ptr_aa & 0xFFFFFFFF}
+
+
+def node_field7e_4468a4(field7e: int) -> dict:
+    """Field7e getter @4468a4 (slice 532):
+    eax=[eax+0x7e] ret (@4468a4-a7)."""
+    return {"ret": field7e & 0xFFFFFFFF}
+
+
+def node_word18_4468cc(word18: int, eax_in: int) -> dict:
+    """Word18 getter @4468cc (slice 532):
+    ax=word[eax+0x18] ret (@4468cc-d0):
+    upper eax bits passthrough."""
+    return {"ret": (eax_in & 0xFFFF0000) | (word18 & 0xFFFF),
+            "ax": word18 & 0xFFFF}
+
+
+WAKE_CASE_TABLE_40BF20 = [
+    0x40C132, 0x40C176, 0x40C1BC, 0x40C608, 0x40C202, 0x40C08E,
+    0x40C2B9, 0x40C3F7, 0x40C257, 0x40C288, 0x40C608, 0x40C459,
+    0x40C499, 0x40C3AB, 0x40C3DC, 0x40C428, 0x40C4E8, 0x40C53D,
+    0x40C5D9, 0x40C0D3]
+
+
+def node_wake_dispatch_40bf70(ret4188f0: int, field_d4: int,
+                                word_edi4: int) -> dict:
+    """Wake dispatch head @40c021 (slice 533):
+    eax=[esi] call 4188f0 (@40c021-23);
+    byte[ebp-4]=al (@40c02e);
+    edx=[esi+0xd4] cmp -1 jne skip
+    (@40c028-34); ==-1: eax&=0xff
+    [esi+0xd4]=eax (@40c036-3b);
+    edx=ebp-0x34 eax=[esi] call
+    4188f8 (@40c041-46);
+    cmp word[edi+4],0 jne dispatch
+    (@40c04b-50); ==0: edx=edi eax=esi
+    call 40c878 (@40c052-56); push 0,
+    ebx=1, ecx=0, push 0, edx=esi+c0,
+    eax=[esi] call 40e4d4 (@40c05b-6e);
+    [ebp-0xc]=1 (@40c073);
+    dispatch: eax=[edi] dec cmp 0x13
+    ja 40c608; jmp [eax*4+40bf20]
+    (@40c07a-86)."""
+    steps = ["call4188f0", "cmp_field_d4_ff"]
+    store_d4 = None
+    if (field_d4 & 0xFFFFFFFF) == 0xFFFFFFFF:
+        steps.append("store_d4_al")
+        store_d4 = ret4188f0 & 0xFF
+    steps += ["call4188f8", "cmp_word_edi4"]
+    if (word_edi4 & 0xFFFF) == 0:
+        steps += ["call40c878", "call40e4d4", "set_local1"]
+        return {"branch": "init_done_dispatch", "steps": steps,
+                "store_d4": store_d4, "saved_byte": ret4188f0 & 0xFF}
+    return {"branch": "skip_init_dispatch", "steps": steps,
+            "store_d4": store_d4, "saved_byte": ret4188f0 & 0xFF}
+
+
+def node_wake_case_40bf70(dword_edi0: int) -> dict:
+    """Wake case index @40c07a (slice 533):
+    eax=[edi] dec eax cmp eax,0x13 ja
+    40c608 (@40c07a-80 unsigned);
+    jmp [eax*4+0x40bf20] table
+    (@40c086). Index 0 -> case addr
+    0x40c132 (dword_edi0==1)."""
+    idx = (dword_edi0 - 1) & 0xFFFFFFFF
+    if idx > 0x13:
+        return {"branch": "case_gt13_jmp40c608", "index": idx,
+                "target": 0x40C608}
+    return {"branch": "case_table_jump", "index": idx,
+            "target": WAKE_CASE_TABLE_40BF20[idx]}
+
+
+def node_wake_case5_40c08e(word_edi4: int, word_edi6: int,
+                             saved_byte: int) -> dict:
+    """Wake case5 head @40c08e (slice 533):
+    cmp word[edi+4],0 jne 40c0b2
+    (@40c08e-93); ==0: word[esi+4c]=1
+    (@40c095); [esi+4e]=[edi+8]
+    (@40c09b-9e); eax=esi+52 edx=edi+10
+    call 40f7d0 (@40c0a1-a7);
+    [esi+5c]=[edi+c] (@40c0ac-af);
+    40c0b2: cmp word[edi+6],0 jne
+    40c601 (@40c0b2-b7); ==0: ecx=ebp-34
+    edx=edi ebx=saved_byte eax=esi call
+    40c904 (@40c0bd-c9); jmp 40c601
+    (@40c0ce)."""
+    steps = ["cmp_word_edi4"]
+    copies = []
+    if (word_edi4 & 0xFFFF) == 0:
+        steps += ["set_word_4c_1", "copy_field_4e", "call40f7d0_copy",
+                  "copy_field_5c"]
+        copies = ["word_4c_eq1", "field_4e_from_edi8",
+                  "copy52_from_edi10", "field_5c_from_edic"]
+    steps.append("cmp_word_edi6")
+    if (word_edi6 & 0xFFFF) != 0:
+        return {"branch": "word6_nonzero_jmp40c601", "steps": steps,
+                "copies": copies}
+    steps.append("call40c904")
+    return {"branch": "call40c904_jmp40c601", "steps": steps,
+            "copies": copies, "ebx_saved_byte": saved_byte & 0xFF}
+
+
+def _wake_case98(word_edi4: int, word_edi6: int, store_steps: list,
+                   store_98, store_9c, secondary: int) -> dict:
+    """Shared skeleton for wake cases 0/1/2 (slice 534, scout-verified):
+    primary word[edi+4]==0 block (jne skip), secondary
+    word[edi+6]==0 call, exit mov [ebp-0x1c],40c958 jmp 40c608."""
+    steps = ["cmp_word_edi4_zero"]
+    s98 = None
+    s9c = None
+    if (word_edi4 & 0xFFFF) == 0:
+        steps += store_steps + ["call40ca5c"]
+        s98 = store_98
+        s9c = store_9c
+    steps.append("cmp_word_edi6_zero")
+    sec = None
+    if (word_edi6 & 0xFFFF) == 0:
+        steps.append("call_secondary")
+        sec = secondary
+    steps += ["set_cont_local_40c958", "jmp40c608"]
+    return {"steps": steps, "store_98": s98, "store_9c": s9c,
+            "secondary_call": sec, "exit_cont_local": 0x40C958,
+            "exit_target": 0x40C608}
+
+
+def node_wake_case0_40c132(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case0 @40c132 (slice 534):
+    cx=word[edi+4] test jne skip
+    (@40c132-39); ==0: [esi+98]=cx(0)
+    [esi+9c]=cx(0) (@40c13d-46);
+    eax=esi edx=edi call 40ca5c
+    (@40c14d); word[edi+6]==0:
+    call 40cc1c (@40c165); exit cont
+    40c958 jmp 40c608 (@40c16a-71)."""
+    return _wake_case98(word_edi4, word_edi6,
+                         ["store_98_cx0", "store_9c_cx0"], 0, 0, 0x40CC1C)
+
+
+def node_wake_case1_40c176(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case1 @40c176 (slice 534):
+    cmp word[edi+4],0 jne skip
+    (@40c176-7b); ==0: [esi+98]=1
+    [esi+9c]=0 (@40c17f-8a); call
+    40ca5c (@40c193); word[edi+6]==0:
+    call 40cc1c (@40c1ab); exit cont
+    40c958 jmp 40c608 (@40c1b0-b7)."""
+    return _wake_case98(word_edi4, word_edi6,
+                         ["store_98_1", "store_9c_0"], 1, 0, 0x40CC1C)
+
+
+def node_wake_case2_40c1bc(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case2 @40c1bc (slice 534):
+    cx=word[edi+4] test jne skip
+    (@40c1bc-c3); ==0: [esi+9c]=1
+    [esi+98]=cx(0) (@40c1c7-d2);
+    call 40ca5c (@40c1d9); word[edi+6]
+    ==0: call 40cb30 (@40c1f1);
+    exit cont 40c958 jmp 40c608."""
+    return _wake_case98(word_edi4, word_edi6,
+                         ["store_9c_1", "store_98_cx0"], 0, 1, 0x40CB30)
+
+
+def node_wake_case19_40c0d3(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case19 @40c0d3 (slice 534):
+    primary identical to case5
+    (@40c0d3-f4); word[edi+6]==0:
+    call 40c904 (@40c10a) then fall to
+    40c10f: cont=40c958, retest word6
+    je 40c608 (@40c116-1b); word6!=0
+    (jne 40c10f): edx=0xa eax=[esi]
+    call 414e0c (@40c121-28) jmp
+    40c608 (@40c12d). Net: word6==0 ->
+    40c904 only; !=0 -> 414e0c only."""
+    steps = ["cmp_word_edi4_zero"]
+    copies = []
+    if (word_edi4 & 0xFFFF) == 0:
+        steps += ["set_word_4c_1", "copy_field_4e", "call40f7d0_copy",
+                  "copy_field_5c"]
+        copies = ["word_4c_eq1", "field_4e_from_edi8",
+                  "copy52_from_edi10", "field_5c_from_edic"]
+    steps.append("cmp_word_edi6_zero")
+    if (word_edi6 & 0xFFFF) == 0:
+        steps += ["call40c904", "set_cont_local_40c958", "jmp40c608"]
+        return {"steps": steps, "copies": copies,
+                "secondary_call": 0x40C904, "trailer_edx": None,
+                "exit_cont_local": 0x40C958, "exit_target": 0x40C608}
+    steps += ["set_cont_local_40c958", "cmp_word_edi6_retest",
+              "call414e0c_edx0a", "jmp40c608"]
+    return {"steps": steps, "copies": copies,
+            "secondary_call": 0x414E0C, "trailer_edx": 0xA,
+            "exit_cont_local": 0x40C958, "exit_target": 0x40C608}
+
+
+def wake_init_40c878(obj_ptr: int, ret_4188f0: int) -> dict:
+    """Wake init @40c878 (slice 535,
+    scout spec lead-verified):
+    ebx=eax obj; eax+=0x18 call
+    44e670 (@40c878-7e result unused);
+    word[obj+5a]=0 dword[obj+5c]=0
+    word[obj+4c]=1 dword[obj+56]=0
+    (@40c883-96); eax=[obj]
+    word[obj+94]=0 call 4188f0
+    (@40c89d-a8); word[obj+60]=0
+    word[obj+72]=0 dword[obj+78]=0
+    dword[obj+74]=0 (@40c8ad-c0);
+    eax&=0xff dword[obj+62]=0
+    dword[obj+d4]=eax (@40c8c7-d3);
+    pop ebx ret (@40c8d9-da):
+    ret = 4188f0 result &0xff.
+    Entry edx/ecx never read."""
+    return {"ret": ret_4188f0 & 0xFF, "store_d4": ret_4188f0 & 0xFF,
+            "dispose_arg": (obj_ptr + 0x18) & 0xFFFFFFFF,
+            "steps": ["call44e670_sub18", "clear_word_5a",
+                      "clear_dword_5c", "set_word_4c_1", "clear_dword_56",
+                      "clear_word_94", "call4188f0_deref", "clear_word_60",
+                      "clear_word_72", "clear_dword_78", "clear_dword_74",
+                      "and_eax_ff", "clear_dword_62", "store_d4"]}
+
+
+def wake_chain_40e4d4(ebx_in: int, stack_arg1: int, stack_arg2: int,
+                        res_44e708: int, res_44e3b0: int,
+                        res_40acf0: int) -> dict:
+    """Wake chain @40e4d4 (slice 535,
+    scout spec lead-verified):
+    esi=edx edi=ebx ebx=ecx
+    ecx=[esp+c]=stackArg1 (@40e4d4-dc);
+    eax=edx(entry) call 44e708
+    (@40e4e0-e2); cmp eax,0xa jg exit
+    (@40e4e7-ea SIGNED >10 ret=res);
+    edx=0xe eax=esi call 44e3b0
+    (@40e4ec-f3); test eax je exit
+    (@40e4f8-fa ret=0); push
+    [esp+10]=stackArg2; eax=[eax];
+    edx=edi(entry ebx) ecx=arg1 call
+    40acf0 (@40e4fc-505);
+    pop edi/esi ret 8 (@40e50a-0c).
+    Entry eax dead (overwritten
+    @40e4e0 before read)."""
+    steps = ["call44e708_count", "cmp_count_10_jg"]
+    if _s32(res_44e708 & 0xFFFFFFFF) > 10:
+        return {"branch": "count_gt10_ret", "ret": res_44e708 & 0xFFFFFFFF,
+                "steps": steps}
+    steps += ["call44e3b0_alloc", "test_ax_je"]
+    if (res_44e3b0 & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc_null_ret0", "ret": 0, "steps": steps}
+    steps += ["push_stack_arg2", "deref_alloc_result", "call40acf0"]
+    return {"branch": "chain_call40acf0_ret",
+            "ret": res_40acf0 & 0xFFFFFFFF, "steps": steps,
+            "call_args": {"eax_deref": res_44e3b0 & 0xFFFFFFFF,
+                          "edx": ebx_in & 0xFFFFFFFF,
+                          "ecx": stack_arg1 & 0xFFFFFFFF,
+                          "pushed": stack_arg2 & 0xFFFFFFFF}}
+
+
+def wake_event_40c904(obj_ptr: int, local_ptr: int, bl_in: int,
+                        field_5c: int, field_78: int,
+                        ax416d0c: int, ax40db98: int,
+                        ax40e098: int) -> dict:
+    """Wake event @40c904 (slice 535,
+    scout spec lead-verified):
+    esi=eax obj edi=edx event ebp=ecx
+    local; eax=[eax] call 416d0c
+    (@40c904-0f); cmp ax,5 jne 40c924
+    (@40c914-18 WORD); ==5:
+    word[event+6]=1 pops ret
+    (@40c91a-23, ret eax=416d0c ret);
+    !=5: ebx&=0xff eax=esi call
+    40db98 (@40c924-2c); test ax je
+    40c94c set word6=1 (@40c931-34);
+    !=0: edx=esi+52 eax=ebp+4
+    ecx=[esi+5c] ebx=[esi+78] call
+    40e098 (@40c936-42); test ax je
+    40c952 ret WITHOUT set (@40c947-
+    4a); !=0 fallthrough 40c94c set.
+    ret = last callee result."""
+    steps = ["call416d0c_deref", "cmp_ax_5"]
+    if (ax416d0c & 0xFFFF) == 5:
+        return {"branch": "ax5_set_word6", "ret": ax416d0c & 0xFFFFFFFF,
+                "ax": ax416d0c & 0xFFFF, "set_word6": True,
+                "steps": steps + ["jne_not_taken", "set_event_word6_1"]}
+    steps += ["mask_bl_ff", "call40db98", "test_ax_je"]
+    if (ax40db98 & 0xFFFF) == 0:
+        return {"branch": "db98_zero_set_word6",
+                "ret": ax40db98 & 0xFFFFFFFF, "ax": ax40db98 & 0xFFFF,
+                "set_word6": True, "steps": steps + ["set_event_word6_1"]}
+    steps += ["call40e098", "test_ax_je"]
+    args = {"edx": (obj_ptr + 0x52) & 0xFFFFFFFF,
+            "eax": (local_ptr + 4) & 0xFFFFFFFF,
+            "ecx": field_5c & 0xFFFFFFFF, "ebx": field_78 & 0xFFFFFFFF}
+    if (ax40e098 & 0xFFFF) == 0:
+        return {"branch": "e098_zero_noset",
+                "ret": ax40e098 & 0xFFFFFFFF, "ax": ax40e098 & 0xFFFF,
+                "set_word6": False, "steps": steps, "call_args": args}
+    return {"branch": "e098_nonzero_set_word6",
+            "ret": ax40e098 & 0xFFFFFFFF, "ax": ax40e098 & 0xFFFF,
+            "set_word6": True, "steps": steps + ["set_event_word6_1"],
+            "call_args": args}
+
+
+def _wake_case_call(word_edi4: int, word_edi6: int,
+                      primary_steps: list, secondary: int) -> dict:
+    """Shared skeleton wake cases 8/9 (slice 536):
+    primary word[edi+4]==0 call block,
+    secondary word[edi+6]==0 call,
+    exit jmp 40c601 (cont set there)."""
+    steps = ["cmp_word_edi4_zero"]
+    if (word_edi4 & 0xFFFF) == 0:
+        steps += primary_steps
+    steps.append("cmp_word_edi6_zero")
+    sec = None
+    if (word_edi6 & 0xFFFF) == 0:
+        steps.append("call_secondary")
+        sec = secondary
+    steps.append("jmp40c601")
+    return {"steps": steps, "secondary_call": sec,
+            "exit_target": 0x40C601}
+
+
+def node_wake_case4_40c202(word_edi4: int, word_edi6: int,
+                             edi8_val: int, ret_41ccac: int,
+                             ret_41c9b4: int) -> dict:
+    """Wake case4 @40c202 (slice 536):
+    cmp word[edi+4],0 jne 40c236
+    (@40c202-07); ==0: ebx=[edi+8]
+    (@40c209); eax=ebx [esi+5c]=3
+    (@40c20c-0e); call 41ccac
+    (@40c215); [esi+4e]=eax
+    (@40c21a); eax=ebx [esi+a8]=ebx
+    (@40c21d-1f); call 41c9b4
+    (@40c225); ebx=esi+52 edx=eax
+    eax=ebx call 40f7d0 (@40c22a-31);
+    cmp word[edi+6],0 jne 40c601
+    (@40c236-3b); ==0: call 40cf1c
+    (@40c24d) jmp 40c601 (@40c252)."""
+    steps = ["cmp_word_edi4_zero"]
+    stores = {}
+    if (word_edi4 & 0xFFFF) == 0:
+        steps += ["load_ebx_edi8", "set_field_5c_3", "call41ccac",
+                  "store_field_4e", "store_field_a8", "call41c9b4",
+                  "call40f7d0_copy"]
+        stores = {"field_5c": 3, "field_4e": ret_41ccac & 0xFFFFFFFF,
+                  "field_a8": edi8_val & 0xFFFFFFFF}
+    steps.append("cmp_word_edi6_zero")
+    sec = None
+    if (word_edi6 & 0xFFFF) == 0:
+        steps.append("call40cf1c")
+        sec = 0x40CF1C
+    steps.append("jmp40c601")
+    return {"steps": steps, "stores": stores, "secondary_call": sec,
+            "exit_target": 0x40C601}
+
+
+def node_wake_case8_40c257(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case8 @40c257 (slice 536):
+    cmp word[edi+4],0 jne 40c267
+    (@40c257-5c); ==0: edx=edi eax=esi
+    call 40ef74 (@40c25e-62); cmp
+    word[edi+6],0 jne 40c601
+    (@40c267-6c); ==0: call 40efd0
+    (@40c27e) jmp 40c601 (@40c283)."""
+    return _wake_case_call(word_edi4, word_edi6, ["call40ef74"], 0x40EFD0)
+
+
+def node_wake_case9_40c288(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case9 @40c288 (slice 536):
+    cmp word[edi+4],0 jne 40c298
+    (@40c288-8d); ==0: edx=edi eax=esi
+    call 40f1c0 (@40c28f-93); cmp
+    word[edi+6],0 jne 40c601
+    (@40c298-9d); ==0: call 40f20c
+    (@40c2af) jmp 40c601 (@40c2b4)."""
+    return _wake_case_call(word_edi4, word_edi6, ["call40f1c0"], 0x40F20C)
+
+
+def node_wake_case6_gate1_40c2b9(ret416734: int) -> dict:
+    """Wake case6 gate1 @40c2b9 (slice 537):
+    eax=[esi] [ebp-0x10]=eax (@40c2b9-
+    bb); call 416734 (@40c2be);
+    test eax,eax jne
+    40c2d2 (@40c2c3-c5); ==0:
+    word[edi+6]=1 (@40c2c7) jmp
+    40c608 (@40c2cd); !=0 proceed
+    40c2d2: edx=saved+0x1b0 eax=ebp-2c
+    call 40f698 (@40c2d2-de)."""
+    steps = ["load_field_esi0_save_local10", "call416734", "test_eax_jne"]
+    if (ret416734 & 0xFFFFFFFF) == 0:
+        return {"branch": "field0_zero_set_event6_jmp40c608",
+                "set_word6": True, "steps": steps + ["set_event_word6_1",
+                                                      "jmp40c608"]}
+    return {"branch": "field0_nonzero_call40f698",
+            "set_word6": False,
+            "steps": steps + ["call40f698_sum1b0"]}
+
+
+def node_wake_case6_gate2_40c308(al404d38: int, ax410fe0: int) -> dict:
+    """Wake case6 gate2 @40c308 (slice 537,
+    head seam only — copy chain at
+    40c324+ and tail past 40c369 NOT
+    modelled here): lea eax,[ebp-28]
+    call 404d38 (@40c308-0b); test
+    al,0x5f jne 40c324 (@40c310-12);
+    ==0 (masked): eax=[ebp-2c] edx=
+    ebp-28 call 410fe0 (@40c317-1a);
+    test ax,ax jne 40c369 (@40c31f-22);
+    ax==0 fallthrough 40c324 copy
+    chain (40fd70/40f7d0 @40c324-64)."""
+    steps = ["call404d38", "test_al_5f"]
+    if (al404d38 & 0x5F) != 0:
+        return {"branch": "grid_nonzero_to_copychain40c324",
+                "steps": steps + ["jne_taken"]}
+    steps += ["call410fe0", "test_ax_jne"]
+    if (ax410fe0 & 0xFFFF) != 0:
+        return {"branch": "pathcheck_nonzero_to40c369", "steps": steps}
+    return {"branch": "pathcheck_zero_to_copychain40c324",
+            "steps": steps + ["fallthrough_copychain"]}
+
+
+def node_wake_case13_40c3ab(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case13 @40c3ab (slice 538):
+    cmp word[edi+4],0 jne 40c3bb
+    (@40c3ab-b0); ==0: edx=edi eax=esi
+    call 40d460 (@40c3b6); cmp
+    word[edi+6],0 jne 40c601
+    (@40c3bb-c0); ==0: call 40d4a8
+    (@40c3d2) jmp 40c601 (@40c3d7)."""
+    return _wake_case_call(word_edi4, word_edi6, ["call40d460"], 0x40D4A8)
+
+
+def node_wake_case14_40c3dc(word_edi4: int) -> dict:
+    """Wake case14 @40c3dc (slice 538):
+    cmp word[edi+4],0 jne 40c3ec
+    (@40c3dc-e1); ==0: edx=edi eax=esi
+    call 40d1ac (@40c3e7); then
+    UNCONDITIONAL (both paths):
+    word[edi+6]=1 (@40c3ec) jmp
+    40c608 (@40c3f2). No word6 gate."""
+    steps = ["cmp_word_edi4_zero"]
+    primary = None
+    if (word_edi4 & 0xFFFF) == 0:
+        steps.append("call40d1ac")
+        primary = 0x40D1AC
+    steps += ["set_event_word6_1", "jmp40c608"]
+    return {"steps": steps, "primary_call": primary, "set_word6": True,
+            "exit_target": 0x40C608}
+
+
+def node_wake_case7_40c3f7(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case7 @40c3f7 (slice 538):
+    cmp word[edi+4],0 jne 40c407
+    (@40c3f7-fc); ==0: call 40d1e8
+    (@40c402); cmp word[edi+6],0 jne
+    40c601 (@40c407-0c); ==0: call
+    40d308 (@40c41e) jmp 40c601."""
+    return _wake_case_call(word_edi4, word_edi6, ["call40d1e8"], 0x40D308)
+
+
+def node_wake_case15_40c428(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case15 @40c428 (slice 538):
+    cmp word[edi+4],0 jne 40c438
+    (@40c428-2d); ==0: call 40d388
+    (@40c433); cmp word[edi+6],0 jne
+    40c601 (@40c438-3d); ==0: call
+    40d3d0 (@40c44f) jmp 40c601."""
+    return _wake_case_call(word_edi4, word_edi6, ["call40d388"], 0x40D3D0)
+
+
+def node_wake_case11_40c459(word_esi6a: int, edi8_val: int,
+                               esi0_val: int, esi_ptr: int) -> dict:
+    """Wake case11 @40c459 (slice 539):
+    cmp word[esi+6a],0 jne 40c473
+    (@40c459-5e — DST field, not edi);
+    ==0: push 0 edx=0xf ebx=[edi+8]
+    eax=[esi] ecx=0 call 434900
+    (@40c460-6e); then ALWAYS:
+    push 0 ecx=40e834 ebx=3 push edi
+    edx=esi+c0 eax=[esi] call 40e4d4
+    (@40c473-88, wake_chain s535);
+    [ebp-1c]=40ca20 (@40c48d) jmp
+    40c608 (@40c494)."""
+    steps = ["cmp_word_esi6a_zero"]
+    primary = None
+    if (word_esi6a & 0xFFFF) == 0:
+        steps.append("call434900_kind0f")
+        primary = {"edx": 0xF, "ebx": edi8_val & 0xFFFFFFFF,
+                   "eax": esi0_val & 0xFFFFFFFF, "ecx": 0, "pushed": 0}
+    steps.append("call40e4d4_chain")
+    return {"steps": steps, "primary_args": primary,
+            "chain_args": {"ecx": 0x40E834, "ebx": 3,
+                           "edx": (esi_ptr + 0xC0) & 0xFFFFFFFF,
+                           "eax": esi0_val & 0xFFFFFFFF},
+            "exit_cont_local": 0x40CA20, "exit_target": 0x40C608}
+
+
+def node_wake_case12_40c499(word_edi4: int, word_edi6: int,
+                              esi_ptr: int, local34_val: int,
+                              ret_40d580: int) -> dict:
+    """Wake case12 @40c499 (slice 539):
+    cmp word[edi+4],0 jne 40c4c7
+    (@40c499-9e); ==0: word[esi+4c]=1
+    (@40c4a0) ebx=esi+b0 eax=[ebp-34]
+    edx=esi+52 [esi+4e]=eax (@40c4a6-
+    b2) eax=ebp-34 call 40d580
+    (@40c4b8); test eax jne 40c4c7
+    (@40c4bd-bf); ==0: word[edi+6]=1
+    (@40c4c1); cmp word[edi+6],0 jne
+    40c601 (@40c4c7-cc); ==0: call
+    40d738 (@40c4de) jmp 40c601."""
+    steps = ["cmp_word_edi4_zero"]
+    stores = {}
+    set6 = False
+    if (word_edi4 & 0xFFFF) == 0:
+        steps += ["set_word_4c_1", "store_field_4e_local34",
+                  "call40d580", "test_eax_jne"]
+        stores = {"word_4c": 1, "field_4e": local34_val & 0xFFFFFFFF}
+        if (ret_40d580 & 0xFFFFFFFF) == 0:
+            steps.append("set_event_word6_1")
+            set6 = True
+    steps.append("cmp_word_edi6_zero")
+    sec = None
+    if (word_edi6 & 0xFFFF) == 0:
+        steps.append("call40d738")
+        sec = 0x40D738
+    steps.append("jmp40c601")
+    return {"steps": steps, "stores": stores, "set_word6": set6,
+            "primary_args": {"ebx": (esi_ptr + 0xB0) & 0xFFFFFFFF,
+                             "edx": (esi_ptr + 0x52) & 0xFFFFFFFF}
+            if stores else None,
+            "secondary_call": sec, "exit_target": 0x40C601}
+
+
+def node_wake_case16_40c4e8(word_edi4: int, word_edi6: int,
+                              edi8_val: int, ret_41672c: int,
+                              ret_415978: int) -> dict:
+    """Wake case16 @40c4e8 (slice 539):
+    cmp word[edi+4],0 jne 40c51c
+    (@40c4e8-ed); ==0: edx=[edi+8]
+    ebx=esi+52 eax=edx [esi+5c]=1
+    (@40c4ef-f7); call 41672c
+    (@40c4fe); [esi+4e]=eax (@40c503);
+    eax=edx [esi+a8]=edx (@40c506-08);
+    call 415978 (@40c50e); edx=eax
+    eax=ebx call 40f7d0 (@40c513-17);
+    cmp word[edi+6],0 jne 40c601
+    (@40c51c-21); ==0: call 40d0b4
+    (@40c533) jmp 40c601."""
+    steps = ["cmp_word_edi4_zero"]
+    stores = {}
+    if (word_edi4 & 0xFFFF) == 0:
+        steps += ["load_edx_edi8", "set_field_5c_1", "call41672c",
+                  "store_field_4e", "store_field_a8", "call415978",
+                  "call40f7d0_copy"]
+        stores = {"field_5c": 1, "field_4e": ret_41672c & 0xFFFFFFFF,
+                  "field_a8": edi8_val & 0xFFFFFFFF}
+    steps.append("cmp_word_edi6_zero")
+    sec = None
+    if (word_edi6 & 0xFFFF) == 0:
+        steps.append("call40d0b4")
+        sec = 0x40D0B4
+    steps.append("jmp40c601")
+    return {"steps": steps, "stores": stores, "secondary_call": sec,
+            "exit_target": 0x40C601}
+
+
+def node_wake_case17_40c53d(ret416a58: int, ax40fd70: int,
+                               word_esi6a: int, esi0_val: int,
+                               esi_ptr: int, local24_val: int) -> dict:
+    """Wake case17 @40c53d (slice 540):
+    eax=[esi] call 416a58 (@40c53d-3f);
+    test eax jne 40c553 (@40c544-46);
+    ==0: word[edi+6]=1 (@40c548) jmp
+    40c608 (@40c54e); !=0: edx=ebp-18
+    eax=[eax+4] call 4466cc (@40c553-
+    59); edx=ebp-24 eax=ebp-18 call
+    40519c (@40c55e-64); ecx=5f push
+    ebp-24 edx=2 eax=[[esi]+1b0] call
+    40fd70 (@40c569-82); test ax jne
+    40c59c (@40c587-8a); ==0: edx=
+    [esi]+1b4 eax=ebp-24 call 40f7d0
+    (@40c58c-97); cmp word[esi+6a],0
+    jne 40c5b6 (@40c59c-a1); ==0:
+    push 0 ebx=[ebp-24] edx=0xd
+    eax=[esi] ecx=0 call 434900
+    (@40c5a3-b1); ALWAYS chain
+    40e4d4 ecx=40e834 ebx=3 (@40c5b6-
+    cb); cont=40ca20 jmp 40c608."""
+    steps = ["call416a58_deref", "test_eax_jne"]
+    if (ret416a58 & 0xFFFFFFFF) == 0:
+        return {"branch": "a58_zero_set6_jmp40c608", "set_word6": True,
+                "steps": steps + ["set_event_word6_1", "jmp40c608"],
+                "kind0d_args": None, "chain_args": None,
+                "exit_cont_local": None, "exit_target": 0x40C608}
+    steps += ["call4466cc_deref4", "call40519c", "call40fd70_mask5f",
+              "test_ax_jne"]
+    if (ax40fd70 & 0xFFFF) == 0:
+        steps.append("call40f7d0_copy_1b4")
+    steps.append("cmp_word_esi6a_zero")
+    kind0d = None
+    if (word_esi6a & 0xFFFF) == 0:
+        steps.append("call434900_kind0d")
+        kind0d = {"edx": 0xD, "ebx": local24_val & 0xFFFFFFFF,
+                  "eax": esi0_val & 0xFFFFFFFF, "ecx": 0, "pushed": 0}
+    steps.append("call40e4d4_chain")
+    return {"branch": "chain_exit40c608", "set_word6": False,
+            "steps": steps, "kind0d_args": kind0d,
+            "chain_args": {"ecx": 0x40E834, "ebx": 3,
+                           "edx": (esi_ptr + 0xC0) & 0xFFFFFFFF,
+                           "eax": esi0_val & 0xFFFFFFFF},
+            "exit_cont_local": 0x40CA20, "exit_target": 0x40C608}
+
+
+def node_wake_case18_40c5d9(word_edi4: int, word_edi6: int) -> dict:
+    """Wake case18 @40c5d9 (slice 540):
+    cmp word[edi+4],0 jne 40c5e9
+    (@40c5d9-de); ==0: edx=edi eax=esi
+    call 40d7a0 (@40c5e4); cmp
+    word[edi+6],0 jne 40c601
+    (@40c5e9-ee); ==0: call 40d8e4
+    (@40c5fc) jmp 40c601 via fall
+    into 40c601 cont set."""
+    return _wake_case_call(word_edi4, word_edi6, ["call40d7a0"], 0x40D8E4)
+
+
+def node_wake_tail_40c608(word_edi6: int) -> dict:
+    """Wake common tail @40c608 (slice 540;
+    40c601 prefix sets [ebp-1c]=40c958):
+    dx=word[edi+6] (@40c608); word[edi
+    +4]=1 UNCONDITIONALLY (@40c60c);
+    test dx,dx je 40c65c (@40c612-15);
+    dx!=0: ebx=esi+4 edx=edi
+    word[esi+66]=0 (@40c61c) eax=ebx
+    word[esi+6a]=0 (@40c624) call
+    44e804 (@40c62a); eax=[esi] call
+    42f030 (@40c631); eax=ebx call
+    44e708 (@40c638) test... (continues
+    past 40c63f, head only here)."""
+    steps = ["load_dx_word6", "set_word_edi4_1"]
+    if (word_edi6 & 0xFFFF) == 0:
+        return {"branch": "word6_zero_exit40c65c",
+                "steps": steps + ["test_dx_je"],
+                "cleared_words": [], "set_word4": True}
+    return {"branch": "word6_nonzero_clear_notify_count",
+            "steps": steps + ["test_dx_jne", "clear_word_66",
+                              "clear_word_6a", "call44e804",
+                              "notify42f030", "call44e708_count"],
+            "cleared_words": [0x66, 0x6A], "set_word4": True}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

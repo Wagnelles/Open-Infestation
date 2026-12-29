@@ -14565,6 +14565,313 @@ UNVERIFIED: 40bdf0 tail body,
 table entry semantics beyond
 word20/22.
 
+## 5g347. Slice 531 results (tail @40bdf0 + kind checks)
+
+Tail 40bdf0: clear words orig+0x66/
++0x6a, dispose 44e670(ptr+4),
+42f030([ptr]), 40bf70(ptr) ret
+passthrough. Busy 40be18: ax=1 iff
+44e708 signed>0 (upper passthrough).
+Head 40be28: 44e708<=0 signed ->
+ret 0x16 else triple-deref ret.
+Kind56 415338: word@cc in (5,6)
+then 418ccc 0x3e9/0xf ax==0 -> ret1.
+Kind11 415380: word@cc==0xb,
+415258 ax==0, 418ccc 0x3e9 ax==0
+-> ret1. Field4 tail 415330:
+load [eax+4] jmp 446880.
+Modelled: node_tail_40bdf0,
+node_busy_40be18, node_head_40be28,
+node_kind56_415338,
+node_kind11_415380,
+node_field4_tail_415330.
+
+Tests: assets 575/575 (tail exact
+dict, busy signed bounds, head
+0x16/deref, kind56/11 all fail
+stages incl. word mask, field4
+tail), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: 40bf70/42f030/446880
+tail bodies, session-name struct
+readers, table entry semantics.
+
+## 5g348. Slice 532 results (notify gate + wake head)
+
+Notify gate 42f030: edx from
+[4661f0]==1 ? [[4661e0]] : 0;
+[460c9c]==0 or arg!=edx -> ret arg;
+match -> 4482b4(0x18) + 447e64 ret.
+Charge word 42f06c: word<3 ret0,
+==3 call 44986c(ee/2c/4662b0) ret1,
+==4 call 4498ec(3aa4) ret1, else 0.
+Wake head 40bf70: dispose sub+c0,
+40ee98, 415258 word test; nonzero
+-> clear 66/6a + dispose sub+4 +
+notify + jmp 40c7de; zero -> loop.
+Gate2: sub+4 count!=0 proceed;
+==0 sub+c0==0 exit 40c7de else
+proceed 40c021. Getters 446898/
+4468a4/4468cc. 446880 rechecked
+(matches s421 gate, no change).
+Modelled: notify_gate_42f030,
+charge_word_42f06c,
+node_wake_head_40bf70,
+node_wake_gate2_40bf70,
+node_deref_aa_word_446898,
+node_field7e_4468a4,
+node_word18_4468cc.
+
+Tests: assets 576/576 (notify 3
+branches exact, charge 4 cases,
+wake head/gate2 branches, getters),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: 40bf70 body past
+40c021 (dispatch table @40bf20),
+session-name struct readers,
+table entry semantics.
+
+## 5g349. Slice 533 results (wake dispatch @40bf70)
+
+Dispatch head: 4188f0 al saved;
+field_d4==-1 -> store al&0xff;
+4188f8 call; word[edi+4]==0 ->
+40c878 + 40e4d4 init + local=1.
+Case index: ([edi]-1) unsigned
+>0x13 -> 40c608 else jump table
+@40bf20 (20 entries decoded from
+binary; idx3/10 entries are also
+40c608). Case5 head @40c08e:
+word[edi+4]==0 -> copies
+(4c=1,4e,52<-edi+10 via 40f7d0,5c);
+word[edi+6]!=0 -> jmp 40c601 else
+40c904(saved byte) -> jmp 40c601.
+Modelled: node_wake_dispatch_40bf70,
+node_wake_case_40bf70,
+WAKE_CASE_TABLE_40BF20,
+node_wake_case5_40c08e.
+
+Tests: assets 577/577 (dispatch
+exact steps/store, case targets
+idx0/5/19/gt13/idx3, case5 paths),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: 40bf70 cases other
+than case5 head, 40c878/40e4d4/
+40c904 bodies, session-name
+readers, table entry semantics.
+
+## 5g350. Slice 534 results (wake cases 0/1/2/19; scout pilot)
+
+SCOUT PILOT: 3 read-only scouts in
+parallel (wake cases, wake helpers
+40c878/40e4d4/40c904, session
+readers) returned specs; lead
+re-verified against binary before
+modelling. Quality gates unchanged.
+Case0: w4==0 -> [98]=0,[9c]=0 +
+40ca5c; Case1: [98]=1,[9c]=0;
+Case2: [9c]=1,[98]=0; all secondary
+w6==0 -> 40cc1c (0/1) / 40cb30 (2);
+exit cont 40c958 jmp 40c608.
+Case19: case5-identical primary;
+w6==0 -> 40c904; w6!=0 -> trailer
+414e0c(edx=0xa) after cont set.
+Modelled: node_wake_case0_40c132,
+node_wake_case1_40c176,
+node_wake_case2_40c1bc,
+node_wake_case19_40c0d3 (+shared
+_wake_case98 skeleton).
+SCOUT QUEUE (specs banked): 40c878
+unconditional init block ret al;
+40e4d4 signed>10 gate + 44e3b0 +
+40acf0 chain ret8; 40c904 event
+word6-set decision table; session:
+NO direct reader of [472108]
+(len census 1), consumption only
+via vtbl calls at 44d144/44d41b/
+44ca9f + bulk copy-in 44c32c.
+
+Tests: assets 578/578 (case0 exact
+dict, case1/2 stores+secondary,
+case19 both trailer paths), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: wake cases idx4/6-9/
+11-18 heads, scout-queue bodies
+above, callee semantics
+40ca5c/40cc1c/40cb30/414e0c.
+
+## 5g351. Slice 535 results (wake helpers from scout queue)
+
+Init 40c878: dispose obj+18, fixed
+field writes (5a/5c/4c=1/56/94),
+4188f0([obj]), writes (60/72/78/
+74/62), ret=al stored +d4. Chain
+40e4d4 (ret 8): 44e708 signed>10
+-> ret it; else 44e3b0(0xe)==0 ->
+ret0; else 40acf0(deref, ebx_in,
+arg1, pushed arg2). Entry eax
+dead. Event 40c904: 416d0c ax==5
+-> set event word6=1; else 40db98
+ax==0 -> set; else 40e098 ax==0 ->
+NO set (only no-set path), !=0 set.
+Modelled: wake_init_40c878,
+wake_chain_40e4d4, wake_event_40c904.
+Scout specs lead-verified exact.
+
+Tests: assets 579/579 (init steps
+exact, chain 3 branches incl.
+strict >10 boundary, event 4-path
+decision table + call args), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: wake cases idx4/6-9/
+11-18 heads, 40db98/40e098/40acf0
+bodies, session consumption paths.
+
+## 5g352. Slice 536 results (wake cases 4/8/9)
+
+Case4: w4==0 -> ebx=[edi+8],
+[esi+5c]=3, 41ccac -> [esi+4e],
+[esi+a8]=ebx, 41c9b4 -> 40f7d0
+copy(esi+52, ret); w6==0 ->
+40cf1c; exit jmp 40c601.
+Case8: w4==0 -> 40ef74(esi,edi);
+w6==0 -> 40efd0. Case9: w4==0 ->
+40f1c0; w6==0 -> 40f20c. Same
+two-gate skeleton, jmp 40c601 exit
+(cont set at 40c601, unlike cases
+0/1/2 pre-set then jmp 40c608).
+Modelled: node_wake_case4_40c202,
+node_wake_case8_40c257,
+node_wake_case9_40c288 (+shared
+_wake_case_call skeleton).
+
+Tests: assets 580/580 (case4 exact
+stores/steps, case8 exact dict,
+case9 secondary both senses),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: wake cases idx6
+(divergent head @40c2b9), idx7/
+11-18 heads, 41ccac/41c9b4/
+40ef74-family bodies.
+
+## 5g353. Slice 537 results (wake case6 head seams)
+
+Case6 diverges from two-gate
+skeleton. Gate1: save [esi] to
+local, 416734 ret==0 -> set event
+word6=1 jmp 40c608; !=0 ->
+40f698(sum+0x1b0). Gate2 (head
+seam): 404d38 al&0x5f !=0 -> copy
+chain @40c324; masked-zero ->
+410fe0 ax!=0 -> 40c369, ax==0 ->
+copychain fallthrough. Copy chain
+(40fd70/40f7d0) + tail past
+40c369 not modelled this slice.
+Modelled: node_wake_case6_gate1_40c2b9,
+node_wake_case6_gate2_40c308.
+
+Tests: assets 581/581 (gate1 zero
+exact/set flag, gate2 mask edges
+0x01/0x5f/0xa0 + pathcheck zero/
+nonzero incl. word mask), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: case6 copychain/tail,
+wake cases idx7/11-18 heads,
+40f698/44afe4 table semantics.
+
+## 5g354. Slice 538 results (wake cases 13/14/7/15)
+
+Case13: pair 40d460/40d4a8.
+Case7: pair 40d1e8/40d308.
+Case15: pair 40d388/40d3d0. All
+standard _wake_case_call skeleton
+(w4 gate primary, w6 gate
+secondary, jmp 40c601 exit).
+Case14 diverges: w4==0 -> 40d1ac,
+then UNCONDITIONAL word[edi+6]=1
++ jmp 40c608 (no w6 gate at all).
+Modelled: node_wake_case13_40c3ab,
+node_wake_case14_40c3dc,
+node_wake_case7_40c3f7,
+node_wake_case15_40c428.
+
+Tests: assets 582/582 (case13 exact
+dict, case7/15 primaries+
+secondaries, case14 both paths
+exact incl. unconditional set),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: wake cases idx11
+(divergent @40c459), idx12/16/17/
+18 heads, case6 copychain/tail,
+40d-family callee bodies.
+
+## 5g355. Slice 539 results (wake cases 11/12/16)
+
+Case11: gate on DST word[esi+6a]
+(not edi); ==0 -> 434900(edx=0xf,
+ebx=[edi+8], eax=[esi], ecx=0,
+pushed 0); ALWAYS then chain
+40e4d4(ecx=40e834, ebx=3, edx=
+esi+c0, eax=[esi]); cont=40ca20
+jmp 40c608. Case12: w4==0 ->
+word[esi+4c]=1, [esi+4e]=local34,
+40d580 ret==0 -> set event word6;
+w6==0 -> 40d738. Case16: case4
+variant ([5c]=1, 41672c->4e,
+415978->40f7d0); w6==0 -> 40d0b4.
+Modelled: node_wake_case11_40c459,
+node_wake_case12_40c499,
+node_wake_case16_40c4e8.
+
+Tests: assets 583/583 (case11 args
+exact both paths, case12 set-gate
+ret senses + args, case16 stores+
+secondary), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: wake cases idx17
+(divergent @40c53d), idx18 head,
+case6 copychain/tail, 434900/
+40d580 callee bodies.
+
+## 5g356. Slice 540 results (wake case17/18 + tail; heads complete)
+
+Case17: 416a58 ret==0 -> set word6
+jmp 40c608; !=0 -> 4466cc/40519c/
+40fd70(5f) chain (ax==0 -> 40f7d0
+copy 1b4), word[esi+6a]==0 ->
+434900(edx=0xd), ALWAYS chain
+40e4d4 cont 40ca20 jmp 40c608.
+Case18: standard pair 40d7a0/
+40d8e4. Common tail 40c608:
+word[edi+4]=1 unconditional;
+word6==0 -> exit 40c65c; !=0 ->
+clear 66/6a + 44e804 + notify
+42f030 + count 44e708 (head).
+All 20 wake case heads now modelled
+(idx3/10 = default 40c608).
+Modelled: node_wake_case17_40c53d,
+node_wake_case18_40c5d9,
+node_wake_tail_40c608.
+
+Tests: assets 584/584 (case17 zero
+exact + chain args, case18 exact,
+tail both branches exact), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+CHECKPOINT: slices 531-540
+committed+pushed.
+UNVERIFIED: case6 copychain/tail,
+tail past 40c63f, callee bodies
+(434900/4466cc/40fd70 family),
+session consumption paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
