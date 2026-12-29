@@ -15757,6 +15757,301 @@ UNVERIFIED: 4540ac reader fn,
 455cf6 repack callee, 457c5e seek
 body, session consumption paths.
 
+## 5g387. Slice 571 results (ring reader 4540ac)
+
+Reader @4540ac: eax=pool ebx=
+capacity ecx=out edx=dst. Cursor
+== base -> err2718 ret44abe0.
+Header: 2 bytes LE length (cursor
+wrap-to-buf past end14), [eax+c]
++=2, optional [ecx]=len. Len>
+capacity unsigned -> rewind
+consumed-2 + cursor-2 (wrap to
+end) err271e ret44abe0.
+Copy: count10--, consumed+=len;
+len0 -> ret0; else byte loop copy
+with wrap, ret0. Success ret0,
+errors ret 44abe0 result.
+Modelled: read_buf_4540ac
+(buf-relative offsets).
+
+Tests: assets 615/615 (empty err,
+copy wrap cursor/consumed/copied
+exact, len0 header-out absent,
+over-capacity + wrap-rewind,
+src exhausted, LE b1 assembly),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 7.5 GiB avail ·
+after: 7.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45418c writer fn,
+455cf6 repack callee, session
+consumption paths, 44e310 insert.
+
+## 5g388. Slice 572 results (ring writer + commit)
+
+Writer @45418c: eax=pool ebx=len
+edx=src. len+2 vs free[c] unsigned
+jbe fit else err271e ret44abe0.
+Fit: free-=len+2, count10++; header
+bytes len-lo/hi to cursor field0
+(adv wrap past end14); copy loop
+exactly len bytes (dec-to--1 exit,
+len0 copies none); xor ret0.
+Commit @454224: free<2 unsigned
+-> err271e ret44abe0; else
+[4728e4]=cursor [4728e0]=0,
+free-=2, cursor adv x2 wrap, ret0.
+Modelled: write_buf_45418c,
+write_commit_454224 (offsets).
+
+Tests: assets 616/616 (over-cap,
+fit exact written/free/count/cursor,
+len0 header-only, wrap copy,
+exhausted, hi-byte header 0x1234,
+commit err/done/wrap), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 7.4 GiB avail ·
+after: 5.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 455cf6 repack callee,
+session consumption paths,
+454284 next fn, 44e310 insert.
+
+## 5g389. Slice 573 results (raw writer + hdr commit)
+
+Raw writer @454284: len vs free[c]
+unsigned jbe fit else err271e
+ret44abe0. Fit: glob[4728e0]+=len,
+free-=len, copy exactly len bytes
+(dec-to--1; len0 none) adv wrap,
+ret0. No header/count changes.
+Header commit @4542e8: saved
+cursor glob[4728e4]==0 -> err271c;
+len glob[4728e0]==0 -> err271d
+(both ret44abe0). Else write len
+lo/hi at saved cursor (+1 adv
+wrap), clear both globs, count10
+++, ret0.
+Modelled: write_raw_454284,
+write_header_commit_4542e8.
+
+Tests: assets 617/617 (raw over/
+exact-fit/len0/wrap/exhausted,
+commit no-cursor/no-len/done
+written2+wrap+clear), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 4.9 GiB avail ·
+after: 5.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454374 next fn,
+455cf6 repack callee, session
+consumption paths, 44e310 insert.
+
+## 5g390. Slice 574 results (rollback + pool getters)
+
+Rollback @454374: no pending
+([4728e4]==0) -> store glob0
+unchanged, ret eax passthrough.
+Pending: edx=glob+2, loop dec to
+-1 (glob+2 bodies): free[c]++,
+cursor field0 dec rewind (wrap to
+end14 below buf); clear [4728e4],
+[4728e0]=-1, ret eax. Lead's first
+count formula was glob+3; test
+caught it (expected glob+2).
+Getters: free = [8]-[c] @4543bc,
+count = [10] @4543c8. Reset
+@4543cc: count10=0, cursors=buf,
+free[c]=[8], ret=[8] value.
+Modelled: rollback_454374,
+pool_free_get_4543bc,
+pool_count_get_4543c8,
+pool_reset_4543cc.
+
+Tests: assets 618/618 (skip-store,
+rollback iters glob+2 exact incl
+zero-glob wrap cursor, free getter
+wrap, count exact, reset exact
+dict), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 4.9 GiB avail ·
+after: 5.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 4543e4 heap fn,
+455cf6 repack callee, session
+consumption paths, 44e310 insert.
+
+## 5g391. Slice 575 results (heap free insert)
+
+Free @4543e4: null ptr instant ret.
+Lock [4626d0]. Cached node [4728ec]
+hit when cached<=ptr<next (jb);
+else head scan [462844]: node>ptr
+skips found-test, ptr<next found,
+next==0 tail found. Insert via
+458c90, cache=found; if found<
+[462848] and end[found+14]>
+[46284c]: max-store (ret becomes
+old [46284c] via eax load); clear
+byte[472a64]; unlock [4626d8].
+Modelled: heap_free_insert_4543e4.
+
+Tests: assets 619/619 (null ret,
+cached hit + max-update ret-old,
+tail stop, mid found, node>ptr
+skip, end-smaller skip ret458c90,
+empty-chain guard), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 5.3 GiB avail ·
+after: 5.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458c90 insert body,
+455cf6 repack callee, 454472 next
+fn, session consumption paths.
+
+## 5g392. Slice 576 results (heap free gates + link tail)
+
+Insert @458c90 (seam at walk):
+ptr0 -> exit; blk=ptr-4 size bit0
+0 -> exit (double-free no-op);
+next word bit0=1 (in-use) -> walk
+seam 458cd2 (position finding,
+UNVERIFIED debt). Next free:
+coalesce size+=next, head[c]
+update if next==head, unlink
+next (prev+8/next+4 stores),
+count1c--, to tail 458d4e.
+Link tail: N-end==blk -> merge
+into N (+head update), else
+link blk between P/N count1c++;
+tail: count18--, if blk<head[c]
+and size>[10] store, if size>14
+store. Ret eax incidental (None).
+Modelled: heap_free_gates_458c90,
+heap_link_tail_458d4e.
+
+Tests: assets 620/620 (null/not-
+inuse exits, walk seam branch,
+coalesce merged/head/unlink exact,
+merge head vs non-head, link
+count/tail max stores), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 5.0 GiB avail ·
+after: 5.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458cd2-458d4e walk
+(position finding), 455cf6 repack,
+454472 next fn, session paths.
+
+## 5g393. Slice 577 results (malloc core 458be8)
+
+Desc layout grounded: [c]=head,
+[10]=largest-track, [14]=max-track
+cap, [18]=alloc count, [1c]=free
+count, sentinel desc+20 ([28]=its
+next). Malloc @458be8: size0 ->
+ret0; +11 carry -> ret0; req=
+max(16,(size+11)&~7); req>[14] ->
+ret0. Scan from head (edi=[10])
+or [28] (edi=0) when req<=[10]:
+first block >=req (jbe); edi=max
+track (sub/cmc trick); exhaust ->
+[14]=edi ret0. Found: [10]=edi,
+[18]++; remainder>=16 split (head=
+remainder, links spliced) else
+whole ([1c]--, unlink, head=prev);
+mark bit0, ret blk+4.
+Modelled: malloc_458be8.
+
+Tests: assets 621/621 (zero/
+overflow/too-big gates, no-fit
+f14=max exact, split remainder/
+links exact, whole unlink/head,
+min16 request), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 5.3 GiB avail ·
+after: 5.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458cd2-458d4e walk,
+455cf6 repack, 454472 next fn,
+session consumption paths.
+
+## 5g394. Slice 578 results (heap walk 458cd2)
+
+Walk @458cd2 (desc s577): blk<head
+-> stop head (prev-ja or f28-jb
+check). blk>=head: blk<head.next
+-> stop head.next; blk>last([24])
+-> stop sentinel. Else avg =
+[18]/([1c]+1) unsigned div; avg>=
+[1c] -> proper scan. Else skip =
+2avg if [18]-[1c]>[1c] else 0;
+physical-step loop over layout
+headers: free phys block (bit0=0)
+stops, -1 header -> proper scan,
+else step masked size, dec skip
+jne. Proper scan @458d2d: first
+node (head-cyclic incl sentinel)
+with addr>blk (stride-3 jb checks
+= sequential). Divisor wrap0 ->
+undefined guard. Closes s576 seam:
+458c90 now modelled gates..tail.
+Modelled: heap_walk_458cd2.
+
+Tests: assets 622/622 (head stops
+both checks, headnext, last->
+sentinel, avg-proper, skip0 phys
+stop, multi-step phys, -1->proper,
+div-zero guard), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 5.2 GiB avail ·
+after: 5.2 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 455cf6 repack callee,
+454472 next fn, session paths.
+
+## 5g395. Slice 579 results (strdup2 454472)
+
+Strdup2 @454472: strlen via repnz
+scasb (ecx len+1 after not/dec/inc
+idiom); alloc 4563a4(len+1); null
+-> ret0. Copy: (len+1)>>2 dwords
+rep movs + (len+1)&3 bytes rep
+movs; ret alloc ptr. Distinct from
+s561 44dc9c pair-copy variant by
+allocator + movs shape.
+Modelled: node_strdup2_454472.
+
+Tests: assets 623/623 (sizes 3/1/5/8
+with dword+byte splits exact, null
+ret0, no-NUL guard), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 5.1 GiB avail ·
+after: 5.3 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 455cf6 repack callee,
+4544b7/4544d9 io thunks, session
+consumption paths.
+
+## 5g396. Slice 580 results (file tell 455cf6)
+
+Tell @455cf6 (read-open scan
+callee): lseek 458ff4(handle
+[+10]) -> -1 je ret -1 (no unlock).
+Lock [4626b8]; flush 451beb only if
+byte[+c]&0x80 AND byte[+d]&0x10.
+Buffer adjust when [+4]!=0: +[+4]
+if [+d]&0x10 else -[+4]. Unlock
+[4626bc], ret position.
+Modelled: file_tell_455cf6.
+
+Tests: assets 624/624 (lseek fail
+exact steps/no-unlock, flush+add,
+sub path, flush-needs-both pin,
+zero-buffer skip), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 5.3 GiB avail ·
+after: 5.4 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 571-580
+committed+pushed.
+UNVERIFIED: 458ff4 lseek body,
+451beb flush body, 4544b7/4544d9
+io thunks, session consumption.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

@@ -12508,6 +12508,336 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertIn("call44fa50_zero", hw["steps"])
         self.assertIn("store_magic_word0a", hw["steps"])
 
+    def test_readbuf_4540ac(self):
+        # slice 571: ring reader 4540ac empty/header/capacity/copy arms
+        rb = assets.read_buf_4540ac
+        em = rb(0, 16, 100, 5, 10, True, 3, 0, [0xAA], 0xEE)
+        self.assertEqual((em["branch"], em["error_code"], em["ret"]),
+                         ("empty_err2718_ret", 0x2718, 0xEE))
+        ok = rb(14, 16, 100, 5, 10, True, 3, 0, [0xAA, 0xBB, 0xCC], 0xEE)
+        self.assertEqual((ok["branch"], ok["header_len"], ok["ret"],
+                          ok["cursor_new"], ok["consumed_new"],
+                          ok["count10_new"], ok["copied"]),
+                         ("copy_done_ret0", 3, 0, 3, 105, 4,
+                          [0xAA, 0xBB, 0xCC]))
+        self.assertIn("store_header_out", ok["steps"])
+        z = rb(5, 16, 100, 5, 10, False, 0, 0, [], 0xEE)
+        self.assertEqual((z["branch"], z["consumed_new"], z["cursor_new"],
+                          z["copied"]),
+                         ("copy_zero_ret0", 102, 7, []))
+        self.assertNotIn("store_header_out", z["steps"])
+        oc = rb(5, 16, 100, 5, 10, True, 11, 0, [], 0xEE)
+        self.assertEqual((oc["branch"], oc["error_code"], oc["ret"],
+                          oc["cursor_new"], oc["consumed_new"]),
+                         ("over_capacity_err271e_ret", 0x271E, 0xEE, 5,
+                          100))
+        ow = rb(15, 16, 100, 5, 10, True, 11, 0, [], 0xEE)
+        self.assertEqual(ow["cursor_new"], 15)
+        ex = rb(5, 16, 100, 5, 10, True, 3, 0, [0xAA], 0xEE)
+        self.assertEqual((ex["branch"], ex["ret"]),
+                         ("inputs_exhausted", None))
+        self.assertEqual(rb(5, 16, 100, 5, 10, True, 0, 1, [], 0xEE)
+                         ["branch"], "over_capacity_err271e_ret")
+
+    def test_writebuf_45418c(self):
+        # slice 572: ring writer 45418c + commit 454224
+        wb = assets.write_buf_45418c
+        ov = wb(2, 16, 11, 5, 10, [], 0xEE)
+        self.assertEqual((ov["branch"], ov["error_code"], ov["ret"]),
+                         ("over_capacity_err271e_ret", 0x271E, 0xEE))
+        ok = wb(2, 16, 5, 5, 3, [0xAA, 0xBB, 0xCC], 0xEE)
+        self.assertEqual((ok["branch"], ok["ret"], ok["written"],
+                          ok["free_new"], ok["count10_new"],
+                          ok["cursor_new"]),
+                         ("write_done_ret0", 0, [3, 0, 0xAA, 0xBB, 0xCC],
+                          0, 6, 7))
+        z = wb(2, 16, 5, 5, 0, [], 0xEE)
+        self.assertEqual((z["branch"], z["written"], z["free_new"],
+                          z["cursor_new"]),
+                         ("write_done_ret0", [0, 0], 3, 4))
+        wr = wb(14, 16, 100, 5, 3, [0xAA, 0xBB, 0xCC], 0xEE)
+        self.assertEqual(wr["cursor_new"], 3)
+        ex = wb(2, 16, 100, 5, 3, [0xAA], 0xEE)
+        self.assertEqual((ex["branch"], ex["ret"], ex["written"]),
+                         ("inputs_exhausted", None, [3, 0]))
+        big = wb(2, 16, 5000, 5, 0x1234, [], 0xEE)
+        self.assertEqual(big["written"][:2], [0x34, 0x12])
+        wc = assets.write_commit_454224
+        self.assertEqual((wc(1, 5, 16, 0x9000, 0xEE)["branch"],
+                          wc(1, 5, 16, 0x9000, 0xEE)["ret"]),
+                         ("commit_err271e_ret", 0xEE))
+        cm = wc(2, 5, 16, 0x9000, 0xEE)
+        self.assertEqual((cm["branch"], cm["free_new"], cm["cursor_new"],
+                          cm["store4728e4"], cm["store4728e0"], cm["ret"]),
+                         ("commit_done_ret0", 0, 7, 0x9000, 0, 0))
+        self.assertEqual(wc(3, 15, 16, 0x9000, 0xEE)["cursor_new"], 1)
+
+    def test_writeraw_454284(self):
+        # slice 573: raw writer 454284 + header commit 4542e8
+        wr = assets.write_raw_454284
+        ov = wr(2, 16, 9, 100, 10, [], 0xEE)
+        self.assertEqual((ov["branch"], ov["error_code"], ov["ret"]),
+                         ("over_capacity_err271e_ret", 0x271E, 0xEE))
+        ok = wr(2, 16, 3, 100, 3, [0xAA, 0xBB, 0xCC], 0xEE)
+        self.assertEqual((ok["branch"], ok["ret"], ok["written"],
+                          ok["free_new"], ok["glob4728e0_new"],
+                          ok["cursor_new"]),
+                         ("write_raw_done_ret0", 0, [0xAA, 0xBB, 0xCC],
+                          0, 103, 5))
+        z = wr(2, 16, 5, 100, 0, [], 0xEE)
+        self.assertEqual((z["branch"], z["written"], z["free_new"],
+                          z["glob4728e0_new"], z["cursor_new"]),
+                         ("write_raw_done_ret0", [], 5, 100, 2))
+        wp = wr(14, 16, 100, 0, 3, [1, 2, 3], 0xEE)
+        self.assertEqual(wp["cursor_new"], 1)
+        ex = wr(2, 16, 100, 100, 3, [0xAA], 0xEE)
+        self.assertEqual((ex["branch"], ex["ret"], ex["free_new"],
+                          ex["glob4728e0_new"]),
+                         ("inputs_exhausted", None, 97, 103))
+        hc = assets.write_header_commit_4542e8
+        self.assertEqual((hc(0, 5, 0, 16, 7, 0xEE)["branch"],
+                          hc(0, 5, 0, 16, 7, 0xEE)["error_code"],
+                          hc(0, 5, 0, 16, 7, 0xEE)["ret"]),
+                         ("no_cursor_err271c_ret", 0x271C, 0xEE))
+        self.assertEqual(hc(0x9000, 0, 0, 16, 7, 0xEE)["branch"],
+                         "no_len_err271d_ret")
+        dn = hc(0x9000, 0x1234, 15, 16, 7, 0xEE)
+        self.assertEqual((dn["branch"], dn["written2"], dn["cursor_new"],
+                          dn["store4728e4"], dn["store4728e0"],
+                          dn["count10_new"], dn["ret"]),
+                         ("header_commit_done_ret0", [0x34, 0x12], 1,
+                          0, 0, 8, 0))
+
+    def test_rollback_454374(self):
+        # slice 574: rollback 454374 + pool getters/reset
+        rb = assets.rollback_454374
+        sk = rb(0, 7, 10, 3, 16, 0x8000)
+        self.assertEqual((sk["branch"], sk["glob4728e0_new"],
+                          sk["free_new"], sk["cursor_new"], sk["ret"]),
+                         ("no_pending_skip_store", 7, 10, 3, 0x8000))
+        dn = rb(0x9000, 3, 10, 2, 16, 0x8000)
+        self.assertEqual((dn["branch"], dn["iterations"],
+                          dn["free_new"], dn["cursor_new"],
+                          dn["glob4728e4_new"], dn["glob4728e0_new"],
+                          dn["ret"]),
+                         ("rollback_done_ret_eax", 5, 15, 13, 0,
+                          0xFFFFFFFF, 0x8000))
+        z = rb(0x9000, 0, 10, 0, 16, 0x8000)
+        self.assertEqual((z["iterations"], z["cursor_new"], z["free_new"]),
+                         (2, 14, 12))
+        self.assertEqual(assets.pool_free_get_4543bc(100, 30)["ret"], 70)
+        self.assertEqual(assets.pool_free_get_4543bc(0, 1)["ret"],
+                         0xFFFFFFFF)
+        self.assertEqual(assets.pool_count_get_4543c8(9),
+                         {"steps": ["mov_eax_field10_ret"], "ret": 9})
+        self.assertEqual(assets.pool_reset_4543cc(0x100),
+                         {"steps": ["lea_edx_buf", "store_count10_zero",
+                                    "store_cursor4_buf",
+                                    "store_cursor0_buf",
+                                    "store_free0c_field8"],
+                          "fields": {0x10: 0, 0x04: 0, 0x00: 0,
+                                     0x0C: 0x100},
+                          "ret": 0x100})
+
+    def test_heapfree_4543e4(self):
+        # slice 575: heap free-list insert 4543e4 (null/cached/scan/tail/max)
+        hf = assets.heap_free_insert_4543e4
+        self.assertEqual(hf(0, [0x1000], -1, [0x1F00], 0, 0, 0x77)
+                         ["branch"], "null_ptr_ret")
+        self.assertEqual(hf(0, [0x1000], -1, [0x1F00], 0, 0, 0x77)["ret"],
+                         0)
+        ch = hf(0x1800, [0x1000, 0x2000, 0x3000], 0,
+                [0x1F00, 0x2F00, 0x3F00], 0x9000, 0x1000, 0x77)
+        self.assertEqual((ch["found_index"], ch["cache4728ec_new"],
+                          ch["glob46284c_new"], ch["ret"]),
+                         (0, 0x1000, 0x1F00, 0x1000))
+        self.assertIn("cmp_ptr_cachednext_jb_found", ch["steps"])
+        tl = hf(0x9000, [0x1000, 0x2000], -1, [0x1F00, 0x2F00], 0, 0x1000,
+                0x77)
+        self.assertEqual((tl["found_index"], tl["glob46284c_new"],
+                          tl["ret"]), (1, 0x1000, 0x77))
+        mid = hf(0x2500, [0x1000, 0x2000, 0x3000], -1,
+                 [0x1F00, 0x2F00, 0x3F00], 0, 0, 0x77)
+        self.assertEqual(mid["found_index"], 1)
+        sk = hf(0x1000, [0x5000, 0x6000], -1, [0x5F00, 0x6F00], 0, 0, 0x77)
+        self.assertEqual(sk["found_index"], 1)
+        sm = hf(0x1800, [0x1000, 0x2000], 0, [0x1500, 0x2F00], 0x9000,
+                0x9000, 0x77)
+        self.assertEqual((sm["glob46284c_new"], sm["ret"]), (0x9000, 0x77))
+        # R1 s575: equality boundaries are strict (jb/ja, not jbe/jae)
+        eq = hf(0x2000, [0x1000, 0x2000, 0x3000], -1,
+                [0x1F00, 0x2F00, 0x3F00], 0, 0, 0x77)
+        self.assertEqual(eq["found_index"], 1)
+        ce = hf(0x2000, [0x1000, 0x2000, 0x3000], 0,
+                [0x1F00, 0x2F00, 0x3F00], 0, 0, 0x77)
+        self.assertEqual(ce["found_index"], 1)
+        self.assertNotIn("cmp_ptr_cachednext_jb_found", ce["steps"])
+        ge = hf(0x1800, [0x1000, 0x2000], 0, [0x1000, 0x2F00], 0x9000,
+                0x1000, 0x77)
+        self.assertEqual((ge["glob46284c_new"], ge["ret"]), (0x1000, 0x77))
+        fe = hf(0x1800, [0x1000, 0x2000], 0, [0x9F00, 0x2F00], 0x1000,
+                0x1000, 0x77)
+        self.assertEqual((fe["glob46284c_new"], fe["ret"]), (0x1000, 0x77))
+        self.assertEqual(hf(0x1800, [], -1, [], 0, 0, 0x77)["branch"],
+                         "no_nodes_head_null")
+
+    def test_heapgates_458c90(self):
+        # slice 576: heap free gates 458c90 + link tail 458d4e
+        hg = assets.heap_free_gates_458c90
+        self.assertEqual(hg(0, 0x101, 0x200, 0x8100, 0x7000, 0x8200, 5)
+                         ["branch"], "exit_null_ptr")
+        self.assertEqual(hg(0x8004, 0x100, 0x200, 0x8100, 0x7000, 0x8200,
+                            5)["branch"], "exit_not_inuse")
+        wk = hg(0x8004, 0x101, 0x201, 0x8100, 0x7000, 0x8200, 5)
+        self.assertEqual((wk["branch"], wk["blk_size_stored"]),
+                         ("next_inuse_walk_seam_458cd2", 0x100))
+        fc = hg(0x8004, 0x101, 0x200, 0x8100, 0x7000, 0x8200, 5)
+        self.assertEqual((fc["branch"], fc["blk_size_new"],
+                          fc["head_c_new"], fc["f1c_new"], fc["unlink"]),
+                         ("forward_coalesce_to_tail_458d4e", 0x300, 0x8000,
+                          4, {"prev_plus8": 0x8200,
+                              "nextnext_plus4": 0x7000}))
+        nh = hg(0x8004, 0x101, 0x200, 0x9000, 0x7000, 0x8200, 5)
+        self.assertEqual(nh["head_c_new"], 0x9000)
+        lt = assets.heap_link_tail_458d4e
+        mg = lt(0x8000, 0x100, 0x7F00, 0x100, 0x7000, 0x8000, 0x80, 0x50,
+                10, 5)
+        self.assertEqual((mg["branch"], mg["blk_size_new"],
+                          mg["head_c_new"], mg["f1c_new"], mg["f18_new"],
+                          mg["f10_new"], mg["f14_new"]),
+                         ("merge_prev_done", 0x200, 0x7F00, 5, 9, 0x80,
+                          0x200))
+        lk = lt(0x8000, 0x100, 0x9000, 0x100, 0x7000, 0x9000, 0x80, 0x50,
+                10, 5)
+        self.assertEqual((lk["branch"], lk["f1c_new"], lk["f18_new"],
+                          lk["f10_new"], lk["f14_new"]),
+                         ("link_insert_done", 6, 9, 0x100, 0x100))
+        mn = lt(0x8000, 0x100, 0x7F00, 0x100, 0x7000, 0x9000, 0x80, 0x50,
+                10, 5)
+        self.assertEqual((mn["head_c_new"], mn["f10_new"]),
+                         (0x9000, 0x200))
+
+    def test_malloc_458be8(self):
+        # slice 577: malloc core 458be8 gates/search/split/whole
+        mc = assets.malloc_458be8
+        S = 0x5000
+        self.assertEqual(mc(0, 0x1000, 0, 0x1000, 0x1000, 3, 2,
+                            [0x1000], [0x80], S)["branch"],
+                         "size_zero_ret0")
+        self.assertEqual(mc(0xFFFFFFF5, 0x1000, 0, 0x1000, 0x1000, 3, 2,
+                            [0x1000], [0x80], S)["branch"],
+                         "size_overflow_ret0")
+        tb = mc(0x100, 0x1000, 0, 0x100, 0x1000, 3, 2, [0x1000], [0x80],
+                S)
+        self.assertEqual((tb["branch"], tb["request"], tb["ret"]),
+                         ("too_big_ret0", 0x108, 0))
+        nf = mc(0x20, 0x1000, 0x10, 0x1000, 0x1000, 3, 2,
+                [0x1000, 0x2000], [0x18, 0x20], S)
+        self.assertEqual((nf["branch"], nf["f14_new"], nf["ret"]),
+                         ("no_fit_ret0", 0x20, 0))
+        sp = mc(0x18, 0x1000, 0x40, 0x1000, 0x1000, 3, 2,
+                [0x1000, 0x2000], [0x18, 0x80], S)
+        self.assertEqual((sp["branch"], sp["ret"], sp["f10_new"],
+                          sp["f18_new"], sp["head_c_new"],
+                          sp["remainder"], sp["alloc_size_stored"]),
+                         ("alloc_split_ret", 0x2004, 0x18, 4, 0x2020,
+                          {"addr": 0x2020, "size": 0x60, "prev": 0x1000,
+                           "next": S}, 0x20))
+        wh = mc(0x18, 0x1000, 0, 0x1000, 0x1000, 3, 2, [0x1000], [0x28],
+                S)
+        self.assertEqual((wh["branch"], wh["ret"], wh["f1c_new"],
+                          wh["head_c_new"], wh["unlink"], wh["f10_new"]),
+                         ("alloc_whole_ret", 0x1004, 1, S,
+                          {"prev_plus8": S, "next_plus4": S}, 0))
+        mn = mc(1, 0x1000, 0, 16, 0x1000, 3, 2, [0x1000], [0x18], S)
+        self.assertEqual((mn["branch"], mn["request"]),
+                         ("alloc_whole_ret", 16))
+
+    def test_heapwalk_458cd2(self):
+        # slice 578: position walk 458cd2 (head/headnext/last/avg/proper)
+        wk = assets.heap_walk_458cd2
+        SENT = 0x5000
+        lo = wk(0x1000, 0x100, 0x2000, [0x2000, 0x3000], 100, 2, SENT,
+                [], [])
+        self.assertEqual(lo["insert_after"], 0x2000)
+        self.assertIn("cmp_blk_f28_jb_stop_head", lo["steps"])
+        hi = wk(0x6000, 0x100, 0x7000, [0x7000, 0x8000], 100, 2, SENT,
+                [], [])
+        self.assertEqual(hi["insert_after"], 0x7000)
+        self.assertIn("cmp_blk_headprev_ja_stop_head", hi["steps"])
+        hn = wk(0x1500, 0x100, 0x1000, [0x1000, 0x2000, 0x3000], 100, 2,
+                SENT, [], [])
+        self.assertEqual(hn["insert_after"], 0x2000)
+        la = wk(0x4000, 0x100, 0x1000, [0x1000, 0x2000], 100, 2, SENT,
+                [], [])
+        self.assertEqual(la["insert_after"], SENT)
+        av = wk(0x2500, 0x100, 0x1000, [0x1000, 0x2000, 0x3000], 100, 2,
+                SENT, [], [])
+        self.assertEqual((av["insert_after"], av["branch"]),
+                         (0x3000, "walk_done_458d4e"))
+        self.assertIn("proper_walk_458d2d", av["steps"])
+        sk0 = wk(0x2500, 0x100, 0x1000, [0x1000, 0x2000, 0x3000], 10, 10,
+                 SENT, [0x2600], [0x40])
+        self.assertEqual(sk0["insert_after"], 0x2600)
+        sk1 = wk(0x2500, 0x100, 0x1000, [0x1000, 0x2000, 0x3000], 10, 10,
+                 SENT, [0x2600, 0x2610, 0x2620, 0x2630],
+                 [0x11, 0x11, 0x11, 0x40])
+        self.assertEqual(sk1["insert_after"], 0x2630)
+        m1 = wk(0x2500, 0x100, 0x1000, [0x1000, 0x2000, 0x3000], 10, 10,
+                SENT, [0x2600], [0xFFFFFFFF])
+        self.assertEqual(m1["insert_after"], 0x3000)
+        dz = wk(0x2500, 0x100, 0x1000, [0x1000, 0x2000, 0x3000], 10,
+                0xFFFFFFFF, SENT, [], [])
+        self.assertEqual(dz["branch"], "div_zero_undefined")
+
+    def test_strdup2_454472(self):
+        # slice 579: strdup variant 454472 (scasb len, movsd+movsb copy)
+        sd = assets.node_strdup2_454472
+        r3 = sd([65, 66, 0], 0x5000)
+        self.assertEqual((r3["branch"], r3["alloc_size"],
+                          r3["dwords_copied"], r3["bytes_copied"],
+                          r3["ret"]),
+                         ("alloc_ok_copy_movsd_movsb", 3, 0, 3, 0x5000))
+        self.assertEqual(sd([], 0x5000)["alloc_size"], 1)
+        self.assertEqual((sd([], 0x5000)["dwords_copied"],
+                          sd([], 0x5000)["bytes_copied"]), (0, 1))
+        r5 = sd([65, 66, 67, 68, 0], 0x5000)
+        self.assertEqual((r5["alloc_size"], r5["dwords_copied"],
+                          r5["bytes_copied"]), (5, 1, 1))
+        r9 = sd([1, 2, 3, 4, 5, 6, 7, 0], 0x5000)
+        self.assertEqual((r9["alloc_size"], r9["dwords_copied"],
+                          r9["bytes_copied"]), (8, 2, 0))
+        self.assertEqual((sd([65, 66, 0], 0)["branch"],
+                          sd([65, 66, 0], 0)["ret"],
+                          sd([65, 66, 0], 0)["alloc_size"]),
+                         ("alloc_null_ret0", 0, 3))
+        self.assertEqual(sd([65], 0x5000)["alloc_size"], 2)
+
+    def test_filetell_455cf6(self):
+        # slice 580: file tell 455cf6 (lseek fail/flush/buffer adjust)
+        ft = assets.file_tell_455cf6
+        fl = ft(0xFFFFFFFF, 0x80, 0x10, 5)
+        self.assertEqual((fl["branch"], fl["ret"], fl["steps"]),
+                         ("lseek_fail_ret_minus1", 0xFFFFFFFF,
+                          ["push_ebx_edx", "mov_edx_eax_file",
+                           "call458ff4_lseek_handle",
+                           "cmp_eax_minus1_je", "pops_ret"]))
+        self.assertEqual(ft(0x1000, 0, 0, 0)["ret"], 0x1000)
+        fa = ft(0x1000, 0x80, 0x10, 5)
+        self.assertEqual((fa["branch"], fa["ret"]), ("tell_done", 0x1005))
+        self.assertIn("call451beb_flush", fa["steps"])
+        self.assertIn("add_ebx_bufcount", fa["steps"])
+        fs = ft(0x1000, 0x00, 0x00, 5)
+        self.assertEqual(fs["ret"], 0xFFB)
+        self.assertNotIn("call451beb_flush", fs["steps"])
+        self.assertIn("sub_ebx_bufcount", fs["steps"])
+        nf = ft(0x1000, 0x80, 0x00, 5)
+        self.assertEqual(nf["ret"], 0xFFB)
+        self.assertNotIn("call451beb_flush", nf["steps"])
+        self.assertEqual(ft(0x1000, 0, 0x10, 0)["ret"], 0x1000)
+        self.assertNotIn("add_ebx_bufcount",
+                         ft(0x1000, 0, 0x10, 0)["steps"])
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

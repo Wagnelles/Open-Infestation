@@ -23688,6 +23688,871 @@ def write_open_4530d4(alloc_ret: int, fopen_ret: int, flag_edx: int,
             "ret": alloc}
 
 
+def read_buf_4540ac(cursor_off: int, size: int, consumed0c: int,
+                    count10: int, capacity: int,
+                    header_out_present: bool, hdr_b0: int, hdr_b1: int,
+                    src_bytes: list, ret44abe0: int) -> dict:
+    """Ring reader @4540ac (slice 571):
+    push esi,edi,ebp ebp=edx(dst)
+    edi=ebx(capacity) (@4540ac-b1);
+    edx=[eax+4] cursor cmp [eax] base
+    jne 4540d5 (@4540b3-b8); equal:
+    err2718 via 44abe0 (@4540ba-c6)
+    esi=eax jmp 454183 ret eax.
+    Header: ebx=cursor+1 dl=byte
+    [ebx-1] (@4540d5-dd); cmp ebx,
+    [eax+14]end jbe else ebx=buf
+    (@4540e0-e4); [eax+4]=ebx;
+    esi=byte[ebx]<<8 ebx++ edx|=esi
+    (@4540ea-f1); wrap cmp/store
+    (@4540f3-fb); [eax+c]+=2
+    (@4540fe); ecx!=0 [ecx]=edx
+    (@454102-06). len=edx u16 LE.
+    cmp edx,edi(cap) jbe 45414f
+    (@45410b-0d UNSIGNED); over:
+    [eax+c]-=2 cursor rewind x2 with
+    wrap-to-end (@45410f-36) err271e
+    44abe0 esi=eax ret (@454131-4e).
+    Copy @45414f: [eax+10]dec,
+    [eax+c]+=len (@45414f-5d);
+    len0 je 454181 xor esi ret0
+    (@454160-62,454181-88); else loop
+    byte[cursor]->[dst++] cursor++
+    wrap-to-buf (@454164-7f); ret0.
+    Offsets abstract buf-relative:
+    end offset=size-1, wrap to 0.
+    Ret errs = 44abe0 passthrough,
+    success ret 0. Src bytes are
+    wire order post-header."""
+    steps = ["push_esi_edi_ebp", "mov_ebp_edx_dst", "mov_edi_ebx_capacity",
+             "cmp_cursor_base_je"]
+    if (cursor_off & 0xFFFFFFFF) == 0:
+        return {"branch": "empty_err2718_ret",
+                "steps": steps + ["call44abe0_err2718", "mov_esi_eax_ret"],
+                "error_code": 0x2718, "ret": ret44abe0 & 0xFFFFFFFF}
+    end = size - 1
+
+    def adv(off):
+        off += 1
+        return 0 if off > end else off
+
+    steps += ["inc_cursor_byte0", "wrap_check_end", "store_cursor",
+              "inc_cursor_byte1_shift8", "wrap_check_end2",
+              "store_cursor2", "add_consumed_2"]
+    off = adv(cursor_off)
+    off = adv(off)
+    hdr_len = (hdr_b0 & 0xFF) | ((hdr_b1 & 0xFF) << 8)
+    if header_out_present:
+        steps.append("store_header_out")
+    steps.append("cmp_len_capacity_jbe")
+    if hdr_len > (capacity & 0xFFFFFFFF):
+        steps += ["rewind_consumed_2", "rewind_cursor_1",
+                  "wrap_cursor_end", "rewind_cursor_1b",
+                  "wrap_cursor_end2", "call44abe0_err271e"]
+
+        def rew(o):
+            o -= 1
+            return end if o < 0 else o
+
+        cur = rew(rew(off))
+        return {"branch": "over_capacity_err271e_ret", "steps": steps,
+                "error_code": 0x271E, "header_len": hdr_len,
+                "cursor_new": cur, "consumed_new": consumed0c & 0xFFFFFFFF,
+                "ret": ret44abe0 & 0xFFFFFFFF}
+    steps += ["dec_count10", "add_consumed_len"]
+    consumed = (consumed0c + 2 + hdr_len) & 0xFFFFFFFF
+    count10_new = (count10 - 1) & 0xFFFFFFFF
+    if hdr_len == 0:
+        return {"branch": "copy_zero_ret0",
+                "steps": steps + ["test_len_je", "xor_esi_ret0"],
+                "header_len": 0, "cursor_new": off,
+                "consumed_new": consumed, "count10_new": count10_new,
+                "copied": [], "ret": 0}
+    if len(src_bytes) < hdr_len:
+        return {"branch": "inputs_exhausted", "steps": steps,
+                "header_len": hdr_len, "cursor_new": off,
+                "consumed_new": consumed, "count10_new": count10_new,
+                "ret": None}
+    copied = []
+    for _ in range(hdr_len):
+        steps.append("copy_byte_wrapcheck")
+        copied.append(src_bytes[len(copied)] & 0xFF)
+        off = adv(off)
+    return {"branch": "copy_done_ret0",
+            "steps": steps + ["xor_esi_ret0"], "header_len": hdr_len,
+            "cursor_new": off, "consumed_new": consumed,
+            "count10_new": count10_new, "copied": copied, "ret": 0}
+
+
+def write_buf_45418c(cursor_off: int, size: int, free0c: int,
+                     count10: int, length: int, src_bytes: list,
+                     ret44abe0: int) -> dict:
+    """Ring writer @45418c (slice 572):
+    push ecx,esi,edi,ebp sub esp,4
+    (@45418c-90); ecx=ebx+2 len;
+    esi=[eax+c] free; cmp jbe
+    4541b5 UNSIGNED (@454193-9b);
+    over: err271e 44abe0 ecx=eax
+    jmp 45421a ret (@45419d-b3,
+    45421a). Fit: edi=free-(len+2)
+    [eax+c]=edi ebp=[eax+10]+1
+    [eax+10]=ebp (@4541b5-c2);
+    byte0 bl->[cursor field0] adv
+    wrap (@4541c5-d4); byte1
+    (ebx>>8)&ff via [esp] ->[cursor]
+    adv wrap (@4541d6-f8); loop:
+    [edx]->[cursor] adv wrap dec ebx
+    cmp -1 jne (@4541fd-216) exactly
+    len copies (len0: first dec -1
+    exits); xor ecx eax=ecx ret0
+    (@454218-23). Offsets buf-rel,
+    end=size-1 wrap to 0. Err ret =
+    44abe0 passthrough."""
+    steps = ["push_regs_sub4", "lea_ecx_len_plus2", "cmp_len2_free_jbe"]
+    ln = length & 0xFFFFFFFF
+    if ((ln + 2) & 0xFFFFFFFF) > (free0c & 0xFFFFFFFF):
+        return {"branch": "over_capacity_err271e_ret",
+                "steps": steps + ["call44abe0_err271e", "mov_ecx_eax_ret"],
+                "error_code": 0x271E, "ret": ret44abe0 & 0xFFFFFFFF}
+    end = size - 1
+
+    def adv(off):
+        off += 1
+        return 0 if off > end else off
+
+    steps += ["sub_free_len2", "inc_count10", "store_header_byte0_adv",
+              "store_header_byte1_adv"]
+    off = adv(adv(cursor_off))
+    written = [ln & 0xFF, (ln >> 8) & 0xFF]
+    free_new = (free0c - (ln + 2)) & 0xFFFFFFFF
+    count10_new = (count10 + 1) & 0xFFFFFFFF
+    if len(src_bytes) < ln:
+        return {"branch": "inputs_exhausted", "steps": steps,
+                "written": written, "cursor_new": off,
+                "free_new": free_new, "count10_new": count10_new,
+                "ret": None}
+    for i in range(ln):
+        steps.append("copy_byte_adv_wrap")
+        written.append(src_bytes[i] & 0xFF)
+        off = adv(off)
+    return {"branch": "write_done_ret0",
+            "steps": steps + ["xor_ecx_ret0"], "written": written,
+            "cursor_new": off, "free_new": free_new,
+            "count10_new": count10_new, "ret": 0}
+
+
+def write_commit_454224(free0c: int, cursor_off: int, size: int,
+                        cursor_ptr: int, ret44abe0: int) -> dict:
+    """Write commit @454224 (slice
+    572): push regs (@454224-29);
+    cmp [eax+c],2 jae 454246
+    UNSIGNED (@45422a-2e); <2: err271e
+    44abe0 jmp pops ret passthrough
+    (@454230-44,45427d-83). Else:
+    [4728e4]=[eax] cursor ptr,
+    [4728e0]=0 (@454246-56);
+    [eax+c]-=2 (@45425e-62); cursor
+    field0 adv x2 wrap-to-buf past
+    end14 (@45425c-79); xor eax ret0
+    (@45427b-83)."""
+    if (free0c & 0xFFFFFFFF) < 2:
+        return {"branch": "commit_err271e_ret",
+                "steps": ["push_regs", "cmp_free_2_jae",
+                          "call44abe0_err271e"],
+                "error_code": 0x271E, "ret": ret44abe0 & 0xFFFFFFFF}
+    end = size - 1
+
+    def adv(off):
+        off += 1
+        return 0 if off > end else off
+
+    return {"branch": "commit_done_ret0",
+            "steps": ["push_regs", "cmp_free_2_jae", "store_glob4728e4_cursor",
+                      "store_glob4728e0_zero", "sub_free_2",
+                      "adv_cursor_1", "adv_cursor_2"],
+            "free_new": (free0c - 2) & 0xFFFFFFFF,
+            "cursor_new": adv(adv(cursor_off)),
+            "store4728e4": cursor_ptr & 0xFFFFFFFF, "store4728e0": 0,
+            "ret": 0}
+
+
+def write_raw_454284(cursor_off: int, size: int, free0c: int,
+                     glob4728e0: int, length: int, src_bytes: list,
+                     ret44abe0: int) -> dict:
+    """Raw writer @454284 (slice 573):
+    push ecx,esi,edi,ebp (@454284-87);
+    ecx=[eax+c] cmp ebx,ecx jbe
+    4542a7 UNSIGNED (@454288-8d);
+    over: err271e 44abe0 ecx=eax jmp
+    4542de ret (@45428f-a5,4542de).
+    Fit: edi=[4728e0]+ebx->[4728e0],
+    esi=free-len->[eax+c] (@4542a7-
+    b9); edi=buf jmp 4542d6 dec ebx
+    cmp -1 jne loop (@4542d6-da):
+    byte [edx]->[cursor field0] adv
+    wrap-to-buf (@4542c1-d4); xor ecx
+    ret0 (@4542dc-e4). Exactly len
+    copies (len0 exits first dec).
+    Offsets buf-rel end=size-1."""
+    steps = ["push_regs", "cmp_len_free_jbe"]
+    ln = length & 0xFFFFFFFF
+    if ln > (free0c & 0xFFFFFFFF):
+        return {"branch": "over_capacity_err271e_ret",
+                "steps": steps + ["call44abe0_err271e", "mov_ecx_eax_ret"],
+                "error_code": 0x271E, "ret": ret44abe0 & 0xFFFFFFFF}
+    end = size - 1
+
+    def adv(off):
+        off += 1
+        return 0 if off > end else off
+
+    steps.append("add_glob4728e0_sub_free")
+    free_new = (free0c - ln) & 0xFFFFFFFF
+    glob_new = (glob4728e0 + ln) & 0xFFFFFFFF
+    if len(src_bytes) < ln:
+        return {"branch": "inputs_exhausted", "steps": steps,
+                "written": [], "cursor_new": cursor_off,
+                "free_new": free_new, "glob4728e0_new": glob_new,
+                "ret": None}
+    written = []
+    off = cursor_off
+    for i in range(ln):
+        steps.append("copy_byte_adv_wrap")
+        written.append(src_bytes[i] & 0xFF)
+        off = adv(off)
+    return {"branch": "write_raw_done_ret0",
+            "steps": steps + ["xor_ecx_ret0"], "written": written,
+            "cursor_new": off, "free_new": free_new,
+            "glob4728e0_new": glob_new, "ret": 0}
+
+
+def write_header_commit_4542e8(glob4728e4: int, glob4728e0: int,
+                               saved_off: int, size: int, count10: int,
+                               ret44abe0: int) -> dict:
+    """Header commit @4542e8 (slice
+    573): push ebx,edx,esi,ebp
+    (@4542e8-eb); edx=[4728e4] test
+    jne 45430e (@4542ec-f4); zero:
+    err271c 44abe0 edx=eax jmp ret
+    (@4542f6-32c via 45436c). cmp
+    [4728e0],0 jne 454333 (@45430e-
+    15); zero: err271d 44abe0
+    edx=eax eax=edx ret (@454317-32).
+    Else: bl=byte[4728e0] [edx]=bl
+    edx++ wrap vs end14 (@454333-44);
+    ebx=[4728e0]>>8&ff [edx]=bl;
+    [4728e4]=0 ebp=[eax+10] [4728e0]=0
+    ebp++ edx=0 [eax+10]=ebp ret0
+    (@454344-72). saved_off buf-rel."""
+    steps = ["push_regs", "test_glob4728e4_jne"]
+    if (glob4728e4 & 0xFFFFFFFF) == 0:
+        return {"branch": "no_cursor_err271c_ret",
+                "steps": steps + ["call44abe0_err271c"],
+                "error_code": 0x271C, "ret": ret44abe0 & 0xFFFFFFFF}
+    steps.append("cmp_glob4728e0_jne")
+    if (glob4728e0 & 0xFFFFFFFF) == 0:
+        return {"branch": "no_len_err271d_ret",
+                "steps": steps + ["call44abe0_err271d"],
+                "error_code": 0x271D, "ret": ret44abe0 & 0xFFFFFFFF}
+    end = size - 1
+
+    def adv(off):
+        off += 1
+        return 0 if off > end else off
+
+    ln = glob4728e0 & 0xFFFFFFFF
+    return {"branch": "header_commit_done_ret0",
+            "steps": steps + ["store_len_byte0_adv",
+                              "store_len_byte1", "clear_globs_inc_count10"],
+            "written2": [ln & 0xFF, (ln >> 8) & 0xFF],
+            "cursor_new": adv(adv(saved_off)),
+            "store4728e4": 0, "store4728e0": 0,
+            "count10_new": (count10 + 1) & 0xFFFFFFFF, "ret": 0}
+
+
+def rollback_454374(glob4728e4: int, glob4728e0: int, free0c: int,
+                    cursor_off: int, size: int, eax_in: int) -> dict:
+    """Rollback @454374 (slice 574):
+    push ebx,ecx,edx,esi (@454374-77);
+    edx=[4728e0] (@454378); cmp
+    [4728e4],0 je 4543b0 (@45437e-85
+    skip: [4728e0]=edx unchanged, ret
+    eax passthrough). Else edx+=2
+    (@454387); loop @45438d: dec edx
+    cmp -1 je 4543a8; body: [eax+c]++
+    (@454393-9a), ebx=[eax]cursor dec
+    cmp buf jae else ebx=end14
+    (@454396-a4) [eax]=ebx jmp loop.
+    Bodies = glob+2 (dec to -1);
+    4543a8: [4728e4]=0; 4543b0:
+    [4728e0]=edx (=-1 loop path);
+    pops ret eax untouched. Cursor
+    rewind = (off-iters) mod size."""
+    steps = ["push_regs", "load_glob4728e0", "cmp_glob4728e4_je"]
+    if (glob4728e4 & 0xFFFFFFFF) == 0:
+        return {"branch": "no_pending_skip_store",
+                "steps": steps + ["store_glob4728e0"],
+                "glob4728e0_new": glob4728e0 & 0xFFFFFFFF,
+                "free_new": free0c & 0xFFFFFFFF,
+                "cursor_new": cursor_off, "ret": eax_in & 0xFFFFFFFF}
+    steps.append("add_edx_2")
+    iters = ((glob4728e0 & 0xFFFFFFFF) + 2) & 0xFFFFFFFF
+    for _ in range(iters):
+        steps.append("rewind_step_free_inc_cursor_dec")
+    steps += ["clear_glob4728e4_zero", "store_glob4728e0_ff"]
+    return {"branch": "rollback_done_ret_eax",
+            "steps": steps, "iterations": iters,
+            "glob4728e4_new": 0, "glob4728e0_new": 0xFFFFFFFF,
+            "free_new": (free0c + iters) & 0xFFFFFFFF,
+            "cursor_new": (cursor_off - iters) % size if size > 0
+            else cursor_off,
+            "ret": eax_in & 0xFFFFFFFF}
+
+
+def pool_free_get_4543bc(field8: int, field0c: int) -> dict:
+    """Free getter @4543bc (slice
+    574): push edx; edx=eax;
+    eax=[eax+8]; sub eax,[edx+c]
+    (@4543bc-c2); pop edx; ret.
+    Ret = field8-field0c wrapped."""
+    return {"steps": ["push_edx", "mov_edx_eax", "sub_fieldc_from_field8",
+                      "pop_edx_ret"],
+            "ret": (field8 - field0c) & 0xFFFFFFFF}
+
+
+def pool_count_get_4543c8(field10: int) -> dict:
+    """Count getter @4543c8 (slice
+    574): mov eax,[eax+10]; ret
+    (@4543c8-cb). Ret = field10."""
+    return {"steps": ["mov_eax_field10_ret"],
+            "ret": field10 & 0xFFFFFFFF}
+
+
+def pool_reset_4543cc(field8: int) -> dict:
+    """Pool reset @4543cc (slice
+    574): push edx; edx=eax+18 buf
+    (@4543cc-d7); [eax+10]=0 (@4543d0);
+    [eax+4]=edx (@4543d7); [eax]=edx
+    (@4543da); edx=[eax+8] (@4543dc);
+    [eax+c]=edx (@4543df); pop; ret
+    (@4543e2-83) eax=size8 value.
+    Offsets buf-rel here: cursors 0."""
+    return {"steps": ["lea_edx_buf", "store_count10_zero",
+                      "store_cursor4_buf", "store_cursor0_buf",
+                      "store_free0c_field8"],
+            "fields": {0x10: 0, 0x04: 0, 0x00: 0,
+                       0x0C: field8 & 0xFFFFFFFF},
+            "ret": field8 & 0xFFFFFFFF}
+
+
+def heap_free_insert_4543e4(ptr: int, chain: list, cached_index: int,
+                            ends14: list, glob462848: int,
+                            glob46284c: int, ret458c90: int) -> dict:
+    """Heap free insert @4543e4 (slice
+    575): push regs esi=eax test je
+    pops ret (@4543e4-ed null). call
+    [4626d0] (@4543f3 lock). ecx=
+    [4728ec] cached test je 45440c
+    (@4543f9-401); cmp ecx,esi ja
+    45440c (@454403-05); cmp esi,
+    [ecx+8] jb 454426 found cached
+    (@454407-0a). Head ecx=[462844]
+    jmp 45441f (@45440c-12): loop
+    ebx=[ecx+8]next test jne 454414
+    (@45441f-24); next==0 fallthrough
+    found=ecx tail (@454426). 454414:
+    cmp ecx,esi ja advance (@454414-
+    1c: node>ptr skips found test);
+    cmp esi,ebx jb found (@454418-1a);
+    ecx=[ecx+8] (@45441c). Insert:
+    call 458c90(found,esi) (@454426-
+    37); [4728ec]=ecx cache (@454442);
+    ebp=[462848] cmp ecx,ebp jae skip
+    (@45443c-4a); eax=[46284c] edx=
+    [ecx+14] cmp edx,eax jbe skip
+    else [46284c]=edx (@45444c-58)
+    (ret = old [46284c] eax load);
+    byte[472a64]=0 (@45445e-60);
+    call [4626d8] unlock (@454466);
+    pops ret. Chain = node addrs in
+    order, ends14 parallel [node+14];
+    next(i)=chain[i+1] or 0."""
+    steps = ["push_regs", "mov_esi_eax", "test_eax_je"]
+    p = ptr & 0xFFFFFFFF
+    if p == 0:
+        return {"branch": "null_ptr_ret", "steps": steps + ["pops_ret"],
+                "ret": 0}
+    steps += ["call_glob4626d0_lock", "load_cached4728ec"]
+    if not chain:
+        return {"branch": "no_nodes_head_null", "steps": steps,
+                "ret": None}
+    found = None
+    steps.append("test_cached_je")
+    if 0 <= cached_index < len(chain):
+        cnode = chain[cached_index] & 0xFFFFFFFF
+        cnext = (chain[cached_index + 1] & 0xFFFFFFFF
+                 if cached_index + 1 < len(chain) else 0)
+        steps.append("cmp_cached_ptr_ja")
+        if not (cnode > p) and p < cnext:
+            steps.append("cmp_ptr_cachednext_jb_found")
+            found = cached_index
+    if found is None:
+        steps.append("load_head462844")
+        i = 0
+        while True:
+            steps.append("scan_node")
+            nxt = (chain[i + 1] & 0xFFFFFFFF if i + 1 < len(chain) else 0)
+            node = chain[i] & 0xFFFFFFFF
+            if nxt == 0:
+                found = i
+                break
+            if node > p:
+                i += 1
+                continue
+            if p < nxt:
+                found = i
+                break
+            i += 1
+    steps += ["call458c90_insert_found", "store_cache4728ec_found",
+              "cmp_found_462848_jae"]
+    fnode = chain[found] & 0xFFFFFFFF
+    ret = ret458c90 & 0xFFFFFFFF
+    glob_new = glob46284c & 0xFFFFFFFF
+    if fnode < (glob462848 & 0xFFFFFFFF):
+        steps.append("cmp_end14_46284c_jbe")
+        end14 = ends14[found] & 0xFFFFFFFF
+        if end14 > glob_new:
+            steps.append("store_glob46284c_max")
+            ret = glob_new
+            glob_new = end14
+    steps += ["clear_byte472a64", "call_glob4626d8_unlock"]
+    return {"branch": "insert_done", "steps": steps,
+            "found_index": found, "found_node": fnode,
+            "cache4728ec_new": fnode, "glob46284c_new": glob_new,
+            "ret": ret}
+
+
+def heap_free_gates_458c90(ptr: int, size_raw: int, next_word: int,
+                           head_c: int, next_prev: int,
+                           next_next: int, f1c: int) -> dict:
+    """Heap free gates @458c90 (slice
+    576): push esi,edi,ecx,ds; mov
+    ds,edx (@458c90-94); or eax,eax
+    je 458c8b epilogue (@458c96-98);
+    esi=eax-4 blk; eax=[esi] size;
+    test al,1 je exit (@458c9a-a3
+    bit0=0 already-free double-free
+    no-op); and al,fe (@458ca5 size
+    bit0 cleared); edi=blk+size;
+    test [edi],1 jne 458cd2 (@458ca7-
+    b1 next bit0=1 in-use -> walk
+    seam). Next free: cmp edi,
+    [ebx+c]head jne skip else
+    [ebx+c]=esi (@458cb3-b8);
+    eax+=[edi] merged size [esi]=eax
+    (@458cbb-bd); unlink next:
+    [prev+8]=nextnext [nextnext+4]=
+    prev (@458cc0-c9); [ebx+1c]--
+    (@458ccd); jmp 458d4e tail.
+    Walk path @458cd2: [esi]=eax
+    store size seam. Early exits jmp
+    458c8b -> 458d96 pops ret."""
+    steps = ["push_regs_mov_ds_edx", "or_eax_je_exit"]
+    p = ptr & 0xFFFFFFFF
+    if p == 0:
+        return {"branch": "exit_null_ptr", "steps": steps}
+    steps += ["mov_esi_ptr_minus4", "test_size_al1_je_exit"]
+    if (size_raw & 1) == 0:
+        return {"branch": "exit_not_inuse", "steps": steps}
+    size = size_raw & 0xFFFFFFFE
+    steps.append("test_next_word1_jne_walk")
+    if (next_word & 1) != 0:
+        return {"branch": "next_inuse_walk_seam_458cd2",
+                "steps": steps + ["store_blk_size"],
+                "blk_size_stored": size}
+    blk = (p - 4) & 0xFFFFFFFF
+    nxtblk = (blk + size) & 0xFFFFFFFF
+    steps.append("cmp_nextblk_head_c")
+    head_new = head_c & 0xFFFFFFFF
+    if nxtblk == head_new:
+        steps.append("store_head_c_blk")
+        head_new = blk
+    steps += ["merge_next_size", "unlink_next_block", "dec_f1c"]
+    return {"branch": "forward_coalesce_to_tail_458d4e",
+            "steps": steps, "blk_size_new": (size + next_word) & 0xFFFFFFFF,
+            "head_c_new": head_new, "f1c_new": (f1c - 1) & 0xFFFFFFFF,
+            "unlink": {"prev_plus8": next_next & 0xFFFFFFFF,
+                       "nextnext_plus4": next_prev & 0xFFFFFFFF}}
+
+
+def heap_link_tail_458d4e(blk: int, blk_size: int, n_node: int,
+                          n_size: int, p_node: int, head_c: int,
+                          f10: int, f14: int, f18: int,
+                          f1c: int) -> dict:
+    """Heap link tail @458d4e (slice
+    576): edx=[edi+4] ecx=[esi]blk
+    size xchg edx,edi eax=edi(new
+    node N) add eax,[edi] (@458d4e-59);
+    cmp eax,esi(blk) jne 458d6d
+    (@458d59-5b): MERGE: ecx+=[edi]
+    [edi]=ecx cmp esi,[ebx+c]head
+    jne skip else [ebx+c]=edi
+    (@458d5d-69) esi=edi jmp tail.
+    LINK @458d6d: [ebx+1c]++; [blk+8]=
+    edx(P) [blk+4]=edi(N) [N+8]=blk
+    edi=edx [edi+4]=blk (@458d6d-7b).
+    Tail @458d7e: [ebx+18]--; cmp esi,
+    [ebx+c] jae skip; cmp ecx,[ebx+10]
+    jbe skip else [ebx+10]=ecx
+    (@458d7e-8b); cmp ecx,[ebx+14] jbe
+    skip else [ebx+14]=ecx (@458d8e-93);
+    pops ret @458d96. Head compare
+    uses CURRENT [ebx+c] (post-merge
+    update)."""
+    steps = ["load_links_xchg", "cmp_n_end_blk_jne"]
+    blk_u = blk & 0xFFFFFFFF
+    n_u = n_node & 0xFFFFFFFF
+    head_new = head_c & 0xFFFFFFFF
+    if ((n_u + n_size) & 0xFFFFFFFF) == blk_u:
+        steps += ["merge_size_into_n", "store_n_size_new"]
+        size_new = (blk_size + n_size) & 0xFFFFFFFF
+        if blk_u == head_new:
+            steps.append("store_head_c_n")
+            head_new = n_u
+        esi = n_u
+        branch = "merge_prev_done"
+        f1c_new = f1c & 0xFFFFFFFF
+    else:
+        steps += ["inc_f1c", "link_blk_between_p_n"]
+        size_new = blk_size & 0xFFFFFFFF
+        esi = blk_u
+        branch = "link_insert_done"
+        f1c_new = (f1c + 1) & 0xFFFFFFFF
+    steps.append("dec_f18")
+    f10_new = f10 & 0xFFFFFFFF
+    f14_new = f14 & 0xFFFFFFFF
+    if esi < head_new:
+        steps.append("cmp_size_f10_jbe")
+        if size_new > f10_new:
+            steps.append("store_f10_size")
+            f10_new = size_new
+    steps.append("cmp_size_f14_jbe")
+    if size_new > f14_new:
+        steps.append("store_f14_size")
+        f14_new = size_new
+    return {"branch": branch, "steps": steps, "blk_size_new": size_new,
+            "head_c_new": head_new, "f1c_new": f1c_new,
+            "f18_new": (f18 - 1) & 0xFFFFFFFF, "f10_new": f10_new,
+            "f14_new": f14_new, "ret": None}
+
+
+def malloc_458be8(size_in: int, head_c: int, f10: int, f14: int,
+                  f28: int, f18: int, f1c: int, chain_addrs: list,
+                  chain_sizes: list, sentinel_addr: int) -> dict:
+    """Malloc core @458be8 (slice 577):
+    push esi,edi,ecx,ds mov ds,edx
+    (@458be8-ec); size0 je 458c37
+    xor ret0 (@458bee-f0,458c37);
+    eax+=0xb jb fail carry overflow
+    (@458bf2-f5); and al,f8 align8;
+    edx=10 sub eax,edx cmc sbb ecx
+    and add edx: req=max(16,aligned)
+    (@458bf7-05); cmp eax,[ebx+14]
+    ja fail (@458c07-0a). esi=[ebx+c]
+    edi=[ebx+10]; cmp eax,edi ja
+    458c1b (@458c0c-14 unsigned);
+    else esi=[ebx+28] edi=0
+    (@458c16-19). Loop @458c1b:
+    edx=[esi] cmp eax,edx jbe found
+    (@458c1d-1f); edi=max(edi,edx)
+    via sub/cmc/sbb/and/add (@458c21-
+    28); esi=[esi+8] cmp sentinel
+    (ebx+20) jne loop (@458c2a-32);
+    exhaust: [ebx+14]=edi (@458c34)
+    fail ret0. Found @458c3b:
+    edx-=eax remainder; [ebx+10]=edi
+    (@458c3d); [ebx+18]++ (@458c40);
+    ecx=[esi+8]next; cmp edx,10 jb
+    whole (@458c46-49). Split:
+    edi=esi+eax [ebx+c]=edi [edi]=edx
+    [esi]=eax link remainder between
+    prev/next (@458c4b-67). Whole:
+    [ebx+1c]-- unlink [ebx+c]=prev
+    (@458c69-79). Common [esi]|=1
+    eax=esi+4 ret (@458c7e-8a).
+    Chain in list order from head;
+    sentinel=desc+20; f28 start node
+    must be in chain (guard)."""
+    steps = ["push_regs_mov_ds", "test_size_je_ret0"]
+    sz = size_in & 0xFFFFFFFF
+    if sz == 0:
+        return {"branch": "size_zero_ret0", "steps": steps, "ret": 0}
+    steps.append("add_size_11_jb_overflow")
+    if sz > 0xFFFFFFF4:
+        return {"branch": "size_overflow_ret0", "steps": steps, "ret": 0}
+    req = max(0x10, ((sz + 0xB) & 0xFFFFFFFF) & 0xFFFFFFF8)
+    steps += ["align8_min16", "cmp_req_f14_ja"]
+    if req > (f14 & 0xFFFFFFFF):
+        return {"branch": "too_big_ret0", "steps": steps, "ret": 0,
+                "request": req}
+    steps.append("cmp_req_f10_ja")
+    if req > (f10 & 0xFFFFFFFF):
+        steps.append("load_head_c_keep_edi")
+        start = 0
+        edi = f10 & 0xFFFFFFFF
+    else:
+        steps.append("load_f28_zero_edi")
+        if (f28 & 0xFFFFFFFF) not in [a & 0xFFFFFFFF for a in chain_addrs]:
+            return {"branch": "f28_not_in_chain", "steps": steps,
+                    "request": req, "ret": None}
+        start = [a & 0xFFFFFFFF for a in chain_addrs].index(
+            f28 & 0xFFFFFFFF)
+        edi = 0
+    sent = sentinel_addr & 0xFFFFFFFF
+    found = None
+    for i in range(start, len(chain_addrs)):
+        steps.append("scan_block_cmp_jbe")
+        bsz = chain_sizes[i] & 0xFFFFFFFF
+        if req <= bsz:
+            found = i
+            break
+        steps.append("edi_max_update")
+        if bsz > edi:
+            edi = bsz
+    if found is None:
+        steps.append("store_f14_edi_exhaust")
+        return {"branch": "no_fit_ret0", "steps": steps, "request": req,
+                "f14_new": edi, "ret": 0}
+    addr = chain_addrs[found] & 0xFFFFFFFF
+    bsz = chain_sizes[found] & 0xFFFFFFFF
+    remainder = (bsz - req) & 0xFFFFFFFF
+    steps += ["store_f10_edi", "inc_f18"]
+    prev_node = (chain_addrs[found - 1] & 0xFFFFFFFF if found > 0
+                 else sent)
+    next_node = (chain_addrs[found + 1] & 0xFFFFFFFF
+                 if found + 1 < len(chain_addrs) else sent)
+    if remainder < 0x10:
+        steps += ["dec_f1c", "unlink_whole_block"]
+        return {"branch": "alloc_whole_ret", "steps": steps,
+                "request": req, "found_addr": addr, "ret": (addr + 4) & 0xFFFFFFFF,
+                "f10_new": edi, "f18_new": (f18 + 1) & 0xFFFFFFFF,
+                "f1c_new": (f1c - 1) & 0xFFFFFFFF,
+                "head_c_new": prev_node,
+                "unlink": {"prev_plus8": next_node,
+                           "next_plus4": prev_node}}
+    rem_addr = (addr + req) & 0xFFFFFFFF
+    steps += ["split_links_remainder"]
+    return {"branch": "alloc_split_ret", "steps": steps, "request": req,
+            "found_addr": addr, "ret": (addr + 4) & 0xFFFFFFFF,
+            "f10_new": edi, "f18_new": (f18 + 1) & 0xFFFFFFFF,
+            "f1c_new": f1c & 0xFFFFFFFF, "head_c_new": rem_addr,
+            "remainder": {"addr": rem_addr, "size": remainder,
+                          "prev": prev_node, "next": next_node},
+            "alloc_size_stored": req}
+
+
+def heap_walk_458cd2(blk: int, blk_size: int, head: int, chain: list,
+                     f18: int, f1c: int, sentinel_addr: int,
+                     layout_addrs: list, layout_sizes: list) -> dict:
+    """Position walk @458cd2 (slice
+    578, desc s577: sentinel=desc+20,
+    [+4]=prev/last, [+8]=next/head;
+    chain free addrs in order):
+    [esi]=eax store (@458cd2).
+    edi=[ebx+c]head cmp esi,edi jae
+    458ce9 (@458cd4-d9). blk<head:
+    cmp esi,[edi+4]prev ja 458d4e
+    (@458cdb-de: prev=sentinel);
+    edi=[ebx+28] cmp esi,edi jb
+    458d4e (@458ce0-e5) -> stop head.
+    blk>=head @458ce9: edi=[edi+8]
+    headnext cmp esi,edi jb 458d4e
+    (@458ce9-ee) stop headnext;
+    edi=ebx+20 cmp esi,[ebx+24]last
+    ja 458d4e (@458cf0-f6) stop
+    sentinel. Else avg @458cf8:
+    eax=[ebx+18] ecx=[ebx+1c]+1 div
+    ecx dec ecx cmp eax,ecx jae
+    458d2d (@458cf8-06 UNSIGNED);
+    else skip=2*avg if (f18-cnt)>cnt
+    else 0 (@458d08-13); phys-step
+    loop @458d19: edi+=size_at(edi)
+    (first from blk) test [edi],1 je
+    458d4e stop phys block; =-1 ->
+    458d2d; else step&=~1 dec skip
+    jne loop. Proper @458d2d:
+    edi=head; stride loop @458d37
+    cmp esi,edi jb 458d4e stop first
+    node>blk (sentinel in cycle).
+    All compares unsigned."""
+    steps = ["store_blk_size_458cd2"]
+    sent = sentinel_addr & 0xFFFFFFFF
+    hd = head & 0xFFFFFFFF
+    b = blk & 0xFFFFFFFF
+    layout = {a & 0xFFFFFFFF: s & 0xFFFFFFFF
+              for a, s in zip(layout_addrs, layout_sizes)}
+
+    def proper_walk():
+        cyc = [a & 0xFFFFFFFF for a in chain] + [sent]
+        if not cyc:
+            return None
+        i = 0
+        checked = 0
+        while checked <= len(cyc):
+            node = cyc[i % len(cyc)]
+            steps.append("proper_scan_node_jb")
+            if b < node:
+                return node
+            i += 1
+            checked += 1
+        return "cycle"
+
+    if b < hd:
+        steps.append("cmp_blk_head_jae_fall")
+        if b > sent:
+            steps.append("cmp_blk_headprev_ja_stop_head")
+        else:
+            steps.append("cmp_blk_f28_jb_stop_head")
+        return {"branch": "walk_done_458d4e", "steps": steps,
+                "insert_after": hd}
+    steps.append("cmp_blk_head_jae_taken")
+    head_next = (chain[1] & 0xFFFFFFFF if len(chain) > 1 else sent)
+    steps.append("cmp_blk_headnext_jb")
+    if b < head_next:
+        return {"branch": "walk_done_458d4e", "steps": steps,
+                "insert_after": head_next}
+    last = chain[-1] & 0xFFFFFFFF if chain else sent
+    steps.append("cmp_blk_last_ja")
+    if b > last:
+        return {"branch": "walk_done_458d4e", "steps": steps,
+                "insert_after": sent}
+    cnt = f1c & 0xFFFFFFFF
+    steps.append("avg_div_f1c_plus1")
+    if ((cnt + 1) & 0xFFFFFFFF) == 0:
+        return {"branch": "div_zero_undefined", "steps": steps,
+                "ret": None}
+    avg = (f18 & 0xFFFFFFFF) // ((cnt + 1) & 0xFFFFFFFF)
+    steps.append("cmp_avg_cnt_jae_proper")
+    if avg < cnt:
+        steps.append("compute_skip_2avg_or_0")
+        if ((f18 - cnt) & 0xFFFFFFFF) > cnt:
+            skip = (2 * avg) & 0xFFFFFFFF
+        else:
+            skip = 0
+        steps.append("phys_step_loop")
+        cur = b
+        step = blk_size & 0xFFFFFFFF
+        guard = 0
+        while True:
+            guard += 1
+            if guard > len(layout) + 2:
+                return {"branch": "walk_exhausted_guard",
+                        "steps": steps, "ret": None}
+            cur = (cur + step) & 0xFFFFFFFF
+            if cur not in layout:
+                return {"branch": "layout_miss_undefined",
+                        "steps": steps, "ret": None}
+            w = layout[cur]
+            steps.append("phys_block_flag_check")
+            if (w & 1) == 0:
+                return {"branch": "walk_done_458d4e", "steps": steps,
+                        "insert_after": cur, "avg_skip": skip}
+            if w == 0xFFFFFFFF:
+                break
+            step = w & 0xFFFFFFFE
+            skip = (skip - 1) & 0xFFFFFFFF
+            if skip == 0:
+                break
+    steps.append("proper_walk_458d2d")
+    res = proper_walk()
+    if res == "cycle":
+        return {"branch": "walk_cycle_guard", "steps": steps,
+                "ret": None}
+    if res is None:
+        return {"branch": "walk_empty_chain", "steps": steps,
+                "ret": None}
+    return {"branch": "walk_done_458d4e", "steps": steps,
+            "insert_after": res}
+
+
+def node_strdup2_454472(byte_list: list, ret4563a4: int) -> dict:
+    """Strdup2 @454472 (slice 579):
+    push ecx,edx,esi,edi; esi=edi=eax
+    (@454472-78); es=ds; ecx=-1 eax=0
+    repnz scasb (@45447a-84); not ecx
+    dec ecx inc ecx -> ecx=len+1
+    (@454486-8a); eax=ecx call 4563a4
+    (@45448b-8d); edx=eax test je
+    4544b0 (@454492-96 null -> eax=
+    edx=0 ret); edi=eax; dword copy
+    ecx>>2 rep movs (@4544a2-a5);
+    byte copy cl=(len+1)&3 rep movs
+    (@4544a7-ac); eax=edx ret
+    (@4544b0-b6). Length = first NUL
+    index (guard: len(list) if none,
+    binary scans unbounded)."""
+    length = len(byte_list)
+    for i, b in enumerate(byte_list):
+        if (b & 0xFF) == 0:
+            length = i
+            break
+    steps = ["strlen_scasb", "alloc4563a4_lenplus1", "test_alloc_je"]
+    if (ret4563a4 & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc_null_ret0", "steps": steps,
+                "alloc_size": length + 1, "ret": 0}
+    return {"branch": "alloc_ok_copy_movsd_movsb",
+            "steps": steps + ["copy_dwords_repnz",
+                              "copy_bytes_remainder"],
+            "alloc_size": length + 1,
+            "dwords_copied": (length + 1) >> 2,
+            "bytes_copied": (length + 1) & 3,
+            "ret": ret4563a4 & 0xFFFFFFFF}
+
+
+def file_tell_455cf6(lseek_ret: int, flag_c: int, flag_d: int,
+                     bufcount4: int) -> dict:
+    """File tell @455cf6 (slice 580):
+    push ebx,edx edx=eax FILE
+    (@455cf6-f8); eax=[edx+10]
+    handle call 458ff4 (@455cfd)
+    ebx=eax; cmp eax,-1 je 455d44
+    pops ret eax=-1 (@455d04-07,
+    455d44-46 NO unlock). eax=
+    [edx+10] call [4626b8] lock
+    (@455d09-0c); test BYTE
+    [edx+c],80 je 455d25 (@455d12-
+    16); test BYTE [edx+d],10 je
+    455d25 (@455d18-1c); both set:
+    eax=edx call 451beb flush
+    (@455d1e-20). cmp DWORD
+    [edx+4],0 je 455d39 (@455d25-29);
+    test BYTE [edx+d],10 je sub
+    (@455d2b-2f): set add ebx,
+    [edx+4] (@455d31) else sub ebx,
+    [edx+4] (@455d36). eax=[edx+10]
+    call [4626bc] unlock (@455d39-3c);
+    eax=ebx pops ret (@455d42-46)."""
+    steps = ["push_ebx_edx", "mov_edx_eax_file",
+             "call458ff4_lseek_handle", "cmp_eax_minus1_je"]
+    if (lseek_ret & 0xFFFFFFFF) == 0xFFFFFFFF:
+        return {"branch": "lseek_fail_ret_minus1",
+                "steps": steps + ["pops_ret"], "ret": 0xFFFFFFFF}
+    steps += ["call_glob4626b8_lock", "test_flagc_80_je", "test_flagd_10_je"]
+    if (flag_c & 0x80) != 0 and (flag_d & 0x10) != 0:
+        steps.append("call451beb_flush")
+    steps.append("cmp_bufcount4_je")
+    pos = lseek_ret & 0xFFFFFFFF
+    if (bufcount4 & 0xFFFFFFFF) != 0:
+        if (flag_d & 0x10) != 0:
+            steps.append("add_ebx_bufcount")
+            pos = (pos + (bufcount4 & 0xFFFFFFFF)) & 0xFFFFFFFF
+        else:
+            steps.append("sub_ebx_bufcount")
+            pos = (pos - (bufcount4 & 0xFFFFFFFF)) & 0xFFFFFFFF
+    steps += ["call_glob4626bc_unlock", "mov_eax_ebx_pops_ret"]
+    return {"branch": "tell_done", "steps": steps, "ret": pos}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
