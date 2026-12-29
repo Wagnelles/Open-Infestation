@@ -77,10 +77,12 @@ in `Jogo original/` (gitignored, never modified, never committed). Public repo:
    target fully, assert anchor count == 1 and length, then write).
 3. Run targeted test, then full suites **sequentially, one at a time, never in
    parallel** (assets → engine → sdl → viewer → blk0).
-   **RAM guard (added slice 545):** run `free -h` once **before the engine
-   suite** and once **after the slice's suites**. Machine has 16 GiB RAM.
-   Available ≥2 GiB → proceed; 1–2 GiB → proceed but note it (repeat occurrences
-   = investigate); <1 GiB → stop, find the culprit process, do not run suites.
+   **RAM guard (added slice 545):** full suites run via
+   **`tools/run_suites.sh`** (targeted single-test runs stay manual, first).
+   The script itself does a `free -h` check **before the engine suite** and
+   **after all suites**, and refuses engine/sdl below 1 GiB available
+   (machine: 16 GiB; ≥2 GiB OK, 1–2 GiB WARN). Mechanical, not memory-based.
+   `--check-only` mode prints both checks without running suites.
 4. Add TRIAGE.md section (§5gNNN) before `## 6. Open questions / UNVERIFIED`.
 5. Dispatch a fresh read-only falsifier subagent (`diff-falsifier-s<N>-max`,
    opencode-go / muse-ember-1.1, effort max) with an acceptance spec and required
@@ -89,6 +91,10 @@ in `Jogo original/` (gitignored, never modified, never committed). Public repo:
    Clean first-round verdict = close immediately, no edits for observations.
 6. Close with the 4-gate footer (TECHNICAL / INTEGRATION / SEMANTIC /
    FALSIFICATION) + subagent receipt table naming the actual agent.
+   Every TRIAGE slice entry must include a **RAM receipt line**
+   (`RAM before engine: X GiB avail · after: Y GiB avail ✓`) copied from
+   `tools/run_suites.sh` output — a missing line is a visible gap the
+   falsifier should flag.
 7. **Commit+push every 10 slices** to `Wagnelles/Open-Infestation` only.
    Verify `git ls-files | grep -c ghidra-project` == 0 before pushing.
 
@@ -101,8 +107,8 @@ goal stays ACTIVE — never mark it complete.
 1. Read this file, then `TRIAGE.md` from §5g349.
 2. `git status --short` and `git log --oneline -3` in the repo root
    (`/home/wagnelles/Documentos/Project Enemy Infestation 2` — note the spaces).
-3. Re-run the five suites in order to confirm the 685-test baseline
-   (577 / 66 / 19 / 6 / 17).
+3. Run `tools/run_suites.sh` to confirm the test baseline (counts grow
+   with slices; last known at slice 545: 589 / 66 / 19 / 6 / 17 = 697).
 4. Continue at **slice 534** (§5g350): candidates are the remaining `40bf70`
    cases, `40c878`/`40e4d4`/`40c904` bodies, then session-name readers.
    Next checkpoint commit+push at slice 540.
