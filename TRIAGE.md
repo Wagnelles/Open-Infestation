@@ -15160,6 +15160,289 @@ UNVERIFIED: 434900 past 4349c7,
 418e08 body, session consumption
 paths, 40ad44 neighbour getter.
 
+## 5g367. Slice 551 results (kind submit + 418e08 dispatch)
+
+Submit @4349c7: ebx=0x64 in-set /
+0 fallthrough, edx=packet call
+418db8 ret8-stack-clean ret4.
+Post packet @4349d4: byte 0x1a +
+rep-movs 0x1e bytes (7 dwords + 2
+bytes) from entry eax, 44c900
+(edx=0x20). 418e08 dispatch on
+word[edx]: ==6 -> 403ce0+40f680;
+==0xe -> 40f680(edx+0xa); <6 ==4
+-> table adds at 45e76a/45e77a to
+words +4/+6; other -> exit ret.
+Modelled: kind_submit_4349c7,
+kind_post_packet_4349d4,
+node_418e08_dispatch_418e08.
+434900 modelled head..submit.
+
+Tests: assets 595/595 (submit ebx
+both modes, post packet copy len,
+dispatch all word classes incl.
+mask + word-add wraps), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 9 GiB avail ·
+after: 10 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 418db8 body, 403ce0/
+40f680 bodies, session paths.
+
+## 5g368. Slice 552 results (submit 418db8 + find-key)
+
+Submit @418db8: ebx!=0 -> tick
+444d10 + ebx stored [obj+19a];
+always 44e310 insert at obj+16c
+(ebx=0xe) + 443c5c register
+(edx=4195dc, ret passthrough).
+Head174 getter @418dec: [obj+174]
+nonnull -> deref ret; null ->
+[obj+14c] fallback, null -> 0.
+Find-key @403ce0: walk [obj+c]
+chain cmp key vs [data]; match ->
+40f7d0(data+4) ret; null/exhaust
+-> ret0.
+Modelled: node_submit_418db8,
+node_head174_418dec,
+node_find_key_403ce0.
+
+Tests: assets 596/596 (tick stamp
+exact + skip, insert/timer args,
+head fallback 3 paths, find-key
+found/miss steps), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10 GiB avail ·
+after: 10 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 403ce0 caller @403d08
+body, 40f698/40f7d0 bodies,
+session consumption paths.
+
+## 5g369. Slice 553 results (caller 403d08 + alloc14)
+
+Caller @403d08: sublist count !=2
+-> ret0; ==2 -> 403ce0 find gate
+zero -> ret0; head [esi+c] walk:
+key match advances, mismatch ->
+40f698(edi) ret,
+exhaust/null -> ret0. Alloc14
+@403d54: 44dc6c(1, 0x14) null ->
+44abe0 error (0x2710, [463918])
+ret0; ok -> stores at +0/+4/+8/
++c/+10 (eax,edx,ebx,ecx,stack)
+ret4. Alloc20 head @403da0:
+44dc20(0x14) null -> 403dcc.
+Modelled: node_caller403d08,
+node_alloc14_403d54,
+node_alloc20_head_403da0.
+
+Tests: assets 597/597 (caller 5
+branches, alloc stores exact +
+error args, alloc20 head both),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 9.1 GiB avail ·
+after: 9.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 403da0 copy body,
+40f698 body, session consumption.
+
+## 5g370. Slice 554 results (alloc20 copy + copy8 + getters)
+
+Alloc20 full @403da0: null ->
+ret0 pops; ok -> rep movsd 5
+dwords (20 bytes, movsb tail 0)
+from entry obj, ret=alloc ptr.
+Copy8 @40f698: rep movsd 2 dwords
+(8 bytes) edx->eax frame, ret=dst.
+Point-eq @40f6c0: words at +4/+6
+of both points equal -> ret1 else
+ret0 (word compares). Vec getters:
+word@1c passthrough, const
+0x46391c, add 0x26.
+Modelled: node_alloc20_full_403da0,
+node_copy8_40f698,
+node_point_eq_40f6c0,
+node_vec_word1c_403dd0,
+node_const_46391c_403dd8,
+node_add26_403de0.
+
+Tests: assets 598/598 (null/ok
+copy exact, copy8 dwords, point-eq
+both mismatch stages + masks,
+getters), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10 GiB avail ·
+after: 10 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 403de4 finder body,
+40f850 body, session consumption.
+
+## 5g371. Slice 555 results (find-chain + gates + dist2 recheck)
+
+Find-chain @403de4: walk [obj+c]
+chain, dword cmp key0 vs [data+0];
+match -> 40f850 dist2 ret; null/
+exhaust -> ret0. Double-deref
+@403e14: [[obj+c]] then [that], no
+checks. Word22 gate @403e20 seam:
+word22!=0 -> ret0; field3a!=0 ->
+416cd4 mask ax==0 -> exit 403e92;
+else continue 403e47. Dist2
+@40f850 fresh disasm re-verified
+vs slice198 model, no change.
+Modelled: node_find_chain_403de4,
+node_double_deref_403e14,
+node_word22_gate_403e20,
+dist2_recheck_40f850.
+
+Tests: assets 599/599 (find found/
+miss incl. dword-vs-word-mask
+discriminator, double-deref steps,
+word22 gate 4 paths, dist2 zx pin
+(0x10003,0)-(0,0)=9), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 9 GiB avail ·
+after: 9 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 403e47 onward,
+40f698-derived helpers beyond
+copy8, session consumption paths.
+
+## 5g372. Slice 556 results (word22 tail + magic gate)
+
+Word22 tail @403e47: field3e==0 ->
+ret1; 416734==0 -> ret0; field3e
+unsigned<0x17 -> sete vs 41cc10
+word, >=0x17 -> sete vs 41cc90
+word (ax). Magic gate @403e98:
+bswap16(low word)==0x4558 (input
+low 0x5845) -> 404ab0 call ret;
+zero/mismatch -> ret0. Fnptr walk
+@403ed0: [463924] chain, call each
+node fnptr, ret last (input if
+glob null).
+Modelled: node_word22_tail_403e47,
+node_magic_gate_403e98,
+node_walk_fnptr_403ed0.
+403e20 function now modelled
+head..tail complete.
+
+Tests: assets 600/600 (tail 4
+paths incl. 0x17 boundary source
+selection, magic match/mismatch/
+upper-bits, walk last-ret),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10 GiB avail ·
+after: 9.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 403e92 arm body,
+404ab0 body, session consumption.
+
+## 5g373. Slice 557 results (epilogue + dispatch rechecks)
+
+403e92 is just the shared pops-ret
+epilogue of FUN_403e20 (entries:
+mov eax,1 zero-field path and
+mask-zero je), eax passthrough.
+404ab0 fresh head disasm matches
+slice394 type_dispatch model:
+al gates 0x41/0x50, bswap16
+compare chain head 454c/524d/
+5745/4558/434f, 44e91c wrap.
+Both census-only, no behaviour
+change.
+Modelled: word22_epilogue_recheck_403e92,
+type_dispatch_recheck_404ab0.
+
+Tests: assets 601/601 (census
+dicts exact, dispatch probes
+al_gate/code/null branches),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 9.3 GiB avail ·
+after: 9.1 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 403f1c fn body,
+session consumption paths,
+434900-kind callees (418db8 done
+s552; 44c900 packet fate open).
+
+## 5g374. Slice 558 results (buf grow @403f1c seams)
+
+Head: frame copy 12B, word sums
+from globals 46398c/46398e (low16
+merges into eax/edx), doubled into
+word[obj+a] (low16 store);
+alloc size = sar16([obj+8]);
+44dc6c null -> clear word+a ret0,
+ok -> store [obj]=alloc. Tail:
+frame si word==0 -> [obj+4]=alloc,
+word[obj+8]=0 ret1; !=0 -> byte-
+count copy + 44dc8c grow ret1.
+Modelled: node_buf_head_403f1c,
+node_buf_tail_403faf.
+
+Tests: assets 602/602 (word-a sum
+0x65 exact, sar negative alloc
+size -32768, null clear, tail
+stores both paths), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 9.1 GiB avail ·
+after: 9.3 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 403f1c copy byte-count
+arithmetic detail, 44dc8c grow
+body, session consumption paths.
+
+## 5g375. Slice 559 results (globals init @403fc4)
+
+Word-store initializer over
+0x463930-0x46395e (22 words to
+seam 40408e): dx from [46398c]
+merged into edx low16; FFFF/0/1
+constants; neg(edx) low word to
+463936, neg-1 to 463930, neg+1 to
+46393c, edx-1 low to 46394e.
+Modelled: node_globals_init_403fc4
+(words map + merged/neg values).
+
+Tests: assets 603/603 (merged
+0x12340010, neg words FFF0/FFEF/
+FFF1/000F exact, zero-input edges,
+22-word count), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 9.4 GiB avail ·
+after: 9.2 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 403fc4 past 40408e,
+44dc8c grow body, session paths.
+
+## 5g376. Slice 560 results (globals tail + submit wraps)
+
+Globals tail @40408e: [463956]=0,
+[46395a]=(edx1+1)low ret=edx1+1
+epilogue. Deref tail @4040a4:
+[deref] jmp 44dc8c passthrough.
+Submit wraps @4040ac/@4040f4:
+byte-store 1 to stack arg, call
+44add0 (first only), stacked args
+-> 4041a4 ret (ret4/ret3 cleans).
+Fnptr gate @404138: [463964] call
+ax==0 -> passthrough ret; !=0 ->
+44ae08([463960]) ret1.
+Modelled: node_globals_tail_40408e,
+node_deref_tail_4040a4,
+node_submit_wrap_4040ac,
+node_submit_wrap2_4040f4,
+node_fnptr_gate_404138.
+
+Tests: assets 604/604 (tail words/
+ret exact, deref tail exact, wrap
+rets+steps, fnptr gate word-mask
+passthrough), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 9.0 GiB avail ·
+after: 9.1 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 551-560
+committed+pushed.
+UNVERIFIED: 4041a4 submit body,
+44dc8c grow body, session paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

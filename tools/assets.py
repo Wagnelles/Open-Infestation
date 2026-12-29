@@ -22081,6 +22081,723 @@ def node_scan_byte_4189e0(chain: list, dl_in: int) -> dict:
             "steps": steps}
 
 
+def kind_submit_4349c7(kind_in_set: bool, ret418db8: int) -> dict:
+    """Kind submit @4349c7 (slice 551):
+    edx=esp+24 packet eax=esi; ebx=
+    0x64 in-set path (@4349b2) or
+    xor ebx,ebx=0 fallthrough
+    (@4349bf-c5); call 418db8
+    (@4349c7); add esp,0x38 pops
+    ret 0x4 (@4349cc-d1)."""
+    return {"steps": ["load_ebx_kindmode", "lea_edx_packet",
+                      "call418db8_submit", "epilogue_ret4"],
+            "ebx_arg": 0x64 if kind_in_set else 0,
+            "ret": ret418db8 & 0xFFFFFFFF}
+
+
+def kind_post_packet_4349d4(ret44c900: int) -> dict:
+    """Kind post packet @4349d4 (slice 551):
+    dl=0x1a ecx=0x1e edi=esp+2 ebx=1
+    esi=eax (@4349d4-ee); byte[esp]=
+    0x1a (@4349ee); push edi; eax=ecx
+    shr ecx,2 repnz movsd 7 dwords
+    (@4349f2-f9); cl=al&3 repnz movsb
+    2 bytes (@4349f9-fe); pop edi;
+    edx=0x20 eax=esp call 44c900
+    (@434a01-08); epilogue ret
+    (@434a0d-15). Total copy 0x1e
+    bytes from entry eax into frame+2."""
+    return {"steps": ["build_packet2_byte1a", "rep_movsd_7",
+                      "rep_movsb_2", "call44c900_packet"],
+            "packet_args": {"edx": 0x20, "ebx": 1}, "copy_len": 0x1E,
+            "ret": ret44c900 & 0xFFFFFFFF}
+
+
+def node_418e08_dispatch_418e08(word_edx: int, table76a: int,
+                                  word_ebx4: int, word_ebx6: int,
+                                  table77a: int, ret403ce0: int,
+                                  esi6_val: int) -> dict:
+    """418e08 dispatch @418e08 (slice 551):
+    edi=eax esi=edx ecx=ebx; ax=word
+    [edx] (@418e08-17); cmp ax,6 jb
+    418e27 (@418e1b); jbe ==6 ->
+    418e53 (@418e1d); cmp ax,0xe je
+    418e69 (@418e23); else exit
+    418e79 (@418e25) epilogue ret.
+    <6: cmp ax,4 jne exit (@418e27-2b);
+    ==4: eax=[edx+2] ax=wordtable
+    [eax*2+45e76a] word[ebx+4]+=ax
+    (@418e2d-38); eax=[esi+2] bx=
+    word[ebx+6] ax=wordtable[+45e77a]
+    add ebx,eax word[ecx+6]=bx
+    (@418e3c-4d) jmp exit.
+    ==6 @418e53: ebx=esp edx=[edx+6]
+    eax=[esi+2] call 403ce0 (@418e53-
+    5b); ebx=eax edx=[esi+6] eax=ecx
+    jmp 418e74 call 40f680 (@418e60-
+    74). ==0xe @418e69: ebx=edx+0xa
+    eax=ecx edx=[edi+f2] fall 418e74
+    call 40f680. Exit add esp,4 pops
+    ret (@418e79-7f)."""
+    w = word_edx & 0xFFFF
+    steps = ["load_ax_word_edx", "cmp_ax_6_jb", "cmp_ax_6_jbe"]
+    if w == 6:
+        return {"branch": "word_eq6_call403ce0_40f680",
+                "steps": steps + ["call403ce0", "call40f680"],
+                "ebx_arg": ret403ce0 & 0xFFFFFFFF,
+                "edx_arg": esi6_val & 0xFFFFFFFF}
+    steps.append("cmp_ax_e_je")
+    if w == 0xE:
+        return {"branch": "word_eq14_call40f680",
+                "steps": steps + ["call40f680"], "ebx_arg": "edx_plus_a"}
+    if w >= 6:
+        return {"branch": "word_gt_exit", "steps": steps + ["jmp_exit"],
+                "ebx_arg": None}
+    steps.append("cmp_ax_4_jne")
+    if w != 4:
+        return {"branch": "word_lt6_ne4_exit",
+                "steps": steps + ["jmp_exit"], "ebx_arg": None}
+    steps += ["table76a_add_word4", "table77a_add_word6"]
+    return {"branch": "word_eq4_table_adds",
+            "steps": steps,
+            "word4_new": (word_ebx4 + table76a) & 0xFFFF,
+            "word6_new": (word_ebx6 + table77a) & 0xFFFF,
+            "ebx_arg": None}
+
+
+def node_submit_418db8(obj_ptr: int, ebx_mode: int, tick444d10: int,
+                         ret443c5c: int) -> dict:
+    """Submit @418db8 (slice 552):
+    push ecx; ecx=eax; test ebx,ebx je
+    418dcc (@418db8-bd); !=0: call
+    444d10 (@418dbf tick); add eax,ebx
+    (@418dc4); [ecx+19a]=eax (@418dc6);
+    418dcc: ebx=0xe eax=ecx+16c call
+    44e310 (@418dcc-d7); edx=4195dc
+    ebx=ecx eax=0 call 443c5c
+    (@418ddc-e5); pop ecx ret
+    (@418dea-eb): ret=443c5c result."""
+    steps = ["save_obj_ecx", "test_ebx_mode_je"]
+    store = None
+    if (ebx_mode & 0xFFFFFFFF) != 0:
+        steps += ["call444d10_tick", "add_ebx_tick", "store_field19a"]
+        store = (tick444d10 + ebx_mode) & 0xFFFFFFFF
+    steps += ["call44e310_insert16c", "call443c5c_register"]
+    return {"steps": steps, "store_19a": store,
+            "insert_args": {"ebx": 0xE,
+                            "eax": (obj_ptr + 0x16C) & 0xFFFFFFFF},
+            "timer_args": {"edx": 0x4195DC, "ebx": obj_ptr & 0xFFFFFFFF,
+                           "eax": 0},
+            "ret": ret443c5c & 0xFFFFFFFF}
+
+
+def node_head174_418dec(field174: int, field14c: int,
+                          deref_val: int) -> dict:
+    """Head174 getter @418dec (slice 552):
+    push edx; edx=eax; eax=[eax+174]
+    test jne 418dff (@418ded-f7);
+    ==0: eax=[edx+14c] (@418df9);
+    418dff: test eax je 418e05 pop
+    ret (@418dff-e06, eax=0 path);
+    !=0: eax=[eax] (@418e03) pop ret."""
+    steps = ["load_field174", "test_eax_jne"]
+    if (field174 & 0xFFFFFFFF) != 0:
+        return {"branch": "field174_nonzero_deref", "steps": steps,
+                "ret": deref_val & 0xFFFFFFFF}
+    steps.append("load_field14c_fallback")
+    if (field14c & 0xFFFFFFFF) == 0:
+        return {"branch": "both_zero_ret0", "steps": steps, "ret": 0}
+    return {"branch": "field14c_fallback_deref",
+            "steps": steps + ["test_eax2_jne"], "ret": deref_val & 0xFFFFFFFF}
+
+
+def node_find_key_403ce0(chain_keys: list, ecx_key: int,
+                           ret40f7d0: int) -> dict:
+    """Find key @403ce0 (slice 552):
+    push ecx; ecx=edx; eax=[eax+c]
+    test je 403d03 xor ret (@403ce0-
+    e8); loop: edx=[eax] cmp ecx,
+    [edx] jne next (@403cea-ee);
+    match: edx+=4 eax=ebx call 40f7d0
+    (@403cf0-f5) pop ret; next:
+    eax=[eax+4] test jne loop
+    (@403cfc-d01); exhaust xor eax
+    pop ret (@403d03-06). chain_keys
+    abstracts [data+0] dword per node
+    in [obj+c] linked chain."""
+    steps = ["load_head_field_c"]
+    if len(chain_keys) == 0:
+        return {"branch": "head_null_ret0", "index": None, "ret": 0,
+                "steps": steps + ["test_head_je_ret0"]}
+    steps.append("test_head_jne")
+    for i, k in enumerate(chain_keys):
+        steps.append("cmp_ecx_data0")
+        if (k & 0xFFFFFFFF) == (ecx_key & 0xFFFFFFFF):
+            steps.append("call40f7d0_found")
+            return {"branch": "found_call40f7d0", "index": i,
+                    "steps": steps, "ret": ret40f7d0 & 0xFFFFFFFF}
+        steps.append("next_node_field4")
+    return {"branch": "exhaust_ret0", "index": None, "ret": 0,
+            "steps": steps}
+
+
+def node_caller403d08(count_sub4: int, ret403ce0: int,
+                        chain_keys: list, ecx_key: int,
+                        ret40f698: int) -> dict:
+    """Caller @403d08 (slice 553):
+    esi=eax ecx=edx edi=ebx; eax+=4
+    call 44e708 (@403d0e-17); cmp
+    eax,2 jne 403d4b xor ret0
+    (@403d1c-1f); ==2: ebx=esp
+    eax=esi call 403ce0 (@403d21-25);
+    test eax je 403d4d epilogue ret
+    (=403ce0 ret 0) (@403d2a-2c);
+    eax=[esi+c] test je 403d4b xor
+    (@403d2e-33); loop 403d35:
+    edx=[eax] cmp ecx,[edx] je
+    403d44 advance (@403d35-39);
+    !=: eax=edi call 40f698
+    (@403d3b-3d) jmp epilogue ret;
+    403d44: eax=[eax+4] test jne
+    loop (@403d44-49); fallthrough
+    403d4b xor eax epilogue ret.
+    chain_keys abstracts [data+0]
+    dwords of [esi+c] chain."""
+    steps = ["call44e708_sub4", "cmp_count_2_jne"]
+    if (count_sub4 & 0xFFFFFFFF) != 2:
+        return {"branch": "count_ne2_ret0", "steps": steps, "ret": 0}
+    steps += ["call403ce0_find", "test_eax_je"]
+    if (ret403ce0 & 0xFFFFFFFF) == 0:
+        return {"branch": "find403ce0_zero_ret0", "steps": steps,
+                "ret": 0}
+    steps += ["load_head_field_c", "test_head_je"]
+    if len(chain_keys) == 0:
+        return {"branch": "head_null_ret0", "steps": steps, "ret": 0}
+    for i, k in enumerate(chain_keys):
+        steps.append("cmp_ecx_data0")
+        if (k & 0xFFFFFFFF) != (ecx_key & 0xFFFFFFFF):
+            steps.append("call40f698_mismatch")
+            return {"branch": "walk_mismatch_call40f698",
+                    "steps": steps, "ret": ret40f698 & 0xFFFFFFFF,
+                    "index": i}
+        steps.append("advance_node_field4")
+    return {"branch": "walk_exhaust_ret0", "steps": steps, "ret": 0,
+            "index": None}
+
+
+def node_alloc14_403d54(ret44dc6c: int, eax_in: int, edx_in: int,
+                          ecx_in: int, ebx_in: int, stack_c: int,
+                          glob463918: int) -> dict:
+    """Alloc14 @403d54 (slice 553):
+    esi=eax edi=edx; edx=0x14 eax=1
+    call 44dc6c (@403d54-64); test
+    eax jne 403d88 (@403d69-6b);
+    ==0: push 0x2710; edx=[463918]
+    push edx; call 44abe0 (@403d6d-79);
+    add esp,8 xor eax pop ret 4
+    (@403d7e-85); !=0 @403d88:
+    [eax]=esi [eax+4]=edi [eax+c]=ecx
+    [eax+8]=ebx (@403d88-90); ecx=
+    [esp+c] [eax+10]=ecx (@403d93-97)
+    pop ret 4 (@403d9a-9c), ret=alloc."""
+    steps = ["call44dc6c_alloc14", "test_eax_jne"]
+    if (ret44dc6c & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc_fail_error_ret0",
+                "steps": steps + ["call44abe0_error"],
+                "error_args": {"pushed1": 0x2710,
+                               "pushed2_glob463918": glob463918 & 0xFFFFFFFF},
+                "stores": None, "ret": 0}
+    return {"branch": "alloc_ok_store_fields",
+            "steps": steps + ["store_fields_0_4_8_c_10"],
+            "stores": {0x0: eax_in & 0xFFFFFFFF,
+                       0x4: edx_in & 0xFFFFFFFF,
+                       0x8: ebx_in & 0xFFFFFFFF,
+                       0xC: ecx_in & 0xFFFFFFFF,
+                       0x10: stack_c & 0xFFFFFFFF},
+            "error_args": None, "ret": ret44dc6c & 0xFFFFFFFF}
+
+
+def node_alloc20_head_403da0(ret44dc20: int) -> dict:
+    """Alloc20 head @403da0 (slice 553,
+    seam at copy): push ecx/esi/edi;
+    esi=eax; eax=0x14 call 44dc20
+    (@403da0-aa); test eax je 403dcc
+    (@403daf-b1); !=0: ecx=0x14
+    edi=eax push edi eax=ecx shr
+    ecx,2 (@403db3-bd) rep-movs copy
+    follows (past seam)."""
+    steps = ["call44dc20_size14"]
+    if (ret44dc20 & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc_null_403dcc", "steps": steps + [
+            "test_eax_je"], "ret": 0}
+    return {"branch": "alloc_ok_copy_head",
+            "steps": steps + ["test_eax_jne", "push_alloc_ptr"],
+            "ret": ret44dc20 & 0xFFFFFFFF}
+
+
+def node_alloc20_full_403da0(ret44dc20: int) -> dict:
+    """Alloc20 full @403da0 (slice 554):
+    esi=eax; eax=0x14 call 44dc20
+    (@403da0-aa); test eax je 403dcc
+    pops ret eax=0 (@403daf-d2);
+    !=0: ecx=0x14 edi=eax push edi
+    (@403db3-ba); eax=ecx shr ecx,2
+    repnz movsd 5 dwords (@403dbb-c0);
+    cl=al&3=0 repnz movsb 0 bytes
+    (@403dc2-c7); pop edi eax=edi
+    (@403dc9-ca) pops ret. Ret =
+    alloc ptr (20 bytes copied)."""
+    steps = ["call44dc20_size14", "test_eax_je"]
+    if (ret44dc20 & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc_null_ret0", "steps": steps,
+                "copied_bytes": 0, "ret": 0}
+    steps += ["rep_movsd_5", "rep_movsb_0", "mov_eax_alloc"]
+    return {"branch": "alloc_ok_copied20_retalloc", "steps": steps,
+            "copied_bytes": 20, "ret": ret44dc20 & 0xFFFFFFFF}
+
+
+def node_copy8_40f698(dst_ptr: int, src0: int, src1: int) -> dict:
+    """Copy8 @40f698 (slice 554):
+    ebx=eax ecx=8 esi=edx edi=eax
+    push edi (@40f698-a7); eax=ecx
+    shr ecx,2 repnz movsd 2 dwords
+    (@40f6a8-ad); cl=al&3=0 repnz
+    movsb 0 bytes (@40f6af-b4);
+    pop edi eax=ebx pops ret
+    (@40f6b6-bd). Ret = dst ptr."""
+    return {"steps": ["rep_movsd_2", "rep_movsb_0", "mov_eax_dst"],
+            "copied_bytes": 8,
+            "dst_dwords": [src0 & 0xFFFFFFFF, src1 & 0xFFFFFFFF],
+            "ret": dst_ptr & 0xFFFFFFFF}
+
+
+def node_point_eq_40f6c0(a_word4: int, a_word6: int,
+                           b_word4: int, b_word6: int) -> dict:
+    """Point eq @40f6c0 (slice 554):
+    bx=word[eax+4] eax+=4 (@40f6c2-c6);
+    cx=word[edx+4] edx+=4 (@40f6c9-cd);
+    cmp bx,cx jne 40f6e7 xor ret
+    (@40f6d0-d3); ax=word[eax+2] (orig
+    eax+6) cmp ax,word[edx+2] (orig
+    edx+6) jne xor ret (@40f6d5-dd);
+    eax=1 pops ret (@40f6df-e6)."""
+    steps = ["load_word4_pair", "cmp_word4_jne"]
+    if (a_word4 & 0xFFFF) != (b_word4 & 0xFFFF):
+        return {"branch": "word4_mismatch_ret0", "steps": steps, "ret": 0}
+    steps.append("load_word6_pair")
+    if (a_word6 & 0xFFFF) != (b_word6 & 0xFFFF):
+        return {"branch": "word6_mismatch_ret0", "steps": steps, "ret": 0}
+    return {"branch": "both_match_ret1",
+            "steps": steps + ["mov_eax_1"], "ret": 1}
+
+
+def node_vec_word1c_403dd0(word1c: int, eax_in: int) -> dict:
+    """Word1c getter @403dd0 (slice 554):
+    ax=word[eax+0x1c] ret (@403dd0-d4):
+    upper eax bits passthrough."""
+    return {"ret": (eax_in & 0xFFFF0000) | (word1c & 0xFFFF),
+            "ax": word1c & 0xFFFF}
+
+
+def node_const_46391c_403dd8() -> dict:
+    """Const getter @403dd8 (slice 554):
+    eax=0x46391c ret (@403dd8-dd)."""
+    return {"ret": 0x46391C}
+
+
+def node_add26_403de0(eax_in: int) -> dict:
+    """Add26 @403de0 (slice 554):
+    eax+=0x26 ret (@403de0-e3)."""
+    return {"ret": (eax_in + 0x26) & 0xFFFFFFFF}
+
+
+def node_find_chain_403de4(chain_data0s: list, key0: int,
+                             ret40f850: int) -> dict:
+    """Find chain @403de4 (slice 555):
+    push ecx/esi; ecx=edx key ptr;
+    eax=[eax+c] test je 403e0e xor
+    ret (@403de4-ed); loop: edx=[eax]
+    esi=[ecx] cmp esi,[edx] jne next
+    (@403def-f5 DWORD); match:
+    ecx+=4 eax=edx+4 edx=ecx call
+    40f850 (@403df7-ff) pops ret
+    (ret=dist2); next: eax=[eax+4]
+    test jne loop (@403e07-0c);
+    exhaust xor eax pops ret
+    (@403e0e-12). chain_data0s
+    abstracts [data+0] dwords of the
+    [obj+c] chain; key0=[key+0]."""
+    steps = ["load_head_field_c"]
+    if len(chain_data0s) == 0:
+        return {"branch": "head_null_ret0", "index": None, "ret": 0,
+                "steps": steps + ["test_head_je_ret0"]}
+    steps.append("test_head_jne")
+    for i, k in enumerate(chain_data0s):
+        steps.append("cmp_key0_data0")
+        if (k & 0xFFFFFFFF) == (key0 & 0xFFFFFFFF):
+            steps.append("call40f850_dist2")
+            return {"branch": "found_call40f850", "index": i,
+                    "steps": steps, "ret": ret40f850 & 0xFFFFFFFF}
+        steps.append("next_node_field4")
+    return {"branch": "exhaust_ret0", "index": None, "ret": 0,
+            "steps": steps}
+
+
+def node_double_deref_403e14(final_val: int) -> dict:
+    """Double deref @403e14 (slice 555):
+    eax=[eax+c]; eax=[eax]; lea eax,
+    [eax+0] (@403e14-19); eax=[eax]
+    ret (@403e1c-1e): no null checks,
+    ret = final deref value."""
+    return {"steps": ["load_field_c", "deref1", "deref2"],
+            "ret": final_val & 0xFFFFFFFF}
+
+
+def node_word22_gate_403e20(word22: int, field3a: int,
+                               ax416cd4: int) -> dict:
+    """Word22 gate @403e20 (slice 555,
+    seam at 403e47): ebx=eax ecx=edx;
+    ax=word[eax+22] test je 403e34
+    (@403e20-2d); !=0: xor eax pops
+    ret0 (@403e2f-33); 403e34:
+    edx=[ebx+3a] test je 403e47
+    (@403e34-39); eax=ecx call 416cd4
+    test ax je 403e92 (@403e3b-45);
+    403e47: cmp [ebx+3e],0 ..."""
+    steps = ["load_ax_word22", "test_ax_je"]
+    if (word22 & 0xFFFF) != 0:
+        return {"branch": "word22_nonzero_ret0",
+                "steps": steps + ["xor_eax_ret0"], "ret": 0}
+    steps += ["load_field3a", "test_edx_je"]
+    if (field3a & 0xFFFFFFFF) != 0:
+        steps += ["call416cd4_mask", "test_ax_je"]
+        if (ax416cd4 & 0xFFFF) == 0:
+            return {"branch": "mask_zero_403e92", "steps": steps,
+                    "ret": None}
+    return {"branch": "continue_403e47", "steps": steps, "ret": None}
+
+
+def dist2_recheck_40f850() -> dict:
+    """Dist2 recheck (slice 555): fresh
+    disasm @40f850-78 matches
+    point_words_dist2_40f850 (s198):
+    ebx=zx word[eax] ecx=zx word[edx]
+    sub imul (@40f852-61); ecx=zx
+    word[eax+2] eax=zx word[edx+2]
+    sub imul add (@40f861-74) signed
+    wrapped return. No change."""
+    return {"matches_slice198": True,
+            "formula": "(zx a.x-zx b.x)^2+(zx a.y-zx b.y)^2 wrapped i32",
+            "zero_extend": True, "ret_signed": True}
+
+
+def node_word22_tail_403e47(field3e: int, ret416734: int,
+                               wordret_41cc90: int,
+                               wordret_41cc10: int) -> dict:
+    """Word22 tail @403e47 (slice 556):
+    cmp [ebx+3e],0 je 403e8d eax=1
+    ret (@403e47-4b,5d via 403e8d-94);
+    !=0: eax=ecx call 416734 test
+    jne 403e5d (@403e4d-56); ==0 xor
+    eax pops ret0 (@403e58-5c);
+    403e5d: cmp [ebx+3e],0x17 jb
+    403e78 (@403e5d-61 UNSIGNED);
+    >=0x17: call 41cc90 and eax,ffff
+    cmp eax,[ebx+3e] sete al xor ah
+    pops ret (@403e63-77); <0x17:
+    call 41cc10 and cmp sete
+    (@403e78-8c). Ret ax = equality."""
+    steps = ["cmp_field3e_zero_je"]
+    if (field3e & 0xFFFFFFFF) == 0:
+        return {"branch": "field3e_zero_ret1",
+                "steps": steps + ["mov_eax_1"], "ret": 1}
+    steps += ["call416734", "test_eax_jne"]
+    if (ret416734 & 0xFFFFFFFF) == 0:
+        return {"branch": "field734_zero_ret0",
+                "steps": steps + ["xor_eax_ret0"], "ret": 0}
+    steps.append("cmp_field3e_17_jb")
+    if (field3e & 0xFFFFFFFF) < 0x17:
+        steps += ["call41cc10_word", "and_eax_ffff", "cmp_eax_field3e_sete"]
+        ax = 1 if (wordret_41cc10 & 0xFFFF) == (field3e & 0xFFFFFFFF) else 0
+        return {"branch": "lt17_cmp41cc10", "steps": steps, "ret": ax}
+    steps += ["call41cc90_word", "and_eax_ffff", "cmp_eax_field3e_sete"]
+    ax = 1 if (wordret_41cc90 & 0xFFFF) == (field3e & 0xFFFFFFFF) else 0
+    return {"branch": "ge17_cmp41cc90", "steps": steps, "ret": ax}
+
+
+def node_magic_gate_403e98(eax_in: int, ret404ab0: int) -> dict:
+    """Magic gate @403e98 (slice 556):
+    push ebx/edx; test eax je 403eca
+    pops ret (@403e98-9c, eax=0);
+    edx=eax xor dh,ah shl edx,8 and
+    edx,ffff (@403e9e-ad) ebx=eax&
+    ff00 shr 8 or edx,ebx (@403ea5-b6):
+    edx = bswap16(eax low word);
+    cmp edx,0x4558 je 403ec5 call
+    404ab0 (@403eb8-c5); != xor eax
+    pops ret0 (@403ec0-c4); match
+    fallthrough 403eca pops ret
+    (ret=404ab0 result)."""
+    steps = ["push_regs_save", "test_eax_je"]
+    if (eax_in & 0xFFFFFFFF) == 0:
+        return {"branch": "input_zero_ret0", "steps": steps, "ret": 0,
+                "bswap16": 0}
+    steps += ["compute_bswap16", "cmp_edx_4558_je"]
+    low = eax_in & 0xFFFF
+    swapped = ((low & 0xFF) << 8) | ((low >> 8) & 0xFF)
+    if swapped == 0x4558:
+        return {"branch": "magic_match_call404ab0",
+                "steps": steps + ["call404ab0"], "bswap16": swapped,
+                "ret": ret404ab0 & 0xFFFFFFFF}
+    return {"branch": "magic_mismatch_ret0", "steps": steps, "ret": 0,
+            "bswap16": swapped}
+
+
+def node_walk_fnptr_403ed0(eax_in: int, chain_rets: list) -> dict:
+    """Walk fnptr @403ed0 (slice 556):
+    push edx; [esp]=eax fnptr arg;
+    edx=[463924] test je 403eed
+    add esp pops ret (@403ed7-ef,
+    eax=input preserved); loop:
+    eax=[edx] call [esp] fn ptr
+    (@403ee1-e3); edx=[edx+4] test
+    jne loop (@403ee6-eb); exit
+    add esp,4 pop edx ret. Ret =
+    last call result (or input)."""
+    steps = ["save_fnptr_arg", "load_glob463924"]
+    if len(chain_rets) == 0:
+        return {"branch": "glob_null_ret_input",
+                "steps": steps + ["test_edx_je_exit"],
+                "ret": eax_in & 0xFFFFFFFF, "calls": 0}
+    steps.append("test_edx_jne")
+    for i, _r in enumerate(chain_rets):
+        steps.append("call_fnptr_node")
+        if i + 1 < len(chain_rets):
+            steps.append("next_node_field4_test")
+    return {"branch": "walk_done_ret_last", "steps": steps,
+            "ret": chain_rets[-1] & 0xFFFFFFFF, "calls": len(chain_rets)}
+
+
+def word22_epilogue_recheck_403e92() -> dict:
+    """Word22 epilogue recheck (slice 557):
+    @403e92 pop ecx pop ebx ret is the
+    shared epilogue of FUN_403e20:
+    reached from 403e8d mov eax,1
+    (field3e==0 tail, s556) and from
+    403e45 je mask-zero exit (s555
+    gate). Eax passthrough at pops
+    (416cd4 ret on mask-zero path).
+    No new logic; census only."""
+    return {"matches": True, "shared_epilogue_va": 0x403E92,
+            "entries": ["403e8d_mov_eax_1", "403e45_mask_zero_je"],
+            "ret_passthrough": True}
+
+
+def type_dispatch_recheck_404ab0() -> dict:
+    """Type dispatch recheck (slice 557):
+    fresh disasm @404ab0-b41 head
+    matches type_dispatch_404ab0
+    (s394): al=[esp] low byte cmp
+    0x41 je 417294 (@404ab8-bf),
+    cmp 0x50 je 423f8c+44e91c wrap
+    (@404ac9-e3); else bswap16 chain
+    cmp 0x454c jb 404b2d, 0x524d jb
+    404b21, 0x5745 je, 0x4558 je,
+    0x434f jb/jbe routing (@404ae4-
+    b38) consistent with s394 table.
+    No change."""
+    return {"matches_slice394": True,
+            "al_gates": [0x41, 0x50],
+            "bswap_compare_head": [0x454C, 0x524D, 0x5745, 0x4558, 0x434F],
+            "wrap_callee": "44e91c_404aa0"}
+
+
+def node_buf_head_403f1c(eax_in: int, edx_in: int, w46398c: int,
+                           w46398e: int, word_bx_a: int,
+                           dword_bx8: int, ret44dc6c: int) -> dict:
+    """Buf head @403f1c (slice 558):
+    ebx=eax edi=esp esi=eax (@403f24-
+    28); dx=word[46398e] (@403f2a low16
+    of edx); ax=word[46398c] (@403f31
+    low16 of eax); movs dword x3 copy
+    12B obj->frame (@403f37-39);
+    add eax,edx (@403f3a); cx=word
+    [ebx+a] (@403f3c); add eax,eax
+    (@403f40); add ecx,eax (@403f42);
+    word[ebx+a]=cx (@403f44);
+    eax=[ebx+8] sar 16 (@403f48-50);
+    edx=4 call 44dc6c (@403f53);
+    edi=eax [ebx]=eax (@403f58-5a);
+    test eax je 403f60 word[ebx+a]=0
+    xor eax jmp epilogue ret0
+    (@403f5c-68). Src-dst frame copy
+    values abstracted (steps only)."""
+    steps = ["save_regs_frame12", "load_glob_words_98c_98e",
+             "copy12_obj_to_frame", "add_glob_pair_doubled",
+             "store_word_a_sum", "sar_field8_hiword_alloc_call"]
+    eax1 = (eax_in & 0xFFFF0000) | (w46398c & 0xFFFF)
+    edx1 = (edx_in & 0xFFFF0000) | (w46398e & 0xFFFF)
+    total = ((eax1 + edx1) & 0xFFFFFFFF) * 2 & 0xFFFFFFFF
+    word_a = (word_bx_a + total) & 0xFFFF
+    alloc_size = _s32(dword_bx8 & 0xFFFFFFFF) >> 16
+    if (ret44dc6c & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc_null_clear_worda_ret0",
+                "steps": steps + ["clear_word_a_ret0"],
+                "word_a_new": 0, "store0": 0, "alloc_size": alloc_size}
+    return {"branch": "alloc_ok_store0", "steps": steps,
+            "word_a_new": word_a, "store0": ret44dc6c & 0xFFFFFFFF,
+            "alloc_size": alloc_size}
+
+
+def node_buf_tail_403faf(si_word: int, alloc_ptr: int,
+                           sum_val: int) -> dict:
+    """Buf tail @403faf (slice 558):
+    esi=[esp+8] (frame obj+8 copy)
+    test si,si je 403faf (@403f6a-71);
+    ==0: [ebx+4]=eax(alloc)
+    (@403faf); word[ebx+8]=si(0)
+    (@403fb2) eax=1 (@403fb6) epilogue
+    ret; !=0: ecx=[esp+6] sar crank
+    byte-count copy into alloc
+    (@403f73-90), [ebx+4]=alloc+
+    adjusted (@403f93-a5), call
+    44dc8c grow (@403fa8), eax=1
+    (@403fb6) epilogue ret."""
+    steps = ["load_si_frame8", "test_si_je"]
+    if (si_word & 0xFFFF) == 0:
+        return {"branch": "si_zero_store_alloc_ret1",
+                "steps": steps + ["store_field4_alloc", "store_word8_zero",
+                                  "mov_eax_1"],
+                "stores": {0x4: alloc_ptr & 0xFFFFFFFF, 0x8: 0}, "ret": 1}
+    return {"branch": "si_nonzero_copy_grow_ret1",
+            "steps": steps + ["compute_bytecount", "rep_copy_alloc",
+                              "store_field4_sum", "call44dc8c_grow",
+                              "mov_eax_1"],
+            "stores": {0x4: sum_val & 0xFFFFFFFF}, "ret": 1}
+
+
+def node_globals_init_403fc4(w46398c: int, edx_in: int) -> dict:
+    """Globals init @403fc4 (slice 559,
+    seam at 40408e): dx=word[46398c]
+    (@403fc9 low16 edx merge); ebx=
+    ffffffff (@403fd0); eax=edx
+    [463954]=dx (@403fd5-d7);
+    esi=0 [463932]=bx [463934]=bx
+    (@403fde-e9, FFFF words);
+    neg eax (@403ff0); [463938]=
+    [463946]=[46394c]=0 (@403ff2-00);
+    ebx=eax edi=ecx(ffffffff)
+    (@404007-09); [463936]=ax(neg lo)
+    [463940]=[463944]=[463942]=cx
+    (@40400b-1f, FFFF); dec ebx
+    [463950]=cx [463930]=bx
+    (@404026-2e); ebx=1 [46393a]=di
+    [46393e]=[46394a]=esi=1
+    [463948]=1 (@404035-51);
+    add eax,ebx [463952]=bx
+    [46393c]=ax(neg+1 lo) (@404058-
+    61); ecx=esi [46395c]=si(1)
+    eax=edx [463958]=cx sub eax,ebx
+    [46395e]=cx [46394e]=ax(edx-1 lo)
+    (@404067-82); eax=edx ebx=0
+    add eax,ecx ... continues.
+    All stores WORD to 0x4639xx."""
+    edx1 = (edx_in & 0xFFFF0000) | (w46398c & 0xFFFF)
+    neg = (-edx1) & 0xFFFFFFFF
+    words = {
+        0x463954: w46398c & 0xFFFF,
+        0x463932: 0xFFFF, 0x463934: 0xFFFF,
+        0x463938: 0, 0x463946: 0, 0x46394C: 0,
+        0x463936: neg & 0xFFFF,
+        0x463940: 0xFFFF, 0x463944: 0xFFFF, 0x463942: 0xFFFF,
+        0x463950: 0xFFFF, 0x463930: (neg - 1) & 0xFFFF,
+        0x46393A: 0xFFFF, 0x46393E: 1, 0x46394A: 1, 0x463948: 1,
+        0x463952: 1, 0x46393C: (neg + 1) & 0xFFFF,
+        0x46395C: 1, 0x463958: 1, 0x46395E: 1,
+        0x46394E: (edx1 - 1) & 0xFFFF,
+    }
+    return {"steps": ["load_dx_word46398c", "store_463954_dx",
+                      "store_ffff_words", "neg_eax", "store_zero_words",
+                      "store_neg_words", "dec_ebx_store_463930",
+                      "store_one_words", "store_negplus1_46393c",
+                      "store_edxmin1_46394e"],
+            "words": words, "edx_merged": edx1, "neg": neg,
+            "seam": "continues_past_40408e"}
+
+
+def node_globals_tail_40408e(w46398c: int, edx_in: int) -> dict:
+    """Globals tail @40408e (slice 560):
+    eax=edx1 (merged @404088) ebx=0
+    (@40408a) add eax,ecx(1) (@40408c);
+    word[463956]=bx=0 (@40408e);
+    word[46395a]=ax (@404095 =
+    (edx1+1)&ffff); pops ret
+    (@40409b-a0) ret=edx1+1 full."""
+    edx1 = (edx_in & 0xFFFF0000) | (w46398c & 0xFFFF)
+    return {"steps": ["add_eax_ecx1", "store_463956_bx0",
+                      "store_46395a_ax", "epilogue_ret"],
+            "words": {0x463956: 0, 0x46395A: (edx1 + 1) & 0xFFFF},
+            "ret": (edx1 + 1) & 0xFFFFFFFF}
+
+
+def node_deref_tail_4040a4(deref0_val: int, tail_ret: int) -> dict:
+    """Deref tail @4040a4 (slice 560):
+    eax=[eax]; jmp 44dc8c tail
+    (@4040a4-a6): ret is 44dc8c
+    result passthrough, arg is the
+    loaded dword."""
+    return {"ret": tail_ret & 0xFFFFFFFF,
+            "arg_deref0": deref0_val & 0xFFFFFFFF,
+            "steps": ["load_deref0", "jmp44dc8c"]}
+
+
+def node_submit_wrap_4040ac(ret44add0: int, ret4041a4: int) -> dict:
+    """Submit wrap @4040ac (slice 560):
+    ebp=eax edi=edx esi=ebx; ebx=
+    7fffffff; eax=[esp+14] byte[eax]=1
+    (@4040ac-c0); eax=[esp+10] call
+    44add0 (@4040c3-c7); push stack
+    args ([esp+1c] x2, 1, [esp+20] x2
+    forms) eax=ebp edx=edi ebx=esi
+    call 4041a4 (@4040cc-e8); pops
+    ret 0x10 (@4040ed-f0). Ret =
+    4041a4 result; 44add0 result
+    discarded (overwritten)."""
+    return {"steps": ["store_byte1_arg", "call44add0", "push_stack_args",
+                      "call4041a4_submit"],
+            "ret": ret4041a4 & 0xFFFFFFFF}
+
+
+def node_submit_wrap2_4040f4(ret4041a4: int) -> dict:
+    """Submit wrap2 @4040f4 (slice 560):
+    esi=[esp+14] byte[esi]=1
+    (@4040f4-fb); push [esp+18], 0, 1,
+    edi=[esp+20], ebp=[esp+20] forms
+    call 4041a4 (@404111); pops
+    ret 0xc (@404116-19). Ret =
+    4041a4 result."""
+    return {"steps": ["store_byte1_arg", "push_stack_args",
+                      "call4041a4_submit"],
+            "ret": ret4041a4 & 0xFFFFFFFF}
+
+
+def node_fnptr_gate_404138(fnptr_ret: int, ret44ae08: int) -> dict:
+    """Fnptr gate @404138 (slice 560):
+    push edx; edx=eax; call [463964]
+    (@404138-3b); test ax je 404155
+    pop ret (@404141-56, ret=fnptr
+    ret passthrough); !=0: eax=
+    463960 call 44ae08 (@404146-4b);
+    eax=1 (@404150) pop ret."""
+    steps = ["call_fnptr_glob463964", "test_ax_je"]
+    if (fnptr_ret & 0xFFFF) == 0:
+        return {"branch": "fnptr_zero_ret_passthrough", "steps": steps,
+                "ret": fnptr_ret & 0xFFFFFFFF}
+    return {"branch": "fnptr_nonzero_call44ae08_ret1",
+            "steps": steps + ["call44ae08_glob463960", "mov_eax_1"],
+            "ret": 1}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
