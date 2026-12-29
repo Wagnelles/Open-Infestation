@@ -10631,6 +10631,278 @@ class TestPathfind410a08(unittest.TestCase):
                          {"ret": 0x77,
                           "steps": ["set_edx1", "call44d278"]})
 
+    def test_deviceset_44d278(self):
+        # slice 511: device set HRESULT lattice + ready check
+        ds = assets.device_set_44d278
+        self.assertEqual(ds(0x5000, 1, 0, 0xDEAD, 0xAB),
+                         {"branch": "ok_ret0", "ret": 0, "edi_flag": 0x100,
+                          "store_4720B0": 0xDEAD, "store_4720B4": 1,
+                          "steps": ["test_dx_word", "convert454472",
+                                    "call_vfunc18_4720a8", "call4543e4"]})
+        r = ds(0, 0x10000, 0, 0xDEAD, 0xAB)
+        self.assertEqual((r["edi_flag"], r["store_4720B4"]),
+                         (0, 0))
+        self.assertNotIn("convert454472", r["steps"])
+        r = ds(0x5000, 0x12345678, 0, 0xDEAD, 0xAB)
+        self.assertEqual((r["edi_flag"], r["store_4720B4"]), (0x100, 0x5678))
+        self.assertEqual(ds(0x5000, 1, 0x88770028, 0, 0xAB)["steps"][-1],
+                         "report45d738")
+        self.assertEqual(ds(0x5000, 1, 0x8877003C, 0, 0xAB)["branch"],
+                         "report_45d758")
+        self.assertEqual(ds(0x5000, 1, 0x887700AA, 0, 0xAB)["ret"], 0xAB)
+        self.assertEqual(ds(0x5000, 1, 0xFFFFFFFF, 0, 0xAB)["steps"][-1],
+                         "report45d79c")
+        rd = assets.device_ready_44d25c
+        self.assertEqual(rd(1, 1), {"ret": 1,
+                                    "steps": ["cmp4720a8_zero",
+                                              "cmp4720b0_zero"]})
+        self.assertEqual(rd(0, 1)["ret"], 0)
+        self.assertEqual(rd(1, 0)["ret"], 0)
+
+    def test_strdupfree_454472(self):
+        # slice 512: strdup + heap-free front/tail decisions
+        sd = assets.strdup_454472
+        self.assertEqual(sd(5, 0x9000),
+                         {"branch": "copied_ret_newptr", "ret": 0x9000,
+                          "alloc_size": 6,
+                          "steps": ["strlen_scasb",
+                                    "alloc4563a4_size_len1", "copy_len1"]})
+        self.assertEqual(sd(5, 0),
+                         {"branch": "alloc_fail_ret0", "ret": 0,
+                          "alloc_size": 6,
+                          "steps": ["strlen_scasb",
+                                    "alloc4563a4_size_len1"]})
+        self.assertEqual(sd(0, 0x9000)["alloc_size"], 1)
+        hf = assets.heap_free_4543e4
+        self.assertEqual(hf(0, 0xAB),
+                         {"branch": "null_noop_ret0", "ret": 0,
+                          "steps": []})
+        self.assertEqual(hf(0x9000, 0xAB),
+                         {"branch": "cached_free_ret_unlock", "ret": 0xAB,
+                          "steps": ["lock4626d0", "walk_cache_tree",
+                                    "insert_cache458c90",
+                                    "unlock4626d8"]})
+
+    def test_heapinsert_458c90(self):
+        # slice 513: heap insert front null/inuse/coalesce decisions
+        hi = assets.heap_insert_front_458c90
+        self.assertEqual(hi(0, 0x41, 0x20, True),
+                         {"branch": "null_ret", "steps": []})
+        self.assertEqual(hi(0x9000, 0x40, 0x20, True),
+                         {"branch": "inuse_ret",
+                          "steps": ["test_size_bit0"]})
+        self.assertEqual(hi(0x9000, 0x41, 0x20, True),
+                         {"branch": "coalesce_next", "merged_size": 0x60,
+                          "tail_updated": True, "count_delta": -1,
+                          "steps": ["clear_size_flag", "coalesce_next",
+                                    "unlink_next_freelist",
+                                    "count_dec_1c",
+                                    "continue_insert_458d4e"]})
+        r = hi(0x9000, 0x41, 0x20, False)
+        self.assertEqual((r["merged_size"], r["tail_updated"]), (0x60, False))
+        self.assertEqual(hi(0x9000, 0x41, 0x21, True),
+                         {"branch": "insert_separate", "store_size": 0x40,
+                          "steps": ["clear_size_flag", "store_size",
+                                    "insert_position_search"]})
+
+    def test_heapsearch_458cd2(self):
+        # slice 514: heap range gates + bin index + splice bookkeeping
+        rg = assets.heap_range_gate_458cd2
+        base = (0x2000, 0x1800, 0x0800, 0x2800, 0x3000)
+        self.assertEqual(rg(0x1000, *base)["branch"], "to_bin_index")
+        self.assertEqual(rg(0x1900, *base)["branch"], "pred_tail")
+        self.assertEqual(rg(0x0500, *base)["branch"], "pred_head28")
+        self.assertEqual(rg(0x2500, *base)["branch"], "pred_tail_f8")
+        self.assertEqual(rg(0x3100, *base)["branch"], "pred_bin20")
+        # R1 s514: strict ja @458cde — e==tail_f4 falls through to bin
+        self.assertEqual(rg(0x1800, *base)["branch"], "to_bin_index")
+        bi = assets.heap_bin_index_458cf8
+        self.assertEqual(bi(100, 9),
+                         {"branch": "avg_ge_count", "bin_index": 10,
+                          "avg": 10, "steps": ["bin_index_math"]})
+        self.assertEqual(bi(100, 99)["branch"], "bin0")
+        self.assertEqual(bi(500, 99),
+                         {"branch": "skip_walk", "bin_index": 10,
+                          "avg": 5, "steps": ["bin_index_math"]})
+        self.assertEqual(bi(50, 99)["branch"], "skip_walk")
+        # R1 s514: jae @458d06 — avg==count takes avg_ge_count
+        self.assertEqual(bi(90, 9),
+                         {"branch": "avg_ge_count", "bin_index": 9,
+                          "avg": 9, "steps": ["bin_index_math"]})
+        sp = assets.heap_insert_splice_458d4e
+        self.assertEqual(sp(True, 0x40, 0x20, True, 0x9000, 0x9000,
+                            0x10, 0x10),
+                         {"effective_size": 0x60, "count_delta": 0,
+                          "total18_delta": -1, "max10": 0x10,
+                          "max14": 0x60,
+                          "steps": ["coalesce_prev", "store_merged_size",
+                                    "tail_update", "dec_total18",
+                                    "max_bookkeeping"]})
+        r = sp(False, 0x40, 0x20, False, 0x1000, 0x9000, 0x10, 0x90)
+        self.assertEqual((r["effective_size"], r["count_delta"],
+                          r["max10"], r["max14"]), (0x40, 1, 0x40, 0x90))
+
+    def test_heapwalk_458d15(self):
+        # slice 515: skip-walk loop + fallback chain walk
+        sw = assets.heap_skipwalk_458d15
+        self.assertEqual(sw(2, [0x20]),
+                         {"branch": "insert_point_found",
+                          "blocks_skipped": 0, "steps": []})
+        self.assertEqual(sw(2, [0x21, 0x40]),
+                         {"branch": "insert_point_found",
+                          "blocks_skipped": 1, "steps": ["skip_block"]})
+        self.assertEqual(sw(2, [0x21, 0xFFFFFFFF]),
+                         {"branch": "fallback_sentinel",
+                          "blocks_skipped": 1, "steps": ["skip_block"]})
+        self.assertEqual(sw(1, [0x21, 0x40]),
+                         {"branch": "fallback_count_exhausted",
+                          "blocks_skipped": 1, "steps": ["skip_block"]})
+        fs = assets.heap_fallback_start_458d2d
+        self.assertEqual(fs(0x1000, 0x2000), "head28")
+        self.assertEqual(fs(0x2000, 0x2000), "tail")
+        fw = assets.heap_fallback_walk_458d37
+        self.assertEqual(fw(0x1000, [0x1000, 0x2000, 0x3000], 0x1800),
+                         {"branch": "insert_pred", "pred_index": 1,
+                          "pred": 0x2000,
+                          "steps": ["cmp_esi_node", "advance_next8",
+                                    "cmp_esi_node"]})
+        self.assertEqual(fw(0x1000, [0x1000], 0x500)["pred_index"], 0)
+
+    def test_heapcache_4543f9(self):
+        # slice 516: heap cache walk fast-path/root + end update
+        wk = assets.heap_cache_walk_4543f9
+        chain = [(0x1000, 0x2000), (0x2000, 0x3000), (0x3000, 0)]
+        self.assertEqual(wk(0x1800, 0x1000, 0x2000, chain),
+                         {"branch": "found_last", "found_node": 0x1000,
+                          "steps": ["cmp_last_ptr", "cmp_ptr_lastend"]})
+        r = wk(0x1800, 0, 0, chain)
+        self.assertEqual((r["branch"], r["found_node"]),
+                         ("found_root_walk", 0x1000))
+        r = wk(0x2500, 0, 0, chain)
+        self.assertEqual(r["found_node"], 0x2000)
+        r = wk(0x9000, 0, 0, chain)
+        self.assertEqual(r["found_node"], 0x3000)
+        r = wk(0x3900, 0x5000, 0x6000, [(0x3000, 0x3800), (0x3800, 0x4000)])
+        self.assertEqual(r["found_node"], 0x3800)
+        # R1 s516: root ja @454414 strict — a==p does not advance
+        self.assertEqual(wk(0x2000, 0, 0, [(0x2000, 0x3000), (0x3000, 0)])
+                         ["found_node"], 0x2000)
+        eu = assets.heap_cache_end_update_45444c
+        self.assertEqual(eu(0x1000, 0x5000, 0x2000, 0x4000),
+                         {"branch": "updated", "updated": True,
+                          "store_46284C": 0x5000,
+                          "steps": ["store_last_4728ec",
+                                    "cmp_field14_max"]})
+        self.assertEqual(eu(0x3000, 0x5000, 0x2000, 0x4000)["branch"],
+                         "skip_ge_462848")
+        self.assertEqual(eu(0x1000, 0x3000, 0x2000, 0x4000)["branch"],
+                         "skip_le_max")
+
+    def test_devinit_44d098(self):
+        # slice 517: device init HRESULT ladder + prep census
+        lad = assets.device_init_ladder_44d098
+        self.assertEqual(lad(0, 0xAB),
+                         {"branch": "ok_ret0", "ret": 0,
+                          "store_4720B4": 1,
+                          "steps": ["call_vfunc60_4720d8_82"]})
+        self.assertEqual(lad(0x8877015E, 0xAB),
+                         {"branch": "retry_15e", "ret": None,
+                          "steps": ["call_vfunc60_4720d8_82",
+                                    "retry_to_44d13a"]})
+        self.assertEqual(lad(0x88770005, 0xAB)["steps"][-1],
+                         "report45d69c_code1")
+        self.assertEqual(lad(0x887700F0, 0xAB)["branch"], "report_45d6c4")
+        self.assertEqual(lad(0x887700AA, 0xAB)["steps"][-1],
+                         "report45d6f4_code1")
+        self.assertEqual(lad(0x80070057, 0xAB)["branch"], "report_45d6f4")
+        r = lad(0xFFFFFFFF, 0xAB)
+        self.assertEqual((r["branch"], r["ret"], r["steps"][-1]),
+                         ("report_45d724", 0xAB, "report45d724_code1"))
+        self.assertEqual(lad(0x887700BB, 0xAB)["steps"][-1],
+                         "report45d724_code1")
+        self.assertEqual(assets.device_init_prep_44d098(),
+                         {"memset4720d8_size": 0x50, "field_4720dc": 0x2040,
+                          "field_4720d8": 0x50, "copy_dwords": 4,
+                          "field_472100": 4, "iat_call": "[4731d8]",
+                          "iat_fail_report": "45d694->[473220]",
+                          "store_472108": 0x47219C})
+
+    def test_compname_44d114(self):
+        # slice 518: GetComputerNameA prep + IAT census
+        cn = assets.computer_name_fallback_44d114
+        self.assertEqual(cn(1, 0xAB),
+                         {"branch": "system_name_ok", "ret": 1,
+                          "name_buffer": 0x47219C,
+                          "store_472108": 0x47219C,
+                          "steps": ["GetComputerNameA_47219c_size200",
+                                    "store_472108_47219c"]})
+        self.assertEqual(cn(0, 0xAB),
+                         {"branch": "default_name_lstrcpy", "ret": 0xAB,
+                          "name_buffer": 0x47219C,
+                          "store_472108": 0x47219C,
+                          "steps": ["GetComputerNameA_47219c_size200",
+                                    "lstrcpyA_47219c_Session",
+                                    "store_472108_47219c"]})
+        self.assertEqual(assets.iat_prep_census_44d098(),
+                         {"slot_4731d8": "KERNEL32.GetComputerNameA",
+                          "slot_473220": "KERNEL32.lstrcpyA",
+                          "name_buffer": 0x47219C, "name_size": 0xC8,
+                          "default_str": "Session",
+                          "store_472108": 0x47219C})
+
+    def test_devretry_44d098(self):
+        # slice 519: init retry loop composition + name census
+        rt = assets.device_init_retry_44d098
+        r = rt([0x8877015E, 0x8877015E, 0], 0xAB)
+        self.assertEqual((r["branch"], r["retries"], r["final"]["ret"]),
+                         ("ok_ret0", 2, 0))
+        self.assertEqual(r["steps"],
+                         ["call_vfunc60_4720d8_82", "retry_to_44d13a",
+                          "call_vfunc60_4720d8_82", "retry_to_44d13a",
+                          "call_vfunc60_4720d8_82"])
+        r = rt([0x88770005], 0xAB)
+        self.assertEqual((r["branch"], r["retries"], r["final"]["ret"]),
+                         ("report_45d69c", 0, 0xAB))
+        self.assertEqual(rt([0x8877015E], 0xAB),
+                         {"branch": "retry_exhausted_precondition",
+                          "retries": 1, "final": None,
+                          "steps": ["call_vfunc60_4720d8_82",
+                                    "retry_to_44d13a"]})
+        self.assertEqual(assets.session_name_census_472108(),
+                         {"refs_472108": 1, "refs_47219c": 3,
+                          "store_site": 0x44D130, "buffer": 0x47219C,
+                          "struct_base": 0x4720D8, "field_offset": 0x30})
+
+    def test_timerpair_437940(self):
+        # slice 520: timer pair cancel + rearm
+        pc = assets.timer_pair_cancel_437940
+        self.assertEqual(pc(0, 0, 0x11, 0x22),
+                         {"ret": 0, "steps": ["word461450_zero"]})
+        self.assertEqual(pc(0x5000, 0, 0x11, 0x22),
+                         {"ret": 0x11,
+                          "steps": ["word461450_zero",
+                                    "cancel443d84_466f6c", "zero_466f6c"]})
+        self.assertEqual(pc(0x5000, 0x6000, 0x11, 0x22),
+                         {"ret": 0x22,
+                          "steps": ["word461450_zero",
+                                    "cancel443d84_466f6c", "zero_466f6c",
+                                    "cancel443d84_466f70", "zero_466f70"]})
+        self.assertEqual(pc(0, 0x6000, 0x11, 0x22)["ret"], 0x22)
+        pr = assets.timer_pair_rearm_437984
+        self.assertEqual(pr(0, 0, 0x1111, 0x2222),
+                         {"branch": "rearm_fresh", "ret": 0x2222,
+                          "store_466f6c": 0x1111, "store_466f70": 0x2222,
+                          "steps": ["word461450_one",
+                                    "timer443c6c_cb437454",
+                                    "store_466f6c",
+                                    "timer443c6c_cb437ad4",
+                                    "store_466f70"]})
+        r = pr(0x5000, 0, 0x1111, 0x2222)
+        self.assertEqual(r["branch"], "rearm_after_cancel")
+        self.assertEqual(r["steps"][:3],
+                         ["word461450_zero", "cancel443d84_466f6c",
+                          "zero_466f6c"])
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

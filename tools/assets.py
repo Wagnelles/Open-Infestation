@@ -19279,6 +19279,541 @@ def gate_d39c_thunk_44d39c(ret44d278: int) -> dict:
             "steps": ["set_edx1", "call44d278"]}
 
 
+def device_set_44d278(arg1_eax: int, arg2_edx: int,
+                      vfunc_ret: int, out_4720b0: int,
+                      report_ret: int) -> dict:
+    """Device set @44d278 (slice 511):
+    ecx=eax, esi=edx; edi = (dx WORD
+    !=0) ? 0x100 : 0 (@44d286-290);
+    ecx!=0 -> local 0x10 zero +
+    454472 convert (@44d294-b7);
+    vfunc+0x18 on [4720a8] args
+    (edi,0,0,[4720bc],outs,dev)
+    (@44d2bb-d9); edx=result;
+    4543e4([esp+8]) (@44d2de-e2);
+    signed >=0 -> [4720b0]=out,
+    [4720b4]=ax(arg2 low word) ret0
+    (@44d37e-391); neg codes:
+    88770028 report45d738 / 8877003c
+    report45d758 / 887700aa report
+    45d77c / other report45d79c, all
+    ret report passthrough."""
+    steps = ["test_dx_word"]
+    edi_flag = 0x100 if (arg2_edx & 0xFFFF) != 0 else 0
+    if (arg1_eax & 0xFFFFFFFF) != 0:
+        steps.append("convert454472")
+    steps += ["call_vfunc18_4720a8", "call4543e4"]
+    v = vfunc_ret & 0xFFFFFFFF
+    if _s32(v) >= 0:
+        return {"branch": "ok_ret0", "ret": 0, "edi_flag": edi_flag,
+                "store_4720B0": out_4720b0 & 0xFFFFFFFF,
+                "store_4720B4": arg2_edx & 0xFFFF, "steps": steps}
+    reports = {0x88770028: "report45d738", 0x8877003C: "report45d758",
+               0x887700AA: "report45d77c"}
+    step = reports.get(v, "report45d79c")
+    return {"branch": "report_" + step[6:], "ret": report_ret,
+            "edi_flag": edi_flag, "steps": steps + [step]}
+
+
+def device_ready_44d25c(dev_4720a8: int, dev_4720b0: int) -> dict:
+    """Device ready @44d25c (slice 511):
+    [4720a8]==0 -> ret0; [4720b0]==0 ->
+    ret0 (@44d25c-274); both nonzero
+    -> eax=1 ret (@44d265-273)."""
+    steps = ["cmp4720a8_zero", "cmp4720b0_zero"]
+    if (dev_4720a8 & 0xFFFFFFFF) == 0 or (dev_4720b0 & 0xFFFFFFFF) == 0:
+        return {"ret": 0, "steps": steps}
+    return {"ret": 1, "steps": steps}
+
+
+def strdup_454472(str_len: int, alloc_ptr: int) -> dict:
+    """Strdup @454472 (slice 512): esi=edi=
+    eax src; scasb strlen ecx=-1-count
+    -> not/dec/inc = len+1 (@45447f-48b);
+    eax=size call 4563a4 alloc (@45448d);
+    edx=eax; ==0 -> ret edx=0 (@454494-96,
+    4b0); else copy size bytes src->new
+    dword+byte phases (@454498-ac),
+    ret new ptr (@4544b0)."""
+    steps = ["strlen_scasb", "alloc4563a4_size_len1"]
+    size = (str_len + 1) & 0xFFFFFFFF
+    if (alloc_ptr & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc_fail_ret0", "ret": 0,
+                "alloc_size": size, "steps": steps}
+    return {"branch": "copied_ret_newptr",
+            "ret": alloc_ptr & 0xFFFFFFFF, "alloc_size": size,
+            "steps": steps + ["copy_len1"]}
+
+
+def heap_free_4543e4(ptr: int, unlock_ret: int) -> dict:
+    """Heap free @4543e4 front/tail (slice 512):
+    esi=eax; ==0 -> ret0 noop (@4543eb-ed
+    to 45446c epilogue); else lock call
+    [4626d0] (@4543f3), cache-tree walk
+    from [4728ec] (@4543f9-426), insert
+    via 458c90 (@454437), unlock call
+    [4626d8] tail ret passthrough
+    (@454466-471). Interior coalesce
+    UNVERIFIED (see TRIAGE)."""
+    steps = []
+    if (ptr & 0xFFFFFFFF) == 0:
+        return {"branch": "null_noop_ret0", "ret": 0, "steps": steps}
+    steps = ["lock4626d0", "walk_cache_tree", "insert_cache458c90",
+             "unlock4626d8"]
+    return {"branch": "cached_free_ret_unlock",
+            "ret": unlock_ret & 0xFFFFFFFF, "steps": steps}
+
+
+def heap_insert_front_458c90(ptr: int, size_word: int,
+                             next_size_word: int,
+                             next_is_tail: bool) -> dict:
+    """Heap insert front @458c90 (slice 513):
+    eax==0 -> shared ret (@458c96-98);
+    esi=ptr-4, eax=[esi] size; al&1==0
+    -> ret (@458c9f-a3); al&=0xfe clear
+    (@458ca5); edi=esi+eax end;
+    test [edi],1 (@458cab): ==0 coalesce
+    next free block: edi==[ebx+0xc] ->
+    [ebx+0xc]=esi (@458cb3-b8), eax+=
+    [edi], [esi]=eax merged (@458cbb-bd),
+    unlink next (prev+8/next+4 fixups
+    @458cc0-c9), count[ebx+0x1c]--,
+    jmp continue insert @458d4e;
+    !=0 -> [esi]=eax cleared size store
+    (@458cd2), insert position search."""
+    if (ptr & 0xFFFFFFFF) == 0:
+        return {"branch": "null_ret", "steps": []}
+    sw = size_word & 0xFFFFFFFF
+    if (sw & 1) == 0:
+        return {"branch": "inuse_ret", "steps": ["test_size_bit0"]}
+    cleared = sw & 0xFFFFFFFE
+    if (next_size_word & 1) == 0:
+        return {"branch": "coalesce_next",
+                "merged_size": (cleared + (next_size_word & 0xFFFFFFFF)) & 0xFFFFFFFF,
+                "tail_updated": bool(next_is_tail),
+                "count_delta": -1,
+                "steps": ["clear_size_flag", "coalesce_next",
+                          "unlink_next_freelist", "count_dec_1c",
+                          "continue_insert_458d4e"]}
+    return {"branch": "insert_separate", "store_size": cleared,
+            "steps": ["clear_size_flag", "store_size",
+                      "insert_position_search"]}
+
+
+def heap_range_gate_458cd2(esi: int, tail_c: int, tail_f4: int,
+                           head28: int, tail_f8: int,
+                           bin24: int) -> dict:
+    """Heap range gates @458cd2 (slice 514):
+    edi=[ebx+0xc] tail (@458cd4);
+    esi>=tail unsigned (@458cd9 jae):
+    edi=[edi+8] (@458ce9); esi<edi jb ->
+    pred=edi-node (@458cee); esi>bin24
+    [ebx+0x24] ja -> pred=ebx+0x20
+    (@458cf0-f6); else bin index.
+    esi<tail: esi>[tail+4] ja -> pred
+    tail (@458cdb-de); esi<head28
+    [ebx+0x28] jb -> pred=head28
+    (@458ce0-e5); else bin index."""
+    e = esi & 0xFFFFFFFF
+    steps = ["cmp_esi_tail"]
+    if e >= (tail_c & 0xFFFFFFFF):
+        steps.append("cmp_esi_tailf8")
+        if e < (tail_f8 & 0xFFFFFFFF):
+            return {"branch": "pred_tail_f8", "steps": steps}
+        steps.append("cmp_esi_bin24")
+        if e > (bin24 & 0xFFFFFFFF):
+            return {"branch": "pred_bin20", "steps": steps}
+        return {"branch": "to_bin_index", "steps": steps}
+    steps.append("cmp_esi_tailf4")
+    if e > (tail_f4 & 0xFFFFFFFF):
+        return {"branch": "pred_tail", "steps": steps}
+    steps.append("cmp_esi_head28")
+    if e < (head28 & 0xFFFFFFFF):
+        return {"branch": "pred_head28", "steps": steps}
+    return {"branch": "to_bin_index", "steps": steps}
+
+
+def heap_bin_index_458cf8(total18: int, count1c: int) -> dict:
+    """Heap bin index @458cf8 (slice 514):
+    edx=0; eax=[ebx+0x18] total; ecx=
+    [ebx+0x1c] count inc'd (@458cf8-d01);
+    eax=total/(count+1) unsigned div;
+    ecx=count (dec @458d03); avg>=count
+    unsigned jae -> bin search directly
+    (@458d06 to 458d2d); else edx=total-
+    count; eax*=2; edx>count ja ->
+    skip-walk bin=2*avg (@458d08-d15);
+    else eax=0 bin0 (@458d13)."""
+    total = total18 & 0xFFFFFFFF
+    cnt = count1c & 0xFFFFFFFF
+    avg = total // ((cnt + 1) & 0xFFFFFFFF)
+    steps = ["bin_index_math"]
+    if (avg & 0xFFFFFFFF) >= cnt:
+        return {"branch": "avg_ge_count", "bin_index": avg,
+                "avg": avg, "steps": steps}
+    if ((total - cnt) & 0xFFFFFFFF) > cnt:
+        return {"branch": "skip_walk", "bin_index": (2 * avg) & 0xFFFFFFFF,
+                "avg": avg, "steps": steps}
+    return {"branch": "bin0", "bin_index": 0, "avg": avg,
+            "steps": steps}
+
+
+def heap_insert_splice_458d4e(adjacent: bool, size: int,
+                              pred_size: int, esi_is_tail: bool,
+                              esi_ptr: int, tail_c: int,
+                              max10: int, max14: int) -> dict:
+    """Heap splice @458d4e (slice 514):
+    ecx=[esi] size (@458d51); eax=pred+
+    [pred] end cmp esi (@458d57-5b);
+    adjacent: ecx+=[pred] merged store
+    [pred]=ecx (@458d5d-5f), tail update
+    if esi==[ebx+0xc] (@458d61-66), no
+    count inc; else inc count[+0x1c] +
+    splice links (@458d6d-7b). Common:
+    dec [ebx+0x18] (@458d7e); esi<
+    [ebx+0xc] and size>max[+0x10] ->
+    max10=size (@458d81-8b); size>
+    max[+0x14] -> max14=size (@458d8e-93)."""
+    eff = size & 0xFFFFFFFF
+    steps = []
+    if adjacent:
+        eff = (eff + (pred_size & 0xFFFFFFFF)) & 0xFFFFFFFF
+        steps = ["coalesce_prev", "store_merged_size"]
+        if esi_is_tail:
+            steps.append("tail_update")
+        count_delta = 0
+    else:
+        steps = ["inc_count_1c", "splice_links"]
+        count_delta = 1
+    steps += ["dec_total18", "max_bookkeeping"]
+    new_max10 = max10 & 0xFFFFFFFF
+    if (esi_ptr & 0xFFFFFFFF) < (tail_c & 0xFFFFFFFF) \
+            and eff > new_max10:
+        new_max10 = eff
+    new_max14 = max14 & 0xFFFFFFFF
+    if eff > new_max14:
+        new_max14 = eff
+    return {"effective_size": eff, "count_delta": count_delta,
+            "total18_delta": -1, "max10": new_max10,
+            "max14": new_max14, "steps": steps}
+
+
+def heap_skipwalk_458d15(skip_count: int, next_sizes: list) -> dict:
+    """Skip-walk @458d15 (slice 515):
+    edi=esi+[esi] end (@458d15-19);
+    loop: edx=[edi] next size word;
+    dl&1==0 -> insert point @458d4e
+    (@458d1b-1e je); edx==-1 (0xFFFFFFFF)
+    -> fallback @458d2d (@458d20-23 je);
+    dl&=0xfe; edi+=edx skip block
+    (@458d25-28); dec eax jne loop
+    (@458d2a-2b); exhausted -> fallback
+    @458d2d. next_sizes beyond list
+    precondition: walk finds insert or
+    sentinel within supplied sizes."""
+    eax = skip_count & 0xFFFFFFFF
+    steps = []
+    for i, w in enumerate(next_sizes):
+        wv = w & 0xFFFFFFFF
+        if (wv & 1) == 0:
+            return {"branch": "insert_point_found",
+                    "blocks_skipped": i, "steps": steps}
+        if wv == 0xFFFFFFFF:
+            return {"branch": "fallback_sentinel",
+                    "blocks_skipped": i, "steps": steps}
+        steps.append("skip_block")
+        eax = (eax - 1) & 0xFFFFFFFF
+        if eax == 0:
+            return {"branch": "fallback_count_exhausted",
+                    "blocks_skipped": i + 1, "steps": steps}
+    return {"branch": "fallback_count_exhausted",
+            "blocks_skipped": len(next_sizes), "steps": steps}
+
+
+def heap_fallback_start_458d2d(esi: int, tail_c: int) -> str:
+    """Fallback start @458d2d (slice 515):
+    edi=[ebx+0xc] tail; cmp esi,edi
+    jae 458d37 keep tail; else
+    edi=[ebx+0x28] head28 (@458d30-34)."""
+    if (esi & 0xFFFFFFFF) < (tail_c & 0xFFFFFFFF):
+        return "head28"
+    return "tail"
+
+
+def heap_fallback_walk_458d37(start_addr: int, chain_addrs: list,
+                              esi: int) -> dict:
+    """Fallback walk @458d37 (slice 515):
+    loop: cmp esi,edi jb insert @458d4e
+    (@458d37-39); edi=[edi+0x8] next
+    (@458d3b); repeat (@458d42-4c jmp
+    458d37). chain_addrs[0] should be
+    start_addr, then +8 successors.
+    Exhausted chain = hardware fault
+    precondition (UNVERIFIED)."""
+    steps = []
+    e = esi & 0xFFFFFFFF
+    for i, node in enumerate(chain_addrs):
+        steps.append("cmp_esi_node")
+        if e < (node & 0xFFFFFFFF):
+            return {"branch": "insert_pred", "pred_index": i,
+                    "pred": node & 0xFFFFFFFF, "steps": steps}
+        steps.append("advance_next8")
+    return {"branch": "walk_exhausted_precondition", "pred": None,
+            "steps": steps}
+
+
+def heap_cache_walk_4543f9(ptr: int, last_node: int,
+                           last_end: int, root_chain: list) -> dict:
+    """Cache walk @4543f9 (slice 516):
+    ecx=[4728ec] last; ==0 -> root
+    [462844] (@454401-40c); ecx>esi
+    unsigned ja -> root (@454403-05);
+    esi<[ecx+8] jb -> found last
+    (@454407-0a to 454426). Root loop:
+    ebx=[ecx+8]; ecx>esi ja advance
+    (@454414-1c); esi<ebx jb found
+    (@454418-1a); ecx=[ecx+8] advance,
+    ebx=[ecx+8] refresh loop while
+    ebx!=0 (@45441c-24); null end ->
+    found last node fallthrough
+    (@454426). root_chain: (addr,end)
+    following +8 links from root."""
+    p = ptr & 0xFFFFFFFF
+    steps = ["cmp_last_ptr"]
+    last = last_node & 0xFFFFFFFF
+    if last != 0 and last <= p:
+        steps.append("cmp_ptr_lastend")
+        if p < (last_end & 0xFFFFFFFF):
+            return {"branch": "found_last", "found_node": last,
+                    "steps": steps}
+    steps.append("start_root_walk")
+    found = 0
+    for addr, end in root_chain:
+        a = addr & 0xFFFFFFFF
+        e = end & 0xFFFFFFFF
+        steps.append("cmp_node_ptr")
+        if a > p:
+            steps.append("advance_next8")
+            found = a
+            continue
+        steps.append("cmp_ptr_end")
+        if p < e:
+            found = a
+            break
+        steps.append("advance_next8")
+        found = a
+        if e == 0:
+            break
+    return {"branch": "found_root_walk", "found_node": found,
+            "steps": steps}
+
+
+def heap_cache_end_update_45444c(found_node: int, found_field14: int,
+                                 global_462848: int,
+                                 global_46284c: int) -> dict:
+    """Cache end update @45444c (slice 516):
+    after insert call: [4728ec]=found
+    (@454442); cmp ecx,[462848] jae skip
+    (@454448-4a); eax=[46284c]; edx=
+    [ecx+0x14]; cmp edx,eax jbe skip
+    (@454454-56); [46284c]=edx update
+    (@454458). All unsigned."""
+    steps = ["store_last_4728ec"]
+    if (found_node & 0xFFFFFFFF) >= (global_462848 & 0xFFFFFFFF):
+        return {"branch": "skip_ge_462848", "updated": False,
+                "store_46284C": global_46284c & 0xFFFFFFFF,
+                "steps": steps}
+    steps.append("cmp_field14_max")
+    if (found_field14 & 0xFFFFFFFF) <= (global_46284c & 0xFFFFFFFF):
+        return {"branch": "skip_le_max", "updated": False,
+                "store_46284C": global_46284c & 0xFFFFFFFF,
+                "steps": steps}
+    return {"branch": "updated", "updated": True,
+            "store_46284C": found_field14 & 0xFFFFFFFF,
+            "steps": steps}
+
+
+def device_init_ladder_44d098(vfunc_ret: int,
+                              report_ret: int) -> dict:
+    """Init HRESULT ladder @44d098 (slice 517):
+    call [dev+0x60] args (0x82,4720d8,dev)
+    (@44d13a-4c); edx=result; signed>=0
+    -> ok @44d237: [4720b4]=1 ret0
+    (@44d243-58); unsigned ladder:
+    ==15e retry to 44d13a (@44d237-3d);
+    ==05 report45d69c (@44d1bb-d9);
+    ==f0 report45d6c4 (@44d1da-f8);
+    80070057/78/aa/118/140 report45d6f4
+    (@44d1f9-217); other report45d724
+    (@44d218-36). @44d159-189 jb/jbe."""
+    steps = ["call_vfunc60_4720d8_82"]
+    v = vfunc_ret & 0xFFFFFFFF
+    if _s32(v) >= 0:
+        return {"branch": "ok_ret0", "ret": 0, "store_4720B4": 1,
+                "steps": steps}
+    if v == 0x8877015E:
+        return {"branch": "retry_15e", "ret": None,
+                "steps": steps + ["retry_to_44d13a"]}
+    reports = {0x80070057: "report45d6f4_code1",
+               0x88770005: "report45d69c_code1",
+               0x88770078: "report45d6f4_code1",
+               0x887700AA: "report45d6f4_code1",
+               0x887700F0: "report45d6c4_code1",
+               0x88770118: "report45d6f4_code1",
+               0x88770140: "report45d6f4_code1"}
+    step = reports.get(v, "report45d724_code1")
+    return {"branch": "report_" + step[6:-6], "ret": report_ret,
+            "steps": steps + [step]}
+
+
+def device_init_prep_44d098() -> dict:
+    """Init prep census @44d0c3 (slice 517):
+    memset 4720d8 size 0x50 via 44fa50
+    (@44d0c3-de) ecx=0x2040 edi=4720f0
+    esi=44bf60; [4720dc]=0x2040,
+    [4720d8]=0x50 (@44d0ea-f0); copy 4
+    dwords 44bf60->4720f0 (@44d0f7-fa);
+    [472100]=4 (@44d10a); IAT call
+    [4731d8] (@44d114) ==0 -> report
+    via [473220] 45d694/47219c
+    (@44d11f-29); [472108]=0x47219c
+    (@44d130)."""
+    return {"memset4720d8_size": 0x50, "field_4720dc": 0x2040,
+            "field_4720d8": 0x50, "copy_dwords": 4,
+            "field_472100": 4, "iat_call": "[4731d8]",
+            "iat_fail_report": "45d694->[473220]",
+            "store_472108": 0x47219C}
+
+
+def computer_name_fallback_44d114(gcn_ret: int,
+                                   lstrcpy_ret: int) -> dict:
+    """Computer-name prep @44d114 (slice 518):
+    IAT [4731d8]=KERNEL32 GetComputerNameA
+    (buffer 47219c, size ptr local init
+    0xc8 @44d110) call @44d114; !=0 ->
+    [472108]=47219c store (@44d130);
+    ==0 -> IAT [473220]=lstrcpyA(47219c,
+    45d694 'Session') @44d11f-129 then
+    same store. Name buffer global
+    47219c in both branches."""
+    steps = ["GetComputerNameA_47219c_size200"]
+    if (gcn_ret & 0xFFFFFFFF) != 0:
+        return {"branch": "system_name_ok", "ret": gcn_ret & 0xFFFFFFFF,
+                "name_buffer": 0x47219C, "store_472108": 0x47219C,
+                "steps": steps + ["store_472108_47219c"]}
+    return {"branch": "default_name_lstrcpy",
+            "ret": lstrcpy_ret & 0xFFFFFFFF, "name_buffer": 0x47219C,
+            "store_472108": 0x47219C,
+            "steps": steps + ["lstrcpyA_47219c_Session",
+                              "store_472108_47219c"]}
+
+
+def iat_prep_census_44d098() -> dict:
+    """IAT prep census (slice 518): PE
+    import parse: [4731d8] KERNEL32
+    GetComputerNameA, [473220] KERNEL32
+    lstrcpyA; default string @45d694 =
+    'Session' (.rdata DGROUP bytes)."""
+    return {"slot_4731d8": "KERNEL32.GetComputerNameA",
+            "slot_473220": "KERNEL32.lstrcpyA",
+            "name_buffer": 0x47219C, "name_size": 0xC8,
+            "default_str": "Session", "store_472108": 0x47219C}
+
+
+def device_init_retry_44d098(vfunc_results: list,
+                             report_ret: int) -> dict:
+    """Init retry loop @44d098 (slice 519):
+    call [dev+0x60] (@44d13a-4c); result
+    edx; success epilogue cmp edx,
+    0x8877015e je 44d13a (@44d237-3d)
+    re-calls vfunc unbounded (no counter
+    in binary); first non-15e result ->
+    ladder outcome (s517). Exhausted
+    supplied results = precondition
+    (binary would loop until vfunc
+    returns non-15e)."""
+    steps = []
+    retries = 0
+    for r in vfunc_results:
+        steps.append("call_vfunc60_4720d8_82")
+        if (r & 0xFFFFFFFF) == 0x8877015E:
+            steps.append("retry_to_44d13a")
+            retries += 1
+            continue
+        final = device_init_ladder_44d098(r, report_ret)
+        return {"branch": final["branch"], "retries": retries,
+                "final": final, "steps": steps + final["steps"][1:]}
+    return {"branch": "retry_exhausted_precondition",
+            "retries": retries, "final": None, "steps": steps}
+
+
+def session_name_census_472108() -> dict:
+    """Session-name census (slice 519):
+    full objdump grep: [472108] exactly
+    1 ref (store @44d130 imm 47219c);
+    47219c exactly 3 refs (push buffer
+    @44d0fb, push dest @44d124, imm
+    store @44d130). [472108] is field
+    +0x30 of device struct base
+    4720d8 (0x50 memset in init prep);
+    consumers read via struct base
+    field, not the absolute global."""
+    return {"refs_472108": 1, "refs_47219c": 3,
+            "store_site": 0x44D130, "buffer": 0x47219C,
+            "struct_base": 0x4720D8, "field_offset": 0x30}
+
+
+def timer_pair_cancel_437940(handle_466f6c: int, handle_466f70: int,
+                             cancel6c_ret: int,
+                             cancel70_ret: int) -> dict:
+    """Timer pair cancel @437940 (slice 520):
+    word[461450]=0 (@437944-46); handle
+    [466f6c]!=0 -> 443d84 cancel,
+    [466f6c]=0 (@43794d-60); handle
+    [466f70]!=0 -> cancel, zero
+    (@437966-79); ret = last cancel
+    ret, or 0 when neither ran
+    (eax=loaded 0 / cancel ret)."""
+    steps = ["word461450_zero"]
+    ret = 0
+    if (handle_466f6c & 0xFFFFFFFF) != 0:
+        steps += ["cancel443d84_466f6c", "zero_466f6c"]
+        ret = cancel6c_ret & 0xFFFFFFFF
+    if (handle_466f70 & 0xFFFFFFFF) != 0:
+        steps += ["cancel443d84_466f70", "zero_466f70"]
+        ret = cancel70_ret & 0xFFFFFFFF
+    return {"ret": ret, "steps": steps}
+
+
+def timer_pair_rearm_437984(handle_466f6c: int, handle_466f70: int,
+                            timer1_ret: int, timer2_ret: int) -> dict:
+    """Timer pair rearm @437984 (slice 520):
+    [466f6c]!=0 or [466f70]!=0 -> cancel
+    path: word[461450]=0, cancel nonzero
+    handles + zero slots (@43798a-b8..d1);
+    both null -> skip cancels (@437993-
+    9a je 4379d7). Common: word[461450]=1
+    (@4379e6), timer 443c6c delay 0x3e8
+    cb 437454 -> [466f6c] (@4379dc-f9),
+    timer cb 437ad4 delay 0x3e8 ->
+    [466f70] (@4379f4-a0a), ret=timer2."""
+    steps = []
+    branch = "rearm_fresh"
+    if (handle_466f6c & 0xFFFFFFFF) != 0 \
+            or (handle_466f70 & 0xFFFFFFFF) != 0:
+        branch = "rearm_after_cancel"
+        steps.append("word461450_zero")
+        if (handle_466f6c & 0xFFFFFFFF) != 0:
+            steps += ["cancel443d84_466f6c", "zero_466f6c"]
+        if (handle_466f70 & 0xFFFFFFFF) != 0:
+            steps += ["cancel443d84_466f70", "zero_466f70"]
+    steps += ["word461450_one", "timer443c6c_cb437454", "store_466f6c",
+              "timer443c6c_cb437ad4", "store_466f70"]
+    return {"branch": branch, "ret": timer2_ret & 0xFFFFFFFF,
+            "store_466f6c": timer1_ret & 0xFFFFFFFF,
+            "store_466f70": timer2_ret & 0xFFFFFFFF, "steps": steps}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

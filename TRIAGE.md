@@ -14101,6 +14101,240 @@ UNVERIFIED: 44d098 init body beyond
 front, 44d278 body, 437940 tail
 target body, packet 44c900 protocol.
 
+## 5g327. Slice 511 results (device set @44d278 + ready @44d25c)
+
+Set: edi flag from dx WORD test
+(arg2 low word nonzero -> 0x100);
+arg1!=0 convert 454472; vfunc+0x18
+on [4720a8], 4543e4; signed >=0 ->
+[4720b0]=out, [4720b4]=arg2 low
+word, ret0; negatives report
+45d738 (88770028) / 45d758 (3c) /
+45d77c (aa) / 45d79c default, ret
+report passthrough. Ready: both
+[4720a8]/[4720b0] nonzero -> 1 else 0.
+Modelled: device_set_44d278,
+device_ready_44d25c.
+
+Tests: assets 555/555 (dx-word
+discriminator arg2=0x10000, low-word
+store B4, all report codes, ready
+pair), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: vfunc+0x18 arg layout
+pushes beyond edi flag slot,
+454472/4543e4 bodies, 44d098 init
+body beyond front.
+
+## 5g328. Slice 512 results (strdup @454472 + heap free @4543e4)
+
+Strdup: scasb strlen -> alloc len+1
+via 4563a4; null -> ret0; else copy
+len+1 bytes ret new ptr. Heap free:
+null -> ret0 noop; else lock
+[4626d0], cache-tree walk from
+[4728ec], insert 458c90, unlock
+[4626d8] ret passthrough.
+Modelled: strdup_454472,
+heap_free_4543e4 (front/tail).
+
+Tests: assets 556/556 (strdup copy/
+fail/size+1, free null/passthrough),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: heap-free cache interior
+(block split/coalesce in 458c90 +
+tree walk @4543f9-426 loop details),
+44d098 init body beyond front.
+
+## 5g329. Slice 513 results (heap insert front @458c90)
+
+Front decisions: ptr==0 -> ret;
+size bit0 clear -> in-use ret;
+clear bit0; next block bit0 clear
+-> coalesce (merged size, tail
+[ebx+0xc] update when next is tail,
+next unlinked, count[ebx+0x1c]--)
+then continue insert; next bit0 set
+-> store cleared size, position
+search insert.
+Modelled: heap_insert_front_458c90.
+
+Tests: assets 557/557 (null/inuse
+exact, coalesce merged 0x60 both
+tail variants, separate store),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: insert position search
+@458cd2-ce9 range lattice + bin
+index math @458cf8-d19, heap-free
+cache tree walk interior loop.
+
+## 5g330. Slice 514 results (heap search/splice @458cd2)
+
+Range gates pick predecessor (tail /
+head28 / tail+8 / bin20) or fall to
+bin index: avg=total/(count+1)
+unsigned div; avg>=count direct,
+else skip-walk bin=2*avg or bin0.
+Splice: adjacent predecessor merges
+(no count inc, tail update when
+esi==tail), else inc count + link
+splice; common total18-- and
+max10/max14 bookkeeping (max10
+gated on esi<tail).
+Modelled: heap_range_gate_458cd2,
+heap_bin_index_458cf8,
+heap_insert_splice_458d4e.
+
+Tests: assets 558/558 (all 5 range
+outcomes, bin math 3 branches,
+splice adjacent exact + splice
+maxes), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: skip-walk loop body
+@458d15-2d block traversal details,
+fallback walk @458d37-49 node
+chain, heap-free cache tree walk.
+
+## 5g331. Slice 515 results (heap walks @458d15/37)
+
+Skip-walk: next size bit0 clear ->
+insert point; ==0xFFFFFFFF ->
+fallback sentinel; else skip block
+dec count, exhausted -> fallback.
+Fallback start: esi<tail -> head28
+else tail. Fallback walk: +8 chain
+until esi<node unsigned -> insert
+predecessor there.
+Modelled: heap_skipwalk_458d15,
+heap_fallback_start_458d2d,
+heap_fallback_walk_458d37.
+
+Tests: assets 559/559 (skip found/
+sentinel/exhausted exact, start
+selection incl. equality, chain
+pred idx0/idx1), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: skip-walk edi advance
+uses cleared size only (raw next
+word high bits beyond bit0 in
+advance @458d28), fallback chain
+exhaustion fault path, heap-free
+cache tree walk.
+
+## 5g332. Slice 516 results (heap cache walk @4543f9)
+
+Fast path: last [4728ec] in range ->
+found last. Else root walk [462844]
+following +8 links: node>ptr advance,
+ptr<end found, end==0 fallthrough
+found last. Post-insert end update:
+found<[462848] and field14>[46284c]
+-> store max (unsigned jae/jbe).
+Modelled: heap_cache_walk_4543f9,
+heap_cache_end_update_45444c.
+
+Tests: assets 560/560 (fast path
+exact, root found idx0/1/last,
+node>ptr advance, end-update 3
+branches), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: root chain node field
+semantics beyond +8 end links,
+44d098 init body beyond front.
+
+## 5g333. Slice 517 results (device init ladder @44d098)
+
+Prep: memset 4720d8 0x50, fields
+4720dc=0x2040/4720d8=0x50, copy 4
+dwords template 44bf60->4720f0,
+[472100]=4, IAT [4731d8] fail ->
+report via [473220], [472108]=ptr.
+Ladder on vfunc+0x60 result: signed
+>=0 ok ret0 store [4720b4]=1;
+0x8877015e retries call site;
+specific codes report 45d69c (05) /
+45d6c4 (f0) / 45d6f4 (80070057,78,
+aa,118,140) / default 45d724.
+Modelled: device_init_ladder_44d098,
+device_init_prep_44d098.
+
+Tests: assets 561/561 (ok/retry/
+each report family/default, prep
+census), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: IAT [4731d8]/[473220]
+identities, retry loop bound
+(15e could loop), root-chain field
+semantics beyond +8 ends.
+
+## 5g334. Slice 518 results (computer-name prep @44d114)
+
+PE import parse: [4731d8] =
+KERNEL32 GetComputerNameA,
+[473220] = KERNEL32 lstrcpyA.
+Prep: size local init 0xc8,
+buffer global 47219c; success ->
+store [472108]=47219c; fail ->
+lstrcpyA default @45d694 =
+"Session" then same store.
+Modelled: computer_name_fallback_44d114,
+iat_prep_census_44d098.
+
+Tests: assets 562/562 (system-name
+ok exact, Session fallback exact,
+IAT census), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: retry-loop bound for
+15e in init ladder, session-name
+consumers of [472108] buffer.
+
+## 5g335. Slice 519 results (init retry loop + name census)
+
+Retry: 15e result loops back to
+vfunc+0x60 call site @44d13a with
+no counter in binary (unbounded);
+first non-15e result feeds s517
+ladder. Census: [472108] 1 ref
+(store @44d130), 47219c 3 refs;
+field +0x30 of struct base 4720d8,
+consumers via struct field.
+Modelled: device_init_retry_44d098,
+session_name_census_472108.
+
+Tests: assets 563/563 (retry x2 ok
+steps exact, report after 0 retries,
+exhausted precondition, census),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: struct-field readers of
+[base+0x30] name pointer, retry
+termination assumptions of vfunc.
+
+## 5g336. Slice 520 results (timer pair @437940/437984)
+
+Cancel pair: word[461450]=0; cancel
+nonzero handles [466f6c]/[466f70]
+via 443d84 + zero slots; ret = last
+cancel ret or 0. Rearm: any handle ->
+cancel path first (word zeroed);
+word=1; timers 443c6c delay 0x3e8
+cb 437454 -> [466f6c], cb 437ad4 ->
+[466f70]; ret = second timer.
+Modelled: timer_pair_cancel_437940,
+timer_pair_rearm_437984.
+
+Tests: assets 564/564 (cancel all
+combos ret/steps exact, rearm fresh
+exact, rearm cancel prefix), engine
+66/66, sdl 19/19, viewer 6/6, blk0
+17/17. CHECKPOINT: slices 511-520
+committed+pushed.
+UNVERIFIED: timer callbacks 437454/
+437ad4 bodies, struct-field readers
+of session-name pointer via base.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
