@@ -15443,6 +15443,320 @@ committed+pushed.
 UNVERIFIED: 4041a4 submit body,
 44dc8c grow body, session paths.
 
+## 5g377. Slice 561 results (submit head + poison-free + strdup)
+
+Submit head @4041a4 to seam
+404246: stores eax->463988,
+dx->word46398c, arg byte->
+463990, ebx->word46398e, ah bit0
+setne -> byte463991; zero buffer
+463970..463986; 403f1c x2 (args
+463970/46397c); 403fc4 call.
+Poison free @44dc8c: byte=0x55
+then IAT [4731f0] call, ret
+passthrough (true free, despite
+older step-name 'grow' in s558).
+Strdup @44dc9c: scasb len+1 alloc
+44dc20, null->0, else pair-copy
+until 0 byte, ret alloc.
+Modelled: node_submit_head_4041a4,
+heap_free_poison_44dc8c,
+node_strdup_44dc9c.
+
+Tests: assets 605/605 (submit
+stores exact incl ah bit, poison
+free exact, strdup sizes/null),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 8.2 GiB avail ·
+after: 8.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 4041a4 past 404246,
+session consumption paths,
+44c900 packet fate.
+
+## 5g378. Slice 562 results (submit mid + late gate)
+
+Mid @404246: hiword sar compares
+(glob976 vs glob978-1 signed) gate
+403f1c grow; append node (field4
++=4, store deref, word8 inc);
+byte addr = movsx(word) + sar-
+product + [463988], store kind
+byte. Late gate @4042cf seam
+404347: edi/44ae30 may set bx=1;
+buf4==buf0 or bx!=0 exits 40438f;
+flag991==0 unsigned -> 404347;
+kind==0xfe + stack bit1 -> store
+byte990=1 -> 404347; kind fe bit
+clear -> bx/local_c=1 exit.
+Modelled: node_submit_mid_404246,
+node_submit_gate_4042cf.
+
+Tests: assets 606/606 (grow gate
+both senses, byte addr 0xFF6 exact
+incl movsx negative, gate all
+exits incl fe/bit1), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 8.3 GiB avail ·
+after: 8.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 4041a4 past 404347,
+44ae30 body, session paths.
+
+## 5g379. Slice 563 results (submit walk/final + append)
+
+Kind add @40433d: byte990 =
+kind+flag991 (byte wrap) ->
+walk. Walk @404347: per node
+404420 ax!=0 -> swap buffers
+[46396c]<->[463968] jmp gate
+4042e6; exhaust -> same swap.
+Final @40438f: free both bufs
+44dc8c, store kind byte via arg
+ptr, ret1 iff bx word!=0 and
+local_c word==0 else ret0.
+Append-byte @4043d0: sar hiword
+grow gate (403f1c), append node,
+byte addr movsx+sar-product+
+[463988], store dl.
+Modelled: node_kind_add_40433d,
+node_submit_walk_404347,
+node_submit_final_40438f,
+node_append_byte_4043d0.
+4041a4 modelled head..final.
+
+Tests: assets 607/607 (kind add
+wrap, walk nonzero/exhaust,
+final ret1 exact dict, append
+grow boundary + addr 0xFF6),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 8.9 GiB avail ·
+after: 9.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 404420 body, 44ae30
+body, session consumption paths.
+
+## 5g380. Slice 564 results (404420 head + point-eq)
+
+Addr @404420: sar-hiword(deref0)
+times sar-hiword([46398a]) plus
+[463988] plus movsx(word0),
+stored local [esp+18].
+Fnptr gate @404458: ebx null ->
+bounds 404473; fnptr call ax
+word zero -> bounds; ax nonzero
+-> ret1 (jmp 4045c3).
+Bounds @404473: signed word sums
+x/y vs maxes [46398c]/[46398e]
+(neg or >=max -> exit 4045b4);
+esi absent or x/y word mismatch
+-> 40451f arm; both match ->
+eax=1 ret fallthrough.
+44ae30 recheck vs slice-198 model:
+null-arg error callee 453ff7,
+codes 0x43/0x44, compares words
+0 and 2.
+Modelled: node_404420_addr_404420,
+node_404420_gate_404420,
+node_404420_bounds_404420,
+point_eq_recheck_44ae30.
+
+Tests: assets 608/608 (addr 0xFF6
+incl movsx negative, gate three
+branches, bounds neg/ge-max
+equality/mismatch/absent, recheck
+exact dict, point-eq probes),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 9.3 GiB avail ·
+after: 9.3 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 404420 past bounds
+(40451f byte-check arm, 4045b4
+exit arm, 4045c3 epilogue), 453ff7
+error body, session consumption.
+
+## 5g381. Slice 565 results (404420 arm + advance)
+
+Arm @40451f: byte at movsx+head
+addr ja (unsigned) -> next iter;
+ecx fnptr call ax word!=0 -> next
+iter; else append to [463968] buf
+(grow gate sar hiwords via 403f1c,
+field4+=4 store, word8 inc, byte
+store kind), fallthrough advance.
+Advance @4045b4: edi+=1 edx+=6
+cmp 8 jl loop 40447a; else eax=0
+epilogue ret0 @4045c3. Loop is
+8 table entries step 6 bytes;
+match/fnptr paths ret1 early.
+Modelled: node_404420_arm51f_40451f,
+node_404420_advance_4045b4.
+404420 now modelled head..ret.
+
+Tests: assets 609/609 (byte nonzero
+exact steps, byte masked 0x100,
+ecx fnptr word test incl 0x10000,
+append grow boundary + addr 0xFF6,
+advance next/exit ret0 exact),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 9.2 GiB avail ·
+after: 9.3 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 453ff7 error body,
+session consumption paths,
+44c900 packet fate.
+
+## 5g382. Slice 566 results (error gate + pool alloc)
+
+Error gate @453ff7 (9 callers):
+eax!=0 plain ret passthrough;
+eax==0 push ecx/ebx/edx/45dac0/
+462464 call 452daf, add esp,14,
+jmp 458bd0 (no return).
+Pool init @454020 (caller 454052):
+44ab90(4627f4,45daec) -> [4728e8],
+word[4627f0]=1, ret result.
+Pool alloc @454044 (3 callers):
+lazy init if word==0; size clamp
+unsigned >=0x32 else 0x32; alloc
+size+0x19 via 44dc20; null ->
+44abe0 err 0x2710 ret0; ok layout
+fields +0x10=0 +c=size +4/+0=buf
+(+0x18) +8=size +0x14=buf+size-1.
+Free stub @4540a4 jmp 44dc8c.
+Modelled: error_gate_453ff7,
+pool_init_454020, pool_alloc_454044,
+pool_free_stub_4540a4.
+
+Tests: assets 610/610 (gate both
+branches exact incl consts/regs,
+init exact dict, alloc clamp/
+unsigned-no-clamp/layout fields
+exact/null error 2710, stub exact),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 9.0 GiB avail ·
+after: 9.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 452daf reporter body,
+458bd0 landing, 4540ac reader fn,
+session consumption paths.
+
+## 5g383. Slice 567 results (reporter fwd + exit stub)
+
+Reporter fwd @452daf: pushes +
+sub4; lea va_list at entry arg3;
+edx=arg2 fmt, eax=arg1 FILE; call
+455fd5; plain ret passthrough.
+Reporter init @452dd0: 44ab90(
+462774,45dab0) -> [4726fc]; xor
+eax ret0 always.
+Exit stub @458bd0 (453ff7 jmp
+target): call [46296c] fnptr;
+45a0cb(eax=45dcd8, edx=ff); ret
+passthrough.
+Modelled: reporter_fwd_452daf,
+reporter_init_452dd0,
+exit_stub_458bd0.
+
+Tests: assets 611/611 (fwd file/
+fmt/va_list/ret exact+steps exact,
+init exact dict ret0, stub exact
+dict consts), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 9.0 GiB avail ·
+after: 9.2 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 455fd5 print body,
+45a0cb exit body, 452dec mode
+dispatch fn, 4540ac reader fn.
+
+## 5g384. Slice 568 results (mode dispatch 452dec)
+
+Dispatch @452dec: ebx=eax filename;
+word[4627a4]==0 -> store 1 THEN
+call 452dd0 init. Mode byte[edx]
+unsigned vs 0x72 jb/jbe: 'r' ->
+452e58 ret passthrough; 'w' ->
+edx flag 0x7d00 if byte1=='f' else
+0, call 4530d4 passthrough; 'a'
+(<0x72 ==0x61) -> ret0 NO error;
+else error 0x2719 via 44abe0 ret0.
+Modelled: mode_dispatch_452dec.
+
+Tests: assets 612/612 (r/w+flag
+both, a no-error pin, bad bytes
+0x60/62/71/73/78/00/F2 unsigned,
+init store-before-call order),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 8.7 GiB avail ·
+after: 8.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 452e58 read-open body,
+4530d4 write-open body, 4540ac
+reader fn, session consumption.
+
+## 5g385. Slice 569 results (read-open 452e58)
+
+Read-open @452e58: alloc 453af0
+null -> err1 ret0; fopen 44e02e
+(45dab8) null -> err2715; buf
+44dc20(0x1000) null -> err2710 +
+fclose ret0. Header read16: ret!=1
+or magic!=0x304b4c42 (BLK0) ->
+close 453214 err2717 ret0.
+Count!=0: seek + second read!=1
+-> err2717; loop while field1c>0:
+record read/insert 44e310 fail ->
+err2717, else field1c-=0xa; done
+ret FILE ptr. Count==0: scan 16B
+records until dword 0x20444e45
+('END ') ret FILE; read fail ->
+err2717, insert ax0 -> err2710.
+Modelled: read_open_452e58.
+
+Tests: assets 613/613 (alloc/fopen/
+buf nulls, fread+magic fails,
+second-read fail, loop success
+2 iters + zero-field1c skip,
+record ax0/fread fails, exhausted,
+scan END/insert-fail/read-fail),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 8.6 GiB avail ·
+after: 8.8 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 4530d4 write-open body,
+4540ac reader fn, 455cf6 repack
+callee, session consumption.
+
+## 5g386. Slice 570 results (write-open 4530d4)
+
+Write-open @4530d4: ecx=eax
+filename edi=edx flag; alloc
+453af0 null -> err1 jmp cleanup;
+fopen 44e02e (45dabc) null ->
+err2715. Flag!=0: seek 457c5e
+(100,flag,0) ret!=0 -> err5 ret0;
+flag0 skips seek. Buf 44dc6c
+(0x40,4) null -> err2710+fclose.
+Byte[+38]=2, zero esp via 44fa50,
+header dword 0x304b4c42 + word
+0xa at +4, write16 4521f5 ret!=1
+-> close err2716 ret0; ok eax=esi
+cleanup ret FILE ptr.
+Modelled: write_open_4530d4.
+
+Tests: assets 614/614 (alloc/fopen
+nulls, seek fail err5 + seek-ok
+steps, flag0 seek-skip pin, buf
+null fclose, header fail 2716,
+done ret alloc), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 8.2 GiB avail ·
+after: 8.7 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 561-570
+committed+pushed.
+UNVERIFIED: 4540ac reader fn,
+455cf6 repack callee, 457c5e seek
+body, session consumption paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

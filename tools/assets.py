@@ -22798,6 +22798,896 @@ def node_fnptr_gate_404138(fnptr_ret: int, ret44ae08: int) -> dict:
             "ret": 1}
 
 
+def node_submit_head_4041a4(eax_in: int, dx_in: int, ebx_in: int,
+                               arg_byte: int, ah_byte: int) -> dict:
+    """Submit head @4041a4 (slice 561):
+    edi=[esp+24] ebp=[esp+34] args;
+    [esp+4]=ebx (@4041aa-b2); word
+    [46398c]=dx (@4041b6); dword
+    [463988]=eax (@4041bd); eax=
+    [esp+28] ebx=0 edx=[esp+4] arg
+    byte al=[eax] (@4041c2-cc);
+    [esp+c]=0 byte[463990]=al
+    (@4041ce-d2); ah=byte[esp+2c]
+    word[46398e]=dx (@4041d7-db);
+    test ah,1 setne al and eax,ff
+    (@4041e2-e8); edx=0 esi=0
+    byte[463991]=al (@4041ed-f1);
+    eax=0 dword[463970]=0 word
+    [463978]=[46397a]=0 (@4041f6-204);
+    eax=463970 dword[463974]=0 call
+    403f1c (@40420a-15); eax=0 dword
+    [46397c]=0 xor eax,edx dword
+    [463980]=0 word[463986]=ax
+    (@40421a-2a); eax=46397c word
+    [463984]=si(0) call 403f1c
+    (@404230-3c); call 403fc4
+    (@404241) seam continues."""
+    words = {0x46398C: dx_in & 0xFFFF, 0x463990: arg_byte & 0xFF,
+             0x46398E: ebx_in & 0xFFFF,
+             0x463991: 1 if (ah_byte & 1) != 0 else 0,
+             0x463978: 0, 0x46397A: 0, 0x463986: 0, 0x463984: 0}
+    dwords = {0x463988: eax_in & 0xFFFFFFFF, 0x463970: 0, 0x463974: 0,
+              0x46397C: 0, 0x463980: 0}
+    return {"steps": ["load_stack_args", "store_glob_463988_eax",
+                      "store_word_46398c_dx", "load_arg_byte_463990",
+                      "test_ah_bit0_setne_463991", "zero_glob_buffer",
+                      "call403f1c_first", "zero_glob_buffer2",
+                      "call403f1c_second", "call403fc4_globals"],
+            "words": words, "dwords": dwords, "calls403f1c": 2,
+            "seam": "continues_past_404246"}
+
+
+def heap_free_poison_44dc8c(ptr: int, ret_call: int) -> dict:
+    """Heap free @44dc8c (slice 561):
+    push ecx/edx/eax; byte[eax]=0x55
+    poison (@44dc8c-8f); call
+    [0x4731f0] IAT free (@44dc92);
+    pops ret (ret = IAT call result
+    passthrough)."""
+    return {"steps": ["poison_byte_55", "call_iat4731f0_free"],
+            "poison_addr": ptr & 0xFFFFFFFF,
+            "ret": ret_call & 0xFFFFFFFF}
+
+
+def node_strdup_44dc9c(byte_list: list, ret44dc20: int) -> dict:
+    """Strdup @44dc9c (slice 561):
+    esi=eax edi=eax ecx=-1 xor eax
+    repnz scasb (@44dc9c-a8); not ecx
+    dec ecx lea eax,[ecx+1] (@44dcaa-
+    b0 len+1 alloc size); call 44dc20
+    (@44dcb0); ecx=eax test je ret0
+    (@44db7-b9); edi=alloc push; loop
+    copy byte pairs [esi]/[esi+1] ->
+    [edi]/[edi+1] until copied byte
+    ==0 (@44dcbe-d4); pop edi eax=ecx
+    ret alloc (@44dc7d-dc). byte_list
+    includes terminating 0."""
+    length = byte_list.index(0) if 0 in byte_list else len(byte_list)
+    steps = ["strlen_scasb", "alloc44dc20_lenplus1", "test_alloc_je"]
+    if (ret44dc20 & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc_null_ret0", "steps": steps,
+                "alloc_size": length + 1, "ret": 0}
+    return {"branch": "alloc_ok_copy_pairs",
+            "steps": steps + ["copy_byte_pairs_until_zero"],
+            "alloc_size": length + 1, "ret": ret44dc20 & 0xFFFFFFFF}
+
+
+def node_submit_mid_404246(glob978: int, glob976: int,
+                              old_field4: int, word8: int,
+                              deref_ecx: int, word_ecx: int,
+                              glob98a: int, glob988: int,
+                              kind_byte: int) -> dict:
+    """Submit mid @404246 (slice 562):
+    al=[463990] [esp+10]=al (@404246-
+    4b); eax=[463978] sar16 [esp]=eax
+    [esp+8]=ecx (@40424f-5b); esi=
+    463970 edx=[esp] eax=[463976]
+    dec edx sar eax,16 cmp eax,edx
+    jl 40427a (@40425e-71 SIGNED);
+    >=: eax=esi call 403f1c grow
+    (@404273-75); 40427a: edx=[esi+4]
+    eax=edx+4 [esi+4]=eax (@40427a-80);
+    eax=[esp+8] eax=[eax] [edx]=eax
+    (@404283-89 store deref at old
+    field4); inc word[esi+8]
+    (@40428b); edx=[esp+8] eax=
+    [46398a] edx=[edx] sar16 both
+    imul edx,eax (@40428f-a0);
+    eax=[esp+8] movsx word[eax]
+    (@4042a3-a7 sign-extended);
+    add eax,edx add eax,[463988]
+    (@4042aa-b2); dl=byte[esp+10]
+    [eax]=dl byte (@4042b4-bd)."""
+    steps = ["save_kind_byte_local", "sar_glob978_hi", "cmp_hiword_jl"]
+    sar978 = _s32(glob978 & 0xFFFFFFFF) >> 16
+    cmp_val = _s32(glob976 & 0xFFFFFFFF) >> 16
+    grew = False
+    if not (cmp_val < sar978 - 1):
+        steps.append("call403f1c_grow_buf")
+        grew = True
+    steps += ["append_node_field4", "store_deref_at_old4",
+              "inc_word8", "compute_byte_addr", "store_kind_byte"]
+    addr = ((word_ecx & 0xFFFF) - (0x10000 if word_ecx & 0x8000 else 0)
+            + ((_s32(deref_ecx & 0xFFFFFFFF) >> 16)
+               * (_s32(glob98a & 0xFFFFFFFF) >> 16))
+            + (glob988 & 0xFFFFFFFF)) & 0xFFFFFFFF
+    return {"branch": "grow_then_append" if grew else "skip_grow_append",
+            "steps": steps, "store4_new": (old_field4 + 4) & 0xFFFFFFFF,
+            "word8_new": (word8 + 1) & 0xFFFF, "byte_addr": addr,
+            "byte_val": kind_byte & 0xFF}
+
+
+def node_submit_gate_4042cf(edi_val: int, ax44ae30: int,
+                               buf4_val: int, buf0_val: int, bx_in: int,
+                               flag991: int, kind990: int,
+                               stack2c: int) -> dict:
+    """Submit gate @4042cf (slice 562,
+    seam at 404347): edi=[esp+24] arg
+    test je 4042e6 (@4042cf-d1);
+    !=0: edx=edi eax=ecx call 44ae30
+    test ax je 4042e6 (@4042d3-df);
+    !=0: ebx=1 (@4042e1); 4042e6:
+    eax=[46396c](buf) esi=[eax+4] cmp
+    esi,[eax] je 40438f exit
+    (@4042e6-f0); test bx,bx jne
+    40438f (@4042f6-f9 WORD); eax=
+    [463968] esi=[eax] word[eax+8]=bx
+    dl=[463991] [eax+4]=esi test dl
+    jbe 404347 (@4042ff-15 UNSIGNED);
+    dh=[463990] cmp dh,0xfe jne
+    40433d (@404317-20); ==fe: test
+    byte[esp+2c],2 jne 404334 byte
+    [463990]=1 jmp 404347 (@404322-
+    3b); bit clear: ebx=1 [esp+c]=1
+    jmp 40438f (@404329-32)."""
+    steps = ["test_edi_arg_je"]
+    bx = bx_in & 0xFFFF
+    if (edi_val & 0xFFFFFFFF) != 0:
+        steps.append("call44ae30_check")
+        if (ax44ae30 & 0xFFFF) != 0:
+            steps.append("mov_ebx_1")
+            bx = 1
+    steps.append("cmp_buf4_buf0_je")
+    if (buf4_val & 0xFFFFFFFF) == (buf0_val & 0xFFFFFFFF):
+        return {"branch": "buf_eq_exit40438f", "steps": steps,
+                "bx_out": bx, "store990": None, "local_c": None}
+    steps.append("test_bx_word_jne")
+    if bx != 0:
+        return {"branch": "bx_nonzero_exit40438f", "steps": steps,
+                "bx_out": bx, "store990": None, "local_c": None}
+    steps.append("test_flag991_jbe")
+    if (flag991 & 0xFF) == 0:
+        return {"branch": "flag991_zero_404347", "steps": steps,
+                "bx_out": bx, "store990": None, "local_c": None}
+    steps.append("cmp_kind990_fe_jne")
+    if (kind990 & 0xFF) != 0xFE:
+        return {"branch": "kind_ne_fe_40433d", "steps": steps,
+                "bx_out": bx, "store990": None, "local_c": None}
+    steps.append("test_stack2c_bit1")
+    if (stack2c & 2) != 0:
+        return {"branch": "kind_fe_bit1_store990_1_404347",
+                "steps": steps + ["store_byte990_1"], "bx_out": bx,
+                "store990": 1, "local_c": None}
+    return {"branch": "kind_fe_exit40438f", "steps": steps + ["mov_ebx_1",
+                                                             "store_local_c_1"],
+            "bx_out": 1, "store990": None, "local_c": 1}
+
+
+def node_kind_add_40433d(kind990: int, flag991: int) -> dict:
+    """Kind add @40433d (slice 563):
+    cl=dh (kind byte [463990]);
+    add cl,dl (dl=flag byte
+    [463991] loaded @40430a);
+    mov [463990],cl (@40433d-41):
+    BYTE add wrap, fallthrough
+    404347 walk."""
+    return {"steps": ["mov_cl_dh", "add_cl_dl", "store_byte990_sum"],
+            "store990": (kind990 + flag991) & 0xFF}
+
+
+def node_submit_walk_404347(node_count: int, ax404420_list: list,
+                               bx_in: int) -> dict:
+    """Submit walk @404347 (slice 563):
+    esi=[[46396c]] buf0 (@404347-4d);
+    jmp check 40436a: eax=[46396c]
+    cmp esi,[eax+4] jne 404351 body
+    (@40436a-72); ==end fallthrough
+    404374: swap [46396c]<->[463968]
+    (@404374-85) jmp 4042e6 gate
+    re-entry; body @404351: ebx=
+    [esp+30] ecx=ebp edx=edi eax=esi
+    call 404420 (@404351-5b); ebx=eax
+    test ax jne 404374 swap (@404360-
+    65); esi+=4 (@404367) jmp check.
+    node_count abstracts ptr steps
+    from buf0 to buf4 by 4."""
+    steps = ["load_buf0_walk_ptr", "cmp_ptr_field4_jne"]
+    bx = bx_in & 0xFFFFFFFF
+    calls = 0
+    for i in range(node_count):
+        steps.append("call404420_node")
+        if i >= len(ax404420_list):
+            return {"branch": "inputs_exhausted", "steps": steps,
+                    "calls": calls, "bx_out": bx}
+        axv = ax404420_list[i] & 0xFFFFFFFF
+        calls += 1
+        bx = axv
+        if (axv & 0xFFFF) != 0:
+            return {"branch": "call_nonzero_swap_reg4_404374",
+                    "steps": steps + ["swap_buffers_reg4"], "calls": calls,
+                    "bx_out": bx}
+        steps.append("advance_ptr4")
+        if i + 1 < node_count:
+            steps.append("cmp_ptr_field4_jne")
+    return {"branch": "walk_exhaust_swap_reg4_404374",
+            "steps": steps + ["swap_buffers_reg4"], "calls": calls,
+            "bx_out": bx}
+
+
+def node_submit_final_40438f(bx_word: int, local_c: int,
+                               kind990: int) -> dict:
+    """Submit final @40438f (slice 563):
+    eax=[463970] call 44dc8c free
+    (@40438f-94); eax=[46397c] edx=
+    [esp+28] call 44dc8c (@404399-a2);
+    al=[463990] mov [edx],al (@4043a7-
+    ac store kind byte via arg ptr);
+    test bx,bx je 4043c2 xor eax
+    (@4043ae-b1 WORD); cmp word
+    [esp+c],0 jne 4043c2 (@4043b3-b9);
+    ==0 both: eax=1 (@4043bb-c0)
+    jmp epilogue add esp,14 pops
+    ret 0x14 (@4043c4-ca)."""
+    steps = ["free_buf_463970", "free_buf_46397c", "store_kind_byte",
+             "test_bx_word_je"]
+    if (bx_word & 0xFFFF) != 0:
+        steps.append("cmp_localc_word_jne")
+    cond = (bx_word & 0xFFFF) != 0 and (local_c & 0xFFFF) == 0
+    return {"branch": "ret1_bx_nonzero_localc_zero" if cond else
+            "ret0_xor", "steps": steps, "store_byte": kind990 & 0xFF,
+            "ret": 1 if cond else 0}
+
+
+def node_append_byte_4043d0(field8: int, field6: int, field4_old: int,
+                               ebx_deref: int, word_ebx: int,
+                               glob98a: int, glob988: int,
+                               dl_byte: int) -> dict:
+    """Append byte @4043d0 (slice 563):
+    push ecx/esi; ecx=eax; eax=
+    [eax+8] sar16 (@4043d0-da);
+    esi=[ecx+6] sar16 (@4043d7-dd);
+    dec eax cmp esi,eax jl 4043ec
+    (@4043e0-e3 SIGNED); >=: eax=ecx
+    call 403f1c grow (@4043e5-e7);
+    4043ec: eax=[ecx+4] esi=eax+4
+    [ecx+4]=esi (@4043ec-f2);
+    esi=[ebx] [eax]=esi (@4043f5-f7);
+    inc word[ecx+8] (@4043f9);
+    eax=[ebx] ecx=[46398a] sar16
+    both imul (@4043fd-0b); movsx
+    ebx,word[ebx] add eax,ebx
+    (@40440e-11); ebx=[463988]
+    mov [ebx+eax],dl (@404413-19)
+    pops ret."""
+    steps = ["sar_field8_hiword", "sar_field6_hiword", "dec_eax_jl_check"]
+    sar8 = _s32(field8 & 0xFFFFFFFF) >> 16
+    sar6 = _s32(field6 & 0xFFFFFFFF) >> 16
+    grew = not (sar6 < sar8 - 1)
+    if grew:
+        steps.append("call403f1c_grow")
+    steps += ["append_node_field4", "store_ebx_deref_at_old4",
+              "inc_word8", "compute_byte_addr", "store_dl_byte"]
+    addr = ((word_ebx & 0xFFFF) - (0x10000 if word_ebx & 0x8000 else 0)
+            + ((_s32(ebx_deref & 0xFFFFFFFF) >> 16)
+               * (_s32(glob98a & 0xFFFFFFFF) >> 16))
+            + (glob988 & 0xFFFFFFFF)) & 0xFFFFFFFF
+    return {"branch": "grow_then_append" if grew else "skip_grow_append",
+            "steps": steps, "field4_new": (field4_old + 4) & 0xFFFFFFFF,
+            "word8_new_inc": True, "byte_addr": addr,
+            "byte_val": dl_byte & 0xFF}
+
+
+def node_404420_addr_404420(deref0: int, glob98a: int, glob988: int,
+                               word_eax0: int) -> dict:
+    """404420 addr @404420 (slice 564):
+    [esp+8]=eax [esp+14]=ebx [esp+4]=ecx
+    (@404426-30 args saved); edx=[eax]
+    eax=[46398a] sar16 both imul edx,eax
+    (@404434-41); eax=[463988] add edx,eax
+    (@404444-49); eax=[esp+8] movsx eax,
+    word[eax] add edx,eax (@40444b-52);
+    [esp+18]=edx (@404454). Addr =
+    sar(deref0)*sar(glob98a)+glob988+
+    movsx(word_eax0) wrapped."""
+    prod = ((_s32(deref0 & 0xFFFFFFFF) >> 16)
+            * (_s32(glob98a & 0xFFFFFFFF) >> 16))
+    movsx = (word_eax0 & 0xFFFF) - (0x10000 if word_eax0 & 0x8000 else 0)
+    addr = (prod + (glob988 & 0xFFFFFFFF) + movsx) & 0xFFFFFFFF
+    return {"steps": ["save_args_frame", "sar_product_hiwords",
+                      "add_glob988_base", "add_movsx_word0"],
+            "addr": addr}
+
+
+def node_404420_gate_404420(ebx_fnptr: int, ax_fnptr: int) -> dict:
+    """404420 gate @404458 (slice 564):
+    test ebx,ebx je 404473 (@404458-
+    5a); eax=[esp+8] call [esp+14]
+    fnptr (@40445c-60); test ax,ax je
+    404473 (@404464-67 WORD); !=0:
+    eax=1 jmp 4045c3 (@404469-6e);
+    404473 bounds path."""
+    steps = ["test_ebx_fnptr_je"]
+    if (ebx_fnptr & 0xFFFFFFFF) == 0:
+        return {"branch": "fnptr_null_skip_404473", "steps": steps,
+                "ret": None}
+    steps += ["call_fnptr_arg", "test_ax_je"]
+    if (ax_fnptr & 0xFFFF) == 0:
+        return {"branch": "fnptr_zero_skip_404473", "steps": steps,
+                "ret": None}
+    return {"branch": "fnptr_nonzero_ret1",
+            "steps": steps + ["mov_eax_1"], "ret": 1}
+
+
+def _s16(v: int) -> int:
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def node_404420_bounds_404420(x_sum: int, y_sum: int, glob98c: int,
+                                glob98e: int, esi_present: bool,
+                                word_esi0: int, word_esi2: int) -> dict:
+    """404420 bounds @404473 (slice 564,
+    seam at 40451f): edx=463930 edi=0;
+    [esp]=word[eax]+word[edx+2] x-sum
+    (@404473-87 WORD stores);
+    [esp+2]=word[eax+2]+word[edx+4]
+    y-sum (@40448b-99); eax=[esp]
+    test ax jl 4045b4 (@40449e-a6
+    SIGNED word); cmp ax,[46398c] jge
+    4045b4 (@4044ac-b3); eax=[esp+2]
+    test jl cmp ax,[46398e] jge
+    (@4044b9-cd); test esi je 40451f
+    (@4044d3-d5 absent); eax=[esp]
+    cmp ax,word[esi] jne 40451f
+    (@4044da-dd x); eax=[esp+2] cmp
+    ax,word[esi+2] jne 40451f
+    (@4044e3-e7 y); fallthrough
+    eax=1 ret (@404513-1e). WORD
+    compares signed via mov ax."""
+    steps = ["compute_xy_sums"]
+    x = _s16(x_sum)
+    steps.append("test_x_jl")
+    if x < 0:
+        return {"branch": "x_neg_4045b4", "steps": steps, "in_bounds": False}
+    steps.append("cmp_x_max_jge")
+    if x >= _s16(glob98c):
+        return {"branch": "x_ge_max_4045b4", "steps": steps,
+                "in_bounds": False}
+    steps.append("test_y_jl")
+    y = _s16(y_sum)
+    if y < 0:
+        return {"branch": "y_neg_4045b4", "steps": steps, "in_bounds": False}
+    steps.append("cmp_y_max_jge")
+    if y >= _s16(glob98e):
+        return {"branch": "y_ge_max_4045b4", "steps": steps,
+                "in_bounds": False}
+    steps.append("test_esi_je")
+    if not esi_present:
+        return {"branch": "esi_absent_40451f", "steps": steps,
+                "in_bounds": False}
+    steps.append("cmp_x_word_esi0")
+    if (x_sum & 0xFFFF) != (word_esi0 & 0xFFFF):
+        return {"branch": "esi_mismatch_40451f", "steps": steps,
+                "in_bounds": False}
+    steps.append("cmp_y_word_esi2")
+    if (y_sum & 0xFFFF) != (word_esi2 & 0xFFFF):
+        return {"branch": "y_mismatch_40451f", "steps": steps,
+                "in_bounds": False}
+    return {"branch": "in_bounds_match_continue", "steps": steps,
+            "in_bounds": True, "ret": 1}
+
+
+def point_eq_recheck_44ae30() -> dict:
+    """Point-eq recheck (slice 564):
+    fresh disasm @44ae30-8c matches
+    point_words_equal (s198-era):
+    edi=eax esi=edx; eax==0 -> 453ff7
+    error (ecx=43 ebx=45d0a4 edx=
+    45d0b0) (@44ae34-4b); esi==0 ->
+    453ff7 (ecx=44 edx=45d0b4 eax=0)
+    (@44ae50-65); ax=word[edi] cmp
+    word[esi] jne ret0; ax=word[edi+2]
+    cmp jne ret0; eax=1 ret
+    (@44ae6a-85). Null paths error-
+    call only, flow continues."""
+    return {"matches_slice198": True, "null_arg_error_callee": 0x453FF7,
+            "error_codes": [0x43, 0x44],
+            "compare_words": [0, 2]}
+
+
+def node_404420_arm51f_40451f(byte_at_addr: int, ecx_fnptr: int,
+                                ax_c_fnptr: int, field8: int, field6: int,
+                                field4_old: int, deref_ecx: int,
+                                word_ecx: int, glob98a: int, glob988: int,
+                                kind_byte: int) -> dict:
+    """404420 arm @40451f (slice 565):
+    eax=movsx word[ebx]+[esp+18] head
+    addr; cmp BYTE [eax],0 ja 4045b4
+    (@40451f-29 UNSIGNED: byte!=0 ->
+    next iter); cmp DWORD [esp+4],0
+    je 404541 (@40452f-34 saved ecx);
+    eax=esp call [esp+4] (@404536-38);
+    test ax jne 4045b4 (@40453c-3f
+    WORD); 404541: eax=[463968];
+    ebp=sar [eax+8] ->[esp+10]
+    (@404541-4c); ebp=sar [eax+6]
+    ->[esp+c], cl=[463990]
+    (@404550-5c); ebp=[esp+10] ebx=eax
+    dec ebp [esp+10]=ebp cl->[esp+1c]
+    (@404560-6b); ebp=[esp+c] ecx=esp
+    cmp ebp,[esp+10] jl 404580
+    (@40456f-79 SIGNED); >= call
+    403f1c (@40457b); 404580 append
+    (field4+=4, store [ecx], inc
+    word8, byte addr sar-prod+
+    movsx+[463988], store byte)
+    fallthrough 4045b4."""
+    steps = ["movsx_word_ebx_plus_head_addr", "cmp_byte_zero_ja"]
+    if (byte_at_addr & 0xFF) != 0:
+        return {"branch": "byte_nonzero_next_4045b4", "steps": steps}
+    steps.append("cmp_ecx_fnptr_zero_je")
+    if (ecx_fnptr & 0xFFFFFFFF) != 0:
+        steps += ["call_ecx_fnptr_esp", "test_ax_jne"]
+        if (ax_c_fnptr & 0xFFFF) != 0:
+            return {"branch": "cfnptr_nonzero_next_4045b4",
+                    "steps": steps}
+    steps += ["sar_field8_hiword", "sar_field6_hiword", "dec_cmp_jl_check"]
+    sar8 = _s32(field8 & 0xFFFFFFFF) >> 16
+    sar6 = _s32(field6 & 0xFFFFFFFF) >> 16
+    grew = not (sar6 < sar8 - 1)
+    if grew:
+        steps.append("call403f1c_grow")
+    steps += ["append_node_field4", "store_ecx_deref_at_old4",
+              "inc_word8", "compute_byte_addr", "store_kind_byte"]
+    addr = ((word_ecx & 0xFFFF) - (0x10000 if word_ecx & 0x8000 else 0)
+            + ((_s32(deref_ecx & 0xFFFFFFFF) >> 16)
+               * (_s32(glob98a & 0xFFFFFFFF) >> 16))
+            + (glob988 & 0xFFFFFFFF)) & 0xFFFFFFFF
+    return {"branch": ("grow_append_next_4045b4" if grew
+                       else "skip_grow_append_next_4045b4"),
+            "steps": steps, "field4_new": (field4_old + 4) & 0xFFFFFFFF,
+            "word8_new_inc": True, "byte_addr": addr,
+            "byte_val": kind_byte & 0xFF}
+
+
+def node_404420_advance_4045b4(edi: int) -> dict:
+    """404420 advance @4045b4 (slice 565):
+    inc edi; add edx,6; cmp edi,8 jl
+    40447a (@4045b4-bb SIGNED); else
+    xor eax,eax (@4045c1) fallthrough
+    epilogue 4045c3 (add esp,20 pops
+    ret) (@4045c3-c9) ret0. Gate
+    nonzero jumps straight to 4045c3
+    ret1; bounds match has own
+    eax=1 ret @404513-1e."""
+    steps = ["inc_edi", "add_edx_6", "cmp_edi_8_jl"]
+    new_edi = edi + 1
+    if new_edi < 8:
+        return {"branch": "next_iter_40447a", "steps": steps,
+                "edi_new": new_edi, "edx_step": 6, "ret": None}
+    return {"branch": "exit_ret0_4045c1",
+            "steps": steps + ["xor_eax_ret0"], "edi_new": new_edi,
+            "edx_step": 6, "ret": 0}
+
+
+def error_gate_453ff7(eax_in: int, ecx_in: int, ebx_in: int,
+                      edx_in: int) -> dict:
+    """Error gate @453ff7 (slice 566,
+    9 callers census): test eax,eax
+    jne 454015 plain ret (@453ff7-f9,
+    eax!=0 passthrough); eax==0:
+    push ecx,ebx,edx,45dac0,462464
+    (@453ffb-003); call 452daf
+    (@454008); add esp,14 (@45400d);
+    jmp 458bd0 (@454010) NO return."""
+    steps = ["test_eax_jne"]
+    if (eax_in & 0xFFFFFFFF) != 0:
+        return {"branch": "eax_nonzero_ret", "steps": steps,
+                "ret": eax_in & 0xFFFFFFFF}
+    return {"branch": "eax_zero_call452daf_jmp458bd0",
+            "steps": steps + ["push_args_5", "call452daf",
+                               "add_esp_14", "jmp458bd0"],
+            "pushed_consts": [0x45DAC0, 0x462464],
+            "regs": {"ecx": ecx_in & 0xFFFFFFFF,
+                     "ebx": ebx_in & 0xFFFFFFFF,
+                     "edx": edx_in & 0xFFFFFFFF},
+            "ret": None}
+
+
+def pool_init_454020(ret44ab90: int) -> dict:
+    """Pool init @454020 (slice 566,
+    sole caller @454052): push edx;
+    edx=45daec eax=4627f4 call 44ab90
+    (@454020-2b); edx=1 [4728e8]=eax
+    (@454030-35); word[4627f0]=dx=1
+    (@45403a); pop edx ret (@454041-
+    42). Ret = 44ab90 result."""
+    return {"steps": ["push_edx", "call44ab90_consts", "store_4728e8",
+                      "store_word4627f0_1", "pop_edx_ret"],
+            "store4728e8": ret44ab90 & 0xFFFFFFFF, "word4627f0": 1,
+            "ret": ret44ab90 & 0xFFFFFFFF}
+
+
+def pool_alloc_454044(size_in: int, word4627f0: int,
+                      ret44dc20: int) -> dict:
+    """Pool alloc @454044 (slice 566,
+    3 callers census): push ebx,edx;
+    edx=eax size (@454046); cmp word
+    [4627f0],0 jne 454057 else call
+    454020 init (@454048-52); cmp
+    edx,32 jae 454061 UNSIGNED else
+    edx=32 (@454057-5c); lea eax,
+    [edx+19] call 44dc20 (@454061-64);
+    test eax jne 454086; null: push
+    2710, push [4728e8] call 44abe0
+    (@45406d-79) add esp,8 xor eax
+    pops ret0 (@45407e-85). Layout
+    @454086: [eax+10]=0; ebx=eax+18;
+    [eax+c]=edx; [eax+4]=ebx; [eax]=
+    ebx; [eax+8]=edx; ebx+=edx dec;
+    [eax+14]=ebx; pops ret=eax."""
+    steps = ["push_ebx_edx", "mov_edx_eax_size"]
+    if (word4627f0 & 0xFFFF) == 0:
+        steps.append("call454020_init")
+    size = size_in & 0xFFFFFFFF
+    steps.append("cmp_size_32_jae")
+    if size < 0x32:
+        steps.append("clamp_size_32")
+        size = 0x32
+    alloc_size = (size + 0x19) & 0xFFFFFFFF
+    steps.append("alloc44dc20_size_plus19")
+    if (ret44dc20 & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc_null_error_ret0",
+                "steps": steps + ["test_alloc_jne", "call44abe0_err2710"],
+                "alloc_size": alloc_size, "error_code": 0x2710,
+                "ret": 0}
+    base = ret44dc20 & 0xFFFFFFFF
+    buf = (base + 0x18) & 0xFFFFFFFF
+    fields = {0x10: 0, 0x0C: size, 0x04: buf, 0x00: buf, 0x08: size,
+              0x14: (buf + size - 1) & 0xFFFFFFFF}
+    return {"branch": "alloc_ok_layout",
+            "steps": steps + ["test_alloc_jne", "layout_fields"],
+            "alloc_size": alloc_size, "fields": fields, "ret": base}
+
+
+def pool_free_stub_4540a4(tail_ret: int) -> dict:
+    """Free stub @4540a4 (slice 566):
+    jmp 44dc8c (@4540a4) eax
+    passthrough like s560 deref
+    tail but without the load."""
+    return {"steps": ["jmp44dc8c"], "ret": tail_ret & 0xFFFFFFFF}
+
+
+def reporter_fwd_452daf(file_arg: int, fmt_arg: int,
+                        ret455fd5: int) -> dict:
+    """Reporter fwd @452daf (slice 567):
+    push ebx,edx sub esp,4 (@452daf-
+    b1); lea eax,[esp+18] ebx=esp
+    (@452db4-b8 va_list=&arg3 slot);
+    edx=[esp+14] (=entry arg2 fmt)
+    (@452dba); [esp]=eax (@452dbe);
+    eax=[esp+10] (=entry arg1 FILE)
+    (@452dc1); call 455fd5 (@452dc5);
+    add esp,4 pops ret (@452dca-cf
+    plain ret, caller cleans args).
+    Ret = 455fd5 result."""
+    return {"steps": ["push_ebx_edx_sub4", "lea_eax_va_list_arg3",
+                      "mov_ebx_esp", "load_edx_fmt_arg2",
+                      "store_va_list_local", "load_eax_file_arg1",
+                      "call455fd5", "add_esp_4_pops_ret"],
+            "file": file_arg & 0xFFFFFFFF, "fmt": fmt_arg & 0xFFFFFFFF,
+            "va_list_starts_at": "arg3",
+            "ret": ret455fd5 & 0xFFFFFFFF}
+
+
+def reporter_init_452dd0(ret44ab90: int) -> dict:
+    """Reporter init @452dd0 (slice
+    567): push edx; edx=45dab0
+    eax=462774 call 44ab90 (@452dd0-
+    db); [4726fc]=eax (@452de0);
+    xor eax,eax (@452de5); pop edx
+    ret (@452de7-e8). Ret always 0
+    (unlike pool init passthrough)."""
+    return {"steps": ["push_edx", "call44ab90_consts", "store_4726fc",
+                      "xor_eax_ret0", "pop_edx_ret"],
+            "store4726fc": ret44ab90 & 0xFFFFFFFF, "ret": 0}
+
+
+def exit_stub_458bd0(ret45a0cb: int) -> dict:
+    """Exit landing @458bd0 (slice
+    567, jmp target of 453ff7 zero
+    path): call [46296c] fnptr
+    (@458bd0); push edx; edx=ff
+    eax=45dcd8 call 45a0cb (@458bd6-
+    e1); pop edx ret (@458be6-e7).
+    Ret = 45a0cb result passthrough
+    (whether it returns is its own
+    UNVERIFIED body)."""
+    return {"steps": ["call_fnptr_glob46296c", "push_edx",
+                      "call45a0cb_consts", "pop_edx_ret"],
+            "eax_const": 0x45DCD8, "edx_const": 0xFF,
+            "ret": ret45a0cb & 0xFFFFFFFF}
+
+
+def mode_dispatch_452dec(mode0: int, mode1: int, word4627a4: int,
+                         ret452e58: int, ret4530d4: int) -> dict:
+    """Mode dispatch @452dec (slice
+    568): push ebx ebx=eax filename
+    (@452dec-ed); cmp word[4627a4],0
+    jne 452e07 else word=1 THEN call
+    452dd0 init (@452def-02); al=
+    BYTE [edx] mode (@452e07); cmp
+    al,72 jb 452e15 / jbe 452e1b
+    (@452e09-0d UNSIGNED); ==72 'r':
+    eax=ebx call 452e58 ret passthru
+    (@452e1b-23); cmp al,77 je
+    452e24 'w': cmp BYTE [edx+1],66
+    jne edx=0 else edx=7d00
+    (@452e24-31); eax=ebx call
+    4530d4 ret passthru (@452e33-3b);
+    <72: cmp al,61 je 452e50 'a':
+    xor eax ret0 NO error call
+    (@452e15-17,452e50-53); else
+    452e3c: push 2719 edx=[4726fc]
+    push call 44abe0 add esp,8
+    fallthrough xor ret0."""
+    steps = ["push_ebx_save_eax", "cmp_word4627a4_jne"]
+    if (word4627a4 & 0xFFFF) == 0:
+        steps += ["store_word4627a4_1", "call452dd0_init"]
+    steps += ["load_mode_byte0", "cmp_72_jb_jbe"]
+    b0 = mode0 & 0xFF
+    if b0 == 0x72:
+        return {"branch": "mode_r_call452e58",
+                "steps": steps + ["mov_eax_ebx", "call452e58"],
+                "ret": ret452e58 & 0xFFFFFFFF}
+    if b0 > 0x72:
+        if b0 == 0x77:
+            edx_arg = 0x7D00 if (mode1 & 0xFF) == 0x66 else 0
+            return {"branch": "mode_w_call4530d4",
+                    "steps": steps + ["cmp_mode_byte1_66",
+                                      "mov_edx_flag", "mov_eax_ebx",
+                                      "call4530d4"],
+                    "edx_arg": edx_arg,
+                    "ret": ret4530d4 & 0xFFFFFFFF}
+    elif b0 == 0x61:
+        return {"branch": "mode_a_ret0",
+                "steps": steps + ["cmp_61_je", "xor_eax_ret0"],
+                "ret": 0}
+    return {"branch": "mode_bad_error2719_ret0",
+            "steps": steps + ["call44abe0_err2719", "xor_eax_ret0"],
+            "error_code": 0x2719, "ret": 0}
+
+
+def read_open_452e58(alloc_ret: int, fopen_ret: int, buf_ret: int,
+                     fread1_ret: int, magic: int, count_field: int,
+                     fread2_ret: int, field1c: int,
+                     records: list) -> dict:
+    """Read-open @452e58 (slice 569):
+    push regs sub esp,2c ecx=eax
+    call 453af0 (@452e58-63) edi=esi=
+    eax test jne 452e88; null push1
+    [4726fc] 44abe0 xor jmp cleanup
+    (@452e70-81,452ffa). edx=45dab8
+    eax=ecx call 44e02e fopen
+    (@452e88-8f) [edi]=eax test jne
+    452eba; null push ecx,2715,
+    [4726fc] 44abe0 add12 xor ret0
+    (@452e9a-b9). eax=1000 call
+    44dc20 [edi+28]=eax test jne
+    452ef2 (@452eba-c9); null push
+    2710 [4726fc] 44abe0 eax=[edi]
+    call 44ec90 fclose xor ret0
+    (@452ecb-f1). ebx=1 edx=10
+    eax=esp ecx=[edi] byte[edi+38]=1
+    call 451bfb read16 (@452ef2-04);
+    cmp eax,1 jne 452f17; cmp
+    dword[esp],304b4c42 je 452f3e
+    (@452f09-15); fail: eax=esi call
+    453214 err2717 ret0 (@452f17-3d).
+    count=[esp+6]: nonzero: edx=
+    count eax=[edi] ebx=0 call
+    4554ac seek (@452f4d-55); read16
+    to [edi+18] cmp eax,1 je 453004
+    (@452f5f-71); fail close err2717
+    (@452f77-9d). Loop @452f9e
+    (453004 edi=ebp ebp=a):
+    while [esi+1c]>0 unsigned: read
+    rec (451bfb eax=1 else fail
+    452fc7 close err2717); call
+    44e310 test ax jne sub [esi+1c],
+    a cmp ja loop else eax=esi ret
+    (@452fee-f8); ax0 -> 452fc7.
+    count==0 @45301d: scan loop read
+    16B recs: eax!=1 -> close err2717
+    (@453038-5e); [esp+10]==20444e45
+    'END ' je 452ff8 eax=esi ret
+    (@45305f-69); else repack call
+    455cf6 sub10 call 44e310 ax!=0
+    seek 4554ac jmp loop (@45306b-
+    d4?) 4530c2-cf; ax0 close err2710
+    (@45309b-c1). Records list:
+    nonzero tuples (fread_ret, ax);
+    zero tuples (fread_ret, dword0,
+    ax). Ret success = esi alloc."""
+    steps = ["push_regs_sub2c", "mov_ecx_eax_filename",
+             "call453af0_alloc", "test_alloc_jne"]
+    alloc = alloc_ret & 0xFFFFFFFF
+    if alloc == 0:
+        return {"branch": "alloc_null_err1_ret0",
+                "steps": steps + ["call44abe0_err1", "xor_eax_ret0"],
+                "error_code": 1, "ret": 0}
+    steps += ["call44e02e_fopen_45dab8", "store_edi_fopen_ret",
+              "test_fopen_jne"]
+    if (fopen_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "fopen_null_err2715_ret0",
+                "steps": steps + ["call44abe0_err2715", "xor_eax_ret0"],
+                "error_code": 0x2715, "ret": 0}
+    steps += ["call44dc20_buf1000", "store_edi28_buf", "test_buf_jne"]
+    if (buf_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "buf_null_err2710_close_ret0",
+                "steps": steps + ["call44abe0_err2710",
+                                  "call44ec90_fclose", "xor_eax_ret0"],
+                "error_code": 0x2710, "ret": 0}
+    steps += ["set_edi38_1", "call451bfb_read16", "cmp_eax_1_jne"]
+    if (fread1_ret & 0xFFFFFFFF) != 1:
+        return {"branch": "magic_fail_close_err2717_ret0",
+                "steps": steps + ["call453214_closefree",
+                                  "call44abe0_err2717", "xor_eax_ret0"],
+                "error_code": 0x2717, "ret": 0}
+    steps.append("cmp_magic_304b4c42_je")
+    if (magic & 0xFFFFFFFF) != 0x304B4C42:
+        return {"branch": "magic_fail_close_err2717_ret0",
+                "steps": steps + ["call453214_closefree",
+                                  "call44abe0_err2717", "xor_eax_ret0"],
+                "error_code": 0x2717, "ret": 0}
+    if (count_field & 0xFFFFFFFF) != 0:
+        steps += ["seek4554ac_count", "call451bfb_read16_second",
+                  "cmp_eax_1_je"]
+        if (fread2_ret & 0xFFFFFFFF) != 1:
+            return {"branch": "second_read_fail_close_err2717_ret0",
+                    "steps": steps + ["call453214_closefree",
+                                      "call44abe0_err2717",
+                                      "xor_eax_ret0"],
+                    "error_code": 0x2717, "ret": 0}
+        remaining = field1c & 0xFFFFFFFF
+        iters = 0
+        i = 0
+        while remaining > 0:
+            if i >= len(records):
+                return {"branch": "inputs_exhausted", "steps": steps,
+                        "iterations": iters, "ret": None}
+            fr, axv = records[i]
+            i += 1
+            iters += 1
+            steps += ["cmp_field1c_ja_loop", "read_record_451bfb",
+                      "call44e310_record"]
+            if (fr & 0xFFFFFFFF) != 1 or (axv & 0xFFFF) == 0:
+                return {"branch": "record_fail_close_err2717_ret0",
+                        "steps": steps + ["call453214_closefree",
+                                          "call44abe0_err2717",
+                                          "xor_eax_ret0"],
+                        "error_code": 0x2717, "ret": 0,
+                        "iterations": iters}
+            steps.append("sub_field1c_a")
+            remaining = (remaining - 0xA) & 0xFFFFFFFF
+        steps.append("cmp_field1c_zero_ret_file")
+        return {"branch": "indexed_loop_done_ret_file",
+                "steps": steps, "iterations": iters, "ret": alloc}
+    iters = 0
+    i = 0
+    while True:
+        if i >= len(records):
+            return {"branch": "inputs_exhausted", "steps": steps,
+                    "iterations": iters, "ret": None}
+        fr, d0, axv = records[i]
+        i += 1
+        iters += 1
+        steps.append("read_record16_451bfb")
+        if (fr & 0xFFFFFFFF) != 1:
+            return {"branch": "scan_read_fail_close_err2717_ret0",
+                    "steps": steps + ["call453214_closefree",
+                                      "call44abe0_err2717",
+                                      "xor_eax_ret0"],
+                    "error_code": 0x2717, "ret": 0,
+                    "iterations": iters}
+        steps.append("cmp_dword0_end_je")
+        if (d0 & 0xFFFFFFFF) == 0x20444E45:
+            return {"branch": "scan_end_ret_file", "steps": steps,
+                    "iterations": iters, "ret": alloc}
+        steps += ["repack_call455cf6_sub10", "call44e310_record"]
+        if (axv & 0xFFFF) == 0:
+            return {"branch": "scan_insert_fail_close_err2710_ret0",
+                    "steps": steps + ["call453214_closefree",
+                                      "call44abe0_err2710",
+                                      "xor_eax_ret0"],
+                    "error_code": 0x2710, "ret": 0,
+                    "iterations": iters}
+        steps.append("seek4554ac_next")
+
+
+def write_open_4530d4(alloc_ret: int, fopen_ret: int, flag_edx: int,
+                      seek457_ret: int, buf_ret: int,
+                      fwrite_ret: int) -> dict:
+    """Write-open @4530d4 (slice 570):
+    push regs sub esp,10 ecx=eax
+    edi=edx flag (@4530d4-de); call
+    453af0 ebx=esi=eax test jne
+    453105 (@4530e0-eb); null push1
+    [4726fc] 44abe0 xor jmp 453209
+    (@4530ed-100). edx=45dabc eax=ecx
+    call 44e02e [ebx]=eax test jne
+    453137 (@453105-15); null push
+    ecx,2715,[4726fc] 44abe0 xor ret0
+    (@453117-36). test edi je 453169
+    (@453137-39 flag0 skips seek);
+    ebx=100 ecx=edi edx=0 call
+    457c5e test je 453169 (@45313b-4b);
+    nonzero push5 [4726fc] 44abe0
+    xor ret0 (@45314d-68). edx=4
+    eax=40 call 44dc6c [esi+2c]=eax
+    test jne 4531a5 (@453169-7d);
+    null err2710 fclose 44ec90 xor
+    ret0 (@45317f-a4). ebx=10 eax=esp
+    edx=0 byte[esi+38]=2 call 44fa50
+    (@4531a5-b2); [esp]=304b4c42
+    word[esp+4]=0xa call 4521f5
+    write16 (@4531b7-d7); cmp eax,1
+    je 453207 (@4531dc-df); fail
+    453214 err2716 xor ret0
+    (@4531e1-206). 453207 eax=esi
+    fallthrough 453209 cleanup ret
+    FILE ptr (alloc ret)."""
+    steps = ["push_regs_sub10", "mov_ecx_eax_filename",
+             "mov_edi_edx_flag", "call453af0_alloc", "test_alloc_jne"]
+    alloc = alloc_ret & 0xFFFFFFFF
+    if alloc == 0:
+        return {"branch": "alloc_null_err1_ret0",
+                "steps": steps + ["call44abe0_err1", "xor_eax_ret0",
+                                  "jmp_cleanup453209"],
+                "error_code": 1, "ret": 0}
+    steps += ["call44e02e_fopen_45dabc", "store_ebx_fopen_ret",
+              "test_fopen_jne"]
+    if (fopen_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "fopen_null_err2715_ret0",
+                "steps": steps + ["call44abe0_err2715", "xor_eax_ret0"],
+                "error_code": 0x2715, "ret": 0}
+    steps.append("test_edi_flag_je")
+    if (flag_edx & 0xFFFFFFFF) != 0:
+        steps += ["call457c5e_seek100", "test_eax_je"]
+        if (seek457_ret & 0xFFFFFFFF) != 0:
+            return {"branch": "seek_fail_err5_ret0",
+                    "steps": steps + ["call44abe0_err5", "xor_eax_ret0"],
+                    "error_code": 5, "ret": 0}
+    steps += ["call44dc6c_calloc_40x4", "store_esi2c_buf",
+              "test_buf_jne"]
+    if (buf_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "buf_null_err2710_close_ret0",
+                "steps": steps + ["call44abe0_err2710",
+                                  "call44ec90_fclose", "xor_eax_ret0"],
+                "error_code": 0x2710, "ret": 0}
+    steps += ["set_esi38_2", "call44fa50_zero", "store_magic_word0a",
+              "call4521f5_write16", "cmp_eax_1_je"]
+    if (fwrite_ret & 0xFFFFFFFF) != 1:
+        return {"branch": "header_write_fail_close_err2716_ret0",
+                "steps": steps + ["call453214_closefree",
+                                  "call44abe0_err2716", "xor_eax_ret0"],
+                "error_code": 0x2716, "ret": 0}
+    return {"branch": "write_open_done_ret_file",
+            "steps": steps + ["mov_eax_esi", "cleanup453209_ret"],
+            "ret": alloc}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

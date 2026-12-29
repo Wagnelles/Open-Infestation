@@ -12146,6 +12146,368 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((fg(5, 0x99)["branch"], fg(5, 0x99)["ret"]),
                          ("fnptr_nonzero_call44ae08_ret1", 1))
 
+    def test_submithead_4041a4(self):
+        # slice 561: submit head 4041a4 globals + poison-free 44dc8c + strdup
+        sh = assets.node_submit_head_4041a4(0x1000, 0xABCD, 0x7777, 0x41, 3)
+        self.assertEqual(sh["words"][0x46398C], 0xABCD)
+        self.assertEqual(sh["words"][0x463990], 0x41)
+        self.assertEqual(sh["words"][0x46398E], 0x7777)
+        self.assertEqual(sh["words"][0x463991], 1)
+        self.assertEqual(sh["dwords"][0x463988], 0x1000)
+        self.assertEqual(sh["dwords"][0x463970], 0)
+        self.assertEqual((sh["calls403f1c"], sh["seam"]),
+                         (2, "continues_past_404246"))
+        self.assertEqual(assets.node_submit_head_4041a4(0, 0, 0, 0, 2)
+                         ["words"][0x463991], 0)
+        self.assertEqual(assets.heap_free_poison_44dc8c(0x5000, 0x99),
+                         {"steps": ["poison_byte_55",
+                                    "call_iat4731f0_free"],
+                          "poison_addr": 0x5000, "ret": 0x99})
+        sd = assets.node_strdup_44dc9c
+        self.assertEqual((sd([65, 66, 0], 0x5000)["alloc_size"],
+                          sd([65, 66, 0], 0x5000)["ret"],
+                          sd([65, 66, 0], 0x5000)["branch"]),
+                         (3, 0x5000, "alloc_ok_copy_pairs"))
+        self.assertEqual((sd([65, 66, 0], 0)["branch"], sd([65, 66, 0], 0)
+                          ["ret"]), ("alloc_null_ret0", 0))
+        self.assertEqual(sd([], 0x5000)["alloc_size"], 1)
+
+    def test_submitmid_404246(self):
+        # slice 562: submit mid grow/append gate + late flag gate 4042cf
+        md = assets.node_submit_mid_404246
+        sk = md(0x00050000, 0x00030000, 0x100, 5, 0x00020000, 0xFFF0,
+                0x00030000, 0x1000, 0xAB)
+        self.assertEqual((sk["branch"], sk["store4_new"], sk["word8_new"],
+                          sk["byte_addr"], sk["byte_val"]),
+                         ("skip_grow_append", 0x104, 6, 0x0FF6, 0xAB))
+        self.assertNotIn("call403f1c_grow_buf", sk["steps"])
+        gr = md(0x00050000, 0x00090000, 0x100, 5, 0x00020000, 0xFFF0,
+                0x00030000, 0x1000, 0xAB)
+        self.assertEqual(gr["branch"], "grow_then_append")
+        self.assertIn("call403f1c_grow_buf", gr["steps"])
+        # R1 s562: jl boundary cmp==dec takes grow path (not skip)
+        self.assertEqual(md(0x00050000, 0x00040000, 0x100, 5, 0x00020000,
+                            0xFFF0, 0x00030000, 0x1000, 0xAB)["branch"],
+                         "grow_then_append")
+        gt = assets.node_submit_gate_4042cf
+        self.assertEqual(gt(0, 5, 7, 7, 0, 1, 0x10, 0)["branch"],
+                         "buf_eq_exit40438f")
+        self.assertEqual(gt(0, 5, 7, 8, 0, 0, 0x10, 0)["branch"],
+                         "flag991_zero_404347")
+        bx1 = gt(9, 5, 7, 8, 0, 1, 0x10, 0)
+        self.assertEqual((bx1["branch"], bx1["bx_out"]),
+                         ("bx_nonzero_exit40438f", 1))
+        self.assertEqual(gt(0, 5, 7, 8, 0, 1, 0x10, 0)["branch"],
+                         "kind_ne_fe_40433d")
+        fe1 = gt(0, 5, 7, 8, 0, 1, 0xFE, 2)
+        self.assertEqual((fe1["branch"], fe1["store990"]),
+                         ("kind_fe_bit1_store990_1_404347", 1))
+        fe0 = gt(0, 5, 7, 8, 0, 1, 0xFE, 0)
+        self.assertEqual((fe0["branch"], fe0["bx_out"], fe0["local_c"]),
+                         ("kind_fe_exit40438f", 1, 1))
+        # R1 s562: bx test is WORD (0x10000 counts zero, continues)
+        self.assertEqual(gt(0, 5, 7, 8, 0x10000, 0, 0x10, 0)["branch"],
+                         "flag991_zero_404347")
+
+    def test_submitwalk_404347(self):
+        # slice 563: kind add 40433d + buffer walk + final frees + append-byte
+        self.assertEqual(assets.node_kind_add_40433d(0xFE, 1)["store990"],
+                         0xFF)
+        self.assertEqual(assets.node_kind_add_40433d(0xFE, 2)["store990"], 0)
+        wk = assets.node_submit_walk_404347
+        hit = wk(2, [0, 7], 0x55)
+        self.assertEqual((hit["branch"], hit["calls"], hit["bx_out"]),
+                         ("call_nonzero_swap_reg4_404374", 2, 7))
+        ex = wk(2, [0, 0], 0x55)
+        self.assertEqual((ex["branch"], ex["calls"], ex["bx_out"]),
+                         ("walk_exhaust_swap_reg4_404374", 2, 0))
+        self.assertEqual(wk(0, [], 0x55)["calls"], 0)
+        # R1 s563: walk ax test is WORD (0x10000 advances, not exit)
+        self.assertEqual((wk(1, [0x10000], 0)["branch"],
+                          wk(1, [0x10000], 0)["bx_out"]),
+                         ("walk_exhaust_swap_reg4_404374", 0x10000))
+        fn = assets.node_submit_final_40438f
+        self.assertEqual(fn(5, 0, 0xAB),
+                         {"branch": "ret1_bx_nonzero_localc_zero",
+                          "steps": ["free_buf_463970", "free_buf_46397c",
+                                    "store_kind_byte", "test_bx_word_je",
+                                    "cmp_localc_word_jne"],
+                          "store_byte": 0xAB, "ret": 1})
+        self.assertEqual((fn(5, 1, 0xAB)["branch"], fn(5, 1, 0xAB)["ret"]),
+                         ("ret0_xor", 0))
+        self.assertEqual(fn(0, 0, 0xAB)["ret"], 0)
+        self.assertNotIn("cmp_localc_word_jne", fn(0, 0, 0xAB)["steps"])
+        self.assertEqual(fn(0x10000, 0, 0xAB)["ret"], 0)
+        ap = assets.node_append_byte_4043d0
+        gr = ap(0x00050000, 0x00040000, 0x100, 0x00020000, 0xFFF0,
+                0x00030000, 0x1000, 0xAB)
+        self.assertEqual((gr["branch"], gr["field4_new"], gr["byte_addr"],
+                          gr["byte_val"]),
+                         ("grow_then_append", 0x104, 0x0FF6, 0xAB))
+        self.assertEqual(ap(0x00050000, 0x00030000, 0x100, 0x00020000,
+                            0xFFF0, 0x00030000, 0x1000, 0xAB)["branch"],
+                         "skip_grow_append")
+
+    def test_a420head_404420(self):
+        # slice 564: 404420 addr/gate/bounds seams + point-eq recheck
+        self.assertEqual(assets.node_404420_addr_404420(
+            0x00020000, 0x00030000, 0x1000, 0xFFF0)["addr"], 0x0FF6)
+        gt = assets.node_404420_gate_404420
+        self.assertEqual(gt(0, 5)["branch"], "fnptr_null_skip_404473")
+        self.assertEqual(gt(9, 0)["branch"], "fnptr_zero_skip_404473")
+        # ax WORD test: high bits only also counts zero (bounds path)
+        self.assertEqual(gt(9, 0x10000)["branch"], "fnptr_zero_skip_404473")
+        self.assertEqual((gt(9, 5)["branch"], gt(9, 5)["ret"]),
+                         ("fnptr_nonzero_ret1", 1))
+        bd = assets.node_404420_bounds_404420
+        self.assertEqual(bd(0xFFFF, 5, 10, 10, False, 0, 0)["branch"],
+                         "x_neg_4045b4")
+        self.assertEqual(bd(10, 5, 10, 10, False, 0, 0)["branch"],
+                         "x_ge_max_4045b4")
+        self.assertEqual(bd(5, 20, 10, 20, False, 0, 0)["branch"],
+                         "y_ge_max_4045b4")
+        self.assertEqual(bd(5, 5, 10, 10, True, 5, 5),
+                         {"branch": "in_bounds_match_continue",
+                          "steps": ["compute_xy_sums", "test_x_jl",
+                                    "cmp_x_max_jge", "test_y_jl",
+                                    "cmp_y_max_jge", "test_esi_je",
+                                    "cmp_x_word_esi0", "cmp_y_word_esi2"],
+                          "in_bounds": True, "ret": 1})
+        self.assertEqual(bd(5, 5, 10, 10, True, 6, 5)["branch"],
+                         "esi_mismatch_40451f")
+        self.assertEqual(bd(5, 5, 10, 10, True, 5, 6)["branch"],
+                         "y_mismatch_40451f")
+        # R1 s564: esi absent diverts to 40451f (je), NOT match-continue
+        self.assertEqual(bd(5, 5, 10, 10, False, 0, 0)["branch"],
+                         "esi_absent_40451f")
+        self.assertEqual(bd(5, 5, 10, 10, False, 0, 0)["in_bounds"], False)
+        # esi compares are WORD: high bits of x_sum ignored (0x10005 -> 5)
+        self.assertEqual(bd(0x10005, 5, 10, 10, True, 5, 5)["branch"],
+                         "in_bounds_match_continue")
+        self.assertEqual(assets.point_eq_recheck_44ae30(),
+                         {"matches_slice198": True,
+                          "null_arg_error_callee": 0x453FF7,
+                          "error_codes": [0x43, 0x44],
+                          "compare_words": [0, 2]})
+        self.assertEqual(assets.point_words_equal((1, 2), (1, 2)), True)
+        self.assertEqual(assets.point_words_equal((1, 2), (1, 9)), False)
+
+    def test_a420tail_40451f(self):
+        # slice 565: 404420 byte-check arm 40451f + advance/exit 4045b4
+        arm = assets.node_404420_arm51f_40451f
+        sk = arm(0, 0, 0, 0x00050000, 0x00030000, 0x100, 0x00020000,
+                 0xFFF0, 0x00030000, 0x1000, 0xAB)
+        self.assertEqual((sk["branch"], sk["field4_new"], sk["byte_addr"],
+                          sk["byte_val"]),
+                         ("skip_grow_append_next_4045b4", 0x104, 0x0FF6,
+                          0xAB))
+        self.assertNotIn("call403f1c_grow", sk["steps"])
+        gr = arm(0, 0, 0, 0x00050000, 0x00040000, 0x100, 0x00020000,
+                 0xFFF0, 0x00030000, 0x1000, 0xAB)
+        self.assertEqual(gr["branch"], "grow_append_next_4045b4")
+        self.assertIn("call403f1c_grow", gr["steps"])
+        nz = arm(1, 0x9999, 5, 0x00050000, 0x00030000, 0x100, 0x00020000,
+                 0xFFF0, 0x00030000, 0x1000, 0xAB)
+        self.assertEqual(nz["branch"], "byte_nonzero_next_4045b4")
+        self.assertEqual(nz["steps"],
+                         ["movsx_word_ebx_plus_head_addr",
+                          "cmp_byte_zero_ja"])
+        self.assertEqual(arm(0x100, 0, 0, 0x00050000, 0x00030000, 0x100,
+                             0x00020000, 0xFFF0, 0x00030000, 0x1000,
+                             0xAB)["branch"],
+                         "skip_grow_append_next_4045b4")
+        self.assertEqual(arm(0, 0x9999, 5, 0x00050000, 0x00030000, 0x100,
+                             0x00020000, 0xFFF0, 0x00030000, 0x1000,
+                             0xAB)["branch"],
+                         "cfnptr_nonzero_next_4045b4")
+        cf0 = arm(0, 0x9999, 0, 0x00050000, 0x00030000, 0x100, 0x00020000,
+                  0xFFF0, 0x00030000, 0x1000, 0xAB)
+        self.assertEqual(cf0["branch"], "skip_grow_append_next_4045b4")
+        self.assertIn("call_ecx_fnptr_esp", cf0["steps"])
+        self.assertEqual(arm(0, 0x9999, 0x10000, 0x00050000, 0x00030000,
+                             0x100, 0x00020000, 0xFFF0, 0x00030000, 0x1000,
+                             0xAB)["branch"],
+                         "skip_grow_append_next_4045b4")
+        adv = assets.node_404420_advance_4045b4
+        self.assertEqual((adv(0)["branch"], adv(0)["edi_new"],
+                          adv(0)["ret"]), ("next_iter_40447a", 1, None))
+        ex = adv(7)
+        self.assertEqual((ex["branch"], ex["edi_new"], ex["ret"],
+                          ex["steps"]),
+                         ("exit_ret0_4045c1", 8, 0,
+                          ["inc_edi", "add_edx_6", "cmp_edi_8_jl",
+                           "xor_eax_ret0"]))
+
+    def test_errorgate_453ff7(self):
+        # slice 566: error gate 453ff7 + pool init/alloc/free stub
+        eg = assets.error_gate_453ff7
+        self.assertEqual(eg(0x5000, 0x43, 0x45D0A4, 0x45D0B0),
+                         {"branch": "eax_nonzero_ret",
+                          "steps": ["test_eax_jne"], "ret": 0x5000})
+        ez = eg(0, 0x43, 0x45D0A4, 0x45D0B0)
+        self.assertEqual((ez["branch"], ez["ret"], ez["pushed_consts"],
+                          ez["regs"]),
+                         ("eax_zero_call452daf_jmp458bd0", None,
+                          [0x45DAC0, 0x462464],
+                          {"ecx": 0x43, "ebx": 0x45D0A4, "edx": 0x45D0B0}))
+        self.assertEqual(ez["steps"],
+                         ["test_eax_jne", "push_args_5", "call452daf",
+                          "add_esp_14", "jmp458bd0"])
+        self.assertEqual(assets.pool_init_454020(0x7000),
+                         {"steps": ["push_edx", "call44ab90_consts",
+                                    "store_4728e8", "store_word4627f0_1",
+                                    "pop_edx_ret"],
+                          "store4728e8": 0x7000, "word4627f0": 1,
+                          "ret": 0x7000})
+        pa = assets.pool_alloc_454044
+        p1 = pa(0x10, 1, 0x8000)
+        self.assertEqual((p1["branch"], p1["alloc_size"], p1["ret"]),
+                         ("alloc_ok_layout", 0x4B, 0x8000))
+        self.assertEqual(p1["fields"],
+                         {0x10: 0, 0x0C: 0x32, 0x04: 0x8018, 0x00: 0x8018,
+                          0x08: 0x32, 0x14: 0x8049})
+        self.assertNotIn("call454020_init", p1["steps"])
+        self.assertIn("clamp_size_32", p1["steps"])
+        p2 = pa(0x10, 0, 0x8000)
+        self.assertIn("call454020_init", p2["steps"])
+        p3 = pa(0x100, 1, 0x8000)
+        self.assertEqual((p3["alloc_size"], p3["fields"][0x0C],
+                          p3["fields"][0x14]), (0x119, 0x100, 0x8117))
+        self.assertNotIn("clamp_size_32", p3["steps"])
+        p4 = pa(0xFFFFFFFF, 1, 0x8000)
+        self.assertEqual((p4["alloc_size"], p4["fields"][0x0C]),
+                         (0x18, 0xFFFFFFFF))
+        self.assertNotIn("clamp_size_32", p4["steps"])
+        pn = pa(0x10, 1, 0)
+        self.assertEqual((pn["branch"], pn["ret"], pn["error_code"]),
+                         ("alloc_null_error_ret0", 0, 0x2710))
+        self.assertEqual(assets.pool_free_stub_4540a4(0x99),
+                         {"steps": ["jmp44dc8c"], "ret": 0x99})
+
+    def test_reporter_452daf(self):
+        # slice 567: reporter fwd 452daf + init 452dd0 + exit stub 458bd0
+        rf = assets.reporter_fwd_452daf(0x462464, 0x45DAC0, 0x2A)
+        self.assertEqual((rf["file"], rf["fmt"], rf["va_list_starts_at"],
+                          rf["ret"]),
+                         (0x462464, 0x45DAC0, "arg3", 0x2A))
+        self.assertEqual(rf["steps"],
+                         ["push_ebx_edx_sub4", "lea_eax_va_list_arg3",
+                          "mov_ebx_esp", "load_edx_fmt_arg2",
+                          "store_va_list_local", "load_eax_file_arg1",
+                          "call455fd5", "add_esp_4_pops_ret"])
+        self.assertEqual(assets.reporter_init_452dd0(0x7000),
+                         {"steps": ["push_edx", "call44ab90_consts",
+                                    "store_4726fc", "xor_eax_ret0",
+                                    "pop_edx_ret"],
+                          "store4726fc": 0x7000, "ret": 0})
+        xs = assets.exit_stub_458bd0(0x1A)
+        self.assertEqual(xs, {"steps": ["call_fnptr_glob46296c",
+                                        "push_edx", "call45a0cb_consts",
+                                        "pop_edx_ret"],
+                              "eax_const": 0x45DCD8, "edx_const": 0xFF,
+                              "ret": 0x1A})
+
+    def test_modedispatch_452dec(self):
+        # slice 568: mode dispatch 452dec (lazy init + a/r/w/bad)
+        md = assets.mode_dispatch_452dec
+        self.assertEqual((md(0x72, 0, 1, 0x77, 0)["branch"],
+                          md(0x72, 0, 1, 0x77, 0)["ret"]),
+                         ("mode_r_call452e58", 0x77))
+        self.assertNotIn("call452dd0_init", md(0x72, 0, 1, 0x77, 0)["steps"])
+        wf = md(0x77, 0x66, 1, 0, 0xBC)
+        self.assertEqual((wf["branch"], wf["edx_arg"], wf["ret"]),
+                         ("mode_w_call4530d4", 0x7D00, 0xBC))
+        self.assertEqual(md(0x77, 0x62, 1, 0, 0xBC)["edx_arg"], 0)
+        ma = md(0x61, 0, 1, 0, 0)
+        self.assertEqual((ma["branch"], ma["ret"]),
+                         ("mode_a_ret0", 0))
+        self.assertNotIn("call44abe0_err2719", ma["steps"])
+        for bad in (0x60, 0x62, 0x71, 0x73, 0x78, 0x00, 0xF2):
+            bd = md(bad, 0, 1, 0, 0)
+            self.assertEqual((bd["branch"], bd["ret"], bd["error_code"]),
+                             ("mode_bad_error2719_ret0", 0, 0x2719))
+        init_steps = md(0x72, 0, 0, 0x77, 0)["steps"]
+        self.assertIn("store_word4627a4_1", init_steps)
+        self.assertIn("call452dd0_init", init_steps)
+        self.assertLess(init_steps.index("store_word4627a4_1"),
+                        init_steps.index("call452dd0_init"))
+
+    def test_readopen_452e58(self):
+        # slice 569: read-open 452e58 head/magic/indexed loop/scan arm
+        ro = assets.read_open_452e58
+        M = 0x304B4C42
+        self.assertEqual(ro(0, 0x9000, 0xA000, 1, M, 3, 1, 20, [])
+                         ["branch"], "alloc_null_err1_ret0")
+        self.assertEqual(ro(0, 0x9000, 0xA000, 1, M, 3, 1, 20, [])
+                         ["error_code"], 1)
+        self.assertEqual(ro(0x8000, 0, 0xA000, 1, M, 3, 1, 20, [])
+                         ["branch"], "fopen_null_err2715_ret0")
+        bf = ro(0x8000, 0x9000, 0, 1, M, 3, 1, 20, [])
+        self.assertEqual((bf["branch"], bf["error_code"]),
+                         ("buf_null_err2710_close_ret0", 0x2710))
+        self.assertIn("call44ec90_fclose", bf["steps"])
+        self.assertEqual(ro(0x8000, 0x9000, 0xA000, 0, M, 3, 1, 20, [])
+                         ["branch"], "magic_fail_close_err2717_ret0")
+        self.assertEqual(ro(0x8000, 0x9000, 0xA000, 1, 0x304B4C43, 3, 1,
+                            20, [])["branch"],
+                         "magic_fail_close_err2717_ret0")
+        self.assertEqual(ro(0x8000, 0x9000, 0xA000, 1, M, 3, 0, 20, [])
+                         ["branch"], "second_read_fail_close_err2717_ret0")
+        ok = ro(0x8000, 0x9000, 0xA000, 1, M, 3, 1, 20, [(1, 1), (1, 2)])
+        self.assertEqual((ok["branch"], ok["ret"], ok["iterations"]),
+                         ("indexed_loop_done_ret_file", 0x8000, 2))
+        z = ro(0x8000, 0x9000, 0xA000, 1, M, 3, 1, 0, [])
+        self.assertEqual((z["branch"], z["iterations"]),
+                         ("indexed_loop_done_ret_file", 0))
+        self.assertEqual(ro(0x8000, 0x9000, 0xA000, 1, M, 3, 1, 20,
+                            [(1, 0)])["branch"],
+                         "record_fail_close_err2717_ret0")
+        self.assertEqual(ro(0x8000, 0x9000, 0xA000, 1, M, 3, 1, 20,
+                            [(0, 1)])["branch"],
+                         "record_fail_close_err2717_ret0")
+        ex = ro(0x8000, 0x9000, 0xA000, 1, M, 3, 1, 20, [(1, 1)])
+        self.assertEqual((ex["branch"], ex["iterations"], ex["ret"]),
+                         ("inputs_exhausted", 1, None))
+        sc = ro(0x8000, 0x9000, 0xA000, 1, M, 0, 1, 0,
+                [(1, 0x11111111, 1), (1, 0x20444E45, 0)])
+        self.assertEqual((sc["branch"], sc["ret"], sc["iterations"]),
+                         ("scan_end_ret_file", 0x8000, 2))
+        si = ro(0x8000, 0x9000, 0xA000, 1, M, 0, 1, 0,
+                [(1, 0x11111111, 0)])
+        self.assertEqual((si["branch"], si["error_code"]),
+                         ("scan_insert_fail_close_err2710_ret0", 0x2710))
+        self.assertEqual(ro(0x8000, 0x9000, 0xA000, 1, M, 0, 1, 0,
+                            [(0, 0x11111111, 1)])["branch"],
+                         "scan_read_fail_close_err2717_ret0")
+
+    def test_writeopen_4530d4(self):
+        # slice 570: write-open 4530d4 head/seek-gate/buf/header/done
+        wo = assets.write_open_4530d4
+        self.assertEqual(wo(0, 0x9000, 0, 0, 0xA000, 1)["branch"],
+                         "alloc_null_err1_ret0")
+        self.assertEqual(wo(0, 0x9000, 0, 0, 0xA000, 1)["error_code"], 1)
+        self.assertEqual(wo(0x8000, 0, 0, 0, 0xA000, 1)["branch"],
+                         "fopen_null_err2715_ret0")
+        sk = wo(0x8000, 0x9000, 0x7D00, 1, 0xA000, 1)
+        self.assertEqual((sk["branch"], sk["error_code"], sk["ret"]),
+                         ("seek_fail_err5_ret0", 5, 0))
+        ok = wo(0x8000, 0x9000, 0x7D00, 0, 0xA000, 1)
+        self.assertEqual((ok["branch"], ok["ret"]),
+                         ("write_open_done_ret_file", 0x8000))
+        self.assertIn("call457c5e_seek100", ok["steps"])
+        noflag = wo(0x8000, 0x9000, 0, 1, 0xA000, 1)
+        self.assertEqual(noflag["branch"], "write_open_done_ret_file")
+        self.assertNotIn("call457c5e_seek100", noflag["steps"])
+        bf = wo(0x8000, 0x9000, 0, 0, 0, 1)
+        self.assertEqual((bf["branch"], bf["error_code"]),
+                         ("buf_null_err2710_close_ret0", 0x2710))
+        self.assertIn("call44ec90_fclose", bf["steps"])
+        hw = wo(0x8000, 0x9000, 0, 0, 0xA000, 0)
+        self.assertEqual((hw["branch"], hw["error_code"]),
+                         ("header_write_fail_close_err2716_ret0", 0x2716))
+        self.assertIn("call44fa50_zero", hw["steps"])
+        self.assertIn("store_magic_word0a", hw["steps"])
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
