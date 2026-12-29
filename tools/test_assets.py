@@ -3655,6 +3655,7 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual(rf["node"], 0)
         self.assertEqual(rf["head_last"], 0x100)
         # buf fail (size!=0, buf 0): unlink net, success False
+        # (s502 re-verified: jbe @44e5c4 unlinks sole node, no leak)
         rb = ins(0, 0, False, 0x100, 0x1A, 0, 0)
         self.assertFalse(rb["success"])
         self.assertEqual(rb["count_delta"], 0)
@@ -10298,6 +10299,337 @@ class TestPathfind410a08(unittest.TestCase):
                           "pool_enabled_global": 0x472690,
                           "fresh_alloc": "44dc20_0c", "buf_flag_bit": 0x1,
                           "unlink_site": 0x44E467})
+
+    def test_poolinsertat_44e480(self):
+        # slice 501: positioned insert full (link + buf tail)
+        pf = assets.pool_insert_at_full_44e480
+        self.assertEqual(pf(0, 0, 0, 0, False, 0x9000, 0x18, 0, 0x7000),
+                         {"kind": "delegate_tail", "alloc_source": "fresh",
+                          "success": True, "ret_node": 0x9000,
+                          "node": 0x9000, "head_first": 0x9000,
+                          "head_last": 0x9000, "node_f4": 0, "node_f8": 0,
+                          "anchor_f8_new": None, "other_link_new": None,
+                          "count_delta": 1, "buf_at_node0": 0x7000,
+                          "elem_size": 0x18, "steps": ["call44e3b0_tail"]})
+        r = pf(0, 0, 0, 0, False, 0x9000, 0x18, 0, 0)
+        self.assertEqual((r["success"], r["ret_node"], r["count_delta"]),
+                         (False, 0, 0))
+        self.assertEqual(pf(0x1000, 0x2000, 0, 0, False, 0x9000, 0, 0, 0),
+                         {"kind": "head_insert", "alloc_source": "fresh",
+                          "success": True, "ret_node": 0x9000,
+                          "node": 0x9000, "head_first": 0x9000,
+                          "head_last": 0x2000, "node_f4": 0x1000,
+                          "node_f8": 0, "anchor_f8_new": None,
+                          "other_link_new": 0x9000, "count_delta": 1,
+                          "buf_at_node0": 0, "elem_size": None,
+                          "steps": ["alloc_node_fresh", "head_insert_link",
+                                    "inc_count", "node0_zero"]})
+        r = pf(0x1000, 0x2000, 0, 0, True, 0x9000, 5, 1, 0)
+        self.assertEqual((r["success"], r["count_delta"], r["elem_size"]),
+                         (False, 0, 5))
+        self.assertEqual(r["steps"][-2:], ["buf44eb8c", "unlink44e5a4"])
+        # R1 s501: 44e5a4 unlink restores pre-insert links on buf fail
+        self.assertEqual((r["head_first"], r["other_link_new"]),
+                         (0x1000, None))
+        self.assertEqual(pf(0x1000, 0x2000, 0x3000, 0x4000, False, 0, 0, 0, 0),
+                         {"kind": "after_insert", "alloc_source": "fresh",
+                          "success": False, "ret_node": 0, "node": 0,
+                          "head_first": 0x1000, "head_last": 0x2000,
+                          "node_f4": None, "node_f8": None,
+                          "anchor_f8_new": 0, "other_link_new": None,
+                          "count_delta": 0, "buf_at_node0": None,
+                          "elem_size": None,
+                          "steps": ["alloc_node_fresh",
+                                    "after_insert_link"]})
+        r = pf(0x1000, 0x2000, 0x3000, 0, False, 0x9000, 0, 0, 0)
+        self.assertEqual((r["head_first"], r["node_f8"], r["other_link_new"]),
+                         (0x9000, 0, None))
+
+    def test_poolunlink44_44e5a4(self):
+        # slice 502: 44e5a4 unlink guard/free + s225 empty buf-fail edge
+        ul = assets.pool_unlink44_44e5a4
+        noop = {"branch": "guard_noop_ret0", "ret": 0, "count_delta": 0,
+                "prev_f4_new": None, "next_f8_new": None,
+                "buf_step": None, "steps": []}
+        self.assertEqual(ul(0x100, 0x200, 0, 0, 0, 0, 0x300),
+                         dict(noop, head_first=0x100, head_last=0x200))
+        # R1 s502: jbe @44e5c4 jumps TO unlink; sole node (cnt1) proceeds,
+        # isolated node with count>1 is refused
+        self.assertEqual(ul(0x100, 0x100, 1, 0, 0, 0, 0x300),
+                         {"branch": "unlinked_ret1", "ret": 1,
+                          "head_first": 0, "head_last": 0,
+                          "count_delta": -1, "prev_f4_new": None,
+                          "next_f8_new": None,
+                          "buf_step": "free44dc8c_buf",
+                          "steps": ["unlink_links", "free44dc8c_buf",
+                                    "zero_node_recycle", "count_dec"]})
+        self.assertEqual(ul(0x100, 0x200, 3, 0, 0, 0, 0x300),
+                         dict(noop, head_first=0x100, head_last=0x200))
+        self.assertEqual(ul(0x100, 0x400, 3, 0x100, 0x400, 0, 0x300),
+                         {"branch": "unlinked_ret1", "ret": 1,
+                          "head_first": 0x100, "head_last": 0x400,
+                          "count_delta": -1, "prev_f4_new": 0x400,
+                          "next_f8_new": 0x100,
+                          "buf_step": "free44dc8c_buf",
+                          "steps": ["unlink_links", "free44dc8c_buf",
+                                    "zero_node_recycle", "count_dec"]})
+        r = ul(0x100, 0x400, 2, 0, 0x400, 4, 0x300)
+        self.assertEqual((r["head_first"], r["next_f8_new"], r["buf_step"]),
+                         (0x400, 0, "keep_buf"))
+        r = ul(0x100, 0x400, 2, 0x100, 0, 1, 0x300)
+        self.assertEqual((r["head_last"], r["prev_f4_new"], r["buf_step"]),
+                         (0x100, 0, "cache_return_462354"))
+        # R1 s502: flags&1 takes precedence over flags&4 (flags=5)
+        self.assertEqual(ul(0x100, 0x400, 3, 0x100, 0x400, 5, 0x300)
+                         ["buf_step"], "cache_return_462354")
+
+    def test_pooldispose_44e688(self):
+        # slice 503: dispose-all loop + wrapper + recycle recheck
+        da = assets.pool_dispose_all_44e688
+        self.assertEqual(da(0, 0, False),
+                         {"branch": "disposed_ret1", "ret": 1,
+                          "nodes_processed": 0, "buf_step": None,
+                          "head_first": 0, "head_last": 0, "count": 0,
+                          "steps": ["clear_head_fields"]})
+        self.assertEqual(da(3, 0, False),
+                         {"branch": "disposed_ret1", "ret": 1,
+                          "nodes_processed": 3, "buf_step": "free44dc8c",
+                          "head_first": 0, "head_last": 0, "count": 0,
+                          "steps": ["loop_nodes", "free44dc8c",
+                                    "recycle44e570_each",
+                                    "clear_head_fields"]})
+        self.assertEqual(da(2, 1, False)["buf_step"], "cache_return_or_free")
+        self.assertEqual(da(2, 1, True)["buf_step"], "callback_buf")
+        wr = assets.pool_dispose_wrap_44e670
+        self.assertEqual(wr(4), {"callback": 0x44E66C,
+                                 "steps": ["test_head_flags4",
+                                           "call44e688"]})
+        self.assertEqual(wr(5)["callback"], 0x44E66C)
+        self.assertEqual(wr(1)["callback"], 0)
+        self.assertEqual(assets.pool_recycle_recheck_44e570_640(),
+                         {"recycle_matches_slice228": True,
+                          "unlink_matches_slice225": True,
+                          "recycle_ret": "node", "unlink640_ret": "node",
+                          "dispose_site": 0x44E688, "wrap_site": 0x44E670})
+
+    def test_listtoarray_44e718(self):
+        # slice 504: list-to-array composed outcome
+        ft = assets.list_to_array_full_44e718
+        self.assertEqual(ft(1, 0x9000, 0x11, []),
+                         {"branch": "noop_ret1", "ret": 1, "steps": []})
+        # signed gate: 0xFFFFFFFF is -1, not a huge count
+        self.assertEqual(ft(0xFFFFFFFF, 0x9000, 0x11, [])["branch"],
+                         "noop_ret1")
+        self.assertEqual(ft(3, 0, 0x11, [True, True, True]),
+                         {"branch": "alloc_fail_ret0", "ret": 0,
+                          "alloc_size": 12, "steps": ["alloc44dc20"]})
+        steps = ["alloc44dc20", "collect_bufs", "recycle_all44e570",
+                 "adopt4557c9", "set_flags_or2", "rebuild_inserts",
+                 "free_array44dc8c"]
+        self.assertEqual(ft(3, 0x9000, 0x11, [True, True, True]),
+                         {"branch": "converted_ret1", "ret": 1,
+                          "alloc_size": 12, "inserted": 3,
+                          "flags_during": 0x13, "flags_final": 0x11,
+                          "array_freed": True, "steps": steps})
+        r = ft(3, 0x9000, 0x11, [True, False, True])
+        self.assertEqual((r["branch"], r["ret"], r["inserted"]),
+                         ("rebuild_fail_ret0", 0, 1))
+
+    def test_loadermid_404912(self):
+        # slice 505: loader mid lookup/alloc/chain outcomes
+        lm = assets.loader_mid_404912
+        self.assertEqual(lm(0, 0x9000, [0, 0, 0, 0], 0x77, 0),
+                         {"branch": "lookup_miss_exit", "ret": 0x77,
+                          "failed_check": None,
+                          "steps": ["call443174", "call44f258",
+                                    "call4411c4", "call4432dc",
+                                    "call44ad44"]})
+        self.assertEqual(lm(0x5000, 0, [0, 0, 0, 0], 0x77, 0),
+                         {"branch": "alloc464354_fail_exit", "ret": 0,
+                          "failed_check": None,
+                          "steps": ["call443174", "call44f258",
+                                    "alloc44dc20_464354", "call4432dc",
+                                    "report2710"]})
+        r = lm(0x5000, 0x9000, [0, 0, 0, 7], 0x77, 0)
+        self.assertEqual((r["branch"], r["failed_check"], r["ret"]),
+                         ("chain_fail_exit", 3, 0x77))
+        self.assertEqual(r["steps"][-3:], ["call43f868", "call4432dc",
+                                           "call44ad44"])
+        r = lm(0x5000, 0x9000, [9, 0, 0, 0], 0x77, 0)
+        self.assertEqual((r["branch"], r["failed_check"]),
+                         ("chain_fail_exit", 0))
+        self.assertEqual(r["steps"][-3:], ["call40f908", "call4432dc",
+                                           "call44ad44"])
+        r = lm(0x5000, 0x9000, [0, 0, 0, 0], 0x77, 0)
+        self.assertEqual((r["branch"], r["ret"], r["failed_check"]),
+                         ("chain_pass_to_tail", None, None))
+        self.assertEqual(r["steps"][-2:], ["call43f868", "to_tail_4049f1"])
+
+    def test_loaderopen_404752(self):
+        # slice 506: loader open blocks + alloc-copy block
+        ob = assets.loader_open_block_404752
+        self.assertEqual(ob(0, 0x5000, 0x77, "464340", 1),
+                         {"branch": "open_miss_exit", "ret": 0x77,
+                          "store_464340": 0,
+                          "steps": ["call440bb0", "call44ad44"]})
+        r = ob(0x5000, 0, 0x77, "464348", 0x270F)
+        self.assertEqual((r["branch"], r["store_464348"]),
+                         ("find_miss_exit", 0x5000))
+        self.assertEqual(r["steps"][-3:], ["call440db8", "call4432dc",
+                                           "call44ad44"])
+        self.assertIn("call4411c4_270f", r["steps"])
+        r = ob(0x5000, 0x6000, 0x77, "464340", 1)
+        self.assertEqual((r["branch"], r["ret"]), ("open_find_ok", None))
+        self.assertEqual(r["steps"][-1], "call443174")
+        ac = assets.loader_alloc_copy_40487f
+        self.assertEqual(ac(0x10, 0x20, 0x9000, 0x5000, 0x77, 0),
+                         {"branch": "alloc_copy_ok_to_mid", "ret": None,
+                          "alloc_size": 0x200, "store_45E240": 0x9000,
+                          "steps": ["compute_size_w4w6",
+                                    "alloc44dc20_45e240", "copy_to_alloc",
+                                    "call4411c4_270d", "call440db8",
+                                    "to_mid_404912"]})
+        r = ac(0x10, 0x20, 0, 0x5000, 0x77, 0)
+        self.assertEqual((r["branch"], r["alloc_size"], r["store_45E240"]),
+                         ("alloc45e240_fail_exit", 0x200, 0))
+        r = ac(3, 5, 0x9000, 0, 0x77, 0)
+        self.assertEqual((r["branch"], r["alloc_size"], r["ret"]),
+                         ("find_miss_exit", 15, 0x77))
+        # R1 s506: size operands are zero-extended WORDS (mask 0xFFFF)
+        self.assertEqual(ac(0x10010, 0x20, 0x9000, 0x5000, 0x77, 0)
+                         ["alloc_size"], 0x200)
+
+    def test_loaderentry_4045f4(self):
+        # slice 507: loader entry finds + header validation
+        le = assets.loader_entry_4045f4
+        self.assertEqual(le(0, True, True, 0x77),
+                         {"branch": "open46434c_miss_exit", "ret": 0x77,
+                          "store_46434C": 0,
+                          "steps": ["prep44add0_46431c",
+                                    "prep44add0_464334", "open443208",
+                                    "call44ad44"]})
+        r = le(0x5000, False, True, 0x77)
+        self.assertEqual((r["branch"], r["store_46434C"]),
+                         ("mapd_miss_exit", 0x5000))
+        self.assertEqual(r["steps"][-3:], ["find44334c_mapd",
+                                           "call4432dc", "call44ad44"])
+        r = le(0x5000, True, False, 0x77)
+        self.assertEqual(r["branch"], "rskm_miss_exit")
+        self.assertEqual(r["steps"][-3:], ["find44334c_rskm",
+                                           "call4432dc", "call44ad44"])
+        r = le(0x5000, True, True, 0x77)
+        self.assertEqual((r["branch"], r["ret"]),
+                         ("entry_ok_to_validate", None))
+        lv = assets.loader_validate_4046a8
+        self.assertEqual(lv(5, 7, 9, 0x5000, 0x11223344, 0x77, 0),
+                         {"branch": "word2_mismatch_report1_exit",
+                          "ret": 0,
+                          "steps": ["call402da0", "cmp_word2_expected",
+                                    "call4432dc", "report1"]})
+        self.assertEqual(lv(7, 7, 0, 0x5000, 0x11223344, 0x77, 0),
+                         {"branch": "word0_zero_report9_exit", "ret": 0,
+                          "steps": ["call402da0", "cmp_word2_expected",
+                                    "cmp_word0_zero", "call4432dc",
+                                    "report9"]})
+        # R1 s507: find-miss exit steps pinned exact (NO call4432dc here)
+        self.assertEqual(lv(7, 7, 9, 0, 0x11223344, 0x77, 0),
+                         {"branch": "find440db8_miss_exit", "ret": 0x77,
+                          "steps": ["call402da0", "cmp_word2_expected",
+                                    "cmp_word0_zero", "find440db8_46434c",
+                                    "call44ad44"]})
+        # masking edges: expected is full dword, maphdr word0 is word
+        self.assertEqual(lv(7, 0x10007, 9, 0x5000, 0, 0x77, 0)["branch"],
+                         "word2_mismatch_report1_exit")
+        self.assertEqual(lv(7, 7, 0x10000, 0x5000, 0, 0x77, 0)["branch"],
+                         "word0_zero_report9_exit")
+        self.assertEqual(lv(7, 7, 9, 0x5000, 0x11223344, 0x77, 0),
+                         {"branch": "validated_to_openblocks",
+                          "ret": None, "maphdr_word0": 0x3344,
+                          "maphdr_word2": 0x1122,
+                          "steps": ["call402da0", "cmp_word2_expected",
+                                    "cmp_word0_zero", "find440db8_46434c",
+                                    "snapshot443174",
+                                    "store_maphdr_words"]})
+
+    def test_tripletset_433cd0(self):
+        # slice 508: triplet writer gate chain + sites census
+        ts = assets.triplet_set_433cd0
+        self.assertEqual(ts(0xFFFFFFFF, 0, 0, 0, 0),
+                         {"branch": "index_miss_ret0", "ret": 0,
+                          "steps": ["call433c88"]})
+        self.assertEqual(ts(3, 0, 9, 0, 0),
+                         {"branch": "lock44cc04_fail_ret0", "ret": 0,
+                          "steps": ["call433c88", "pick44e37c",
+                                    "call44cc04"]})
+        r = ts(3, 0, 0, 9, 0)
+        self.assertEqual((r["branch"], r["steps"][-1]),
+                         ("gate44d098_fail_ret0", "call44d098"))
+        # gate already set: 44cc04 skipped even with nonzero ret
+        self.assertEqual(ts(3, 1, 99, 0, 0),
+                         {"branch": "triplet0_cleared_ret1", "ret": 1,
+                          "store_461434": 0, "store_461430": 1,
+                          "steps": ["call433c88", "pick44e37c",
+                                    "set_gate430_word1", "call44d098",
+                                    "call44d39c", "store_triplet0_zero",
+                                    "call44c924", "call432be4"]})
+        r = ts(3, 1, 0, 0, 9)
+        self.assertEqual((r["branch"], r["ret"]),
+                         ("set44d39c_fail_ret0", 0))
+        self.assertEqual(assets.triplet_writer_sites_461434(),
+                         {"writer_fn": 0x433CD0, "store_site": 0x433D37,
+                          "gate_global": 0x461430,
+                          "gate_set_site": 0x433D12,
+                          "imm1_sites": [0x433DC9, 0x433DE0]})
+
+    def test_tripletimm1_433db8(self):
+        # slice 509: imm1 writer pair + aux sites census
+        ia = assets.triplet_imm1_433db8
+        self.assertEqual(ia(9),
+                         {"branch": "d4d4_fail_ret0", "ret": 0,
+                          "steps": ["mask_ax_ff", "call44d4d4"]})
+        self.assertEqual(ia(0),
+                         {"branch": "imm1_set_ret1", "ret": 1,
+                          "store_461434": 1,
+                          "steps": ["mask_ax_ff", "call44d4d4",
+                                    "store_461434_imm1", "call437940",
+                                    "ret1_const"]})
+        self.assertEqual(assets.triplet_imm1_stub_433de0(0xAB),
+                         {"branch": "imm1_tail_call", "ret": 0xAB,
+                          "store_461434": 1,
+                          "steps": ["store_461434_imm1", "jmp437940"]})
+        self.assertEqual(assets.triplet_aux_sites_433d50(),
+                         {"packet_fn": 0x433D50, "packet_byte0": 0x12,
+                          "packet_len": 6, "clear_fn": 0x433D88,
+                          "clear_code": 0xC9, "imm1_fn_a": 0x433DB8,
+                          "imm1_fn_b": 0x433DE0})
+
+    def test_gatechecks_44cc04(self):
+        # slice 510: gate check helpers (cc04/d098 front/d39c thunk)
+        gc = assets.gate_cc04_44cc04
+        self.assertEqual(gc(0, 0xAB),
+                         {"branch": "ok_ret0", "ret": 0,
+                          "steps": ["call_vfunc98_4720a8"]})
+        self.assertEqual(gc(0x88770005, 0xAB),
+                         {"branch": "report_45d420", "ret": 0xAB,
+                          "steps": ["call_vfunc98_4720a8",
+                                    "report45d420_code1"]})
+        self.assertEqual(gc(0x887700FA, 0xAB)["branch"], "report_45d458")
+        self.assertEqual(gc(0xFFFFFFFF, 0xAB),
+                         {"branch": "other_neg_ret0", "ret": 0,
+                          "steps": ["call_vfunc98_4720a8"]})
+        self.assertEqual(gc(0x80000000, 0xAB)["branch"], "other_neg_ret0")
+        gd = assets.gate_d098_front_44d098
+        self.assertEqual(gd(0, 0xAB),
+                         {"branch": "no_device_report45d688", "ret": 0xAB,
+                          "steps": ["cmp4720a8_zero",
+                                    "report45d688_code1"]})
+        self.assertEqual(gd(0x5000, 0xAB),
+                         {"branch": "device_init_proceeds", "ret": None,
+                          "steps": ["cmp4720a8_zero",
+                                    "init4720d8_memset50"]})
+        self.assertEqual(assets.gate_d39c_thunk_44d39c(0x77),
+                         {"ret": 0x77,
+                          "steps": ["set_edx1", "call44d278"]})
 
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects

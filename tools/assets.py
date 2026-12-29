@@ -4674,6 +4674,8 @@ def pool_insert_44e3b0(head_first: int, head_last: int,
         elem_size = size_arg & 0xFFFFFFFF
         buf0 = buf_ptr & 0xFFFFFFFF
         if buf0 == 0:
+            # 44e5a4 unlink proceeds for sole node (jbe @44e5c4 to
+            # unlink): heads restored, count net 0 (re-verified s502)
             return {"alloc_source": src, "node": node,
                     "head_first": head_first & 0xFFFFFFFF,
                     "head_last": head_last & 0xFFFFFFFF,
@@ -18724,6 +18726,557 @@ def pool_alloc_recheck_44e3b0() -> dict:
             "pool_enabled_global": 0x472690,
             "fresh_alloc": "44dc20_0c", "buf_flag_bit": 0x1,
             "unlink_site": 0x44E467}
+
+
+def pool_insert_at_full_44e480(head_first: int, head_last: int,
+                                anchor_node: int, anchor_off8: int,
+                                pool_enabled: bool, alloc_ptr: int,
+                                size_arg: int, head_flags: int,
+                                buf_ptr: int) -> dict:
+    """Positioned insert full @44e480 (slice 501):
+    merges s226 link fields with s225 buf
+    tail (@44e52d-568): head_first==0 ->
+    delegate 44e3b0 tail insert
+    (@44e48a-492); anchor==0 head insert
+    (@44e4cf-de); else after anchor
+    (@44e4e7-527, anchor+8 pre-test store
+    corrupts to 0 on alloc fail @44e511);
+    count++ @44e52a then size==0 ->
+    node0=0 (@44e566), else buf via
+    44eb8c flags&1 / 44dc6c(1,size)
+    (@44e531-550); buf==0 -> 44e5a4
+    unlink ret0 (@44e556-565)."""
+    src = "pool" if pool_enabled else "fresh"
+    out = {"kind": None, "alloc_source": src, "success": False,
+           "ret_node": 0, "node": 0,
+           "head_first": head_first & 0xFFFFFFFF,
+           "head_last": head_last & 0xFFFFFFFF,
+           "node_f4": None, "node_f8": None, "anchor_f8_new": None,
+           "other_link_new": None, "count_delta": 0,
+           "buf_at_node0": None, "elem_size": None, "steps": []}
+    if (head_first & 0xFFFFFFFF) == 0:
+        inner = pool_insert_44e3b0(head_first, head_last,
+                                   pool_enabled, alloc_ptr, size_arg,
+                                   head_flags, buf_ptr)
+        out.update({"kind": "delegate_tail", "node": inner["node"],
+                    "head_first": inner["head_first"],
+                    "head_last": inner["head_last"],
+                    "node_f4": inner["node_next"],
+                    "node_f8": inner["node_prev"],
+                    "count_delta": inner["count_delta"],
+                    "buf_at_node0": inner["buf_at_node0"],
+                    "elem_size": inner["elem_size"],
+                    "success": inner["success"],
+                    "ret_node": inner["node"] if inner["success"] else 0,
+                    "steps": ["call44e3b0_tail"]})
+        return out
+    node = alloc_ptr & 0xFFFFFFFF
+    link_step = "head_insert_link" if (anchor_node & 0xFFFFFFFF) == 0 \
+        else "after_insert_link"
+    out["kind"] = "head_insert" if link_step == "head_insert_link" \
+        else "after_insert"
+    out["steps"] = ["alloc_node_pool" if pool_enabled
+                    else "alloc_node_fresh", link_step]
+    if link_step == "after_insert_link":
+        out["anchor_f8_new"] = node
+    if node == 0:
+        return out
+    out["node"] = node
+    if link_step == "head_insert_link":
+        out.update({"head_first": node,
+                    "node_f4": head_first & 0xFFFFFFFF, "node_f8": 0,
+                    "other_link_new": node})
+    else:
+        old8 = anchor_off8 & 0xFFFFFFFF
+        out.update({"node_f4": anchor_node & 0xFFFFFFFF,
+                    "node_f8": old8})
+        if old8 != 0:
+            out["other_link_new"] = node
+        else:
+            out["head_first"] = node
+    out["steps"].append("inc_count")
+    if (size_arg & 0xFFFFFFFF) == 0:
+        out.update({"buf_at_node0": 0, "count_delta": 1,
+                    "success": True, "ret_node": node})
+        out["steps"].append("node0_zero")
+        return out
+    out["elem_size"] = size_arg & 0xFFFFFFFF
+    out["steps"].append("buf44eb8c" if (head_flags & 1)
+                        else "buf44dc6c1")
+    if (buf_ptr & 0xFFFFFFFF) == 0:
+        out["buf_at_node0"] = 0
+        out["steps"].append("unlink44e5a4")
+        # 44e5a4 unlink restores pre-insert links (@44e5cd-e2)
+        out["head_first"] = head_first & 0xFFFFFFFF
+        out["other_link_new"] = None
+        if link_step == "after_insert_link":
+            out["anchor_f8_new"] = anchor_off8 & 0xFFFFFFFF
+        return out
+    out.update({"buf_at_node0": buf_ptr & 0xFFFFFFFF, "count_delta": 1,
+                "success": True, "ret_node": node})
+    out["steps"].append("store_buf")
+    return out
+
+
+def pool_unlink44_44e5a4(head_first: int, head_last: int,
+                          count: int, node_prev: int, node_next: int,
+                          head_flags: int, buf_ptr: int) -> dict:
+    """Unlink+free @44e5a4 (slice 502):
+    eax=[node+8] prev, esi=[head+0x10]
+    count, edx=[node+4] next (@44e5ac-b2);
+    count==0 -> ret0 (@44e5b5-c6);
+    prev==0,next==0,count>1 -> ret0
+    (jbe @44e5c4 jumps TO unlink for
+    count<=1: sole node proceeds); else
+    prev!=0->[prev+4]=next else
+    [head+8]=next (@44e5cd-d6), next!=0->
+    [next+8]=prev else [head+0xc]=prev
+    (@44e5d9-e2); buf=[node+0]: flags&1 ->
+    cache return 44e3b0(462354,0) chunk
+    (@44e5e7-603), elif flags&4 keep
+    (@44e609-615), else 44dc8c free
+    (@44e60e-610); node zeroed+recycled
+    44e570 (@44e615-62a); count-- ret1
+    (@44e632-638)."""
+    hf = head_first & 0xFFFFFFFF
+    hl = head_last & 0xFFFFFFFF
+    cnt = count & 0xFFFFFFFF
+    prev = node_prev & 0xFFFFFFFF
+    nxt = node_next & 0xFFFFFFFF
+    if cnt == 0 or (prev == 0 and nxt == 0 and cnt > 1):
+        return {"branch": "guard_noop_ret0", "ret": 0,
+                "head_first": hf, "head_last": hl, "count_delta": 0,
+                "prev_f4_new": None, "next_f8_new": None,
+                "buf_step": None, "steps": []}
+    if head_flags & 1:
+        buf_step = "cache_return_462354"
+    elif head_flags & 4:
+        buf_step = "keep_buf"
+    else:
+        buf_step = "free44dc8c_buf"
+    return {"branch": "unlinked_ret1", "ret": 1,
+            "head_first": nxt if prev == 0 else hf,
+            "head_last": prev if nxt == 0 else hl,
+            "count_delta": -1,
+            "prev_f4_new": nxt if prev != 0 else None,
+            "next_f8_new": prev if nxt != 0 else None,
+            "buf_step": buf_step,
+            "steps": ["unlink_links", buf_step, "zero_node_recycle",
+                      "count_dec"]}
+
+
+def pool_dispose_all_44e688(node_count: int, head_flags: int,
+                            use_callback: bool) -> dict:
+    """Dispose all @44e688 (slice 503):
+    ebx=[head+8] first (@44e694); loop:
+    ecx=[node+4] next saved (@44e69e);
+    cb=[esp]!=0 -> call cb([node+0] buf)
+    (@44e6a1-a7); cb==0: flags&1 ->
+    cache 44e3b0(462354,size0) chunk=buf-4
+    (@44e6ac-c6) else 44dc8c free
+    (@44e6cc-ce); recycle node via
+    44e570 pool 472680 (@44e6d3-da);
+    ebx=next loop (@44e6df-e3). Done:
+    [head+0xc]=[head+0x10]=[head+8]=0,
+    ret 1 always (@44e6e5-f9)."""
+    n = node_count & 0xFFFFFFFF
+    if n == 0:
+        return {"branch": "disposed_ret1", "ret": 1,
+                "nodes_processed": 0, "buf_step": None,
+                "head_first": 0, "head_last": 0, "count": 0,
+                "steps": ["clear_head_fields"]}
+    if use_callback:
+        buf_step = "callback_buf"
+    elif head_flags & 1:
+        buf_step = "cache_return_or_free"
+    else:
+        buf_step = "free44dc8c"
+    return {"branch": "disposed_ret1", "ret": 1,
+            "nodes_processed": n, "buf_step": buf_step,
+            "head_first": 0, "head_last": 0, "count": 0,
+            "steps": ["loop_nodes", buf_step, "recycle44e570_each",
+                      "clear_head_fields"]}
+
+
+def pool_dispose_wrap_44e670(head_flags: int) -> dict:
+    """Dispose wrapper @44e670 (slice 503):
+    test byte[head],4 (@44e671); set ->
+    edx=0x44e66c stub cb (lea eax,[eax]
+    ret no-op @44e66c), clear -> edx=0;
+    call 44e688 (@44e67f)."""
+    cb = 0x44E66C if (head_flags & 0xFF) & 4 else 0
+    return {"callback": cb,
+            "steps": ["test_head_flags4", "call44e688"]}
+
+
+def pool_recycle_recheck_44e570_640() -> dict:
+    """Recycle/unlink recheck (slice 503):
+    44e570 matches pool_recycle_44e570
+    (s228) exactly (@44e570-5a2: empty
+    first==0 -> head_first=node node+8=0;
+    else last+4=node node+8=old last;
+    always head_last=node node+4=0
+    count++ ret node). 44e640 matches
+    pool_unlink_44e640 (s225) links
+    (@44e640-669) plus ret=node (eax
+    saved @44e644, not in s225 dict)."""
+    return {"recycle_matches_slice228": True,
+            "unlink_matches_slice225": True,
+            "recycle_ret": "node", "unlink640_ret": "node",
+            "dispose_site": 0x44E688, "wrap_site": 0x44E670}
+
+
+def list_to_array_full_44e718(count: int, alloc_ptr: int,
+                              flags_byte: int,
+                              insert_results: list) -> dict:
+    """List-to-array full @44e718 (slice 504):
+    composes s230 gate/alloc/rebuild:
+    signed count<=1 -> noop ret1
+    (@44e726-729 to 44e7d9); alloc
+    count<<2 via 44dc20 (@44e72f-732)
+    null -> ret0 (@44e73b-741); collect
+    bufs walk +4 (@44e746-759), recycle
+    all 44e570 (@44e762-775), head zero
+    + 4557c9 adopt (@44e777-794), flags
+    |=2 (@44e79b-a1), rebuild inserts
+    44e3b0 size0 per element
+    (@44e7a5-c8); any fail -> restore
+    flags + free array ret0 (@44e7b2-c2);
+    all ok -> restore flags + free
+    ret1 (@44e7d0-d9)."""
+    gate = list_to_array_gate_44e718(count)
+    if gate["action"] == "noop":
+        return {"branch": "noop_ret1", "ret": 1, "steps": []}
+    alloc = list_to_array_alloc_44e718(count, alloc_ptr)
+    steps = ["alloc44dc20"]
+    if not alloc["success"]:
+        return {"branch": "alloc_fail_ret0", "ret": 0,
+                "alloc_size": alloc["alloc_size"], "steps": steps}
+    steps += ["collect_bufs", "recycle_all44e570", "adopt4557c9",
+              "set_flags_or2", "rebuild_inserts", "free_array44dc8c"]
+    rb = list_to_array_rebuild_44e718(flags_byte, count & 0xFFFFFFFF,
+                                     insert_results)
+    return {"branch": "converted_ret1" if rb["ret"] == 1
+            else "rebuild_fail_ret0",
+            "ret": rb["ret"], "alloc_size": alloc["alloc_size"],
+            "inserted": rb["inserted"],
+            "flags_during": rb["flags_during"],
+            "flags_final": rb["flags_final"],
+            "array_freed": rb["array_freed"], "steps": steps}
+
+
+def loader_mid_404912(lookup_ret: int, alloc_ptr: int,
+                      chain_rets: list, getter_ret: int,
+                      report_ret: int) -> dict:
+    """Loader mid @404912 (slice 505):
+    lea edx,[esp+8] call 443174; eax=ebx
+    call 44f258 esi (@404912-922); esi==0
+    -> 4411c4 + err exit 4432dc([46434c])
+    + 44ad44 ret (@404928-947); alloc ebp
+    via 44dc20 -> [464354] (@404948-94f)
+    null -> 4432dc + report 2710 ret
+    (@404958-97f); copy ebp bytes esi->
+    alloc + 4411c4 + 402da0 (@404980-9a0);
+    chain on [46434c]: 40f908, 411988,
+    412d60, 43f868 each test jne err
+    (@4049a0-d8), last je tail 4049f1;
+    err: 4432dc + 44ad44 ret."""
+    steps = ["call443174", "call44f258"]
+    if (lookup_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "lookup_miss_exit", "ret": getter_ret,
+                "failed_check": None,
+                "steps": steps + ["call4411c4", "call4432dc",
+                                  "call44ad44"]}
+    steps = steps + ["alloc44dc20_464354"]
+    if (alloc_ptr & 0xFFFFFFFF) == 0:
+        return {"branch": "alloc464354_fail_exit", "ret": report_ret,
+                "failed_check": None,
+                "steps": steps + ["call4432dc", "report2710"]}
+    steps += ["copy_to_alloc", "call4411c4", "call402da0"]
+    checks = ["call40f908", "call411988", "call412d60", "call43f868"]
+    for i, name in enumerate(checks):
+        steps.append(name)
+        r = chain_rets[i] if i < len(chain_rets) else 0
+        if (r & 0xFFFFFFFF) != 0:
+            return {"branch": "chain_fail_exit", "ret": getter_ret,
+                    "failed_check": i,
+                    "steps": steps + ["call4432dc", "call44ad44"]}
+    return {"branch": "chain_pass_to_tail", "ret": None,
+            "failed_check": None, "steps": steps + ["to_tail_4049f1"]}
+
+
+def loader_open_block_404752(open_ret: int, find_ret: int,
+                             getter_ret: int, global_name: str,
+                             release_code: int) -> dict:
+    """Loader open block @404752 (slice 506):
+    repeated per resource ([464340] @404756,
+    [464348] @4047d2): eax=esp edx=0 call
+    440bb0, store global (@40475b/7d7);
+    ==0 -> 44ad44 exit ret getter
+    (@404760-772); lea prep 44add0,
+    441208 unpack, 4411c4 release code,
+    402da0 (@404773-a0); find 440db8
+    [46434c] (@4047a7/825); ==0 ->
+    4432dc+44ad44 exit (@4047b2-c0);
+    ok -> 443174 snapshot (@4047c5/849)."""
+    store_key = "store_" + global_name
+    steps = ["call440bb0"]
+    if (open_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "open_miss_exit", "ret": getter_ret,
+                store_key: 0, "steps": steps + ["call44ad44"]}
+    steps += ["call44add0", "call441208",
+              "call4411c4_" + format(release_code & 0xFFFFFFFF, "x"),
+              "call402da0", "call440db8"]
+    if (find_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "find_miss_exit", "ret": getter_ret,
+                store_key: open_ret & 0xFFFFFFFF,
+                "steps": steps + ["call4432dc", "call44ad44"]}
+    return {"branch": "open_find_ok", "ret": None,
+            store_key: open_ret & 0xFFFFFFFF,
+            "steps": steps + ["call443174"]}
+
+
+def loader_alloc_copy_40487f(word4: int, word6: int, alloc_ptr: int,
+                             find_ret: int, getter_ret: int,
+                             report_ret: int) -> dict:
+    """Loader alloc-copy @40487f (slice 506):
+    eax=[464344]; edx=word[eax+4] zx,
+    ebp=movzx word[eax+6] imul edx
+    (@40487f-891); alloc size 44dc20 ->
+    [45e240] stored pre-test (@404893-898);
+    null -> 4432dc+report 2710 exit ret
+    (@40489f-8c8); copy size bytes to
+    alloc (@4048c9-dc), 4411c4 edx=270d
+    (@4048dd-e4), 440db8 [46434c] -> ebx
+    (@4048ee-f3); ==0 -> 4432dc+44ad44
+    exit (@4048f9-911); ok -> mid 404912."""
+    size = ((word6 & 0xFFFF) * (word4 & 0xFFFF)) & 0xFFFFFFFF
+    steps = ["compute_size_w4w6", "alloc44dc20_45e240"]
+    store = alloc_ptr & 0xFFFFFFFF
+    if store == 0:
+        return {"branch": "alloc45e240_fail_exit", "ret": report_ret,
+                "alloc_size": size, "store_45E240": 0,
+                "steps": steps + ["call4432dc", "report2710"]}
+    steps += ["copy_to_alloc", "call4411c4_270d", "call440db8"]
+    if (find_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "find_miss_exit", "ret": getter_ret,
+                "alloc_size": size, "store_45E240": store,
+                "steps": steps + ["call4432dc", "call44ad44"]}
+    return {"branch": "alloc_copy_ok_to_mid", "ret": None,
+            "alloc_size": size, "store_45E240": store,
+            "steps": steps + ["to_mid_404912"]}
+
+
+def loader_entry_4045f4(open_ret: int, mapd_hit: bool,
+                        rskm_hit: bool, getter_ret: int) -> dict:
+    """Loader entry @4045f4 (slice 507):
+    pushes + sub esp,0x24, esi=eax arg
+    (@4045f4-fd); prep 44add0 x2
+    [46431c]/[464334] (@4045ff-616);
+    eax=esi edx=45c248 call 443208 ->
+    [46434c] pre-test (@40461b-627);
+    ==0 -> 44ad44 jmp epilogue ret
+    (@40462e-635); find 44334c tag
+    0x6470616d mapd -> [464344]
+    (@40463a-64a); miss -> 4432dc +
+    44ad44 exit (@404653-66b); 402da0 +
+    find tag 0x6b736d72 rskm ->
+    [464350] (@40466c-686); miss ->
+    4432dc+44ad44 (@40468f-a7);
+    ok -> validate @4046a8."""
+    steps = ["prep44add0_46431c", "prep44add0_464334", "open443208"]
+    if (open_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "open46434c_miss_exit", "ret": getter_ret,
+                "store_46434C": 0, "steps": steps + ["call44ad44"]}
+    steps = steps + ["find44334c_mapd"]
+    if not mapd_hit:
+        return {"branch": "mapd_miss_exit", "ret": getter_ret,
+                "store_46434C": open_ret & 0xFFFFFFFF,
+                "steps": steps + ["call4432dc", "call44ad44"]}
+    steps = steps + ["call402da0", "find44334c_rskm"]
+    if not rskm_hit:
+        return {"branch": "rskm_miss_exit", "ret": getter_ret,
+                "store_46434C": open_ret & 0xFFFFFFFF,
+                "steps": steps + ["call4432dc", "call44ad44"]}
+    return {"branch": "entry_ok_to_validate", "ret": None,
+            "store_46434C": open_ret & 0xFFFFFFFF,
+            "steps": steps + ["to_validate_4046a8"]}
+
+
+def loader_validate_4046a8(word2_maphdr: int, expected_esp18: int,
+                           word0_maphdr: int, find_ret: int,
+                           snap_dword4: int, getter_ret: int,
+                           report_ret: int) -> dict:
+    """Loader validate @4046a8 (slice 507):
+    402da0; eax=[464344]; dx=word[eax+2]
+    zx cmp ebx=[esp+0x18] (@4046a8-be);
+    != -> 4432dc+report code1 exit
+    (@4046c0-e4); word[eax]==0 -> report
+    code9 exit (@4046e5-70f); find
+    440db8([46434c],edx=0) esi (@404710-
+    720) ==0 -> 44ad44 exit (no 4432dc);
+    ok: snapshot 443174 lea edx,esp
+    (@404731-733), store word[464344]=
+    low16 dword[esp+4], word[+2]=
+    low16 dword[esp+6] (@404738-74e)."""
+    steps = ["call402da0", "cmp_word2_expected"]
+    if (word2_maphdr & 0xFFFF) != (expected_esp18 & 0xFFFFFFFF):
+        return {"branch": "word2_mismatch_report1_exit",
+                "ret": report_ret,
+                "steps": steps + ["call4432dc", "report1"]}
+    steps = steps + ["cmp_word0_zero"]
+    if (word0_maphdr & 0xFFFF) == 0:
+        return {"branch": "word0_zero_report9_exit", "ret": report_ret,
+                "steps": steps + ["call4432dc", "report9"]}
+    steps = steps + ["find440db8_46434c"]
+    if (find_ret & 0xFFFFFFFF) == 0:
+        return {"branch": "find440db8_miss_exit", "ret": getter_ret,
+                "steps": steps + ["call44ad44"]}
+    snap = snap_dword4 & 0xFFFFFFFF
+    return {"branch": "validated_to_openblocks", "ret": None,
+            "maphdr_word0": snap & 0xFFFF,
+            "maphdr_word2": (snap >> 16) & 0xFFFF,
+            "steps": steps + ["snapshot443174", "store_maphdr_words"]}
+
+
+def triplet_set_433cd0(index_ret: int, gate430_word: int,
+                       cc04_ret: int, d098_ret: int,
+                       d39c_ret: int) -> dict:
+    """Triplet writer @433cd0 (slice 508):
+    ecx=eax,esi=edx,edx=ebx; eax=esi call
+    433c88; ==-1 -> xor ret0 (@433cd0-e8);
+    edx=result eax=esi call 44e37c pick
+    (@433ce9-ed); word[461430]==0 ->
+    eax=[buf+0x10] call 44cc04 (@433cf2-
+    ff) !=0 -> ret0 (@433d04-0c); gate
+    set (re)stored bx=1 (@433d0d-12);
+    call 44d098 !=0 -> ret0 (@433d19-26);
+    eax=ecx call 44d39c !=0 -> ret0
+    (@433d27-36); ==0 -> [461434]=eax(0)
+    (@433d37), edx=ecx 44c924 + 432be4,
+    eax=ebx=1 ret1 (@433d3c-4c)."""
+    steps = ["call433c88"]
+    if (index_ret & 0xFFFFFFFF) == 0xFFFFFFFF:
+        return {"branch": "index_miss_ret0", "ret": 0, "steps": steps}
+    steps = steps + ["pick44e37c"]
+    if (gate430_word & 0xFFFF) == 0:
+        steps = steps + ["call44cc04"]
+        if (cc04_ret & 0xFFFFFFFF) != 0:
+            return {"branch": "lock44cc04_fail_ret0", "ret": 0,
+                    "steps": steps}
+    steps = steps + ["set_gate430_word1", "call44d098"]
+    if (d098_ret & 0xFFFFFFFF) != 0:
+        return {"branch": "gate44d098_fail_ret0", "ret": 0,
+                "steps": steps}
+    steps = steps + ["call44d39c"]
+    if (d39c_ret & 0xFFFFFFFF) != 0:
+        return {"branch": "set44d39c_fail_ret0", "ret": 0,
+                "steps": steps}
+    return {"branch": "triplet0_cleared_ret1", "ret": 1,
+            "store_461434": 0, "store_461430": 1,
+            "steps": steps + ["store_triplet0_zero", "call44c924",
+                              "call432be4"]}
+
+
+def triplet_writer_sites_461434() -> dict:
+    """Triplet writer sites (slice 508):
+    this fn store @433d37 [461434]=eax;
+    gate global word[461430] set @433d12;
+    triplet imm writers @433dc9/de0
+    (movl $1,[461434] pair); getter
+    433f38 triplet loads @433f38-48
+    (s487 modelled). Full [461434] ref
+    census in s489 triplet census."""
+    return {"writer_fn": 0x433CD0, "store_site": 0x433D37,
+            "gate_global": 0x461430, "gate_set_site": 0x433D12,
+            "imm1_sites": [0x433DC9, 0x433DE0]}
+
+
+def triplet_imm1_433db8(d4d4_ret: int) -> dict:
+    """Imm1 writer A @433db8 (slice 509):
+    eax&=0xff; call 44d4d4 (@433db8-d2);
+    !=0 -> xor ret0 (@433dc6-c8); ==0 ->
+    [461434]=1 (@433dc9), call 437940
+    (@433dd3), eax=1 ret (@433dd8-dd)."""
+    steps = ["mask_ax_ff", "call44d4d4"]
+    if (d4d4_ret & 0xFFFFFFFF) != 0:
+        return {"branch": "d4d4_fail_ret0", "ret": 0, "steps": steps}
+    return {"branch": "imm1_set_ret1", "ret": 1, "store_461434": 1,
+            "steps": steps + ["store_461434_imm1", "call437940",
+                              "ret1_const"]}
+
+
+def triplet_imm1_stub_433de0(tail_ret: int) -> dict:
+    """Imm1 writer B @433de0 (slice 509):
+    [461434]=1 (@433de0); jmp 437940
+    tail (@433dea) ret passthrough."""
+    return {"branch": "imm1_tail_call", "ret": tail_ret & 0xFFFFFFFF,
+            "store_461434": 1,
+            "steps": ["store_461434_imm1", "jmp437940"]}
+
+
+def triplet_aux_sites_433d50() -> dict:
+    """Aux triplet fns census (slice 509):
+    packet fn @433d50: 6B local zeroed
+    44fa50, byte0=0x12 (@433d66-72),
+    byte1=cl arg, 44c900(ebx=1,edx=6)
+    ret passthrough (@433d7b-86);
+    clear fn @433d88: [461434]=0
+    (@433d93), edx=0xc9 call 44c950,
+    44c924 + 432be4 (@433d99-aa)."""
+    return {"packet_fn": 0x433D50, "packet_byte0": 0x12,
+            "packet_len": 6, "clear_fn": 0x433D88, "clear_code": 0xC9,
+            "imm1_fn_a": 0x433DB8, "imm1_fn_b": 0x433DE0}
+
+
+def gate_cc04_44cc04(vfunc_ret: int, report_ret: int) -> dict:
+    """Gate check @44cc04 (slice 510):
+    edx=[4720a8] device, push 0/arg,
+    call [[edx]+0x98] (@44cc09-19);
+    eax SIGNED >=0 -> xor ret0
+    (@44cc1b jge 44cc5f); ==0x88770005
+    -> report 45d420 code1 ret report
+    (@44cc1d-3d); ==0x887700fa ->
+    report 45d458 code1 ret (@44cc3e-5e);
+    other negative -> xor ret0
+    (@44cc43 jne 44cc5f)."""
+    steps = ["call_vfunc98_4720a8"]
+    v = vfunc_ret & 0xFFFFFFFF
+    if _s32(v) >= 0:
+        return {"branch": "ok_ret0", "ret": 0, "steps": steps}
+    if v == 0x88770005:
+        return {"branch": "report_45d420", "ret": report_ret,
+                "steps": steps + ["report45d420_code1"]}
+    if v == 0x887700FA:
+        return {"branch": "report_45d458", "ret": report_ret,
+                "steps": steps + ["report45d458_code1"]}
+    return {"branch": "other_neg_ret0", "ret": 0, "steps": steps}
+
+
+def gate_d098_front_44d098(dev_ptr: int, report_ret: int) -> dict:
+    """Device init front @44d098 (slice 510):
+    [4720a8]==0 -> report 45d688 code1
+    jmp epilogue 44d250 ret report
+    (@44d0a0-b6,be); !=0 -> init begins
+    memset 4720d8 size 0x50 ecx=0x2040
+    (@44d0c3-de) proceeds."""
+    steps = ["cmp4720a8_zero"]
+    if (dev_ptr & 0xFFFFFFFF) == 0:
+        return {"branch": "no_device_report45d688",
+                "ret": report_ret,
+                "steps": steps + ["report45d688_code1"]}
+    return {"branch": "device_init_proceeds", "ret": None,
+            "steps": steps + ["init4720d8_memset50"]}
+
+
+def gate_d39c_thunk_44d39c(ret44d278: int) -> dict:
+    """Set thunk @44d39c (slice 510):
+    push edx; edx=1; call 44d278;
+    pop edx; ret passthrough
+    (@44d39c-a8). Caller eax preserved
+    as 44d278 arg1."""
+    return {"ret": ret44d278 & 0xFFFFFFFF,
+            "steps": ["set_edx1", "call44d278"]}
 
 
 def crewcharges_case_42cb90(word0: int):

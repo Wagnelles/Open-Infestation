@@ -13851,6 +13851,256 @@ internals beyond s226 decision shape,
 44e640 pool unlink node internals,
 loader entry above @41bbc0.
 
+## 5g317. Slice 501 results (positioned insert full @44e480)
+
+Full outcome merged: empty head_first
+delegates to 44e3b0 tail insert;
+anchor==0 head insert (node+8=0,
+old first+8=node); else after-anchor
+insert (anchor+8 pre-test store
+corrupts to 0 on alloc fail). Shared
+tail: count++ then size==0 ->
+node0=0; else buf via 44eb8c
+(flags&1) or 44dc6c(1,size); buf==0
+-> 44e5a4 unlink ret0 count net 0 and
+pre-insert links restored (R1 fix;
+44e5a4 @44e5cd-e2 links, @44e632 count--).
+Modelled: pool_insert_at_full_44e480
+(reuses s225/s226 helpers).
+
+Tests: assets 545/545 (delegate ok/
+buf-fail, head insert exact, after
+alloc-fail corrupt store exact, buf
+tail steps), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: 44e640 pool unlink node
+internals beyond s225 shape; 44e5a4
+guard edge — RESOLVED s318 (jbe to
+unlink; s225 correct no-change), loader
+entry above @41bbc0, 44e480 caller
+anchor conventions.
+
+## 5g318. Slice 502 results (unlink @44e5a4 + s225 re-verify)
+
+Unlink modelled: count==0 or
+(prev==0,next==0,count>1) -> guard
+refused ret0; jbe @44e5c4 jumps TO
+unlink so sole node (count<=1)
+proceeds. Else relink neighbours/
+heads, buf by flags (1 -> cache
+return 462354 precedence over 4 ->
+keep, else free44dc8c), node
+zeroed+recycled, count--. R1 caught
+lead's inverted guard reading + a
+wrong s225 "fix" based on it; both
+reverted to binary truth (s227
+oracle agrees): s225 re-verified
+NO-change (empty buf-fail sole node
+unlinks, heads restored, count net0).
+Modelled: pool_unlink44_44e5a4.
+
+Tests: assets 546/546 (guard refused
+count0/count3-nulls, sole-node unlink,
+middle/head/tail, flags5 precedence,
+s225+s501 pins), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: 44e570 recycle insert
+internals, cache-return chunk data
+(buf-4) semantics, loader entry
+above @41bbc0.
+
+## 5g319. Slice 503 results (dispose-all @44e688 + recycle recheck)
+
+Dispose loop: per node save next,
+cb!=0 -> call cb(buf); cb==0 ->
+flags&1 cache-return chunk buf-4
+else free44dc8c; recycle node via
+44e570 to pool 472680; end clears
+head fields ret1 always. Wrapper
+44e670: flags&4 -> cb=0x44e66c stub
+else cb=0. Recycle @44e570 s228 and
+unlink @44e640 s225 links re-verified
+no-change (both ret node ptr).
+Modelled: pool_dispose_all_44e688,
+pool_dispose_wrap_44e670,
+pool_recycle_recheck_44e570_640.
+
+Tests: assets 547/547 (dispose empty/
+free/cache/callback exact, wrapper
+flags 4/5/1, recheck census), engine
+66/66, sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: cache-return chunk
+alloc-fail sub-branch pairing in
+dispose (@44e6c0-c8 je free chunk),
+loader entry above @41bbc0, 44e718
+indexed snapshot fn body.
+
+## 5g320. Slice 504 results (list-to-array full @44e718)
+
+Composed outcome over s230 pieces:
+signed count<=1 -> noop ret1 (incl.
+0xFFFFFFFF as -1); alloc count<<2
+44dc20 null -> ret0; else collect
+bufs, recycle-all, adopt 4557c9,
+flags|=2, rebuild inserts; any fail
+-> restore flags + free array ret0,
+all ok -> converted ret1.
+Modelled: list_to_array_full_44e718
+(reuses gate/alloc/rebuild helpers).
+
+Tests: assets 548/548 (signed gate
+incl. -1 discriminator, alloc fail
+size12, converted exact, rebuild
+fail inserted=1), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: 4557c9 adopt body,
+loader entry above @41bbc0, triplet
+writer contexts @433d32+.
+
+## 5g321. Slice 505 results (loader mid @404912)
+
+Lookup miss (44f258 ret0) -> 4411c4 +
+4432dc/44ad44 exit ret getter. Alloc
+44dc20 -> [464354] null -> 4432dc +
+report 2710 exit. Copy to alloc +
+4411c4 + 402da0, then chain of 4
+checks on [46434c] (40f908, 411988,
+412d60, 43f868): first nonzero ->
+4432dc/44ad44 exit; all zero ->
+tail @4049f1 (s491).
+Modelled: loader_mid_404912.
+
+Tests: assets 549/549 (lookup/alloc
+exits exact, chain fail idx0+idx3,
+pass-to-tail steps), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: loader fn head above
+@404912 (frame 0x24 entry/args),
+443174 snapshot arg semantics,
+triplet writer contexts @433d32+.
+
+## 5g322. Slice 506 results (loader open blocks @404752)
+
+Repeated open block ([464340] code1,
+[464348] code270f): 440bb0 store
+pre-test; miss -> 44ad44 exit; prep
+44add0/441208/4411c4(code)/402da0,
+find 440db8 miss -> 4432dc+44ad44
+exit; ok -> 443174 snapshot. Alloc-
+copy: size=word6*word4 from [464344]
+header, alloc -> [45e240] pre-test
+store; fail -> 4432dc+report2710;
+copy + 4411c4(270d) + find; miss ->
+exit; ok -> mid @404912 (s505).
+Modelled: loader_open_block_404752,
+loader_alloc_copy_40487f.
+
+Tests: assets 550/550 (open/find
+exits per global, release-code step,
+alloc-copy size/store/branches),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: loader fn entry above
+@404752 (frame pushes/args + first
+resource block @4046xx), triplet
+writer contexts @433d32+.
+
+## 5g323. Slice 507 results (loader entry @4045f4 + validate)
+
+Entry: prep 44add0 x2, open 443208 ->
+[46434c] pre-test store; miss ->
+44ad44 epilogue exit. Find mapd
+(0x6470616d) -> [464344], find rskm
+(0x6b736d72) -> [464350]; misses ->
+4432dc+44ad44 exits. Validate:
+word2 vs [esp+0x18] mismatch ->
+report1; word0==0 -> report9; find
+440db8 miss -> 44ad44 (no 4432dc);
+ok snapshot443174 stores maphdr
+words from snapshot dword@+4.
+Modelled: loader_entry_4045f4,
+loader_validate_4046a8.
+
+Tests: assets 551/551 (entry exits
+exact, validate all branches +
+snapshot word split), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: loader first resource
+block @40463a-66c caller args beyond
+finds, triplet writer contexts
+@433d32+, 443174 snapshot struct
+field semantics beyond +4/+6.
+
+## 5g324. Slice 508 results (triplet writer @433cd0)
+
+Writer: 433c88 index==-1 -> ret0;
+pick44e37c buf; gate word[461430]==0
+-> [buf+0x10] 44cc04 check (nonzero
+ret0); set gate=1; 44d098 nonzero
+ret0; 44d39c(ecx) nonzero ret0;
+zero -> [461434]=0 cleared +
+44c924/432be4, ret1. Imm1 writer
+pair sites censused @433dc9/de0.
+Modelled: triplet_set_433cd0,
+triplet_writer_sites_461434.
+
+Tests: assets 552/552 (index miss,
+each gate fail, gate-set skip-cc04
+discriminator, cleared ret1, sites),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: imm1 pair fn context
+@433dc9/de0 (which triplet slots),
+44cc04/44d098/44d39c bodies,
+loader first block @40463a args.
+
+## 5g325. Slice 509 results (imm1 writers @433db8/de0 + aux)
+
+Imm1 A: eax&=0xff, 44d4d4 nonzero ->
+ret0; zero -> [461434]=1 + 437940,
+ret1 const. Imm1 B stub: store 1 +
+jmp 437940 tail passthrough. Aux:
+packet fn @433d50 (6B buf byte0=
+0x12, byte1=arg, 44c900), clear fn
+@433d88 ([461434]=0, code 0xc9
+44c950 + 44c924/432be4).
+Modelled: triplet_imm1_433db8,
+triplet_imm1_stub_433de0,
+triplet_aux_sites_433d50.
+
+Tests: assets 553/553 (imm1 A fail/
+ok exact, B passthrough, aux census),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: 437940 tail target body,
+44d4d4 gate body, packet 44c900
+protocol semantics, gate-check
+helper bodies 44cc04/44d098/44d39c.
+
+## 5g326. Slice 510 results (gate checks @44cc04/d098/d39c)
+
+Cc04: vfunc+0x98 on [4720a8]; signed
+>=0 -> ret0; 0x88770005 -> report
+45d420 ret; 0x887700fa -> report
+45d458 ret; other negative -> ret0.
+D098 front: [4720a8]==0 -> report
+45d688 ret; else init proceeds
+(memset 4720d8 0x50...). D39c thunk:
+edx=1 call 44d278 passthrough.
+Modelled: gate_cc04_44cc04,
+gate_d098_front_44d098,
+gate_d39c_thunk_44d39c.
+
+Tests: assets 554/554 (cc04 signed/
+both report codes/other-neg, d098
+front branches, thunk passthrough),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17. CHECKPOINT: slices
+501-510 committed+pushed.
+UNVERIFIED: 44d098 init body beyond
+front, 44d278 body, 437940 tail
+target body, packet 44c900 protocol.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
