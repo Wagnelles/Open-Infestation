@@ -13073,6 +13073,255 @@ class TestPathfind410a08(unittest.TestCase):
                           "iat_slot": 0x4734DC,
                           "import": "KERNEL32.FindNextFileA", "ret": 1})
 
+    def test_strncpy_444b74(self):
+        # slice 591: bounded copy 444b74 (dec-first, min(len,count-1))
+        sn = assets.strncpy_444b74
+        r1 = sn(0x9000, [0x41, 0x42, 0x43, 0x44], 3)
+        self.assertEqual((r1["copied"], r1["copied_len"],
+                          r1["nul_offset"], r1["ret"]),
+                         (b"AB", 2, 2, 0x9000))
+        self.assertEqual(sn(0x9000, [0x41, 0x42], 5)["copied"], b"AB")
+        self.assertEqual(sn(0x9000, [0x41, 0x42, 0x43, 0x44], 1)["copied"],
+                         b"")
+        self.assertEqual(sn(0x9000, [0x41, 0x42, 0x43, 0x44], 1)
+                         ["nul_offset"], 0)
+        self.assertEqual(sn(0x9000, [0x41, 0x42, 0x43, 0x44], 4)["copied"],
+                         b"ABC")
+        self.assertEqual(sn(0x9000, [0x41, 0x42], 0)["copied"], b"AB")
+        self.assertEqual(sn(0x9000, [], 10)["copied"], b"")
+        self.assertEqual(sn(0x9000, [0x41, 0x00, 0x42], 10)["copied"], b"A")
+
+    def test_formatterhead_45456a(self):
+        # slice 592: formatter entry/scan 45456a (head only; %n/conv seams)
+        fh = assets.formatter_head_45456a
+        e = fh([], 0x78, 7)
+        self.assertEqual((e["branch"], e["cb_chars"], e["ret"]),
+                         ("end_ret_count", [], 7))
+        ab = fh([0x41, 0x42], 0x78, 2)
+        self.assertEqual((ab["branch"], ab["cb_chars"], ab["ret"]),
+                         ("end_ret_count", [0x41, 0x42], 2))
+        pe = fh([0x25], 0, 3)
+        self.assertEqual((pe["branch"], pe["cb_chars"], pe["ret"]),
+                         ("percent_empty_end", [], 3))
+        pn = fh([0x25], 0x6E, 3)
+        self.assertEqual((pn["branch"], pn["ret"]),
+                         ("percent_n_seam", None))
+        cv = fh([0x25, 0x78], 0x78, 3)
+        self.assertEqual((cv["branch"], cv["ret"]),
+                         ("conversion_seam", None))
+        ap = fh([0x41, 0x25], 0x6E, 3)
+        self.assertEqual((ap["branch"], ap["cb_chars"]),
+                         ("percent_n_seam", [0x41]))
+
+    def test_percentn_4545dd(self):
+        # slice 593: %n handler 4545dd (A=20,B=10,D=80; C=40 irrelevant)
+        pn = assets.percent_n_4545dd
+        C = 0x12345678
+        r = pn(0xA0, C, 0x1000)
+        self.assertEqual((r["branch"], r["width"], r["cell_new"],
+                          r["stored_value"]),
+                         ("a_far_dword", "dword", 0x1008, C))
+        r = pn(0x20, C, 0x1000)
+        self.assertEqual((r["branch"], r["cell_new"], r["stored_value"]),
+                         ("a_near_dword", 0x1004, C))
+        r = pn(0x60, C, 0x1000)
+        self.assertEqual(r["branch"], "a_near_dword")
+        r = pn(0x90, C, 0x1000)
+        self.assertEqual((r["branch"], r["width"], r["cell_new"],
+                          r["stored_value"]),
+                         ("b_far_word", "word", 0x1008, 0x5678))
+        r = pn(0x10, C, 0x1000)
+        self.assertEqual((r["branch"], r["cell_new"], r["stored_value"]),
+                         ("b_near_word", 0x1004, 0x5678))
+        r = pn(0x50, C, 0x1000)
+        self.assertEqual(r["branch"], "b_near_word")
+        r = pn(0x80, C, 0x1000)
+        self.assertEqual((r["branch"], r["cell_new"], r["stored_value"]),
+                         ("plain_far_dword", 0x1008, C))
+        r = pn(0x00, C, 0x1000)
+        self.assertEqual((r["branch"], r["cell_new"], r["stored_value"]),
+                         ("plain_near_dword", 0x1004, C))
+        r = pn(0x40, C, 0x1000)
+        self.assertEqual(r["branch"], "plain_near_dword")
+
+    def test_specparse_454909(self):
+        # slice 594: spec parser 454909 (width/star/prec/length flags)
+        sp = assets.spec_parse_454909
+        S = lambda s: [ord(c) for c in s]
+        r = sp(S("5x"), 0, 0, 0, 0x2000)
+        self.assertEqual((r["width"], r["prec"], r["flags14_new"],
+                          r["ret_index"], r["pad16"], r["pad17"]),
+                         (5, 0xFFFFFFFF, 0, 1, 0x20, 0))
+        r = sp(S("12.3d"), 0, 0, 0, 0x2000)
+        self.assertEqual((r["width"], r["prec"], r["ret_index"]),
+                         (12, 3, 4))
+        r = sp(S("*d"), 0, (-7) & 0xFFFFFFFF, 0, 0x2000)
+        self.assertEqual((r["width"], r["flags14_new"], r["cell_new"],
+                          r["ret_index"]), (7, 8, 0x2004, 1))
+        r = sp(S("*d"), 0, 9, 0, 0x2000)
+        self.assertEqual((r["width"], r["flags14_new"]), (9, 0))
+        r = sp(S(".*d"), 0, 0, (-2) & 0xFFFFFFFF, 0x2000)
+        self.assertEqual((r["prec"], r["ret_index"], r["cell_new"]),
+                         (0xFFFFFFFF, 2, 0x2004))
+        r = sp(S(".*d"), 0, 0, 9, 0x2000)
+        self.assertEqual(r["prec"], 9)
+        r = sp(S(".25hd"), 0, 0, 0, 0x2000)
+        self.assertEqual((r["prec"], r["flags14_new"], r["ret_index"]),
+                         (25, 0x10, 4))
+        r = sp(S(".d"), 0, 0, 0, 0x2000)
+        self.assertEqual((r["prec"], r["ret_index"]), (0, 1))
+        r = sp(S("ld"), 0, 0, 0, 0x2000)
+        self.assertEqual((r["flags14_new"], r["ret_index"]), (0x20, 1))
+        r = sp(S("wd"), 0, 0, 0, 0x2000)
+        self.assertEqual(r["flags14_new"], 0x20)
+        r = sp(S("Fd"), 0, 0, 0, 0x2000)
+        self.assertEqual((r["flags14_new"], r["ret_index"]), (0x80, 1))
+        r = sp(S("Nd"), 0, 0, 0, 0x2000)
+        self.assertEqual(r["flags14_new"], 0x40)
+        r = sp(S("Ld"), 0, 0, 0, 0x2000)
+        self.assertEqual(r["flags14_new"], 0x40)
+        r = sp(S("d"), 0x01, 0, 0, 0x2000)
+        self.assertEqual((r["width"], r["prec"], r["flags14_new"],
+                          r["ret_index"]), (0, 0xFFFFFFFF, 1, 0))
+        r = sp(S("5*d"), 0, 9, 0, 0x2000)
+        self.assertEqual((r["width"], r["cell_new"], r["ret_index"]),
+                         (5, 0x2000, 1))
+
+    def test_flagsparse_454a47(self):
+        # slice 595: flags sub-parser 454a47 (- # + space 0)
+        fp = assets.flags_parse_454a47
+        S = lambda s: [ord(c) for c in s]
+        r = fp(S("-d"))
+        self.assertEqual((r["flags14"], r["ret_index"], r["pad16"]),
+                         (0x08, 1, 0x20))
+        self.assertEqual(fp(S("#d"))["flags14"], 0x01)
+        self.assertEqual(fp(S("+d"))["flags14"], 0x04)
+        r = fp(S("+ d"))
+        self.assertEqual((r["flags14"], r["ret_index"]), (0x04, 2))
+        r = fp(S(" +d"))
+        self.assertEqual(r["flags14"], 0x04)
+        r = fp(S(" -#0d"))
+        self.assertEqual((r["flags14"], r["pad16"], r["ret_index"]),
+                         (0x0B, 0x30, 4))
+        r = fp(S("0d"))
+        self.assertEqual((r["flags14"], r["pad16"], r["ret_index"]),
+                         (0, 0x30, 1))
+        r = fp(S("d"))
+        self.assertEqual((r["flags14"], r["ret_index"]), (0, 0))
+        self.assertEqual(fp(S("+-d"))["flags14"], 0x0C)
+        self.assertEqual(fp(S("  d"))["flags14"], 0x02)
+
+    def test_convhead_454706(self):
+        # slice 596: conversion head 454706 (454c47 seam, pad/prefix/zero)
+        ch = assets.conversion_head_454706
+        r = ch(0x77, 0x08, 0x20, 5, [0x61, 0x62], 2)
+        self.assertEqual((r["pads_emitted"], r["prefix_emitted"],
+                          r["zeros_emitted"], r["field10c_new"],
+                          r["ret454c47"]),
+                         (0, [0x61, 0x62], 2, 0xFFFFFFFF, 0x77))
+        r = ch(0, 0, 0x78, 5, [0x63], 0)
+        self.assertEqual((r["pads_emitted"], r["zeros_emitted"],
+                          r["field10c_new"]), (0, 0, 0xFFFFFFFF))
+        r = ch(0, 0, 0x20, 3, [], 1)
+        self.assertEqual((r["pads_emitted"], r["width104_new"],
+                          r["zeros_emitted"]), (3, 0xFFFFFFFF, 1))
+        r = ch(0, 0, 0x20, 0, [], 0)
+        self.assertEqual(r["pads_emitted"], 0)
+        r = ch(0, 0, 0x20, 0xFFFFFFFF, [], 0)
+        self.assertEqual(r["pads_emitted"], 0)
+        r = ch(0, 0, 0x78, 9, [0x41, 0x00, 0x42], 3)
+        self.assertEqual((r["prefix_emitted"], r["zeros_emitted"]),
+                         ([0x41], 3))
+
+    def test_convdispatch_454c47(self):
+        # slice 597: convert dispatch head 454c47 (fetch groups, prec gate)
+        cd = assets.convert_dispatch_head_454c47
+        r = cd(0x78, 0x20, 0xFFFFFFFF, 0x3000, 0x30)
+        self.assertEqual((r["group"], r["fetch_kind"], r["cell_new"],
+                          r["flags14_new"], r["pad16_new"], r["field_c"]),
+                         ("unsigned_fetch", "dword_long", 0x3004, 0x20,
+                          0x30, 0))
+        r = cd(0x75, 0x10, 5, 0x3000, 0x30)
+        self.assertEqual((r["fetch_kind"], r["cell_new"],
+                          r["flags14_new"], r["pad16_new"]),
+                         ("word_short", 0x3004, 0x10, 0x20))
+        r = cd(0x58, 0x00, 0xFFFFFFFF, 0x3000, 0x30)
+        self.assertEqual((r["group"], r["fetch_kind"]), 
+                         ("unsigned_fetch", "dword_plain"))
+        r = cd(0x64, 0x20, 0xFFFFFFFF, 0x3000, 0x30)
+        self.assertEqual((r["group"], r["fetch_kind"], r["cell_new"],
+                          r["flags14_new"]),
+                         ("signed", None, 0x3000, 0x20))
+        r = cd(0x69, 0x00, 9, 0x3000, 0x30)
+        self.assertEqual((r["group"], r["pad16_new"]), ("signed", 0x20))
+        r = cd(0x6F, 0x20, 5, 0x3000, 0x30)
+        self.assertEqual((r["group"], r["cell_new"], r["pad16_new"]),
+                         ("skip", 0x3000, 0x30))
+        self.assertEqual(cd(0x73, 0, 0, 0x3000, 0x20)["group"], "skip")
+        self.assertEqual(cd(0x71, 0, 0, 0x3000, 0x20)["group"], "skip")
+        r = cd(0x78, 0x26, 0xFFFFFFFF, 0x3000, 0x30)
+        self.assertEqual(r["flags14_new"], 0x20)
+        r = cd(0x75, 0x06, 0xFFFFFFFF, 0x3000, 0x30)
+        self.assertEqual((r["fetch_kind"], r["flags14_new"]),
+                         ("dword_plain", 0x00))
+
+    def test_convtail_4547b5(self):
+        # slice 598: conversion tail 4547b5 (rightpad/emit/leftadjust)
+        ct = assets.conversion_tail_4547b5
+        r = ct(0x00, 0x78, 2, 0x64, 3, [0x41, 0x42, 0x43])
+        self.assertEqual((r["right_pads"], r["emitted"], r["len108_new"],
+                          r["left_spaces"], r["width104_new"]),
+                         (2, [0x41, 0x42, 0x43], 0xFFFFFFFF, 0,
+                          0xFFFFFFFF))
+        r = ct(0x28, 0x78, 2, 0x73, 2, [0x41, 0, 0x42, 0])
+        self.assertEqual((r["right_pads"], r["emitted"],
+                          r["left_spaces"]), (0, [0x41, 0x42], 2))
+        r = ct(0x00, 0x20, 5, 0x53, 2, [0x58, 0x59])
+        self.assertEqual((r["right_pads"], r["emitted"]),
+                         (0, [0x58, 0x59]))
+        r = ct(0x08, 0x78, 0, 0x64, 1, [0x39])
+        self.assertEqual((r["left_spaces"], r["emitted"]), (0, [0x39]))
+        r = ct(0x08, 0x78, 0xFFFFFFFF, 0x64, 0, [])
+        self.assertEqual((r["left_spaces"], r["emitted"]), (0, []))
+        r = ct(0x08, 0x20, 3, 0x64, 1, [0x37])
+        self.assertEqual((r["right_pads"], r["left_spaces"],
+                          r["width104_new"]), (0, 3, 0xFFFFFFFF))
+
+    def test_seconddispatch_454ceb(self):
+        # slice 599: second dispatch 454ceb char->body routing
+        sd = assets.second_dispatch_454ceb
+        exp = {0x65: "454dd8_float_exp", 0x47: "454dd8_float_exp",
+               0x67: "454dd8_float_exp", 0x46: "454da6_float_fixed",
+               0x66: "454da6_float_fixed", 0x6F: "454dee_octal",
+               0x50: "454f92_pointer", 0x70: "454f92_pointer",
+               0x53: "454e83_string", 0x73: "454e83_string",
+               0x75: "454f6f_unsigned", 0x58: "454f4c_hex",
+               0x78: "454f4c_hex", 0x64: "454e32_signed",
+               0x69: "454e32_signed", 0x63: "455029_char"}
+        for ch, body in exp.items():
+            self.assertEqual(sd(ch)["body"], body)
+        for ch in (0x45, 0x68, 0x74, 0x71, 0x25, 0x51, 0x61):
+            self.assertEqual(sd(ch)["body"], "455055_default")
+
+    def test_signedbody_454e32(self):
+        # slice 600: signed body 454e32 (long/short/plain converter pick)
+        sb = assets.signed_body_454e32
+        r = sb(0x20, 0x4000, 0xDEADBEEF, 0x8000)
+        self.assertEqual((r["branch"], r["kind"], r["callee"],
+                          r["cell_new"], r["eax_arg"]),
+                         ("long_call458ea6", "dword_long", 0x458EA6,
+                          0x4004, 0xDEADBEEF))
+        r = sb(0x10, 0x4000, 0xDEADBEEF, 0x8000)
+        self.assertEqual((r["kind"], r["callee"], r["eax_arg"]),
+                         ("word_short_sx", 0x458EA6, 0xFFFF8000))
+        self.assertEqual(sb(0x10, 0x4000, 0, 0x7FFF)["eax_arg"], 0x7FFF)
+        r = sb(0x00, 0x4000, 0x12345678, 0x8000)
+        self.assertEqual((r["kind"], r["callee"], r["eax_arg"]),
+                         ("dword_plain", 0x458E0A, 0x12345678))
+        r = sb(0x30, 0x4000, 0xABC, 0x8000)
+        self.assertEqual((r["branch"], r["eax_arg"]),
+                         ("long_call458ea6", 0xABC))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

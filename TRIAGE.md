@@ -16325,6 +16325,291 @@ committed+pushed.
 UNVERIFIED: 444b74 callee body,
 45456a next fn, session paths.
 
+## 5g407. Slice 591 results (bounded copy 444b74)
+
+Copy @444b74 (s589 callee): eax=dst,
+edx=src, ebx=count. Loop: dec ebx
+je done; byte=[edx] test je done;
+copy byte, inc dst/src. End stores
+NUL at current dst, ret=dst. Copies
+min(srclen,count-1) for count>=1;
+count==0 wraps dec-first to copies-
+until-NUL (faithful trap pinned).
+s589 stat-fill passes ebx=0xff so
+dst+1e gets <=254 bytes + NUL.
+Modelled: strncpy_444b74.
+
+Tests: assets 635/635 (count3 AB,
+count5 src-NUL AB, count1 empty+0,
+count4 ABC, count0 wrap AB, empty
+src, mid-NUL trunc), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.3 GiB avail ·
+after: 10.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45456a formatter body
+(%n handler + conversion tail +
+454909 parse), session paths,
+44fa50 zero-fill callee.
+
+## 5g408. Slice 592 results (formatter head 45456a)
+
+Formatter @45456a (printf-style):
+frame sub124; esi=ebx out-cell,
+[esp+11c]=ecx emit callback,
+[esp+100]=eax, zeroes [+114]/[+120],
+edi=edx fmt, [+110]=0 count, ebp=4.
+Scan @45463c: byte0 -> exit ret
+[+110]; '%' (0x25) -> call 454909
+parse (spec byte saved [+115]):
+byte0 -> exit; 'n' (0x6e) -> %n
+handler @4545dd (SEAM); else ->
+conversion @454706 (SEAM). Ordinary
+char: callback(&buf,char) per char.
+Head-only slice; %n/conversion/
+454909/454c47 bodies next slices.
+Modelled: formatter_head_45456a.
+
+Tests: assets 636/636 (empty ret7,
+AB ordinary+end, %-empty end,
+%-n seam, %-x conversion seam,
+A%-n prefix chars), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.1 GiB avail ·
+after: 10.1 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 4545dd %n handler,
+454706 conversion tail, 454909
+parse, 454c47 helper, session paths.
+
+## 5g409. Slice 593 results (%n handler 4545dd)
+
+%n @4545dd: A=flags&20, C=&40,
+D=&80 (ah), B=&10 @454673. Stores
+count[+110] via out-cell [esi]:
+A&D far dword (cell+8, les, es:
+dword); A&~D near dword (cell+ebp,
+target [cell-4]); ~A&B&D far WORD
+ax; ~A&B&~D near word ax (C irrel
+both paths); ~A~B&D far dword;
+~A~B&~D near dword. Rule: word iff
+B set and A clear; far iff D.
+All paths jmp scan @45463c.
+Modelled: percent_n_4545dd.
+
+Tests: assets 637/637 (all 6 combos
+exact cell/width/value incl C-
+irrelevance discriminators 0x60/
+0x50/0x40), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.3 GiB avail ·
+after: 10.3 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454706 conversion tail,
+454909 parse, 454c47 helper,
+session consumption paths.
+
+## 5g410. Slice 594 results (spec parser 454909)
+
+Parser @454909: pad defaults
+[buf+16]=space [buf+17]=0; call
+454a47 flags (SEAM). Width[+4]=0:
+digits base10 accum; '*' takes arg
+(cell+4): neg -> width=-v, flag|=8.
+Prec[+8]=-1; '.' -> 0, then digits
+accum or '*' arg (neg -> -1).
+Length dispatch range tree:
+'l'/'w' flag|=0x20 ret+1; 'h' |=0x10;
+'L' |=0x40; 'F' |=0x80; 'N' |=0x40;
+else ret as-is. Lead pin ret_index
+for ".25hd" initially 3 (h consumed
+-> index of d =4); test caught,
+pin corrected vs binary. R1 audit
+found REAL defect: '*' width test
+only on FIRST byte (@45492f jl ->
+454957; digit recheck @45494e jl ->
+454982 skips star) — "5*d" keeps
+width5, cell untouched, ret at '*'.
+Model+pin fixed vs binary, delta
+re-audit dispatched.
+Modelled: spec_parse_454909.
+
+Tests: assets 638/638 (width5,
+12.3, star-neg width7+flag8+cell,
+star-pos, prec star neg/pos, .25h
+prec25 flag10 ret4, .d prec0, l/w
+20, F 80, N/L 40, bare d, 5*d trap),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.2 GiB avail ·
+after: 10.3 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454a47 flags sub-parser,
+454706 conversion tail, 454c47
+helper, session consumption paths.
+
+## 5g411. Slice 595 results (flags 454a47)
+
+Flags @454a47: flags[buf+14]=0;
+loop per char: '-' -> |=8; '#' ->
+|=1; '+' -> (flags|4)&~2 (plus
+clears space-flag); ' ' -> |=2
+unless bit2 set (plus suppresses
+space); '0' -> pad[buf+16]='0'
+(replaces caller space default);
+else ret ptr. Closes s594 seam:
+spec parser now fully modelled
+head..ret via this + s594.
+Modelled: flags_parse_454a47.
+
+Tests: assets 639/639 (- 8, # 1,
++ 4, "+ " suppressed 4, " +" 4,
+" -#0" 0x0B pad30 idx4, 0-pad, bare,
+"+-" 0x0C, double-space 2), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 9.9 GiB avail ·
+after: 10.3 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454706 conversion tail,
+454c47 helper, session paths.
+
+## 5g412. Slice 596 results (conversion head)
+
+Conversion head @454706: call
+454c47 (SEAM, ebx=ret); flag8
+[+114]&8 jne 454769 skip pads;
+pad[+116]!=20 jne skip. Pad loop:
+width[+104] dec/store, signed jl
+exit — emits width times (0 emits
+0 after dec to -1). Prefix loop
+@454769 emits [+117] bytes to NUL
+via callback. Zero loop @45478b:
+[+10c] dec-store, test old je
+4547b5 (SEAM) else emit '0' — emits
+initial count, field ends -1.
+Modelled: conversion_head_454706.
+
+Tests: assets 640/640 (flag8 skip
+pads prefix ab zeros2, pad-x skip,
+pad-space width3 pads3, width0,
+width-1, prefix NUL trunc), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.2 GiB avail ·
+after: 10.2 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454c47 body, 4547b5
+tail, session consumption paths.
+
+## 5g413. Slice 597 results (convert dispatch head)
+
+Dispatcher head @454c47: frame/regs
+setup, conv=[buf+15], [buf+0c]=0.
+Unsigned rb-tree jb/jbe groups:
+fetch {X,u,x} @454c9e (long flag20
+dword / short flag10 word /
+plain dword; cell+4; flags&=0xf9);
+signed {d,i} -> prec gate direct
+(no fetch); all else (incl 'o'
+range trap via cmp78 fail) skip
+both. Prec gate @454ce1: prec!=-1
+-> pad[+16]=space. Then second
+dispatch @454ceb SEAM.
+Modelled: convert_dispatch_head_454c47.
+
+Tests: assets 641/641 (x long
+fetch flags&f9, u short prec5 pad
+reset, X plain, d signed nofetch,
+i signed prec9, o/s/q skip, flags
+0x26->0x20 + 0x06->0x00 f9 pins), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.6 GiB avail ✓ (run_suites.sh)
+R1 audit: pin-gap BLOCKING (flags&f9
+exists no fixture set bits 0x06);
+pins added, delta re-audit sent.
+UNVERIFIED: 454ceb second dispatch
+bodies, 4547b5 tail, session paths.
+
+## 5g414. Slice 598 results (conversion tail)
+
+Tail @4547b5: flag8 or pad==space
+skips right-pad loop (width dec/
+store signed jl, emits width pads;
+field ends -1). Emit @4547fd:
+'s'/'S' string (wide step2 if
+flags&20 else step1) or generic
+step1 — [+108] dec-store test-old
+loops emit initial count bytes,
+field ends -1. Left-adjust tail
+@4548a7: flag8 + width>0 signed
+gate, space loop emits width
+spaces (ends -1); else jmp scan.
+Formatter conversion path now
+modelled head..scan except 454c47
+second-dispatch bodies.
+Modelled: conversion_tail_4547b5.
+
+Tests: assets 642/642 (rightpad2
+generic ABC, wide-s step2 AB +
+left2, plain-S, width0/-1 left-gate,
+left3 spaces), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.2 GiB avail ·
+after: 10.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454ceb second dispatch
+bodies, session consumption paths.
+
+## 5g415. Slice 599 results (second dispatch)
+
+Dispatch @454ceb (ebx=10 radix
+preset): unsigned jb/jbe tree on
+conv byte routes: e/G/g->454dd8
+float-exp; f/F->454da6 float;
+o->454dee; p/P->454f92 pointer;
+s/S->454e83 string; u->454f6f;
+x/X->454f4c hex; d/i->454e32
+signed; c->455029 char; default
+455055. Trap: 'E' (0x45) falls
+through cmp47-fail to DEFAULT
+(not float) — pinned. Bodies
+remain seams.
+Modelled: second_dispatch_454ceb.
+
+Tests: assets 643/643 (all 16
+mapped chars exact body + E/h/t/q/
+Q/a defaults), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: dispatch bodies
+(454dd8/454da6/454dee/454f92/
+454e83/454f6f/454f4c/454e32/
+455029/455055), session paths.
+
+## 5g416. Slice 600 results (signed body)
+
+Signed @454e32: flags&20 tested
+first: long -> cell+4 dword arg,
+call 458ea6 (shared long/short
+converter), jmp 454e0c common tail.
+flags&10 short: cell+4, arg =
+movsx WORD (sign-extended eax),
+same 458ea6. Plain: cell+4 dword,
+call 458e0a. Long wins when both
+bits set. Converter bodies +
+454e0c tail are seams.
+Modelled: signed_body_454e32.
+
+Tests: assets 644/644 (long dword
+ea6, short sx 0x8000->0xFFFF8000,
+short 0x7FFF, plain e0a, both-bits
+long wins), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.4 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 591-600
+committed+pushed.
+UNVERIFIED: 458ea6/458e0a converters,
+454e0c common tail, other dispatch
+bodies, session consumption paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

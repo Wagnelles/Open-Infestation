@@ -25071,6 +25071,645 @@ def iat_findnextfilea_45b598(ret_iat: int) -> dict:
             "ret": ret_iat & 0xFFFFFFFF}
 
 
+def strncpy_444b74(dst_ptr: int, src_bytes: list, count: int) -> dict:
+    """Bounded copy @444b74 (slice 591):
+    push ecx,esi esi=eax dst
+    (@444b74-76); loop @444b78:
+    dec ebx je 444b88 (@444b78-79);
+    cl=[edx] test je 444b88
+    (@444b7b-7f); inc eax inc edx
+    [eax-1]=cl jmp loop (@444b81-86).
+    End: [eax]=0 eax=esi(dst)
+    pops ret (@444b88-8f). Copies
+    min(src_len, count-1) bytes when
+    count>=1; count==0 wraps to
+    0xFFFFFFFF so it copies until
+    src NUL. Always NUL-terminated,
+    ret=dst_ptr."""
+    steps = ["push_ecx_esi", "mov_esi_eax_dst"]
+    copied = []
+    remaining = count & 0xFFFFFFFF
+    idx = 0
+    while True:
+        steps.append("dec_ebx_je_done")
+        remaining = (remaining - 1) & 0xFFFFFFFF
+        if remaining == 0:
+            steps.append("store_nul_end")
+            break
+        steps.append("load_src_byte_test")
+        b = src_bytes[idx] & 0xFF if idx < len(src_bytes) else 0
+        if b == 0:
+            steps.append("store_nul_end")
+            break
+        steps.append("copy_byte_advance")
+        copied.append(b)
+        idx += 1
+    return {"steps": steps, "copied": bytes(copied),
+            "copied_len": len(copied), "nul_offset": len(copied),
+            "ret": dst_ptr & 0xFFFFFFFF}
+
+
+def formatter_head_45456a(fmt_bytes: list, spec_char: int,
+                          count_at_exit: int) -> dict:
+    """Formatter entry+scan @45456a
+    (slice 592): push esi,edi,es,ebp
+    sub esp,124 (@45456a-6e);
+    esi=ebx out-cell, [esp+11c]=ecx
+    callback, bl=0, [esp+100]=eax,
+    bytes [+120]=[+114]=0, ebx=0,
+    edi=edx fmt, [+110]=0 count,
+    ebp=4 (@454574-9f); jmp scan.
+    Scan @45463c: cl=[edi] test je
+    exit 4548f7 (eax=[+110] ret
+    @4548f7-f8). edx=cl zero-ext;
+    cmp edx,25 je percent 4545a9
+    (@454646-50). Ordinary: edi++,
+    eax=&buf100, call [esp+11c]
+    cb(eax,edx=char) (@454656-5f),
+    jmp scan. Percent: ebx=&buf,
+    edx=esi call 454909 (@4545a9-b2);
+    edi=eax+1 [buf+115]=[eax]
+    (@4545b7-bc); test je exit
+    (@4545c3-c5); cmp 6e je %n
+    handler 4545dd (@4545d4-d7);
+    else jmp 454706 conversion.
+    %n/conversion/454909 bodies:
+    SEAMS next slices."""
+    steps = ["push_regs_sub124", "setup_locals_ebp4"]
+    chars = []
+    i = 0
+    while True:
+        steps.append("scan_load_byte_test")
+        b = fmt_bytes[i] & 0xFF if i < len(fmt_bytes) else 0
+        if b == 0:
+            steps.append("exit_ret_count110")
+            return {"branch": "end_ret_count", "steps": steps,
+                    "cb_chars": chars, "ret": count_at_exit & 0xFFFFFFFF}
+        steps.append("cmp_char_25_je_percent")
+        if b != 0x25:
+            steps.append("ordinary_cb_char")
+            chars.append(b)
+            i += 1
+            continue
+        steps += ["percent_call454909_parse", "load_spec_first_byte"]
+        sc = spec_char & 0xFF
+        if sc == 0:
+            steps.append("exit_ret_count110")
+            return {"branch": "percent_empty_end", "steps": steps,
+                    "cb_chars": chars, "ret": count_at_exit & 0xFFFFFFFF}
+        steps.append("cmp_spec_6e_je_n_handler")
+        if sc == 0x6E:
+            return {"branch": "percent_n_seam", "steps": steps,
+                    "cb_chars": chars, "ret": None}
+        return {"branch": "conversion_seam", "steps": steps,
+                "cb_chars": chars, "ret": None}
+
+
+def percent_n_4545dd(flags114: int, count110: int, cell_val: int,
+                     ebp: int = 4) -> dict:
+    """Percent-n @4545dd (slice 593):
+    al=[+114]&20 dl=al; al=[+114]&40
+    ah=[+114]&80 (@4545dd-fa);
+    test dl je 454673 (@4545fd-ff).
+    A(20) set: dl=ah test je 454623
+    (@454605-0b); D(80): ecx=[esi]+8
+    [esi]=ecx les edx,[ecx-8]
+    (@45460d-14) es:[edx]=count DW
+    (@454617-1e) jmp scan. ~D:
+    al&ff(40) either way near dword:
+    cell+=ebp target=[cell-4]
+    [edx]=count DW (@454623-3a).
+    ~A @454673: dl=[+114]&10 je
+    4546ce (@454673-83). B(10)&D:
+    cell+=8 les far WORD ax store
+    (@45468d-a2). B&~D: cell+=ebp
+    WORD ax store (@4546a4-bb,
+    40-bit irrelevant). ~A~B @4546ce:
+    D: cell+=8 les -> 454617 far DW;
+    ~D: cell+=ebp -> 454633 near DW
+    (40 irrelevant). Width word iff
+    B set and A clear; far iff D."""
+    f = flags114 & 0xFF
+    cnt = count110 & 0xFFFFFFFF
+    cell = cell_val & 0xFFFFFFFF
+    cnt_new = ebp & 0xFFFFFFFF
+    a = (f & 0x20) != 0
+    b = (f & 0x10) != 0
+    d = (f & 0x80) != 0
+    if a:
+        steps = ["pctn_load_flags", "test_a20_jne_a_path"]
+        if d:
+            return {"branch": "a_far_dword",
+                    "steps": steps + ["cell_add8_les_far",
+                                      "store_count_dword_es"],
+                    "width": "dword", "cell_new": (cell + 8) & 0xFFFFFFFF,
+                    "stored_value": cnt}
+        return {"branch": "a_near_dword",
+                "steps": steps + ["cell_add_ebp_target_load",
+                                  "store_count_dword"],
+                "width": "dword",
+                "cell_new": (cell + cnt_new) & 0xFFFFFFFF,
+                "stored_value": cnt}
+    steps = ["pctn_load_flags", "test_a20_je_b_check"]
+    if b:
+        steps.append("test_b10_set")
+        if d:
+            return {"branch": "b_far_word",
+                    "steps": steps + ["cell_add8_les_far",
+                                      "store_count_word_es"],
+                    "width": "word",
+                    "cell_new": (cell + 8) & 0xFFFFFFFF,
+                    "stored_value": cnt & 0xFFFF}
+        return {"branch": "b_near_word",
+                "steps": steps + ["cell_add_ebp_target_load",
+                                  "store_count_word"],
+                "width": "word",
+                "cell_new": (cell + cnt_new) & 0xFFFFFFFF,
+                "stored_value": cnt & 0xFFFF}
+    steps.append("test_b10_clear_plain_path")
+    if d:
+        return {"branch": "plain_far_dword",
+                "steps": steps + ["cell_add8_les_far",
+                                  "store_count_dword_es"],
+                "width": "dword", "cell_new": (cell + 8) & 0xFFFFFFFF,
+                "stored_value": cnt}
+    return {"branch": "plain_near_dword",
+            "steps": steps + ["cell_add_ebp_target_load",
+                              "store_count_dword"],
+            "width": "dword",
+            "cell_new": (cell + cnt_new) & 0xFFFFFFFF,
+            "stored_value": cnt}
+
+
+def spec_parse_454909(spec_bytes: list, flags14: int, star_width: int,
+                      star_prec: int, cell_val: int) -> dict:
+    """Spec parser @454909 (slice 594):
+    push ecx,esi,edi esi=edx cell
+    (@454909-0c); [ebx+17]=0
+    [ebx+16]=20 pad space (@45490e-14);
+    edx=ebx call 454a47 flags
+    (@454912-18) SEAM body;
+    [ebx+4]=0 width (@45491d).
+    Width: byte signed-range 30..39
+    jl/jg out (@454924-34); digits:
+    ecx=width*10+digit store inc
+    (@454936-53). '*' @454957-81:
+    cell+=4 width=[cell-4] arg;
+    neg: width=-v flags[14]|=8
+    (@454960-7e); inc eax.
+    Prec: [ebx+8]=-1 (@454982);
+    '.'? inc prec=0 (@45498d-99);
+    '*' arg: neg -> prec=-1
+    (@45499e-bb); digits accum
+    prec=prec*10+d (@4549be-d9).
+    Length dispatch @4549db:
+    range jb/jbe tree: 'l'/'w' ->
+    flags|=20 inc ret (@454a10-1d);
+    'h' -> flags|=10 ret+1
+    (@454a1e-46); 'L' -> flags|=40
+    ret+1 (@454a24-32); 'F' ->
+    flags|=80 ret+1 (@454a33-17);
+    'N' -> flags|=40 ret+1
+    (@454a3d-46); else ret as-is.
+    Ret eax = spec ptr index."""
+    steps = ["push_regs", "init_pad16_20_pad17_0", "call454a47_flags_seam",
+             "width_zero"]
+    flags = flags14 & 0xFF
+    cell = cell_val & 0xFFFFFFFF
+    def byte_at(i):
+        return spec_bytes[i] & 0xFF if i < len(spec_bytes) else 0
+    i = 0
+    width = 0
+    steps.append("width_parse_loop")
+    while True:
+        b = byte_at(i)
+        if 0x30 <= b <= 0x39:
+            width = (width * 10 + (b - 0x30)) & 0xFFFFFFFF
+            i += 1
+            continue
+        if b == 0x2A and i == 0:
+            steps.append("width_star_arg")
+            cell = (cell + 4) & 0xFFFFFFFF
+            v = star_width & 0xFFFFFFFF
+            width = v
+            if _s32(v) < 0:
+                width = (-_s32(v)) & 0xFFFFFFFF
+                flags |= 0x08
+                steps.append("width_star_negative_flag8")
+            i += 1
+        break
+    steps.append("prec_minus1")
+    prec = 0xFFFFFFFF
+    if byte_at(i) == 0x2E:
+        steps.append("prec_dot_zero")
+        i += 1
+        prec = 0
+        b = byte_at(i)
+        if b == 0x2A:
+            steps.append("prec_star_arg")
+            cell = (cell + 4) & 0xFFFFFFFF
+            v = star_prec & 0xFFFFFFFF
+            prec = v if _s32(v) >= 0 else 0xFFFFFFFF
+            i += 1
+        else:
+            steps.append("prec_digit_loop")
+            while 0x30 <= b <= 0x39:
+                prec = (prec * 10 + (b - 0x30)) & 0xFFFFFFFF
+                i += 1
+                b = byte_at(i)
+    dl = byte_at(i)
+    steps.append("length_dispatch")
+    if dl in (0x6C, 0x77):
+        flags |= 0x20
+        steps.append("len_lw_flag20")
+        i += 1
+    elif dl == 0x68:
+        flags |= 0x10
+        steps.append("len_h_flag10")
+        i += 1
+    elif dl == 0x4C:
+        flags |= 0x40
+        steps.append("len_L_flag40")
+        i += 1
+    elif dl == 0x46:
+        flags |= 0x80
+        steps.append("len_F_flag80")
+        i += 1
+    elif dl == 0x4E:
+        flags |= 0x40
+        steps.append("len_N_flag40")
+        i += 1
+    else:
+        steps.append("len_none_ret")
+    return {"steps": steps, "width": width, "prec": prec,
+            "flags14_new": flags & 0xFF, "cell_new": cell,
+            "ret_index": i, "pad16": 0x20, "pad17": 0}
+
+
+def flags_parse_454a47(spec_bytes: list, pad16_init: int = 0x20) -> dict:
+    """Flags sub-parser @454a47
+    (slice 595): push ebx,ecx
+    ebx=eax spec; [edx+14]=0 flags
+    (@454a47-4b). Loop al=[ebx]
+    (@454a4f-51): '-' 2d je or
+    flags,8 (@454a53-58); '#' 23 or
+    flags,1 (@454a5e-63); '+' 2b:
+    flags=(flags|4)&fd set-plus-
+    clear-space (@454a6e-79); ' '
+    20: flags&4!=0 skip else or
+    flags,2 (@454a7e-93); '0' 30:
+    [edx+16]=30 zero-pad
+    (@454a95-9a); matched: inc ebx
+    jmp loop (@454a9e-9f); else
+    eax=ebx pops ret (@454aa1-a5).
+    Ret index into spec_bytes."""
+    steps = ["push_regs", "flags14_zero"]
+    flags = 0
+    pad16 = pad16_init & 0xFF
+    i = 0
+    def byte_at(j):
+        return spec_bytes[j] & 0xFF if j < len(spec_bytes) else 0
+    while True:
+        steps.append("load_byte_dispatch")
+        b = byte_at(i)
+        if b == 0x2D:
+            flags |= 0x08
+            steps.append("minus_flag8")
+        elif b == 0x23:
+            flags |= 0x01
+            steps.append("hash_flag1")
+        elif b == 0x2B:
+            flags = (flags | 0x04) & 0xFD
+            steps.append("plus_flag4_clear_space")
+        elif b == 0x20:
+            if (flags & 0x04) == 0:
+                flags |= 0x02
+                steps.append("space_flag2")
+            else:
+                steps.append("space_suppressed_by_plus")
+        elif b == 0x30:
+            pad16 = 0x30
+            steps.append("zero_pad16_30")
+        else:
+            steps.append("done_ret_index")
+            break
+        steps.append("inc_ptr_loop")
+        i += 1
+    return {"steps": steps, "flags14": flags & 0xFF, "pad16": pad16,
+            "ret_index": i}
+
+
+def conversion_head_454706(ret454c47: int, flags114: int, pad116: int,
+                            width104: int, prefix_bytes: list,
+                            prec10c: int) -> dict:
+    """Conversion head @454706
+    (slice 596): ecx=&[+120] ebx=&buf
+    eax=esp edx=esi call 454c47
+    (@454706-18) SEAM body; ebx=eax
+    (@45471d); es=edx (@454726).
+    Gate: al=flags[+114]&8 and eax,ff
+    jne 454769 (@45471f-2f). Else
+    al=pad[+116] cmp 20 jne 454769
+    (@454731-3b). Pad loop @45473d:
+    eax=[+104] dec store test jl
+    454769 (@45473d-4e); else cb(pad)
+    jmp loop (@454750-67) — emits
+    width times (width0: dec -1 jl
+    zero emits). Prefix @454769:
+    ecx=&[+117] loop byte test je
+    45478b; cb(byte) inc (@454769-89).
+    Zero loop @45478b: eax=[+10c]
+    store eax-1 test je 4547b5;
+    else cb(30 '0') jmp (@45478b-b3)
+    — emits initial count 0s, final
+    [+10c]=-1 always. 4547b5 SEAM."""
+    steps = ["call454c47_seam", "mov_ebx_eax_result"]
+    width = width104 & 0xFFFFFFFF
+    pads = 0
+    if (flags114 & 0xFF) & 0x08:
+        steps.append("flag8_jne_454769")
+    elif (pad116 & 0xFF) != 0x20:
+        steps.append("pad_not_space_jne_454769")
+    else:
+        steps.append("pad_loop_enter")
+        while True:
+            width = (width - 1) & 0xFFFFFFFF
+            steps.append("width_dec_store")
+            if _s32(width) < 0:
+                steps.append("width_neg_jl_454769")
+                break
+            steps.append("cb_emit_pad")
+            pads += 1
+    steps.append("prefix_emit_loop")
+    pref = []
+    for b in prefix_bytes:
+        bb = b & 0xFF
+        if bb == 0:
+            break
+        pref.append(bb)
+    steps.append("zero_fill_loop")
+    cnt = prec10c & 0xFFFFFFFF
+    zeros = 0
+    while True:
+        old = cnt
+        cnt = (old - 1) & 0xFFFFFFFF
+        if old == 0:
+            break
+        zeros += 1
+    steps.append("zeros_done_seam4547b5")
+    return {"steps": steps, "ret454c47": ret454c47 & 0xFFFFFFFF,
+            "pads_emitted": pads, "width104_new": width,
+            "prefix_emitted": pref, "zeros_emitted": zeros,
+            "field10c_new": cnt, "branch": "zeros_done_seam"}
+
+
+def convert_dispatch_head_454c47(conv_char: int, flags14: int, prec8: int,
+                                 cell_val: int, pad16: int) -> dict:
+    """Convert dispatcher head
+    @454c47 (slice 597): push
+    esi,edi,es,ebp sub12; edi=eax
+    esi=ebx buf [esp+4]=ecx
+    eax=edx cell [esp]=1 es=ds
+    (@454c47-63); dl=[ebx+15]
+    [ebx+0c]=0 (@454c65-68).
+    Unsigned range tree jb/jbe:
+    dl<69 jb 454c90; ==69 'i' jbe
+    454ce1 signed; >69: <75 -> 454c8b
+    (cmp 6f then cmp 78 fails ->
+    454ceb skip); ==75 'u' jbe
+    454c9e; ==78 'x' je 454c9e; else
+    454ceb. 454c90: <58 -> 454ceb;
+    ==58 'X' jbe 454c9e; ==64 'd' je
+    454ce1; else 454ceb. Fetch group
+    {X,u,x} @454c9e: flags&20 long:
+    cell+=4 ebp=dword [cell-4];
+    elif flags&10: cell+=4 ebp=word
+    zero-ext; else cell+=4 dword.
+    flags[14]&=f9 (@454cdd). Prec
+    gate @454ce1: [esi+8]!=-1 ->
+    pad[+16]=20. Signed {d,i} land
+    454ce1 directly (no fetch). All
+    -> 454ceb second dispatch SEAM."""
+    steps = ["push_regs_sub12", "setup_cells", "load_conv_char_zfield0"]
+    dl = conv_char & 0xFF
+    flags = flags14 & 0xFF
+    cell = cell_val & 0xFFFFFFFF
+    pad = pad16 & 0xFF
+    signed_group = dl in (0x64, 0x69)
+    fetch_group = dl in (0x58, 0x75, 0x78)
+    prec = prec8 & 0xFFFFFFFF
+    if signed_group:
+        steps.append("signed_group_to_prec_gate")
+        group = "signed"
+        fetch_kind = None
+    elif fetch_group:
+        steps.append("unsigned_fetch_group")
+        group = "unsigned_fetch"
+        if flags & 0x20:
+            fetch_kind = "dword_long"
+            steps.append("fetch_dword_long_cell4")
+        elif flags & 0x10:
+            fetch_kind = "word_short"
+            steps.append("fetch_word_short_cell4")
+        else:
+            fetch_kind = "dword_plain"
+            steps.append("fetch_dword_plain_cell4")
+        cell = (cell + 4) & 0xFFFFFFFF
+        flags = flags & 0xF9
+        steps.append("flags_and_f9_clear")
+    else:
+        steps.append("other_skip_fetch_prec")
+        return {"steps": steps, "group": "skip", "fetch_kind": None,
+                "cell_new": cell, "flags14_new": flags, "pad16_new": pad,
+                "branch": "skip_to_second_dispatch", "field_c": 0}
+    if prec != 0xFFFFFFFF:
+        pad = 0x20
+        steps.append("prec_gate_pad16_space")
+    else:
+        steps.append("prec_minus1_skip")
+    return {"steps": steps, "group": group, "fetch_kind": fetch_kind,
+            "cell_new": cell, "flags14_new": flags, "pad16_new": pad,
+            "branch": "to_second_dispatch", "field_c": 0}
+
+
+def conversion_tail_4547b5(flags114: int, pad116: int, width104: int,
+                           conv115: int, len108: int,
+                           src_bytes: list) -> dict:
+    """Conversion tail @4547b5
+    (slice 598): al=flags&8 and ff
+    jne 4547fd (@4547b5-c3); pad!=20
+    else je 4547fd (@4547c5-cf).
+    Right-pad loop @4547d1: eax=
+    [+104] dec store test jl 4547fd
+    else cb(pad) (@4547d1-fb).
+    Emit @4547fd: conv=[+115] cmp
+    73 's' je 454810; cmp 53 'S'
+    jne 45487c (@4547ff-0e).
+    String @454810: flags&20 je
+    454851 plain inc1 (@454817-1e,
+    @454851-7a); wide: [+108] dec-
+    store test-old je 4548a7 emit
+    es:[ebx] ebx+=2 (@454820-4f).
+    Generic @45487c: same count
+    loop ebx+=1 (@45487c-a5).
+    All loops store-before-test:
+    emit initial [+108] bytes,
+    [+108] ends -1. Left-adjust
+    tail @4548a7: !(flags&8) je
+    scan 45463c (@4548a7-b5); width
+    cmp 0 jle scan (@4548bb-c3);
+    loop @4548c9 dec-store test je
+    scan else cb(20 space) — emits
+    width spaces, width ends -1."""
+    steps = []
+    flags = flags114 & 0xFF
+    pad = pad116 & 0xFF
+    width = width104 & 0xFFFFFFFF
+    right_pads = 0
+    if flags & 0x08:
+        steps.append("flag8_jne_4547fd_skip_rightpad")
+    elif pad == 0x20:
+        steps.append("pad_space_je_4547fd_skip_rightpad")
+    else:
+        steps.append("rightpad_loop")
+        while True:
+            width = (width - 1) & 0xFFFFFFFF
+            steps.append("width_dec_store_jl_test")
+            if _s32(width) < 0:
+                break
+            steps.append("cb_emit_pad")
+            right_pads += 1
+    conv = conv115 & 0xFF
+    cnt = len108 & 0xFFFFFFFF
+    emitted = []
+    if conv in (0x73, 0x53) and (flags & 0x20):
+        steps.append("string_wide_emit_step2")
+        step = 2
+    elif conv in (0x73, 0x53):
+        steps.append("string_plain_emit_step1")
+        step = 1
+    else:
+        steps.append("generic_emit_step1")
+        step = 1
+    remaining = cnt
+    idx = 0
+    while True:
+        old = remaining
+        remaining = (old - 1) & 0xFFFFFFFF
+        steps.append("len108_dec_store_test")
+        if old == 0:
+            break
+        steps.append("cb_emit_src_byte")
+        emitted.append(src_bytes[idx] & 0xFF if idx < len(src_bytes)
+                       else 0)
+        idx += step
+    steps.append("leftadjust_tail_gate")
+    left_spaces = 0
+    if not (flags & 0x08):
+        steps.append("no_flag8_jmp_scan")
+    elif _s32(width) <= 0:
+        steps.append("width_le0_jmp_scan")
+    else:
+        steps.append("leftpad_space_loop")
+        while True:
+            old = width
+            width = (old - 1) & 0xFFFFFFFF
+            if old == 0:
+                break
+            steps.append("cb_emit_space")
+            left_spaces += 1
+    steps.append("jmp_scan_45463c")
+    return {"steps": steps, "right_pads": right_pads,
+            "width104_new": width, "emitted": emitted,
+            "len108_new": remaining, "left_spaces": left_spaces,
+            "branch": "back_to_scan"}
+
+
+_CONV_BODY_454CEB = {
+    0x65: "454dd8_float_exp", 0x47: "454dd8_float_exp",
+    0x67: "454dd8_float_exp",
+    0x46: "454da6_float_fixed", 0x66: "454da6_float_fixed",
+    0x6F: "454dee_octal",
+    0x50: "454f92_pointer", 0x70: "454f92_pointer",
+    0x53: "454e83_string", 0x73: "454e83_string",
+    0x75: "454f6f_unsigned",
+    0x58: "454f4c_hex", 0x78: "454f4c_hex",
+    0x64: "454e32_signed", 0x69: "454e32_signed",
+    0x63: "455029_char",
+}
+
+
+def second_dispatch_454ceb(conv_char: int) -> dict:
+    """Second dispatch @454ceb
+    (slice 599): dl=[esi+15] ebx=10
+    (@454ceb-ee); unsigned jb/jbe
+    range tree (@454cf3-454da4):
+    <65 -> 454d58 subtree: <50 ->
+    454d90 (<46 incl 'E' -> cmp47
+    fail -> default 455055); ==50
+    'P' -> 454f92; 51-57 -> cmp53
+    'S' 454e83 else default; ==58
+    'X' -> 454f4c; 59-62 default;
+    ==63 'c' -> 455029; 64 'd' ->
+    454e32. 454d90: ==46 'F' ->
+    454da6; ==47 'G' -> 454dd8.
+    >=65: ==65 'e' jbe 454dd8;
+    <6f -> 454d3f: <67 'f' jb
+    454da6; ==67 'g' 454dd8; ==69
+    'i' 454e32; else default.
+    ==6f 'o' 454dee; <73 -> cmp70
+    'p' 454f92 else default; ==73
+    's' 454e83; <75 default (incl
+    't'); ==75 'u' 454f6f; ==78
+    'x' 454f4c; else default.
+    Bodies SEAMS next slices."""
+    dl = conv_char & 0xFF
+    body = _CONV_BODY_454CEB.get(dl, "455055_default")
+    steps = ["load_conv_dl_ebx10", "range_tree_jb_jbe", "body_" + body]
+    return {"steps": steps, "conv": dl, "body": body}
+
+
+def signed_body_454e32(flags14: int, cell_val: int, arg_dword: int,
+                       arg_word: int) -> dict:
+    """Signed body @454e32 (slice
+    600): dl=flags&20 and ff je
+    454e53 (@454e32-3e). Long:
+    edx=[eax]+4 store eax=dword
+    [edx-4] edx=edi(frame) call
+    458ea6 (@454e40-4c) jmp 454e0c
+    common tail SEAM. Short @454e53:
+    flags&10 je 454e70; ebp=[eax]+4
+    store eax=movsx WORD [ebp-4]
+    sign-extended (@454e61-6a) jmp
+    454e4c call 458ea6. Plain
+    @454e70: cell+=4 eax=dword
+    edx=edi call 458e0a (@454e70-7c)
+    jmp 454e0c. Long bit wins over
+    short when both set."""
+    steps = ["test_flags20_long"]
+    cell = (cell_val + 4) & 0xFFFFFFFF
+    if flags14 & 0x20:
+        return {"branch": "long_call458ea6",
+                "steps": steps + ["cell_add4_load_dword", "call458ea6",
+                                  "jmp_common_454e0c"],
+                "kind": "dword_long", "callee": 0x458EA6,
+                "cell_new": cell, "eax_arg": arg_dword & 0xFFFFFFFF}
+    steps.append("test_flags10_short")
+    if flags14 & 0x10:
+        w = arg_word & 0xFFFF
+        sx = w - 0x10000 if w & 0x8000 else w
+        return {"branch": "short_call458ea6",
+                "steps": steps + ["cell_add4_load_word_movsx",
+                                  "call458ea6", "jmp_common_454e0c"],
+                "kind": "word_short_sx", "callee": 0x458EA6,
+                "cell_new": cell, "eax_arg": sx & 0xFFFFFFFF}
+    return {"branch": "plain_call458e0a",
+            "steps": steps + ["cell_add4_load_dword", "call458e0a",
+                              "jmp_common_454e0c"],
+            "kind": "dword_plain", "callee": 0x458E0A,
+            "cell_new": cell, "eax_arg": arg_dword & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
