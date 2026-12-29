@@ -83,6 +83,12 @@ in `Jogo original/` (gitignored, never modified, never committed). Public repo:
    **after all suites**, and refuses engine/sdl below 1 GiB available
    (machine: 16 GiB; ≥2 GiB OK, 1–2 GiB WARN). Mechanical, not memory-based.
    `--check-only` mode prints both checks without running suites.
+   **RAM-critical action (owner rule, slice 551):** if available RAM falls
+   below 1 GiB (or the guard trips), do not just skip suites — **pause the
+   ongoing goal itself** (`update_goal` pause where the tool allows a direct
+   human turn; otherwise stop all work, honor the pause across auto-rounds,
+   and leave a clear report for the owner). Never keep working a goal whose
+   machine is out of memory.
 4. Add TRIAGE.md section (§5gNNN) before `## 6. Open questions / UNVERIFIED`.
 5. Dispatch a fresh read-only falsifier subagent (`diff-falsifier-s<N>-max`,
    opencode-go / muse-ember-1.1, effort max) with an acceptance spec and required
