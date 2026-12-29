@@ -77,6 +77,10 @@ in `Jogo original/` (gitignored, never modified, never committed). Public repo:
    target fully, assert anchor count == 1 and length, then write).
 3. Run targeted test, then full suites **sequentially, one at a time, never in
    parallel** (assets → engine → sdl → viewer → blk0).
+   **RAM guard (added slice 545):** run `free -h` once **before the engine
+   suite** and once **after the slice's suites**. Machine has 16 GiB RAM.
+   Available ≥2 GiB → proceed; 1–2 GiB → proceed but note it (repeat occurrences
+   = investigate); <1 GiB → stop, find the culprit process, do not run suites.
 4. Add TRIAGE.md section (§5gNNN) before `## 6. Open questions / UNVERIFIED`.
 5. Dispatch a fresh read-only falsifier subagent (`diff-falsifier-s<N>-max`,
    opencode-go / muse-ember-1.1, effort max) with an acceptance spec and required
