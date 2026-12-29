@@ -26200,6 +26200,465 @@ def uppercase_pass_455130(src_bytes: list, results453d1e: list) -> dict:
             "transformed_count": k}
 
 
+def toupper_453d1e(value_eax: int) -> dict:
+    """Toupper @453d1e (slice 611):
+    cmp eax,61 jl 453d2b ret
+    (@453d1e-21); cmp eax,7a jg
+    453d2b ret (@453d23-26); sub
+    eax,20 (@453d28); ret @453d2b.
+    Signed compares on full eax:
+    [0x61..0x7a] -> value-0x20,
+    else passthrough (negatives
+    jl-passthrough)."""
+    v = value_eax & 0xFFFFFFFF
+    steps = ["cmp_eax_61_jl_ret", "cmp_eax_7a_jg_ret"]
+    if _s32(v) < 0x61 or _s32(v) > 0x7A:
+        steps.append("passthrough_ret")
+        return {"steps": steps, "ret": v, "transformed": False}
+    steps.append("sub_eax_20_ret")
+    return {"steps": steps, "ret": (v - 0x20) & 0xFFFFFFFF,
+            "transformed": True}
+
+
+def plain_convert_458e0a(value_eax: int, radix_ebx: int) -> dict:
+    """Plain converter @458e0a
+    (slice 612): push ecx ecx=edx
+    buf (@458e0a-0b); cmp ebx,0xa
+    jne 458e1c (@458e0d-10); test
+    eax,eax jge 458e1c (@458e12-14)
+    SIGNED; eax<0: neg eax [edx]=2d
+    '-' edx++ (@458e16-1b). Call
+    458dc0 digit-gen SEAM (eax mag,
+    ebx radix, edx buf+sign)
+    (@458e1c); eax=ecx buf base
+    pops ret (@458e21-24). INT_MIN
+    neg wraps to itself magnitude."""
+    steps = ["push_ecx_save_buf"]
+    v = value_eax & 0xFFFFFFFF
+    sign = False
+    mag = v
+    if (radix_ebx & 0xFFFFFFFF) == 10:
+        steps.append("cmp_radix10_jne_skip")
+        if _s32(v) < 0:
+            steps.append("neg_value_store_minus")
+            mag = (-_s32(v)) & 0xFFFFFFFF
+            sign = True
+        else:
+            steps.append("nonneg_jge_skip")
+    else:
+        steps.append("radix_not10_skip")
+    steps.append("call458dc0_digitgen_seam")
+    return {"steps": steps, "sign_written": sign, "magnitude": mag,
+            "buf_after_sign_offset": 1 if sign else 0,
+            "ret_buf_base": True, "branch": "digits_seam"}
+
+
+_DIGIT_TABLE_458D9B = b"0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def digitgen_458dc0(value_eax: int, radix_ebx: int) -> dict:
+    """Digit generator @458dc0
+    (slice 613): push ecx,esi,edi,
+    ebp sub28; ebp=edx buf edi=ebx
+    radix esi=edx out dl=0 [esp]=0
+    (@458dc0-dd); [esp+24]=radix.
+    Loop @458dde: edx=0 div radix
+    (unsigned: eax=quotient edx=
+    remainder) store quotient;
+    al=cs:[edx+458d9b] digit table
+    [ecx]=al ecx++ (@458dde-eb);
+    eax=quotient test jne loop
+    (@458ded-f4). Reverse-copy
+    @458df6-fe: ecx-- copy [ecx] to
+    [esi]++ until NUL seed. Ret
+    eax=ebp buf (@458e00-09).
+    Table @458d9b = 0-9a-z."""
+    steps = ["push_regs_sub28", "setup_buf_radix_tempnul"]
+    v = value_eax & 0xFFFFFFFF
+    r = radix_ebx & 0xFFFFFFFF
+    rev = []
+    while True:
+        steps.append("div_radix_quot_rem")
+        q, rem = divmod(v, r)
+        rev.append(_DIGIT_TABLE_458D9B[rem])
+        v = q
+        if v == 0:
+            break
+    steps.append("reverse_copy_to_buf")
+    out = bytes(reversed(rev))
+    return {"steps": steps, "digits": out, "out_bytes": out + b"\x00",
+            "digits_reversed_temp": bytes(rev)}
+
+
+_DIGIT_TABLE_458E37 = b"0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def digitgen2_458e5c(value_eax: int, radix_ebx: int) -> dict:
+    """Digitgen twin @458e5c (slice
+    614): same frame as 458dc0 but
+    loop @458e72 re-stores radix
+    [esp+24]=edi each iteration;
+    div stores EDX remainder into
+    slot (@458e7c-7e), reloads it
+    for table2 lookup cs:[edx+
+    458e37] (@458e80-84; table bytes
+    identical lowercase, verified);
+    exit test eax quotient directly
+    (@458e8e-90). Reverse-copy and
+    ret buf same. Output identical
+    to digitgen_458dc0."""
+    steps = ["push_regs_sub28", "setup_loop_radix_restore"]
+    v = value_eax & 0xFFFFFFFF
+    r = radix_ebx & 0xFFFFFFFF
+    rev = []
+    while True:
+        steps.append("div_radix_store_remainder")
+        q, rem = divmod(v, r)
+        steps.append("lookup_table2_store_digit")
+        rev.append(_DIGIT_TABLE_458E37[rem])
+        v = q
+        if v == 0:
+            break
+    steps.append("reverse_copy_to_buf")
+    out = bytes(reversed(rev))
+    return {"steps": steps, "digits": out, "out_bytes": out + b"\x00",
+            "digits_reversed_temp": bytes(rev)}
+
+
+def long_convert_458ea6(value_eax: int, radix_ebx: int) -> dict:
+    """Long converter @458ea6
+    (slice 614): push ecx ecx=edx
+    buf; cmp ebx,0xa jne skip;
+    test eax jge skip SIGNED;
+    neg [edx]='-' edx++ (@458ea6-
+    b7); call 458e5c twin digitgen
+    (@458eb8); eax=ecx ret
+    (@458ebd-c0). Identical wrapper
+    to 458e0a except callee."""
+    steps = ["push_ecx_save_buf"]
+    v = value_eax & 0xFFFFFFFF
+    sign = False
+    mag = v
+    if (radix_ebx & 0xFFFFFFFF) == 10:
+        steps.append("cmp_radix10_jne_skip")
+        if _s32(v) < 0:
+            steps.append("neg_value_store_minus")
+            mag = (-_s32(v)) & 0xFFFFFFFF
+            sign = True
+        else:
+            steps.append("nonneg_jge_skip")
+    else:
+        steps.append("radix_not10_skip")
+    steps.append("call458e5c_digitgen2_seam")
+    return {"steps": steps, "sign_written": sign, "magnitude": mag,
+            "buf_after_sign_offset": 1 if sign else 0,
+            "ret_buf_base": True, "branch": "digits_seam"}
+
+
+def float_heads_454da6(kind: str, flags14: int, cell_val: int) -> dict:
+    """Float heads @454da6/dd8
+    (slice 615): f/F body @454da6:
+    dl=flags&10 and ff je 454dd8
+    exp (@454da6-b2, je=CLEAR->exp).
+    Set: fetch
+    ebx=[eax]+4 store eax=edi buf
+    edx=[ebx-4] arg ebx=esi desc
+    call 454b4b float-fixed SEAM
+    (@454db4-c2); ebx=-1 es=ds
+    eax=edi ecx=edi jmp 454e28
+    strlen (-1) (@454dc7-d6).
+    Exp @454dd8 (e/g/G + f-flag10-clear):
+    ebx=esi edx=eax cell eax=edi
+    call 454c40 float-exp SEAM
+    (@454dd8-de); ebx=-1 es=edx
+    ecx=eax fallthrough 454dec jmp
+    454e28 (@454de3-ec)."""
+    steps = []
+    cell = cell_val & 0xFFFFFFFF
+    if kind == "exp":
+        steps.append("exp_entry_454dd8")
+        branch = "exp_call454c40"
+        callee = 0x454C40
+    elif kind == "f":
+        if not (flags14 & 0x10):
+            steps.append("f_flag10_clear_je_exp454dd8")
+            branch = "exp_call454c40"
+            callee = 0x454C40
+        else:
+            steps.append("f_fetch_arg_cell4")
+            cell = (cell + 4) & 0xFFFFFFFF
+            steps.append("call454b4b_fixed_seam")
+            branch = "fixed_call454b4b"
+            callee = 0x454B4B
+    else:
+        raise ValueError(kind)
+    steps.append("ebx_minus1_jmp_strlen454e28")
+    return {"steps": steps, "kind": kind, "branch": branch,
+            "callee": callee, "cell_new": cell,
+            "then_common": "strlen454e28_minus1_to_post"}
+
+
+def float_fixed_head_454b4b(arg_edx: int, prec8: int,
+                             int_digits: bytes) -> dict:
+    """Float fixed head @454b4b
+    (slice 616): ecx=eax buf esi=ebx
+    desc [esp]=edx arg (@454b4b-55);
+    test edx jge (@454b58-5a) SIGNED;
+    neg [eax]='-' ecx=eax+1 store mag
+    (@454b5c-64). prec[+8]==-1 ->
+    prec=4 store (@454b67-6d). ebx=10
+    ax=WORD[esp+2] intpart hiword
+    call 458e0a (@454b74-82) digits
+    SEAM param int_digits. Scan buf
+    end ecx (@454b87-94). prec==0 je
+    454bc8 rounding (@454b96-9a).
+    '.' store (@454b9c). Frac loop
+    @454ba5-c3: zero [esp+2]word;
+    edi=[esp] f&FFFF; edx=edi*10
+    store [esp]; dl=byte[esp+2]
+    (f>>16&ff)+30 digit store;
+    eax++ cmp eax,prec jl loop
+    (@454bc0-c3 SIGNED). NUL
+    (@454bc5). Round gate @454bc8:
+    eax=[esp] ah&=80 eax&=ffff je
+    done; bit15 set -> carry loop
+    454c18 SEAM next slice."""
+    steps = ["push_regs_save_arg"]
+    v = arg_edx & 0xFFFFFFFF
+    sign = False
+    mag = v
+    if _s32(v) < 0:
+        steps.append("neg_store_minus_sign")
+        mag = (-_s32(v)) & 0xFFFFFFFF
+        sign = True
+    else:
+        steps.append("nonneg_skip_sign")
+    prec = prec8 & 0xFFFFFFFF
+    if prec == 0xFFFFFFFF:
+        prec = 4
+        steps.append("prec_minus1_default4")
+    steps.append("call458e0a_intpart_seam")
+    frac = bytearray()
+    f = mag
+    steps.append("scan_end_dot_prec0_check")
+    if _s32(prec) == 0:
+        steps.append("prec0_skip_frac_to_rounding")
+    else:
+        steps.append("store_dot_frac_loop")
+        count = 0
+        while _s32(count) < _s32(prec):
+            steps.append("zero_hiword_mul10_digit")
+            f = ((f & 0xFFFF) * 10) & 0xFFFFFFFF
+            frac.append((((f >> 16) & 0xFF) + 0x30) & 0xFF)
+            count += 1
+        steps.append("store_nul_end")
+    final_f = f if _s32(prec) != 0 else mag
+    rounding = (final_f & 0x8000) != 0
+    steps.append("round_gate_bit15_" +
+                 ("carry_seam" if rounding else "je_done"))
+    out = (b"-" if sign else b"") + bytes(int_digits)
+    if _s32(prec) != 0:
+        out += b"." + bytes(frac)
+    return {"steps": steps, "sign_written": sign, "magnitude": mag,
+            "prec_new": prec, "frac_digits": bytes(frac),
+            "rounding_needed": rounding, "out_bytes_preround": out,
+            "branch": ("rounding_carry_seam" if rounding else "done")}
+
+
+def rounding_carry_454c18(buf_bytes: bytes, start_idx: int) -> dict:
+    """Rounding carry @454c18/bdb
+    (slice 617): gate cmp ecx,ebx:
+    ecx!=start -> A @454c18: ecx--
+    al=[ecx] cmp 2e '.' je dec again
+    (@454c18-22); al cmp 39 '9' je
+    454c34: [ecx]='0' jmp gate bdb
+    (@454c27-37); else [ecx]=al+1
+    done (@454c2c-32 ->454c39).
+    ecx==start -> B @454bdb: ecx=
+    start+1 [start]='1' (@454bdf-e2);
+    loop1 dl=[ecx] cmp 30 '0' skip
+    (@454be5-f3); dl cmp 2e '.': [ecx]
+    ='0' ecx+=2 [old+1]='.' (@454bf5-
+    00) loop2 skip '0's (@454c03-0d);
+    tail0 @454c0f: [ecx]='0' ecx++
+    [ecx]=0 done (@454c0f-16).
+    Byte-op simulation on mutable
+    buffer (extends with zeros)."""
+    steps = []
+    s = bytearray(buf_bytes) + b"\x00"
+    def ensure(i):
+        while len(s) <= i:
+            s.append(0)
+    ecx = len(buf_bytes)
+    start = start_idx
+    prepended = False
+    while True:
+        steps.append("gate_cmp_ecx_ebx")
+        if ecx != start:
+            steps.append("carry_back_dec")
+            ecx -= 1
+            ensure(ecx)
+            if s[ecx] == 0x2E:
+                steps.append("skip_dot_dec")
+                ecx -= 1
+                ensure(ecx)
+            if s[ecx] == 0x39:
+                steps.append("nine_to_zero_carry")
+                s[ecx] = 0x30
+                continue
+            steps.append("inc_digit_done")
+            s[ecx] = (s[ecx] + 1) & 0xFF
+            break
+        steps.append("prepend_path_bdb")
+        prepended = True
+        ensure(start)
+        s[start] = 0x31
+        steps.append("store_one_at_start")
+        ecx = start + 1
+        while True:
+            steps.append("skip_leading_zeros")
+            ensure(ecx)
+            dl = s[ecx]
+            eax = ecx + 1
+            if dl == 0x30:
+                ecx = eax
+                continue
+            break
+        if dl == 0x2E:
+            steps.append("shift_dot_right")
+            s[ecx] = 0x30
+            ensure(eax)
+            s[eax] = 0x2E
+            ecx = eax + 1
+            while True:
+                steps.append("skip_frac_zeros")
+                ensure(ecx)
+                if s[ecx] != 0x30:
+                    break
+                ecx += 1
+        steps.append("tail_zero_nul_done")
+        ensure(ecx)
+        s[ecx] = 0x30
+        ecx += 1
+        ensure(ecx)
+        s[ecx] = 0
+        break
+    out = bytes(s).split(b"\x00")[0]
+    return {"steps": steps, "out_bytes": out, "prepended": prepended}
+
+
+def exp_thunk_454c40(ret_target: int) -> dict:
+    """Exp thunk @454c40 (slice
+    618): call DWORD [462970] ret
+    (@454c40-46) — indirect call
+    through runtime fnptr slot.
+    Init @456191: edx=459182
+    [462970]=edx (@456193-9d);
+    ebx=4592cb [462974]=ebx
+    (@456198-a3). Resolved exp
+    formatter = 0x459182 (its own
+    dispatch SEAM next slice);
+    sibling slot [462974]=4592cb
+    noted. Ret passthrough."""
+    return {"steps": ["call_ptr_462970"], "slot": 0x462970,
+            "resolved_target": 0x459182, "sibling_slot462974": 0x4592CB,
+            "init_fn": 0x456191, "ret": ret_target & 0xFFFFFFFF}
+
+
+def strlen_454aa6(byte_list: list, limit_ebx: int) -> dict:
+    """Bounded strlen @454aa6
+    (slice 619): push ecx,esi,edi,es
+    (@454aa6-09); ecx=edx seg
+    edi=ebx limit edx=eax ptr
+    es=ecx eax=0 (@454aae-b6).
+    Loop @454ab4: esi=edx bl=es:[esi]
+    edx++ (@454ab6-b9); test bl je
+    done 454ac5 (@454aba-bc);
+    cmp eax,edi je done (@454abe-c0);
+    eax++ jmp loop (@454ac2-c3).
+    Done pops ret eax=count.
+    Load-before-count: NUL checked
+    before limit; limit equality
+    only (-1 never hits)."""
+    steps = ["push_regs", "setup_seg_ptr_limit"]
+    lim = limit_ebx & 0xFFFFFFFF
+    eax = 0
+    i = 0
+    while True:
+        steps.append("load_byte_advance_test")
+        b = byte_list[i] & 0xFF if i < len(byte_list) else 0
+        i += 1
+        if b == 0:
+            steps.append("nul_done")
+            break
+        steps.append("cmp_count_limit_je_done")
+        if eax == lim:
+            steps.append("limit_done")
+            break
+        steps.append("inc_count")
+        eax += 1
+    return {"steps": steps, "ret_count": eax}
+
+
+def exp_core_head_459182(conv15: int, prec8: int,
+                         cell_val: int) -> dict:
+    """Exp core head @459182
+    (slice 620): push regs sub8;
+    esi=eax buf edi=ebx desc
+    eax=edx cell ebx=ds [edi+c]=0
+    ecx=esi dl=[edi+15] ebp=0
+    (@459182-9d). Dispatch jb/jbe:
+    dl<47 -> 4591c1: <45 default
+    459260; ==45 'E' jbe 4591de
+    ebp=1; ==46 'F' jmp 4591e3.
+    ==47 'G' jbe 4591ce g-path.
+    >47: cmp66 jb 4591b7 (==65 'e'
+    je 4591de ebp=1 else default);
+    ==66 'f' jbe 4591e3 ebp=0;
+    ==67 'g' je 4591ce. G-path
+    @4591ce: prec[+8]==0 -> prec=1
+    store; dl-=2; fallthrough ebp=1.
+    Fetch @4591e3: ecx=[eax]+8 store
+    cell+=8 double lo/hi locals;
+    prec==-1 -> prec=6 store
+    (@4591f7-fd); call 45a448 core
+    SEAM pushes (conv&5f norm, dl,
+    3, ebp, prec, 0, -1) (@459204-
+    27). Post: '*' first char ->
+    pad=+16 '*' [buf+ff]=0; skip
+    spaces; call 45926c SEAM tail.
+    Default 459260 SEAM."""
+    steps = ["push_regs_sub8", "setup_frame_fieldc0"]
+    dl = conv15 & 0xFF
+    prec = prec8 & 0xFFFFFFFF
+    cell = cell_val & 0xFFFFFFFF
+    def fetch(ebp_v, dl_v, branch_name):
+        nonlocal prec, cell
+        st = [branch_name, "fetch_double_cell8"]
+        cell = (cell + 8) & 0xFFFFFFFF
+        if prec == 0xFFFFFFFF:
+            prec = 6
+            st.append("prec_minus1_default6")
+        st.append("call45a448_core_seam")
+        return {"steps": st, "branch": branch_name,
+                "ebp_val": ebp_v, "dl_pushed": dl_v & 0xFF,
+                "conv_norm": dl & 0x5F, "prec_new": prec,
+                "cell_new": cell, "callee": 0x45A448}
+    if dl in (0x47, 0x67):
+        steps.append("g_path_prec0_fixup")
+        if prec == 0:
+            prec = 1
+        return fetch(1, (dl - 2) & 0xFF, "g_adjust_exp")
+    if dl in (0x45, 0x65):
+        return fetch(1, dl, "e_exp_ebp1")
+    if dl in (0x46, 0x66):
+        return fetch(0, dl, "f_fetch_ebp0")
+    steps.append("default_459260_seam")
+    return {"steps": steps, "branch": "default_459260_seam",
+            "ebp_val": 0, "dl_pushed": dl, "conv_norm": dl & 0x5F,
+            "prec_new": prec, "cell_new": cell, "callee": None}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

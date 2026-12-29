@@ -16866,6 +16866,251 @@ UNVERIFIED: 453d1e toupper body,
 float bodies, converter bodies
 458e5c/458ea6/458e0a, session paths.
 
+## 5g427. Slice 611 results (toupper)
+
+Toupper @453d1e: cmp eax,0x61 jl
+ret; cmp eax,0x7a jg ret; sub eax,
+0x20; ret. Signed compares on full
+eax (negatives passthrough). Closes
+s610 seam: uppercase pass now fully
+modelled (455130 + 453d1e).
+Modelled: toupper_453d1e.
+
+Tests: assets 655/655 (a->A, z->Z,
+0x60/0x7B passthrough bounds, A/0
+passthrough, -1 passthrough),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: float bodies, converter
+bodies 458e5c/458ea6/458e0a,
+session consumption paths.
+
+## 5g428. Slice 612 results (plain converter)
+
+Plain @458e0a: ecx=edx buf save;
+ebx==10 AND eax<0 signed (test/jge):
+neg eax, [edx]='-' edx++ (sign in
+buf). Call 458dc0 digit-gen SEAM
+(mag, radix, buf+sign); eax=ecx buf
+base ret. INT_MIN neg wraps mag =
+0x80000000. Non-10 radix: no sign.
+Modelled: plain_convert_458e0a.
+
+Tests: assets 656/656 (-42 r10 sign
+mag42, +42, -42 r16 no-sign masked,
+INT_MIN wrap, 0), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.4 GiB avail ·
+after: 10.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458dc0 digit generator,
+458ea6/458e5c converters, float
+bodies, session consumption paths.
+
+## 5g429. Slice 613 results (digit generator)
+
+Digitgen @458dc0: temp buf [esp]=0
+NUL seed; loop edx=0 div radix
+(unsigned: quotient eax, remainder
+edx) store quotient back, digit =
+table[rem] @458d9b (0-9a-z read
+from binary), append temp; until
+quotient 0 (value 0 -> one '0').
+Reverse-copy to out buf until NUL
+seed; ret buf. Closes s612 seam.
+Modelled: digitgen_458dc0.
+
+Tests: assets 657/657 (0, 42, ff16,
+10 octal, z radix36, u32max dec,
+NUL-term, reversed-temp pin),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.4 GiB avail ·
+after: 10.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458ea6/458e5c converters,
+float bodies, session paths.
+
+## 5g430. Slice 614 results (long/unsigned conv)
+
+Twin digitgen @458e5c: loop re-
+stores radix each iteration, div
+stores remainder EDX to slot then
+reloads for table2 @458e37 lookup
+(bytes identical lowercase to
+table1 — read from binary), exit
+tests quotient eax directly.
+Output identical to 458dc0.
+Long conv @458ea6: identical sign
+wrapper to 458e0a (radix10 neg ->
+'-' store), calls 458e5c instead.
+Closes s600 long/short seam +
+s606 unsigned converter seam.
+Modelled: digitgen2_458e5c,
+long_convert_458ea6.
+
+Tests: assets 658/658 (42, ff, 0,
+u32max, twin==plain cross-check,
+-7 sign r10, -7 r16 no-sign,
+INT_MIN mag), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.7 GiB avail ·
+after: 10.8 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: float bodies (454dd8/
+454da6), session consumption paths.
+
+## 5g431. Slice 615 results (float heads)
+
+Float heads: f/F @454da6 flags&10
+je=jump-if-ZERO: CLEAR -> exp path
+454dd8 (no fetch); SET -> fetch arg
+cell+4, call 454b4b fixed SEAM.
+Exp @454dd8
+(e/g/G entry too): ebx=esi desc,
+edx=eax cell, eax=edi buf, call
+454c40 exp SEAM. Both: ebx=-1,
+jmp 454e28 strlen -> post tail.
+Formatter dispatch bodies now all
+routed (float formatter bodies
+454b4b/454c40 remain seams).
+R1 audit found REAL polarity defect
+(lead gloss inverted je): code+test
++prose fixed vs binary, delta sent.
+Modelled: float_heads_454da6.
+
+Tests: assets 659/659 (f flag10 set
+fixed cell+4, f clear exp nofetch,
+f 0x1F fixed, exp direct both flag
+states), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 10.9 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454b4b/454c40 float
+formatters, session paths.
+
+## 5g432. Slice 616 results (float fixed head)
+
+Fixed @454b4b (16.16 fixed arg in
+edx): signed neg -> '-' store mag.
+prec[+8]==-1 -> 4. Int part =
+hiword via 458e0a SEAM (digits
+param). prec0 -> skip dot/frac.
+Else '.' + frac loop prec times
+signed jl: zero hiword, edi=f&FFFF,
+f=edi*10 store, digit=(f>>16&FF)
++0x30. NUL. Round gate: final f
+bit15 (ah&80) -> carry loop seam
+@454c18 next slice; else done.
+Modelled: float_fixed_head_454b4b.
+
+Tests: assets 660/660 (3.0 prec4
+0000, -1.5 prec2 50 no-round,
+0x19999 prec2 59 round-seam,
+prec0 round, 0.5 prec4), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.7 GiB avail ·
+after: 10.8 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454c18 rounding carry,
+454c40 exp formatter, 454aa6
+strlen body, session paths.
+
+## 5g433. Slice 617 results (rounding carry)
+
+Carry @454c18: walk back from end:
+'.' skipped; '9'->'0' continue
+carry; else digit++ done. Gate
+ecx==start (all carried) -> B
+@454bdb: [start]='1', skip zeros,
+dot-shift right (write '0' at dot,
+'.' one right), skip frac zeros,
+tail '0'+NUL. Byte-op simulation
+on mutable buffer. Closes s616
+rounding seam: fixed formatter
+now modelled head..ret (modulo
+458e0a intpart seam s612 done).
+Modelled: rounding_carry_454c18.
+
+Tests: assets 661/661 (1.59->1.60,
+1.99->2.00, 9.99->10.00 prepend,
+-1.99->-2.00 start1, 0.95->0.96,
+9->10 prepend, 129->130), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.7 GiB avail ·
+after: 10.8 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454c40 exp formatter,
+454aa6 strlen body, session paths.
+
+## 5g434. Slice 618 results (exp thunk)
+
+Thunk @454c40: call [462970] ret —
+runtime fnptr. Init @456191 stores
+459182 -> [462970], 4592cb ->
+[462974] (census: only refs are
+thunk call + init store). Resolved
+exp formatter 459182 has own
+dispatch head (e/E @4591de, f @4591e3,
+g/G @4591ce... SEAM next slices).
+Modelled: exp_thunk_454c40.
+
+Tests: assets 662/662 (exact dict
+slot/target/sibling/init/ret),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.7 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 459182 exp formatter
+core, 4592cb sibling, 454aa6
+strlen body, session paths.
+
+## 5g435. Slice 619 results (bounded strlen)
+
+Strlen @454aa6: seg from edx ptr
+eax, limit edi=ebx; loop load byte
+advance, NUL je done BEFORE limit
+cmp; count==limit je done (equality
+only); else count++. Ret count.
+Used by post tail (limit -1) and
+string narrow (limit=prec).
+Modelled: strlen_454aa6.
+
+Tests: assets 663/663 (abc lim-1=3,
+lim2=2, lim0=0, empty0, unterminated
+list-end=2), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 11.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 459182 exp formatter
+core, 4592cb sibling, session paths.
+
+## 5g436. Slice 620 results (exp core head)
+
+Exp core @459182: frame desc[+c]=0;
+jb/jbe dispatch on conv[+15]:
+'g'/'G' @4591ce prec0->1, dl-=2,
+ebp=1; 'e'/'E' ebp=1; 'f'/'F' ebp=0
+direct fetch; else default 459260
+SEAM. Fetch cell+8 (double lo/hi),
+prec==-1 -> 6; call 45a448 core
+SEAM (conv&5F norm pushed). Post:
+'*' pad star, space-skip, 45926c
+tail SEAM. Closes s618 seam head.
+Modelled: exp_core_head_459182.
+
+Tests: assets 664/664 (g prec0->1
+dl65, G prec5 dl45, e prec-1->6
+ebp1 norm45, E, f ebp0, F, x
+default), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 11.1 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 611-620
+committed+pushed.
+UNVERIFIED: 45a448 float core,
+45926c tail, 459260 default,
+4592cb sibling, session paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

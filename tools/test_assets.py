@@ -13507,6 +13507,166 @@ class TestPathfind410a08(unittest.TestCase):
         r = up([0x61], [0x141])
         self.assertEqual(r["out_bytes"], b"A\x00")
 
+    def test_toupper_453d1e(self):
+        # slice 611: toupper 453d1e (signed range 61..7a minus 20)
+        tu = assets.toupper_453d1e
+        self.assertEqual((tu(0x61)["ret"], tu(0x61)["transformed"]),
+                         (0x41, True))
+        self.assertEqual(tu(0x7A)["ret"], 0x5A)
+        self.assertEqual(tu(0x60)["ret"], 0x60)
+        self.assertEqual(tu(0x7B)["ret"], 0x7B)
+        self.assertEqual(tu(0x41)["ret"], 0x41)
+        self.assertEqual(tu(0)["ret"], 0)
+        self.assertEqual((tu(0xFFFFFFFF)["ret"],
+                          tu(0xFFFFFFFF)["transformed"]),
+                         (0xFFFFFFFF, False))
+
+    def test_plainconvert_458e0a(self):
+        # slice 612: plain converter 458e0a (radix10 sign wrapper)
+        pc = assets.plain_convert_458e0a
+        r = pc((-42) & 0xFFFFFFFF, 10)
+        self.assertEqual((r["sign_written"], r["magnitude"],
+                          r["buf_after_sign_offset"]), (True, 42, 1))
+        r = pc(42, 10)
+        self.assertEqual((r["sign_written"], r["magnitude"]),
+                         (False, 42))
+        r = pc((-42) & 0xFFFFFFFF, 16)
+        self.assertEqual((r["sign_written"], r["magnitude"]),
+                         (False, 0xFFFFFFD6))
+        r = pc(0x80000000, 10)
+        self.assertEqual((r["sign_written"], r["magnitude"]),
+                         (True, 0x80000000))
+        r = pc(0, 10)
+        self.assertEqual((r["sign_written"], r["magnitude"]),
+                         (False, 0))
+
+    def test_digitgen_458dc0(self):
+        # slice 613: digit generator 458dc0 (unsigned divmod + reverse)
+        dg = assets.digitgen_458dc0
+        self.assertEqual(dg(0, 10)["digits"], b"0")
+        self.assertEqual(dg(42, 10)["digits"], b"42")
+        self.assertEqual(dg(255, 16)["digits"], b"ff")
+        self.assertEqual(dg(8, 8)["digits"], b"10")
+        self.assertEqual(dg(35, 36)["digits"], b"z")
+        self.assertEqual(dg(0xFFFFFFFF, 10)["digits"], b"4294967295")
+        self.assertEqual(dg(42, 10)["out_bytes"], b"42\x00")
+        self.assertEqual(dg(42, 10)["digits_reversed_temp"], b"24")
+
+    def test_digitgen2_longconv_458e5c(self):
+        # slice 614: digitgen twin 458e5c + long converter 458ea6
+        d2 = assets.digitgen2_458e5c
+        self.assertEqual(d2(42, 10)["digits"], b"42")
+        self.assertEqual(d2(255, 16)["digits"], b"ff")
+        self.assertEqual(d2(0, 10)["digits"], b"0")
+        self.assertEqual(d2(0xFFFFFFFF, 10)["digits"], b"4294967295")
+        self.assertEqual(d2(42, 10)["digits"],
+                         assets.digitgen_458dc0(42, 10)["digits"])
+        lc = assets.long_convert_458ea6
+        r = lc((-7) & 0xFFFFFFFF, 10)
+        self.assertEqual((r["sign_written"], r["magnitude"],
+                          r["buf_after_sign_offset"]), (True, 7, 1))
+        r = lc((-7) & 0xFFFFFFFF, 16)
+        self.assertEqual((r["sign_written"], r["magnitude"]),
+                         (False, 0xFFFFFFF9))
+        self.assertEqual(lc(0x80000000, 10)["magnitude"], 0x80000000)
+
+    def test_floatheads_454da6(self):
+        # slice 615: float heads 454da6/dd8 (f fetch vs exp routing)
+        fh = assets.float_heads_454da6
+        r = fh("f", 0x10, 0x8000)
+        self.assertEqual((r["branch"], r["callee"], r["cell_new"]),
+                         ("fixed_call454b4b", 0x454B4B, 0x8004))
+        r = fh("f", 0x00, 0x8000)
+        self.assertEqual((r["branch"], r["callee"], r["cell_new"]),
+                         ("exp_call454c40", 0x454C40, 0x8000))
+        r = fh("f", 0x1F, 0x8000)
+        self.assertEqual(r["branch"], "fixed_call454b4b")
+        r = fh("exp", 0x00, 0x8000)
+        self.assertEqual((r["branch"], r["callee"], r["cell_new"]),
+                         ("exp_call454c40", 0x454C40, 0x8000))
+        self.assertEqual(fh("exp", 0x10, 0x8000)["branch"],
+                         "exp_call454c40")
+
+    def test_floatfixed_454b4b(self):
+        # slice 616: float fixed head 454b4b (sign/int/frac/round gate)
+        ff = assets.float_fixed_head_454b4b
+        r = ff(0x00030000, 0xFFFFFFFF, b"3")
+        self.assertEqual((r["prec_new"], r["frac_digits"],
+                          r["rounding_needed"], r["out_bytes_preround"]),
+                         (4, b"0000", False, b"3.0000"))
+        r = ff((-0x00018000) & 0xFFFFFFFF, 2, b"1")
+        self.assertEqual((r["sign_written"], r["frac_digits"],
+                          r["rounding_needed"], r["out_bytes_preround"]),
+                         (True, b"50", False, b"-1.50"))
+        r = ff(0x00019999, 2, b"1")
+        self.assertEqual((r["frac_digits"], r["rounding_needed"],
+                          r["branch"]), (b"59", True,
+                                         "rounding_carry_seam"))
+        r = ff(0x00018000, 0, b"1")
+        self.assertEqual((r["frac_digits"], r["rounding_needed"],
+                          r["out_bytes_preround"]),
+                         (b"", True, b"1"))
+        r = ff(0x00008000, 0xFFFFFFFF, b"0")
+        self.assertEqual(r["out_bytes_preround"], b"0.5000")
+
+    def test_roundcarry_454c18(self):
+        # slice 617: rounding carry 454c18/bdb (increment + prepend paths)
+        rc = assets.rounding_carry_454c18
+        self.assertEqual(rc(b"1.59", 0)["out_bytes"], b"1.60")
+        self.assertEqual(rc(b"1.99", 0)["out_bytes"], b"2.00")
+        r = rc(b"9.99", 0)
+        self.assertEqual((r["out_bytes"], r["prepended"]),
+                         (b"10.00", True))
+        self.assertEqual(rc(b"-1.99", 1)["out_bytes"], b"-2.00")
+        self.assertEqual(rc(b"0.95", 0)["out_bytes"], b"0.96")
+        r = rc(b"9", 0)
+        self.assertEqual((r["out_bytes"], r["prepended"]), (b"10", True))
+        self.assertEqual(rc(b"129", 0)["out_bytes"], b"130")
+
+    def test_expthunk_454c40(self):
+        # slice 618: exp thunk 454c40 ([462970] init-resolved 459182)
+        et = assets.exp_thunk_454c40
+        self.assertEqual(et(0x77),
+                         {"steps": ["call_ptr_462970"], "slot": 0x462970,
+                          "resolved_target": 0x459182,
+                          "sibling_slot462974": 0x4592CB,
+                          "init_fn": 0x456191, "ret": 0x77})
+        self.assertEqual(et(0)["ret"], 0)
+
+    def test_strlen_454aa6(self):
+        # slice 619: bounded strlen 454aa6 (NUL first, then limit-eq)
+        sl = assets.strlen_454aa6
+        self.assertEqual(sl([0x61, 0x62, 0x63, 0], 0xFFFFFFFF)
+                         ["ret_count"], 3)
+        self.assertEqual(sl([0x61, 0x62, 0x63, 0], 2)["ret_count"], 2)
+        self.assertEqual(sl([0x61, 0x62, 0], 0)["ret_count"], 0)
+        self.assertEqual(sl([0], 5)["ret_count"], 0)
+        self.assertEqual(sl([0x61, 0x62], 5)["ret_count"], 2)
+        self.assertEqual(sl([], 5)["ret_count"], 0)
+
+    def test_expcore_459182(self):
+        # slice 620: exp core head 459182 (dispatch/fetch/prec defaults)
+        ec = assets.exp_core_head_459182
+        r = ec(0x67, 0, 0x8000)
+        self.assertEqual((r["branch"], r["ebp_val"], r["dl_pushed"],
+                          r["prec_new"], r["cell_new"], r["conv_norm"]),
+                         ("g_adjust_exp", 1, 0x65, 1, 0x8008, 0x47))
+        r = ec(0x47, 5, 0x8000)
+        self.assertEqual((r["dl_pushed"], r["prec_new"]), (0x45, 5))
+        r = ec(0x65, 0xFFFFFFFF, 0x8000)
+        self.assertEqual((r["branch"], r["ebp_val"], r["prec_new"],
+                          r["conv_norm"]),
+                         ("e_exp_ebp1", 1, 6, 0x45))
+        r = ec(0x45, 3, 0x8000)
+        self.assertEqual((r["branch"], r["dl_pushed"]), ("e_exp_ebp1", 0x45))
+        r = ec(0x66, 0xFFFFFFFF, 0x8000)
+        self.assertEqual((r["branch"], r["ebp_val"], r["prec_new"]),
+                         ("f_fetch_ebp0", 0, 6))
+        self.assertEqual(ec(0x46, 2, 0x8000)["branch"], "f_fetch_ebp0")
+        r = ec(0x78, 2, 0x8000)
+        self.assertEqual((r["branch"], r["cell_new"], r["callee"]),
+                         ("default_459260_seam", 0x8000, None))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
