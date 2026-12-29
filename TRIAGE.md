@@ -13686,6 +13686,171 @@ UNVERIFIED: 449e44 device-open body
 convention callers, [465594] writer
 other than palette store.
 
+## 5g311. Slice 495 results (device open @449e44 + release @449d6c)
+
+Open: 0x1e local struct fields (+4 arg2,
++8 fnptr 449bc4, +c arg1==2, +10 arg1,
++14 zero, +18 byte arg3, +1a arg4);
+pool 471980 insert 44e310 ax==0 -> ret0
+else [[47198c]] head ret. Release:
+walk [471988] cells vs target ptr;
+match: [target]!=0 -> 443d84 cancel,
+unlink 44e5a4 pool 471980; head null
+ret target; exhaust ret last node.
+Modelled: device_open_449e44,
+device_release_449d6c.
+
+Tests: assets 539/539 (fields exact,
+sete + byte mask, insert branches,
+release cancel/skip/not-found), engine
+66/66, sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: fnptr 449bc4 body (device
+vtable-ish), pool 471980 insert internals
+44e310, release twin @449eb8 (edx/ebx
+swap variant seen), fn @449da4 body
+(0x24 struct memset + fields).
+
+## 5g312. Slice 496 results (palette callback @449bc4 + insert twin/ctor)
+
+Palette callback: 440590 palette call
+first; [desc+0xc]!=0 -> alt expand
+loop; else expand from byte [+0x18]
+with count [+0x1a], stride-3 copies;
+both converge to 440614 expand call.
+Insert twin @449eb8 (zero E8 callers):
+swapped args (ebx=edx, edx=eax), pool
+471980, 44e310; ax word test -> ret0
+else [[47198c]] head. Constructor
+@449da4 (x4 callers): 0x24 local
+memset; arg1==2 -> [+0x1c]=arg2,
+[+0xc]=1 else both 0; [+4]=arg3,
+[+8]=0x449a88; pool insert, ret 8.
+Modelled: palette_cb_449bc4,
+device_insert_twin_449eb8,
+device_ctor_449da4.
+
+Tests: assets 540/540 (both callback
+branches exact, twin word test with
+0x10000 discriminator, ctor arg1==2
+fields + word test), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+UNVERIFIED: callback tail after
+440614 (esi=[ecx+0xc] jne 449cec),
+ctor word-copy source fields,
+449a88 fnptr body, pool 44e310
+internals.
+
+## 5g313. Slice 497 results (callback tail @449ca9 + ramp @449a88)
+
+Tail: ++[+0x14] vs [+0x1a]; incomplete
+-> increment only. Complete, fc==0:
+f10==0 -> c=1,f10=0; f10==1 -> keep
+c=0,f10=1; else f10=0,c=1. Complete,
+fc!=0: f10==0 -> c=0; f10==2 -> keep
+c,f10=2; else f10=0,c=0. All complete
+[+0x14]=0. Ramp fnptr: per channel
+start+trunc((target-start)*[+0x1c]/
+[+0x20]) idiv (b15->b18, b16->b19,
+b17->b1a), 440614 count1; fc==0
+++[+0x1c] vs [+0x20], fc!=0
+--[+0x1c] vs 0, same f10 mode lattice
+(mode2 reloads [+0x1c]=[+0x20]).
+Modelled: palette_cb_tail_449ca9,
+palette_ramp_449a88.
+
+Tests: assets 541/541 (tail all modes
+exact, ramp interp incl. trunc-toward
+-zero discriminator -100/3, counter
+branches), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: ramp den [+0x20]==0 idiv
+fault path (precondition den!=0),
+ctor word-copy source fields, pool
+44e310 internals beyond copy-in s420.
+
+## 5g314. Slice 498 results (ctor fields @449da4 + snd ctor @45056c)
+
+Ctor word-copies resolved: stack args
+(ret8 params) word+byte copied to
+[+0x15..17] (stack1 low 3 bytes) and
+[+0x18..1a] (stack2); [+0x14]=byte
+arg4 cl; [+0x10]=arg1; [+0x20]=arg2
+always; [+0x1c]=arg2 only if arg1==2.
+Snd ctor front: word[462414]==0 ->
+report 45da00 ret0; else arg3 signed
+clamp [1,8], alloc 0x34 44dc6c; null ->
+report 0x2710; find 44334c tag
+0x38646e73 (snd8) -> [+0x2c]; null ->
+free + report 0x271a.
+Modelled: device_ctor_fields_449da4,
+snd_ctor_45056c.
+
+Tests: assets 542/542 (ctor fields
+exact incl. 3-byte copies, snd gate/
+clamp incl. signed -5->1/alloc/find
+branches), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+UNVERIFIED: snd ctor tail after find
+(descriptor 0xe2 build + [4726d0]
+vfunc+0xc + 4504b4 gate), pool 44e310
+internals beyond copy-in s420, ramp
+den==0 fault path.
+
+## 5g315. Slice 499 results (snd ctor tail @45056c)
+
+Stack desc built ([0]=0x14,[4]=0xe2,
+[0x18]=[0x1c]=0x5622, words 1/1/1/8/0);
+call [[4726d0]+0xc]: ret!=0 -> slot
+loop; ret==0 -> 4504b4 gate (ax word):
+ax!=0 -> [obj]=saved, ax==0 -> vfunc+8
+call. Loop esi=1..clamped-1 calls
+[[4726d0]+0x14] per slot step4 from
+[obj+4]; ret!=0 zeroes slot and stops.
+End: [obj+0x20]=0, ret obj,
+[obj+0x30]=0x98070510.
+Modelled: snd_ctor_tail_45056c.
+
+Tests: assets 543/543 (all 3 gate
+branches exact, ax word discriminator
+0x10000, loop filled/early-stop),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+UNVERIFIED: desc pointer arithmetic
+in gate store (@4506c9-dd esp-relative
+saved slot), vfunc bodies +0xc/+0x14
+on [4726d0], pool 44e310 internals
+beyond copy-in s420.
+
+## 5g316. Slice 500 results (pool pick/twin + alloc recheck)
+
+Indexed pick @44e37c: unsigned cmp
+idx vs [head+0x10] jb walk else ret0
+(xor eax,edx); walk next[+4] dec idx;
+null mid-walk ret0; found ret [node+0]
+buf. Copy-in twin @44e344: positioned
+insert via 44e480 then same dword+byte
+copy ret1 / null ret0 (twin of s420
+44e310). Alloc @44e3b0 fresh disasm
+re-verified no-change vs s225
+pool_insert (pool [472690] vs fresh
+44dc20(0xc) sources, buf flags&1 ->
+44eb8c else 44dc6c, buf-null unlink).
+Modelled: pool_pick_44e37c,
+pool_copyin_twin_44e344,
+pool_alloc_recheck_44e3b0.
+
+Tests: assets 544/544 (unsigned pick
+incl. 0x80000000 discriminator, walk
+null, twin steps, recheck census),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17. CHECKPOINT: slices
+496-500 committed+pushed (rule:
+every 10 slices).
+UNVERIFIED: 44e480 positioned-insert
+internals beyond s226 decision shape,
+44e640 pool unlink node internals,
+loader entry above @41bbc0.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

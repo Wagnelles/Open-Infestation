@@ -10102,6 +10102,203 @@ class TestPathfind410a08(unittest.TestCase):
                           "arm_sites": [0x41BBB1, 0x431C1C, 0x431C4D,
                                         0x431C7F, 0x43BB28, 0x43BD91]})
 
+    def test_deviceopen_449e44(self):
+        # slice 495: device open fields + release walk
+        do = assets.device_open_449e44
+        self.assertEqual(do(1, 0xAAAA, 0x0B, 0x77, 0, 0x99),
+                         {"branch": "insert_fail_ret0", "ret": 0,
+                          "fields": {0x04: 0xAAAA, 0x08: 0x449BC4,
+                                     0x0C: 0, 0x10: 1, 0x14: 0,
+                                     0x18: 0x0B, 0x1A: 0x77},
+                          "steps": ["memset_local1e", "fill_fields",
+                                    "insert44e310_pool471980"]})
+        r = do(2, 0xAAAA, 0x1000B, 0x77, 1, 0xBEEF)
+        self.assertEqual(r["branch"], "inserted_head")
+        self.assertEqual(r["ret"], 0xBEEF)
+        self.assertEqual(r["fields"][0x0C], 1)
+        self.assertEqual(r["fields"][0x18], 0x0B)
+        # R1 s495: insert test is ax WORD (0x10000 -> fail)
+        self.assertEqual(do(1, 0xAAAA, 0x0B, 0x77, 0x10000, 0x99)["branch"],
+                         "insert_fail_ret0")
+        dr = assets.device_release_449d6c
+        self.assertEqual(dr([], 0x5000, 0x99, 0x66),
+                         {"branch": "head_null_ret_target", "ret": 0x5000,
+                          "steps": []})
+        self.assertEqual(dr([0x1111, 0x5000], 0x5000, 0x99, 0x66),
+                         {"branch": "released", "ret": 0x66,
+                          "steps": ["cancel443d84", "unlink44e5a4_pool471980"]})
+        self.assertEqual(dr([0x5000], 0x5000, 0, 0x66),
+                         {"branch": "released", "ret": 0x66,
+                          "steps": ["unlink44e5a4_pool471980"]})
+        self.assertEqual(dr([1, 2], 9, 0x99, 0x66),
+                         {"branch": "not_found_ret_last", "ret": 2,
+                          "steps": []})
+
+    def test_palettecb_449bc4(self):
+        # slice 496: palette callback + insert twin + device ctor
+        pc = assets.palette_cb_449bc4
+        self.assertEqual(pc(0, 0x0B, 5),
+                         {"branch": "expand_from17",
+                          "steps": ["call440590_palette",
+                                    "expand_copy_loop",
+                                    "call440614_expand"]})
+        self.assertEqual(pc(3, 0x0B, 5),
+                         {"branch": "fieldc_alt_expand",
+                          "steps": ["call440590_palette",
+                                    "expand_loop_alt",
+                                    "call440614_expand"]})
+        tw = assets.device_insert_twin_449eb8
+        self.assertEqual(tw(0, 0x99),
+                         {"branch": "insert_fail_ret0", "ret": 0,
+                          "steps": ["call44e310_pool471980_swapargs"]})
+        self.assertEqual(tw(0x10000, 0x99)["branch"], "insert_fail_ret0")
+        self.assertEqual(tw(1, 0xBEEF)["ret"], 0xBEEF)
+        dc = assets.device_ctor_449da4
+        self.assertEqual(dc(2, 0xAAAA, 0x0B, 0, 0x99),
+                         {"branch": "insert_fail_ret0", "ret": 0,
+                          "fields": {0x1C: 0xAAAA, 0x0C: 1, 0x04: 0x0B,
+                                     0x08: 0x449A88},
+                          "steps": ["memset_local24", "fill_fields",
+                                    "insert44e310_pool471980"]})
+        r = dc(1, 0xAAAA, 0x0B, 1, 0xBEEF)
+        self.assertEqual(r["branch"], "inserted_head")
+        self.assertEqual(r["ret"], 0xBEEF)
+        self.assertEqual(r["fields"][0x1C], 0)
+        self.assertEqual(r["fields"][0x0C], 0)
+        # insert test is ax WORD (0x10000 -> fail)
+        self.assertEqual(dc(2, 0xAAAA, 0x0B, 0x10000, 0x99)["branch"],
+                         "insert_fail_ret0")
+
+    def test_palettetail_449ca9(self):
+        # slice 497: callback tail counter + 449a88 ramp
+        tl = assets.palette_cb_tail_449ca9
+        self.assertEqual(tl(0, 9, 2, 5),
+                         {"branch": "increment_only", "field_c": 0,
+                          "field_10": 9, "field_14": 3})
+        self.assertEqual(tl(0, 0, 4, 5),
+                         {"branch": "complete_mode0_setc1", "field_c": 1,
+                          "field_10": 0, "field_14": 0})
+        self.assertEqual(tl(0, 1, 4, 5),
+                         {"branch": "complete_mode1_keep", "field_c": 0,
+                          "field_10": 1, "field_14": 0})
+        self.assertEqual(tl(0, 7, 4, 5),
+                         {"branch": "complete_modeOther_reset10",
+                          "field_c": 1, "field_10": 0, "field_14": 0})
+        self.assertEqual(tl(3, 2, 4, 5),
+                         {"branch": "complete_mode2_keep", "field_c": 3,
+                          "field_10": 2, "field_14": 0})
+        self.assertEqual(tl(3, 1, 4, 5),
+                         {"branch": "complete_modeOther_reset10",
+                          "field_c": 0, "field_10": 0, "field_14": 0})
+        # R1 s497: fc!=0 mode0 clearc branch needs an exact pin
+        self.assertEqual(tl(3, 0, 4, 5),
+                         {"branch": "complete_mode0_clearc", "field_c": 0,
+                          "field_10": 0, "field_14": 0})
+        rp = assets.palette_ramp_449a88
+        steps = ["call440590_palette", "interp3", "call440614_expand1"]
+        self.assertEqual(rp(10, 110, 20, 220, 30, 30, 0, 9, 1, 4),
+                         {"branch": "counter_incremented",
+                          "rgb": (35, 70, 30), "field_c": 0,
+                          "field_10": 9, "field_1c": 2, "steps": steps})
+        # idiv trunc toward zero: -100/3 -> -33 (floor would give 76)
+        self.assertEqual(rp(110, 10, 0, 0, 0, 0, 0, 0, 1, 3)["rgb"],
+                         (77, 0, 0))
+        self.assertEqual(rp(0, 100, 0, 100, 0, 100, 0, 1, 3, 4),
+                         {"branch": "complete_mode1_reset",
+                          "rgb": (75, 75, 75), "field_c": 0,
+                          "field_10": 1, "field_1c": 0, "steps": steps})
+        self.assertEqual(rp(0, 0, 0, 0, 0, 0, 5, 2, 1, 4),
+                         {"branch": "complete_mode2_reload", "rgb": (0, 0, 0),
+                          "field_c": 1, "field_10": 2, "field_1c": 4,
+                          "steps": steps})
+        self.assertEqual(rp(0, 0, 0, 0, 0, 0, 5, 9, 3, 4)["branch"],
+                         "counter_decremented")
+        self.assertEqual(rp(0, 0, 0, 0, 0, 0, 5, 9, 3, 4)["field_1c"], 2)
+
+    def test_ctorfields_449da4(self):
+        # slice 498: ctor word-copy fields + snd ctor front
+        cf = assets.device_ctor_fields_449da4
+        self.assertEqual(cf(2, 0xAAAA, 0x0B, 0x1FF, 0x11223344, 0x55667788),
+                         {"fields": {0x04: 0x0B, 0x08: 0x449A88, 0x0C: 1,
+                                     0x10: 2, 0x14: 0xFF, 0x15: 0x3344,
+                                     0x17: 0x22, 0x18: 0x7788, 0x1A: 0x66,
+                                     0x1C: 0xAAAA, 0x20: 0xAAAA}})
+        r = cf(1, 0xAAAA, 0x0B, 0x1FF, 0x11223344, 0x55667788)["fields"]
+        self.assertEqual((r[0x0C], r[0x1C], r[0x20]), (0, 0, 0xAAAA))
+        sc = assets.snd_ctor_45056c
+        self.assertEqual(sc(0, 5, False, False, 0x5000),
+                         {"branch": "gate_closed_report_ret0", "ret": 0,
+                          "steps": ["report45da00_code1"]})
+        self.assertEqual(sc(1, 99, True, False, 0x5000),
+                         {"branch": "alloc_null_report2710", "ret": 0,
+                          "clamped_arg3": 8,
+                          "steps": ["clamp1_8", "alloc44dc6c_sz34",
+                                    "report2710"]})
+        self.assertEqual(sc(1, 0xFFFFFFFB, False, True, 0x5000),
+                         {"branch": "find_null_report271a", "ret": 0,
+                          "clamped_arg3": 1,
+                          "steps": ["clamp1_8", "alloc44dc6c_sz34",
+                                    "find44334c_snd8", "free44dc8c",
+                                    "report271a"]})
+        self.assertEqual(sc(1, 5, False, False, 0x5000),
+                         {"branch": "find_ok_ret_obj", "ret": 0x5000,
+                          "clamped_arg3": 5,
+                          "steps": ["clamp1_8", "alloc44dc6c_sz34",
+                                    "find44334c_snd8", "store_obj2c"]})
+
+    def test_sndtail_45056c(self):
+        # slice 499: snd ctor tail gate + slot fill loop
+        st = assets.snd_ctor_tail_45056c
+        base = ["build_desc_e2", "call_vfunc_c"]
+        self.assertEqual(st(0x5000, 1, 0, 0, []),
+                         {"branch": "gate_vfunc8_call", "loop_filled": 0,
+                          "loop_stopped_early": False, "obj_20": 0,
+                          "obj_30": 0x98070510, "ret": 0x5000,
+                          "steps": base + ["call4504b4", "call_vfunc8"]})
+        # 4504b4 test is ax WORD: 0x10000 counts as 0
+        self.assertEqual(st(0x5000, 1, 0, 0x10000, [])["branch"],
+                         "gate_vfunc8_call")
+        self.assertEqual(st(0x5000, 3, 0, 1, [0, 0]),
+                         {"branch": "gate_store_obj0", "loop_filled": 2,
+                          "loop_stopped_early": False, "obj_20": 0,
+                          "obj_30": 0x98070510, "ret": 0x5000,
+                          "steps": base + ["call4504b4", "store_obj0",
+                                           "call_vfunc14_slot",
+                                           "call_vfunc14_slot"]})
+        r = st(0x5000, 3, 7, 0, [0, 9])
+        self.assertEqual((r["branch"], r["loop_filled"],
+                          r["loop_stopped_early"]),
+                         ("vfunc_c_ok", 1, True))
+        self.assertEqual(r["steps"][-1], "zero_slot_stop")
+        r8 = st(0x5000, 8, 1, 0, [1])
+        self.assertEqual((r8["loop_filled"], r8["loop_stopped_early"]),
+                         (0, True))
+
+    def test_poolpick_44e37c(self):
+        # slice 500: indexed pick + copy-in twin + alloc recheck
+        pk = assets.pool_pick_44e37c
+        self.assertEqual(pk(10, 10, [0xA] * 12),
+                         {"branch": "index_oob_ret0", "ret": 0})
+        self.assertEqual(pk(0x80000000, 0x10, [0xA] * 20),
+                         {"branch": "index_oob_ret0", "ret": 0})
+        self.assertEqual(pk(2, 10, [0xA, 0xB, 0xC]),
+                         {"branch": "picked_buf", "ret": 0xC})
+        self.assertEqual(pk(5, 10, [0xA, 0xB]),
+                         {"branch": "walk_null_ret0", "ret": 0})
+        tw = assets.pool_copyin_twin_44e344
+        self.assertEqual(tw(True),
+                         {"branch": "skip_copy_ret0",
+                          "steps": ["call44e480_insert"]})
+        self.assertEqual(tw(False),
+                         {"branch": "copied_ret1",
+                          "steps": ["call44e480_insert", "copy_dwords",
+                                    "copy_bytes", "ret1"]})
+        self.assertEqual(assets.pool_alloc_recheck_44e3b0(),
+                         {"matches_slice225": True, "empty_site": 0x44E3B8,
+                          "pool_enabled_global": 0x472690,
+                          "fresh_alloc": "44dc20_0c", "buf_flag_bit": 0x1,
+                          "unlink_site": 0x44E467})
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

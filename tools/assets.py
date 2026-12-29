@@ -18369,6 +18369,363 @@ def device_handle_census_465594() -> dict:
                           0x43BB28, 0x43BD91]}
 
 
+def device_open_449e44(arg1_eax: int, arg2_edx: int,
+                       arg3_ebx: int, arg4_ecx: int,
+                       insert_ax: int, head_first: int) -> dict:
+    """Device open @449e44 (slice 495):
+    local 0x1e struct zeroed (@449e51-5a);
+    [+0x10]=arg1 esi, [+0x1a]=arg4 ecx,
+    [+0x18]=byte arg3 bl (via save),
+    [+0x14]=0, [+0xc]=(arg1==2) sete,
+    [+8]=0x449bc4 fnptr, [+4]=arg2 edi
+    (@449e5f-99); pool 471980 insert
+    44e310 size 0x1e; ax WORD==0 -> ret0,
+    else eax=[[47198c]] head first dword
+    (@449e9d-b2)."""
+    fields = {0x04: arg2_edx & 0xFFFFFFFF, 0x08: 0x449BC4,
+              0x0C: 1 if (arg1_eax & 0xFFFFFFFF) == 2 else 0,
+              0x10: arg1_eax & 0xFFFFFFFF, 0x14: 0,
+              0x18: arg3_ebx & 0xFF, 0x1A: arg4_ecx & 0xFFFFFFFF}
+    steps = ["memset_local1e", "fill_fields", "insert44e310_pool471980"]
+    if (insert_ax & 0xFFFF) == 0:
+        return {"branch": "insert_fail_ret0", "ret": 0,
+                "fields": fields, "steps": steps}
+    return {"branch": "inserted_head",
+            "ret": head_first & 0xFFFFFFFF,
+            "fields": fields, "steps": steps}
+
+
+def device_release_449d6c(entries: list, target_eax: int,
+                          target_field0: int,
+                          ret_44e5a4: int) -> dict:
+    """Device release @449d6c (slice 495):
+    ebx=eax target; walk [471988] cells
+    ([cell] node, [cell+4] next @449d70-b0);
+    head null -> ret eax=target; match
+    node==target: [target]!=0 -> 443d84
+    cancel ([node]) (@449d80-87); unlink
+    44e5a4(pool 471980, cell) ret
+    (@449d8c-98); exhaust -> ret eax=last
+    node first dword (@449d99-a2)."""
+    if not entries:
+        return {"branch": "head_null_ret_target",
+                "ret": target_eax & 0xFFFFFFFF, "steps": []}
+    steps = []
+    for node_first in entries:
+        if (node_first & 0xFFFFFFFF) == (target_eax & 0xFFFFFFFF):
+            if (target_field0 & 0xFFFFFFFF) != 0:
+                steps.append("cancel443d84")
+            steps.append("unlink44e5a4_pool471980")
+            return {"branch": "released",
+                    "ret": ret_44e5a4 & 0xFFFFFFFF, "steps": steps}
+    return {"branch": "not_found_ret_last",
+            "ret": entries[-1] & 0xFFFFFFFF, "steps": steps}
+
+
+def palette_cb_449bc4(field_c: int, field_18_byte: int,
+                      field_1a_count: int) -> dict:
+    """Palette callback @449bc4 (slice 496):
+    edx=ecx=eax descriptor; call 440590
+    palette (@449bcd-d1); [ecx+0xc]!=0 ->
+    alt expand loop (@449c3e-72); else
+    expand from byte[+0x18] stride-3 copy
+    loop count [ecx+0x1a] (@449bdf-c25);
+    converge 440614 expand (eax=pal+
+    3*start, edx=start, ebx=count)
+    (@449c90-a4). Zero E8 callers (fnptr
+    from device_open +8 field, s495)."""
+    steps = ["call440590_palette"]
+    if (field_c & 0xFFFFFFFF) != 0:
+        return {"branch": "fieldc_alt_expand",
+                "steps": steps + ["expand_loop_alt", "call440614_expand"]}
+    return {"branch": "expand_from17",
+            "steps": steps + ["expand_copy_loop", "call440614_expand"]}
+
+
+def device_insert_twin_449eb8(insert_ax: int, head_first: int) -> dict:
+    """Insert twin @449eb8 (slice 496, zero
+    E8 callers): ebx=edx, edx=eax (arg swap
+    vs 449e44), eax=471980 call 44e310;
+    ax WORD==0 -> ret0 else [[47198c]]
+    (@449eb8-d8)."""
+    steps = ["call44e310_pool471980_swapargs"]
+    if (insert_ax & 0xFFFF) == 0:
+        return {"branch": "insert_fail_ret0", "ret": 0, "steps": steps}
+    return {"branch": "inserted_head",
+            "ret": head_first & 0xFFFFFFFF, "steps": steps}
+
+
+def device_ctor_449da4(arg1_eax: int, arg2_edx: int, arg3_ebx: int,
+                       insert_ax: int, head_first: int) -> dict:
+    """Device ctor @449da4 (slice 496):
+    memset 0x24 local (@449db4-c5);
+    ebp=arg1; arg1==2 -> [+0x1c]=arg2,
+    [+0xc]=1 else both 0 (@449de8-e02);
+    [+4]=arg3, [+8]=0x449a88 fnptr;
+    pool 471980 44e310 size 0x24; ax==0
+    ret0 else [[47198c]]; ret 8
+    (@449e06-3e). x4 callers."""
+    is2 = (arg1_eax & 0xFFFFFFFF) == 2
+    fields = {0x1C: (arg2_edx & 0xFFFFFFFF) if is2 else 0,
+              0x0C: 1 if is2 else 0,
+              0x04: arg3_ebx & 0xFFFFFFFF, 0x08: 0x449A88}
+    steps = ["memset_local24", "fill_fields", "insert44e310_pool471980"]
+    if (insert_ax & 0xFFFF) == 0:
+        return {"branch": "insert_fail_ret0", "ret": 0,
+                "fields": fields, "steps": steps}
+    return {"branch": "inserted_head",
+            "ret": head_first & 0xFFFFFFFF,
+            "fields": fields, "steps": steps}
+
+
+def palette_cb_tail_449ca9(field_c: int, field_10: int,
+                           field_14: int, field_1a: int) -> dict:
+    """Callback tail @449ca9 (slice 497):
+    after 440614 expand (s496), esi=[+0xc];
+    ++[+0x14] vs [+0x1a] jne done
+    (@449ca9-f8); complete: fc==0 ->
+    f10==0 set c=1 / f10==1 keep c
+    (@449cd0-d7) / else f10=0,c=1
+    (@449cdc-ea); fc!=0 -> f10==0 c=0
+    (@449d08) / f10==2 keep c
+    (@449d04-1f) / else f10=0,c=0
+    (@449d11-18); all complete [+0x14]=0."""
+    fc = field_c & 0xFFFFFFFF
+    f10 = field_10 & 0xFFFFFFFF
+    f14 = (field_14 + 1) & 0xFFFFFFFF
+    if f14 != (field_1a & 0xFFFFFFFF):
+        return {"branch": "increment_only", "field_c": fc,
+                "field_10": f10, "field_14": f14}
+    if fc == 0:
+        if f10 == 0:
+            return {"branch": "complete_mode0_setc1", "field_c": 1,
+                    "field_10": 0, "field_14": 0}
+        if f10 == 1:
+            return {"branch": "complete_mode1_keep", "field_c": 0,
+                    "field_10": 1, "field_14": 0}
+        return {"branch": "complete_modeOther_reset10", "field_c": 1,
+                "field_10": 0, "field_14": 0}
+    if f10 == 0:
+        return {"branch": "complete_mode0_clearc", "field_c": 0,
+                "field_10": 0, "field_14": 0}
+    if f10 == 2:
+        return {"branch": "complete_mode2_keep", "field_c": fc,
+                "field_10": 2, "field_14": 0}
+    return {"branch": "complete_modeOther_reset10", "field_c": 0,
+            "field_10": 0, "field_14": 0}
+
+
+def palette_ramp_449a88(b15: int, b18: int, b16: int, b19: int,
+                        b17: int, b1a: int, field_c: int,
+                        field_10: int, field_1c: int,
+                        field_20: int) -> dict:
+    """Ramp fnptr @449a88 (slice 497):
+    call 440590; per channel
+    start + trunc((target-start)*[+0x1c]
+    / [+0x20]) idiv quotient (@449a91-b13:
+    ch0 b15->b18, ch1 b16->b19, ch2
+    b17->b1a) stored pal+3*[+0x14]+0/1/2;
+    call 440614 count1 (@449b16-18);
+    fc==0: ++[+0x1c] vs [+0x20] (@449b23-5f);
+    fc!=0: --[+0x1c] vs 0 (@449b6f-bb1).
+    Den [+0x20]!=0 precondition (idiv)."""
+    cur = _s32(field_1c & 0xFFFFFFFF)
+    den = _s32(field_20 & 0xFFFFFFFF)
+
+    def ch(start: int, target: int) -> int:
+        s = start & 0xFF
+        t = target & 0xFF
+        prod = _s32(((t - s) * cur) & 0xFFFFFFFF)
+        return (s + _trunc_div(prod, den)) & 0xFF
+
+    rgb = (ch(b15, b18), ch(b16, b19), ch(b17, b1a))
+    steps = ["call440590_palette", "interp3", "call440614_expand1"]
+    fc = field_c & 0xFFFFFFFF
+    f10 = field_10 & 0xFFFFFFFF
+    f20 = field_20 & 0xFFFFFFFF
+    if fc == 0:
+        f1c = (field_1c + 1) & 0xFFFFFFFF
+        if f1c != f20:
+            return {"branch": "counter_incremented", "rgb": rgb,
+                    "field_c": 0, "field_10": f10, "field_1c": f1c,
+                    "steps": steps}
+        if f10 == 0:
+            b, c, t10, t1c = "complete_mode0_setc1", 1, 0, f1c
+        elif f10 == 1:
+            b, c, t10, t1c = "complete_mode1_reset", 0, 1, 0
+        else:
+            b, c, t10, t1c = "complete_modeOther_reset10", 1, 0, f1c
+    else:
+        f1c = (field_1c - 1) & 0xFFFFFFFF
+        if f1c != 0:
+            return {"branch": "counter_decremented", "rgb": rgb,
+                    "field_c": fc, "field_10": f10, "field_1c": f1c,
+                    "steps": steps}
+        if f10 == 0:
+            b, c, t10, t1c = "complete_mode0_clearc", 0, 0, 0
+        elif f10 == 2:
+            b, c, t10, t1c = "complete_mode2_reload", 1, 2, f20
+        else:
+            b, c, t10, t1c = "complete_modeOther_reset", 0, 0, 0
+    return {"branch": b, "rgb": rgb, "field_c": c,
+            "field_10": t10, "field_1c": t1c, "steps": steps}
+
+
+def device_ctor_fields_449da4(arg1_eax: int, arg2_edx: int,
+                               arg3_ebx: int, arg4_ecx: int,
+                               stack1: int, stack2: int) -> dict:
+    """Ctor fields @449da4 (slice 498):
+    [+0x10]=arg1 ebp, [+0x20]=arg2 and
+    [+0x1c]=arg2 only if arg1==2 else 0,
+    [+0xc]=arg1==2 (@449dca-e02); [+0x14]=
+    byte arg4 cl (@449dce); word+byte
+    copies stack args (ret8 params at
+    [esp+0x3c]/[esp+0x40]) -> [+0x15..17]
+    stack1, [+0x18..1a] stack2
+    (@449dda-e7); [+4]=arg3, [+8]=0x449a88
+    (@449e0b-1f)."""
+    is2 = (arg1_eax & 0xFFFFFFFF) == 2
+    s1 = stack1 & 0xFFFFFFFF
+    s2 = stack2 & 0xFFFFFFFF
+    return {"fields": {0x04: arg3_ebx & 0xFFFFFFFF, 0x08: 0x449A88,
+                       0x0C: 1 if is2 else 0,
+                       0x10: arg1_eax & 0xFFFFFFFF,
+                       0x14: arg4_ecx & 0xFF,
+                       0x15: s1 & 0xFFFF, 0x17: (s1 >> 16) & 0xFF,
+                       0x18: s2 & 0xFFFF, 0x1A: (s2 >> 16) & 0xFF,
+                       0x1C: (arg2_edx & 0xFFFFFFFF) if is2 else 0,
+                       0x20: arg2_edx & 0xFFFFFFFF}}
+
+
+def snd_ctor_45056c(gate_word: int, arg3_ebx: int, alloc_null: bool,
+                    find_null: bool, alloc_ptr: int) -> dict:
+    """Snd ctor @45056c front (slice 498):
+    word[462414]==0 -> report 45da00/1
+    ret0 (@450589-a9); else clamp arg3
+    ebx signed to [1,8] (@4505b0-c4);
+    alloc 0x34 via 44dc6c edx=1
+    (@4505c4-ce); null -> report 0x2710
+    ret0 (@4505d9-f8); find 44334c tag
+    0x38646e73 snd8 (@4505f9-610), result
+    [+0x2c]; null -> free 44dc8c + report
+    0x271a ret0 (@45061c-45)."""
+    if (gate_word & 0xFFFF) == 0:
+        return {"branch": "gate_closed_report_ret0", "ret": 0,
+                "steps": ["report45da00_code1"]}
+    a3 = _s32(arg3_ebx & 0xFFFFFFFF)
+    clamped = 1 if a3 < 1 else (8 if a3 > 8 else a3)
+    steps = ["clamp1_8", "alloc44dc6c_sz34"]
+    if alloc_null:
+        return {"branch": "alloc_null_report2710", "ret": 0,
+                "clamped_arg3": clamped, "steps": steps + ["report2710"]}
+    steps = steps + ["find44334c_snd8"]
+    if find_null:
+        return {"branch": "find_null_report271a", "ret": 0,
+                "clamped_arg3": clamped,
+                "steps": steps + ["free44dc8c", "report271a"]}
+    return {"branch": "find_ok_ret_obj",
+            "ret": alloc_ptr & 0xFFFFFFFF, "clamped_arg3": clamped,
+            "steps": steps + ["store_obj2c"]}
+
+
+def snd_ctor_tail_45056c(obj_ptr: int, clamped_arg3: int,
+                         vfunc_c_ret: int, ret4504b4_ax: int,
+                         vfunc14_rets: list) -> dict:
+    """Snd ctor tail @45056c (slice 499):
+    stack desc: dwords [0]=0x14,[4]=0xe2,
+    [0x18]=[0x1c]=0x5622; words [+14]=
+    [+16]=[+20]=1,[+22]=8,[+24]=0
+    (@450646-686); call [[4726d0]+0xc]
+    (@4506ae); ret!=0 -> 4506df loop;
+    ret==0 -> 4504b4(edx=[obj+24],
+    ebx=[obj+28]) (@4506bf); ax!=0 ->
+    [obj]=saved (@4506d9-dd); ax==0 ->
+    call [[saved]+8] (@4506c9-d4). Loop
+    esi=1..clamped-1: call [[4726d0]+0x14]
+    per obj slot+4 step4 (@4506df-70d);
+    ret!=0 -> [slot]=0 stop (@4506ff).
+    End [obj+0x20]=0, ret obj,
+    [obj+0x30]=0x98070510 (@45070f-18)."""
+    steps = ["build_desc_e2", "call_vfunc_c"]
+    if (vfunc_c_ret & 0xFFFFFFFF) != 0:
+        branch = "vfunc_c_ok"
+    elif (ret4504b4_ax & 0xFFFF) != 0:
+        branch = "gate_store_obj0"
+        steps += ["call4504b4", "store_obj0"]
+    else:
+        branch = "gate_vfunc8_call"
+        steps += ["call4504b4", "call_vfunc8"]
+    filled = 0
+    stopped = False
+    for i in range(1, clamped_arg3):
+        r = vfunc14_rets[i - 1] if i - 1 < len(vfunc14_rets) else 0
+        steps.append("call_vfunc14_slot")
+        if (r & 0xFFFFFFFF) == 0:
+            filled += 1
+        else:
+            stopped = True
+            steps.append("zero_slot_stop")
+            break
+    return {"branch": branch, "loop_filled": filled,
+            "loop_stopped_early": stopped,
+            "obj_20": 0, "obj_30": 0x98070510,
+            "ret": obj_ptr & 0xFFFFFFFF, "steps": steps}
+
+
+def pool_pick_44e37c(index_edx: int, count_head10: int,
+                     bufs: list) -> dict:
+    """Indexed pick @44e37c (slice 500):
+    cmp edx,[head+0x10] jb walk else
+    eax^edx=0 ret0 (@44e381-388,a5-ab);
+    walk first=[head+8] via next[+4],
+    dec index per step (@44e38a-a3);
+    null mid-walk -> ret0 (@44e39f,a5);
+    found -> eax=[node+0] buf ret
+    (@44e3a9). Unsigned compare."""
+    idx = index_edx & 0xFFFFFFFF
+    if idx >= (count_head10 & 0xFFFFFFFF):
+        return {"branch": "index_oob_ret0", "ret": 0}
+    if idx < len(bufs):
+        return {"branch": "picked_buf",
+                "ret": bufs[idx] & 0xFFFFFFFF}
+    return {"branch": "walk_null_ret0", "ret": 0}
+
+
+def pool_copyin_twin_44e344(node_none: bool) -> dict:
+    """Copy-in twin @44e344 (slice 500):
+    edi=edx src, esi=ebx size, ebx=ecx;
+    edx=esi call 44e480 positioned
+    insert (@44e346-4e); node==0 ->
+    ret0 (@44e355,377); else copy size
+    bytes src->node[0] dword+byte phases
+    (@44e357-36e); ret1. Twin of s420
+    pool_copyin_44e310 via 44e480."""
+    if node_none:
+        return {"branch": "skip_copy_ret0",
+                "steps": ["call44e480_insert"]}
+    return {"branch": "copied_ret1",
+            "steps": ["call44e480_insert", "copy_dwords",
+                      "copy_bytes", "ret1"]}
+
+
+def pool_alloc_recheck_44e3b0() -> dict:
+    """Pool alloc re-verify (slice 500):
+    fresh disasm @44e3b0-47f matches
+    pool_insert_44e3b0 (s225) exactly:
+    empty [head+8]==0 -> node+8=0 pool
+    [472690]/44e640 or fresh 44dc20(0xc)
+    (@44e3b8-e3); nonempty tail link
+    (@44e3f9-42e); count++ (@44e43b);
+    size!=0 -> head+4=size, buf via
+    44eb8c if flags&1 else 44dc6c(1,size)
+    (@44e43e-461); buf==0 -> 44e5a4
+    unlink ret0 (@44e467-476)."""
+    return {"matches_slice225": True, "empty_site": 0x44E3B8,
+            "pool_enabled_global": 0x472690,
+            "fresh_alloc": "44dc20_0c", "buf_flag_bit": 0x1,
+            "unlink_site": 0x44E467}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
