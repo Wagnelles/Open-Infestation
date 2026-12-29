@@ -1,6 +1,7 @@
 Jogo original/
 tools/ghidra-dl/
 tools/ghidra-home/
+tools/ghidra-project/
 samples/
 __pycache__/
 *.pyc
