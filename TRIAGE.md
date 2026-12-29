@@ -16074,6 +16074,257 @@ UNVERIFIED: 45b4b4 syscall body,
 451beb flush body, 453fe8 errno
 body, session consumption paths.
 
+## 5g398. Slice 582 results (flush 451beb + 455c0c)
+
+Gate @451beb: eax==0 -> flush-all
+456066 ret0; else jmp 455c0c.
+Proper @455c0c: lock; flag[d] bit4
+set = write mode: clear bit4,
+flag[c] bit1 clear or buf8 null ->
+done tail. Write loop 45623b:
+ret-1 -> flag[c]|0x20 ebp=-1 done;
+ret0 -> 45514d(0xc) same error;
+ret>0 advance pending/cursor loop.
+Read mode: buf8 null -> done;
+flag[c]&=~0x10; flag[d] bit5 set ->
+done; pending==0 -> done ret0;
+seekback 455d47(-pending): -1 ->
+flag error ebp=-1 else done.
+Done tail: cursor0=buf8, bufcount4
+=0, unlock, ret ebp (0/-1).
+Modelled: fflush_gate_451beb,
+fflush_455c0c. Tell chain flush
+callee closed.
+
+Tests: assets 626/626 (gate null/
+nonnull exact, write done/partial/
+-1/zero-errno/early-done pins,
+read seekback ok/fail/bit5/bufnull/
+pending0), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 11.5 GiB avail ·
+after: 11.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45623b write body,
+455d47 seekback body, 45b4b4
+syscall body, session paths.
+
+## 5g399. Slice 583 results (low write 45623b)
+
+Low write @45623b: fd-idx -> handle
+via [472900] table; lock [4626b8];
+flags 458f8a bit7 set -> lseek END
+45b4b4(handle,0,0,2), -1 -> unlock +
+453fe8 errno ret=eax. Hook [462728]
+nonnull + query [4626fc]!=0 -> hook
+write ret passthrough. Direct:
+45b4a2(handle,buf,count,&written):
+ret0 -> unlock+errno path; count==
+written -> unlock ret written;
+else 45514d(0xc) ret written.
+Callee cleans 5 args ([esp]=written).
+Modelled: write_low_45623b.
+
+Tests: assets 627/627 (direct full,
+lseek-ok full, lseek-fail errno,
+hook passthrough, hook-query0
+direct, write-zero errno, partial
+errno12), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.9 GiB avail ·
+after: 11.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458f8a flags body,
+45b4a2 write syscall body, 455d47
+seekback body, session paths.
+
+## 5g400. Slice 584 results (lseek rel 455d47)
+
+Lseek rel @455d47: fd idx -> handle
+via [472900] table; lock [4626b8];
+call 45b4b4(handle,offset,0,whence)
+(4 pushes: whence,0,offset,handle);
+result kept in ebx/edx; unlock
+[4626bc] BEFORE cmp; -1 -> 453fe8
+errno; ret ebx passthrough (=-1 or
+position). Generic sibling of s581
+seek-cur (hardcoded 0/SEEK_CUR).
+Modelled: lseek_rel_455d47.
+
+Tests: assets 628/628 (done exact
+steps + offset -5 masked/whence,
+fail errno ret -1, ok no-errno,
+zero-position ret), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.9 GiB avail ·
+after: 11.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45b4b4 syscall body,
+45b4a2 write syscall body, 458f8a
+flags body, session paths.
+
+## 5g401. Slice 585 results (IAT thunks resolved)
+
+Thunks @45b4a2/@45b4b4 are single
+jmp [IAT] stubs (6-byte stride
+table @45b490+). PE import parse
+(own scanner, sections verified):
+45b4a2 -> [47356c] KERNEL32.
+WriteFile (5-arg form from s583:
+handle,buf,count,&written,NULL);
+45b4b4 -> [473544] KERNEL32.
+SetFilePointer (handle,offset-lo,
+NULL high,whence). Both ret
+passthrough. Bonus census: s561
+poison-free slot [4731f0] resolves
+KERNEL32.GlobalFree (step name
+'free' in s561 model retained,
+behavior identical).
+Modelled: iat_writefile_45b4a2,
+iat_setfilepointer_45b4b4.
+
+Tests: assets 629/629 (both exact
+dicts slot/import/steps/ret),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.7 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458f8a flags body,
+4544b7/4544d9 io thunks, session
+consumption paths.
+
+## 5g402. Slice 586 results (stream flags 458f8a)
+
+Flags getter @458f8a: fd>=count
+[46297c] unsigned -> ret0. fd>3
+signed -> table dword direct.
+fd<=3: entry byte[+1] bit6 set ->
+return as-is; else set bit6, call
+458f49 init(fd): ret0 -> return
+flags|0x4000; ret!=0 -> also bit5
+(flags|0x6000). Table [4629d0].
+Setter @458fdf: store value|0x4000
+at table[fd], ret table base.
+Modelled: stream_flags_458f8a,
+stream_flags_set_458fdf.
+
+Tests: assets 630/630 (oor incl
+fd==count, direct fd4, already-
+init, init-ok byte|0x40, init-fail
+byte|0x60 exact rets, setter exact),
+engine 66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.9 GiB avail ·
+after: 11.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 458f49 init body,
+4544b7/4544d9 io thunks, 454501 fn,
+session consumption paths.
+
+## 5g403. Slice 587 results (stream init 458f49)
+
+Init @458f49: fd -> handle via
+[472900] table; lock [4626b8];
+push handle call 45b58c; cmp eax,2
+(FILE_TYPE_CHAR) je: unlock ret1;
+else unlock xor ret0. Thunk
+@45b58c jmp [4734fc] = KERNEL32.
+GetFileType (own PE parse).
+s586 caller semantics retained:
+ret0 -> flags plain, ret1 ->
+flags error bit (char-device
+streams get the bit5 mark).
+Modelled: stream_init_458f49,
+iat_getfiletype_45b58c.
+
+Tests: assets 631/631 (char ret1
+steps tail, disk-1/pipe-3/-1 ret0,
+thunk exact slot/import), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 10.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 4544b7/4544d9 io
+thunks, 454501 fn, session
+consumption paths.
+
+## 5g404. Slice 588 results (FILETIME fwd pair)
+
+Fwd1 @4544b7: stack local8;
+FileTimeToLocalFileTime [4734d0]
+-> local (result discarded);
+FileTimeToDosDateTime [4734cc]
+(ebx,edx-arg,&local) ret eax.
+Fwd2 @4544d9: DosDateTimeToFile
+Time [4734c0] (ax-word,dx-word
+zero-extended,&local) discarded;
+LocalFileTimeToFileTime [473524]
+(&local) ret eax. Slots resolved
+by own PE parse (KERNEL32 x4).
+Modelled: io_local_dos_4544b7,
+io_dos_local_4544d9.
+
+Tests: assets 632/632 (both exact
+dicts incl word masks 0x5678/
+0xEF01 + passthroughs), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.0 GiB avail ·
+after: 9.9 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 454501 fn, session
+consumption paths, 4543e4-adjacent
+heap neighbours.
+
+## 5g405. Slice 589 results (stat fill 454501)
+
+Fill @454501 (straightline): dst
+ecx=eax src esi=edx; time/date out
+ptrs dst+16/+18, src FT at src+14
+call 4544b7 (result discarded);
+byte [src] -> [dst+15]; ebx=ff;
+dword [src+20] -> [dst+1a];
+call 444b74(dst+1e, edx=src+2c,
+ebx=ff, eax=src+20 val); byte
+[dst+11d]=0; ret 444b74 result.
+Modelled: stat_fill_454501.
+
+Tests: assets 633/633 (exact dict
+stores/ptrs/ret, byte mask 0x1FF->
+0xFF, ret passthrough), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.2 GiB avail ·
+after: 10.3 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 444b74 callee body,
+45453c lock fn, session paths.
+
+## 5g406. Slice 590 results (acquire loop 45453c)
+
+Acquire @45453c: loop cmp [ebx],0
+jne test else [ebx]=0x80 store;
+test [ebx],edi(edx mask) jne ret1
+(eax=1); else call 45b598
+FindNextFileA(esi,ebx): ret0 ->
+pops ret0; ret!=0 -> loop (re-store
+80 if cleared, retest same pass).
+Lead pin initially expected 2 waits
+on reinit path; binary acquires on
+1st wait (store then test same
+iteration) — pin corrected.
+Thunk @45b598 jmp [4734dc] =
+KERNEL32.FindNextFileA (own parse).
+Modelled: lock_acquire_45453c,
+iat_findnextfilea_45b598.
+
+Tests: assets 634/634 (existing/
+after-init held, after-wait
+acquired incl reinit waits=1,
+gave-up ret0, exhausted, thunk
+exact), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.2 GiB avail ·
+after: 10.2 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 581-590
+committed+pushed.
+UNVERIFIED: 444b74 callee body,
+45456a next fn, session paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

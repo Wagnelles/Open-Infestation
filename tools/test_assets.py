@@ -12858,6 +12858,221 @@ class TestPathfind410a08(unittest.TestCase):
                           "cmp_minus1_jne", "call_glob4626bc_unlock",
                           "mov_eax_edx_pops_ret"])
 
+    def test_fflush_451beb(self):
+        # slice 582: flush gate 451beb + proper flush 455c0c paths
+        fg = assets.fflush_gate_451beb
+        self.assertEqual(fg(0),
+                         {"branch": "null_flush_all_ret0",
+                          "steps": ["test_eax_jne",
+                                    "call456066_flush_all",
+                                    "xor_eax_ret0"], "ret": 0})
+        self.assertEqual((fg(0x9000)["branch"], fg(0x9000)["ret"]),
+                         ("nonnull_jmp455c0c", None))
+        ff = assets.fflush_455c0c
+        wd = ff(0x10, 0x02, 0x8000, 5, [5], 0)
+        self.assertEqual((wd["branch"], wd["ret"], wd["flag_d_new"],
+                          wd["cursor0_new"], wd["bufcount4_new"]),
+                         ("flush_write_done", 0, 0, 0x8000, 0))
+        self.assertEqual(ff(0x10, 0x02, 0x8000, 5, [2, 3], 0)["branch"],
+                         "flush_write_done")
+        we = ff(0x10, 0x02, 0x8000, 5, [0xFFFFFFFF], 0)
+        self.assertEqual((we["branch"], we["ret"], we["flag_c_new"]),
+                         ("flush_write_err", 0xFFFFFFFF, 0x22))
+        w0 = ff(0x10, 0x02, 0x8000, 5, [0], 0)
+        self.assertEqual(w0["branch"], "flush_write_err")
+        self.assertIn("call45514d_errno0c", w0["steps"])
+        nc = ff(0x10, 0x00, 0x8000, 5, [5], 0)
+        self.assertEqual(nc["branch"], "flush_write_done")
+        self.assertNotIn("call45623b_write", nc["steps"])
+        self.assertEqual(ff(0x10, 0x02, 0, 5, [5], 0)["branch"],
+                         "flush_write_done")
+        rd = ff(0x00, 0x10, 0x8000, 5, [], 0x100)
+        self.assertEqual((rd["branch"], rd["ret"], rd["flag_c_new"]),
+                         ("flush_read_done", 0, 0))
+        rs = ff(0x00, 0x10, 0x8000, 5, [], 0xFFFFFFFF)
+        self.assertEqual((rs["branch"], rs["ret"], rs["flag_c_new"]),
+                         ("flush_read_seek_fail", 0xFFFFFFFF, 0x20))
+        self.assertEqual(ff(0x20, 0x10, 0x8000, 5, [], 0xFFFFFFFF)
+                         ["branch"], "flush_read_done")
+        self.assertEqual(ff(0x00, 0x10, 0, 5, [], 0xFFFFFFFF)["branch"],
+                         "flush_read_done")
+        self.assertEqual(ff(0x00, 0x10, 0x8000, 0, [], 0xFFFFFFFF)["ret"],
+                         0)
+
+    def test_writelow_45623b(self):
+        # slice 583: low write 45623b (lseek-end/hook/direct full/partial/zero)
+        wl = assets.write_low_45623b
+        fu = wl(3, 0x8000, 5, 0x9000, 0x00, 0, False, 0, 0, 1, 5, 0xEE)
+        self.assertEqual((fu["branch"], fu["ret"], fu["handle"]),
+                         ("write_full", 5, 0x9000))
+        self.assertEqual(wl(3, 0x8000, 5, 0x9000, 0x80, 0, False, 0, 0, 1,
+                            5, 0xEE)["branch"], "write_full")
+        lf = wl(3, 0x8000, 5, 0x9000, 0x80, 0xFFFFFFFF, False, 0, 0, 1, 5,
+                0x1234)
+        self.assertEqual((lf["branch"], lf["ret"]),
+                         ("lseek_end_fail_errno", 0x1234))
+        self.assertIn("call453fe8_errno", lf["steps"])
+        hk = wl(3, 0x8000, 5, 0x9000, 0x00, 0, True, 1, 0x77, 1, 5, 0xEE)
+        self.assertEqual((hk["branch"], hk["ret"]), ("hook_write", 0x77))
+        self.assertEqual(wl(3, 0x8000, 5, 0x9000, 0x00, 0, True, 0, 0x77,
+                            1, 5, 0xEE)["branch"], "write_full")
+        self.assertEqual(wl(3, 0x8000, 5, 0x9000, 0x00, 0, False, 0, 0, 0,
+                            5, 0x55)["branch"], "write_zero_errno")
+        self.assertEqual(wl(3, 0x8000, 5, 0x9000, 0x00, 0, False, 0, 0, 0,
+                            5, 0x55)["ret"], 0x55)
+        pt = wl(3, 0x8000, 5, 0x9000, 0x00, 0, False, 0, 0, 1, 3, 0xEE)
+        self.assertEqual((pt["branch"], pt["ret"]),
+                         ("write_partial_errno12", 3))
+        self.assertIn("call45514d_errno0c", pt["steps"])
+
+    def test_lseekrel_455d47(self):
+        # slice 584: lseek wrapper 455d47 (generic offset/whence, errno on -1)
+        lk = assets.lseek_rel_455d47
+        ok = lk(3, -5, 1, 0x9000, 0x1000)
+        self.assertEqual((ok["branch"], ok["ret"], ok["handle"],
+                          ok["offset"], ok["whence"]),
+                         ("lseek_done", 0x1000, 0x9000, 0xFFFFFFFB, 1))
+        self.assertEqual(ok["steps"],
+                         ["push_ecx_esi", "mov_esi_ecx_args",
+                          "load_handle_table", "call4626b8_lock",
+                          "push_args_lseek", "call45b4b4_lseek",
+                          "call4626bc_unlock", "cmp_minus1_jne",
+                          "mov_eax_ebx_ret"])
+        fl = lk(3, -5, 1, 0x9000, 0xFFFFFFFF)
+        self.assertEqual((fl["branch"], fl["ret"]),
+                         ("lseek_fail_errno", 0xFFFFFFFF))
+        self.assertIn("call453fe8_errno", fl["steps"])
+        self.assertIn("call4626bc_unlock", fl["steps"])
+        self.assertNotIn("call453fe8_errno", ok["steps"])
+        self.assertEqual(lk(3, 0, 2, 0x9000, 0)["ret"], 0)
+
+    def test_iatthunks_45b4a2(self):
+        # slice 585: KERNEL32 IAT thunks WriteFile/SetFilePointer
+        self.assertEqual(assets.iat_writefile_45b4a2(0x77),
+                         {"steps": ["jmp_iat47356c_writefile"],
+                          "iat_slot": 0x47356C,
+                          "import": "KERNEL32.WriteFile", "ret": 0x77})
+        self.assertEqual(assets.iat_setfilepointer_45b4b4(0x1000),
+                         {"steps": ["jmp_iat473544_setfilepointer"],
+                          "iat_slot": 0x473544,
+                          "import": "KERNEL32.SetFilePointer",
+                          "ret": 0x1000})
+        self.assertEqual(assets.iat_writefile_45b4a2(0xFFFFFFFF)["ret"],
+                         0xFFFFFFFF)
+        self.assertEqual(assets.iat_setfilepointer_45b4b4(0)["ret"], 0)
+
+    def test_streamflags_458f8a(self):
+        # slice 586: stream flags getter 458f8a + setter 458fdf
+        sf = assets.stream_flags_458f8a
+        self.assertEqual((sf(5, 3, 0x1234, 0x12, 0)["branch"],
+                          sf(5, 3, 0x1234, 0x12, 0)["ret"]),
+                         ("out_of_range_ret0", 0))
+        self.assertEqual(sf(3, 3, 0x1234, 0x12, 0)["branch"],
+                         "out_of_range_ret0")
+        self.assertEqual((sf(4, 10, 0x1234, 0x12, 0)["branch"],
+                          sf(4, 10, 0x1234, 0x12, 0)["ret"]),
+                         ("direct_flags", 0x1234))
+        self.assertEqual(sf(2, 10, 0x4001, 0x40, 9)["branch"],
+                         "already_init_flags")
+        self.assertEqual(sf(2, 10, 0x4001, 0x40, 9)["ret"], 0x4001)
+        ok = sf(1, 10, 0x0001, 0x00, 0)
+        self.assertEqual((ok["branch"], ok["ret"], ok["entry_byte1_new"]),
+                         ("init_ran_flags", 0x4001, 0x40))
+        er = sf(3, 10, 0x0001, 0x00, 7)
+        self.assertEqual((er["branch"], er["ret"], er["entry_byte1_new"]),
+                         ("init_ran_error_bit", 0x6001, 0x60))
+        ss = assets.stream_flags_set_458fdf
+        self.assertEqual(ss(2, 0x1234, 0x9000),
+                         {"steps": ["push_ebx", "or_dh_40",
+                                    "store_table_entry", "pop_ret"],
+                          "stored_value": 0x5234, "entry_index": 2,
+                          "ret": 0x9000})
+
+    def test_streaminit_458f49(self):
+        # slice 587: stream init 458f49 (GetFileType==2) + IAT thunk
+        si = assets.stream_init_458f49
+        ch = si(1, 0x9000, 2)
+        self.assertEqual((ch["branch"], ch["ret"], ch["handle"]),
+                         ("char_device_ret1", 1, 0x9000))
+        self.assertEqual(ch["steps"][-1], "mov_eax_1_pops_ret")
+        nc = si(1, 0x9000, 1)
+        self.assertEqual((nc["branch"], nc["ret"]),
+                         ("not_char_ret0", 0))
+        self.assertEqual(si(1, 0x9000, 0xFFFFFFFF)["branch"],
+                         "not_char_ret0")
+        self.assertEqual(si(1, 0x9000, 3)["ret"], 0)
+        self.assertEqual(assets.iat_getfiletype_45b58c(2),
+                         {"steps": ["jmp_iat4734fc_getfiletype"],
+                          "iat_slot": 0x4734FC,
+                          "import": "KERNEL32.GetFileType", "ret": 2})
+
+    def test_iofwd_4544b7(self):
+        # slice 588: FILETIME conversion forwarders 4544b7/4544d9
+        f1 = assets.io_local_dos_4544b7(0xAAAA, 0xBBBB, 0xCCCC, 0x77)
+        self.assertEqual(f1,
+                         {"steps": ["push_ecx_esi_sub8_local",
+                                    "call45b4d2_filetimetolocal_discard",
+                                    "call45b4cc_filetimetodos"],
+                          "eax_in": 0xAAAA, "edx_in": 0xBBBB,
+                          "ebx_in": 0xCCCC, "ret": 0x77})
+        f2 = assets.io_dos_local_4544d9(0x12345678, 0xABCDEF01, 0x99)
+        self.assertEqual(f2,
+                         {"steps": ["push_ecx_sub8_local",
+                                    "push_local_dxword_axword",
+                                    "call45b4c6_dostofiletime_discard",
+                                    "call45b4c0_localtofiletime"],
+                          "ax_word": 0x5678, "dx_word": 0xEF01,
+                          "ret": 0x99})
+        self.assertEqual(assets.io_dos_local_4544d9(0x5000, 0x6000, 0)
+                         ["ret"], 0)
+
+    def test_statfill_454501(self):
+        # slice 589: stat fill 454501 (FILETIME->DOS + field copies)
+        sf = assets.stat_fill_454501(0x8000, 0x41, 0xDEADBEEF, 0x77)
+        self.assertEqual(sf,
+                         {"steps": ["push_regs", "lea_dst_time_date_ptrs",
+                                    "call4544b7_filetime_to_dos",
+                                    "store_dst15_srcbyte0", "mov_ebx_ff",
+                                    "copy_src20_to_dst1a",
+                                    "call444b74_dst1e",
+                                    "clear_dst11d_byte"],
+                          "dos_time_ptr": 0x8016, "dos_date_ptr": 0x8018,
+                          "stores": {0x15: 0x41, 0x1A: 0xDEADBEEF,
+                                     0x11D: 0}, "ret": 0x77})
+        self.assertEqual(assets.stat_fill_454501(0x8000, 0x1FF, 0, 0)
+                         ["stores"][0x15], 0xFF)
+        self.assertEqual(assets.stat_fill_454501(0, 0, 0, 0xFFFFFFFF)
+                         ["ret"], 0xFFFFFFFF)
+
+    def test_lockacq_45453c(self):
+        # slice 590: acquire loop 45453c + FindNextFileA thunk
+        la = assets.lock_acquire_45453c
+        ex = la(0x80, 0x80, [])
+        self.assertEqual((ex["branch"], ex["ret"], ex["state_new"]),
+                         ("held_ret1_existing", 1, 0x80))
+        self.assertNotIn("store_state_80", ex["steps"])
+        ia = la(0, 0x80, [])
+        self.assertEqual((ia["branch"], ia["ret"], ia["state_new"]),
+                         ("held_ret1_after_init", 1, 0x80))
+        aw = la(0x01, 0x80, [(1, 0x81)])
+        self.assertEqual((aw["branch"], aw["ret"], aw["waits"],
+                          aw["state_new"]),
+                         ("acquired_ret1_after_wait", 1, 1, 0x81))
+        gu = la(0x01, 0x80, [(0, 0x01)])
+        self.assertEqual((gu["branch"], gu["ret"], gu["state_new"]),
+                         ("wait_gave_up_ret0", 0, 0x01))
+        ri = la(0x01, 0x80, [(1, 0x00), (1, 0x80)])
+        self.assertEqual((ri["branch"], ri["waits"], ri["state_new"]),
+                         ("acquired_ret1_after_wait", 1, 0x80))
+        self.assertIn("store_state_80_loop", ri["steps"])
+        ex2 = la(0x01, 0x80, [(1, 0x02)])
+        self.assertEqual((ex2["branch"], ex2["ret"]),
+                         ("inputs_exhausted", None))
+        self.assertEqual(assets.iat_findnextfilea_45b598(1),
+                         {"steps": ["jmp_iat4734dc_findnextfilea"],
+                          "iat_slot": 0x4734DC,
+                          "import": "KERNEL32.FindNextFileA", "ret": 1})
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

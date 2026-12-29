@@ -24584,6 +24584,493 @@ def lseek_cur_458ff4(fd_table_entry: int, ret45b4b4: int) -> dict:
             "ret": ret45b4b4 & 0xFFFFFFFF}
 
 
+def fflush_gate_451beb(eax_in: int) -> dict:
+    """Flush gate @451beb (slice 582):
+    test eax,eax jne 455c0c (@451beb-
+    ed); eax==0: call 456066 (@451bf3
+    flush-all) xor eax,eax ret
+    (@451bf8-fa) ret0. Nonzero jmp
+    455c0c proper flush (seam)."""
+    steps = ["test_eax_jne"]
+    if (eax_in & 0xFFFFFFFF) == 0:
+        return {"branch": "null_flush_all_ret0",
+                "steps": steps + ["call456066_flush_all", "xor_eax_ret0"],
+                "ret": 0}
+    return {"branch": "nonnull_jmp455c0c",
+            "steps": steps + ["jmp455c0c"], "ret": None}
+
+
+def fflush_455c0c(flag_d: int, flag_c: int, buf8: int, pending4: int,
+                  write_results: list, seek_ret: int) -> dict:
+    """Flush proper @455c0c (slice
+    582): push regs ecx=eax FILE
+    eax=[ecx+10] call [4626b8] lock
+    (@455c0c-17); ah=byte[ecx+d]
+    ebp=0 test ah,10 je 455ca0 read
+    (@455c1d-25). WRITE: bh=ah&ef
+    al=byte[ecx+c] [ecx+d]=bh clear
+    bit4 (@455c2b-33); test al,2 je
+    done (@455c36-38); ebx=[ecx+8]
+    test je done (@455c3e-43); loop
+    @455c4e: esi=pending test je done;
+    ebp!=0 -> done; call 45623b
+    (count,cursor) edx=eax cmp -1:
+    =-1 flag_c|=20 ebp=-1 advance
+    loop->done via ebp test; =0:
+    call 45514d(0xc) flag_c|=20
+    ebp=-1 (@455c82-97); >0 advance
+    edi+=edx esi-=edx loop. READ
+    @455ca0: [ecx+8]==0 -> done; [ecx+c]
+    &=ef clear bit4 (@455ca6); test
+    [ecx+d],20 jne done (@455caa-ae);
+    eax=[ecx+4] je 455cc8 cmp -1 jne
+    done (pending0 ret0); seekback
+    neg eax call 455d47 (@455cb7-c3);
+    =-1 flag_c|=20 ebp=-1 (@455cc8-d5).
+    Done @455cd8: [ecx]=[ecx+8] buf8,
+    [ecx+4]=0, unlock [4626bc], eax=
+    ebp ret. Write_results consumed
+    per write call."""
+    steps = ["push_regs", "mov_ecx_eax", "call_glob4626b8_lock",
+             "test_flagd_10_je_read"]
+    fd = flag_d & 0xFF
+    fc = flag_c & 0xFF
+    buf8u = buf8 & 0xFFFFFFFF
+
+    def done(branch, retv, fdn, fcn, extra_steps):
+        return {"branch": branch, "steps": steps + extra_steps,
+                "flag_d_new": fdn, "flag_c_new": fcn,
+                "cursor0_new": buf8u, "bufcount4_new": 0, "ret": retv}
+
+    tail = ["store_cursor0_buf8", "clear_bufcount4",
+            "call_glob4626bc_unlock"]
+    if (fd & 0x10) != 0:
+        fd &= ~0x10
+        steps += ["clear_flagd_bit4", "test_flagc_02_je_done"]
+        if (fc & 0x02) == 0:
+            return done("flush_write_done", 0, fd, fc, tail)
+        steps.append("test_buf8_je_done")
+        if buf8u == 0:
+            return done("flush_write_done", 0, fd, fc, tail)
+        pending = pending4 & 0xFFFFFFFF
+        i = 0
+        while True:
+            steps.append("cmp_pending_je_done")
+            if pending == 0:
+                break
+            steps.append("test_ebp_jne_done")
+            if i >= len(write_results):
+                return {"branch": "inputs_exhausted", "steps": steps,
+                        "flag_d_new": fd, "flag_c_new": fc,
+                        "ret": None}
+            w = write_results[i] & 0xFFFFFFFF
+            i += 1
+            steps.append("call45623b_write")
+            if w == 0xFFFFFFFF:
+                steps.append("set_error_flag_c_20")
+                return done("flush_write_err", 0xFFFFFFFF, fd,
+                            fc | 0x20, tail)
+            if w == 0:
+                steps += ["call45514d_errno0c", "set_error_flag_c_20"]
+                return done("flush_write_err", 0xFFFFFFFF, fd,
+                            fc | 0x20, tail)
+            pending = (pending - w) & 0xFFFFFFFF
+        return done("flush_write_done", 0, fd, fc, tail)
+    steps.append("test_buf8_je_done")
+    if buf8u == 0:
+        return done("flush_read_done", 0, fd, fc, tail)
+    steps.append("clear_flagc_bit4")
+    fc &= ~0x10
+    steps.append("test_flagd_20_jne_done")
+    if (fd & 0x20) != 0:
+        return done("flush_read_done", 0, fd, fc, tail)
+    steps.append("cmp_pending4_je")
+    if (pending4 & 0xFFFFFFFF) == 0:
+        return done("flush_read_done", 0, fd, fc, tail)
+    steps.append("call455d47_seekback")
+    if (seek_ret & 0xFFFFFFFF) == 0xFFFFFFFF:
+        steps.append("set_error_flag_c_20")
+        return done("flush_read_seek_fail", 0xFFFFFFFF, fd,
+                    fc | 0x20, tail)
+    return done("flush_read_done", 0, fd, fc, tail)
+
+
+def write_low_45623b(fd_idx: int, buf: int, count: int, handle: int,
+                     flag_ret: int, lseek_ret: int,
+                     hook728_nonnull: bool, query_ret: int,
+                     hook_ret: int, write_ret: int, written_out: int,
+                     ret453fe8: int) -> dict:
+    """Low write @45623b (slice 583):
+    push regs sub4 esi=eax edi=edx
+    ebp=[472900][eax*4] handle
+    (@45623b-4c); call [4626b8] lock
+    (@456250); eax=esi call 458f8a
+    flags (@456256-58); test al,80
+    je 456281 (@45625d-5f); set:
+    push 2,0,0,ebp call 45b4b4
+    lseek END (@456261-68); cmp -1
+    jne 456281 (@45626d-70); =-1:
+    eax=esi call [4626bc] unlock
+    (@456272-74) call 453fe8 errno
+    (@45627a) jmp exit ret=eax.
+    cmp [462728],0 je 4562ac hook
+    null (@456281-88); eax=esi call
+    [4626fc] query test je direct
+    (@45628a-94); edx=edi call
+    [462728] hook ebx=eax eax=esi
+    unlock eax=ebx jmp exit ret
+    hook result (@456296-aa). Direct
+    @4562ac: push 0,&local,ebx,edi,
+    ebp call 45b4a2 write wrapper;
+    test eax je 456272 unlock+errno
+    exit (@4562bb-bd); cmp ebx,[esp]
+    count==written je unlock-ret
+    written (@4562bf-c2,4562ce-d6);
+    !=: eax=0xc call 45514d errno12
+    then unlock ret written
+    (@4562c4-d6). Exit add4 pops ret.
+    Callee cleans 5 args (ret imm):
+    [esp]=written out slot."""
+    steps = ["push_regs_sub4", "mov_esi_edi", "load_handle_table",
+             "call4626b8_lock", "call458f8a_flags", "test_al80_je"]
+    if (flag_ret & 0x80) != 0:
+        steps += ["call45b4b4_lseek_end", "cmp_minus1_jne"]
+        if (lseek_ret & 0xFFFFFFFF) == 0xFFFFFFFF:
+            steps += ["call4626bc_unlock", "call453fe8_errno"]
+            return {"branch": "lseek_end_fail_errno", "steps": steps,
+                    "handle": handle & 0xFFFFFFFF,
+                    "ret": ret453fe8 & 0xFFFFFFFF}
+    steps.append("cmp_hook728_null_je")
+    if hook728_nonnull:
+        steps.append("call4626fc_query")
+        if (query_ret & 0xFFFFFFFF) != 0:
+            steps += ["call462728_hook", "call4626bc_unlock"]
+            return {"branch": "hook_write", "steps": steps,
+                    "handle": handle & 0xFFFFFFFF,
+                    "ret": hook_ret & 0xFFFFFFFF}
+    steps += ["call45b4a2_write_wrap", "test_eax_je_errno"]
+    if (write_ret & 0xFFFFFFFF) == 0:
+        steps += ["call4626bc_unlock", "call453fe8_errno"]
+        return {"branch": "write_zero_errno", "steps": steps,
+                "handle": handle & 0xFFFFFFFF,
+                "ret": ret453fe8 & 0xFFFFFFFF}
+    steps.append("cmp_count_written_je")
+    if (count & 0xFFFFFFFF) == (written_out & 0xFFFFFFFF):
+        steps.append("call4626bc_unlock_ret_written")
+        return {"branch": "write_full", "steps": steps,
+                "handle": handle & 0xFFFFFFFF,
+                "ret": written_out & 0xFFFFFFFF}
+    steps += ["call45514d_errno0c", "call4626bc_unlock_ret_written"]
+    return {"branch": "write_partial_errno12", "steps": steps,
+            "handle": handle & 0xFFFFFFFF,
+            "ret": written_out & 0xFFFFFFFF}
+
+
+def lseek_rel_455d47(fd_idx: int, offset: int, whence: int, handle: int,
+                     ret45b4b4: int) -> dict:
+    """Lseek rel @455d47 (slice 584):
+    push ecx,esi esi=eax ecx=edx
+    (@455d47-4b); edx=[[472900]+
+    eax*4] handle (@455d4d-53); call
+    [4626b8] lock (@455d56); push
+    ebx(whence),0,ecx(offset),edx
+    (handle) call 45b4b4 (@455d5c-61
+    lseek(handle,offset,0,whence));
+    edx=ebx=eax eax=esi call [4626bc]
+    unlock (@455d66-6c); cmp edx,-1
+    jne 455d7c (@455d72-75); ==-1:
+    call 453fe8 errno (@455d77);
+    eax=ebx ret (@455d7c-80). Ret =
+    lseek result passthrough."""
+    steps = ["push_ecx_esi", "mov_esi_ecx_args", "load_handle_table",
+             "call4626b8_lock", "push_args_lseek", "call45b4b4_lseek",
+             "call4626bc_unlock", "cmp_minus1_jne"]
+    if (ret45b4b4 & 0xFFFFFFFF) == 0xFFFFFFFF:
+        return {"branch": "lseek_fail_errno",
+                "steps": steps + ["call453fe8_errno", "mov_eax_ebx_ret"],
+                "handle": handle & 0xFFFFFFFF,
+                "offset": offset & 0xFFFFFFFF, "whence": whence & 0xFFFFFFFF,
+                "ret": 0xFFFFFFFF}
+    return {"branch": "lseek_done",
+            "steps": steps + ["mov_eax_ebx_ret"],
+            "handle": handle & 0xFFFFFFFF,
+            "offset": offset & 0xFFFFFFFF, "whence": whence & 0xFFFFFFFF,
+            "ret": ret45b4b4 & 0xFFFFFFFF}
+
+
+def iat_writefile_45b4a2(ret_iat: int) -> dict:
+    """WriteFile thunk @45b4a2 (slice
+    585): single jmp [47356c]
+    (@45b4a2). PE import parse:
+    KERNEL32.WriteFile at IAT slot
+    0x47356C (args from 45623b:
+    handle,buf,count,&written,NULL
+    overlapped 5th). Ret passthrough."""
+    return {"steps": ["jmp_iat47356c_writefile"], "iat_slot": 0x47356C,
+            "import": "KERNEL32.WriteFile",
+            "ret": ret_iat & 0xFFFFFFFF}
+
+
+def iat_setfilepointer_45b4b4(ret_iat: int) -> dict:
+    """SetFilePointer thunk @45b4b4
+    (slice 585): single jmp
+    [473544] (@45b4b4). PE import
+    parse: KERNEL32.SetFilePointer
+    at IAT slot 0x473544 (args from
+    455d47/458ff4: handle,offset-lo,
+    NULL high-ptr,whence). Ret =
+    new position low dword."""
+    return {"steps": ["jmp_iat473544_setfilepointer"],
+            "iat_slot": 0x473544, "import": "KERNEL32.SetFilePointer",
+            "ret": ret_iat & 0xFFFFFFFF}
+
+
+def stream_flags_458f8a(fd: int, count46297c: int, entry_dword: int,
+                        entry_byte1: int, ret458f49: int) -> dict:
+    """Stream flags @458f8a (slice 586):
+    push ebx,ecx,edx edx=eax
+    (@458f8a-8d); cmp eax,[46297c]
+    jb 458f9d UNSIGNED (@458f8f-95);
+    >=: xor eax pops ret 0. cmp eax,3
+    jg 458fd3 SIGNED (@458f9d-a0);
+    fd<=3: ebx=eax eax=[4629d0]table
+    ebx<<2 eax+=ebx cl=byte[eax+1]
+    test cl,40 jne 458fd3 init-done
+    (@458fa2-b4); ch=cl|40 store
+    (@458fb6-bb); eax=edx call 458f49
+    init (@458fbe-c0); test je return
+    (@458fc5-c7); nz: byte[entry+1]|=
+    20 (@458fc9-ce). 458fd3: eax=
+    [table][edx*4] flags dword pops
+    ret (@458fd3-de). Byte1 mods
+    reflected in returned dword."""
+    steps = ["push_regs", "cmp_fd_count_jb"]
+    fdu = fd & 0xFFFFFFFF
+    if fdu >= (count46297c & 0xFFFFFFFF):
+        return {"branch": "out_of_range_ret0",
+                "steps": steps + ["xor_eax_pops_ret"], "ret": 0}
+    steps.append("cmp_fd_3_jg")
+    ent = entry_dword & 0xFFFFFFFF
+    b1 = entry_byte1 & 0xFF
+    if _s32(fdu) > 3:
+        steps.append("load_table_flags_dword")
+        return {"branch": "direct_flags", "steps": steps, "ret": ent,
+                "entry_byte1_new": b1}
+    steps += ["load_entry_byte1", "test_cl40_jne_done"]
+    new_dword = ent
+    if (b1 & 0x40) != 0:
+        return {"branch": "already_init_flags", "steps": steps,
+                "ret": ent, "entry_byte1_new": b1}
+    steps += ["set_entry_byte1_40", "call458f49_init_stream",
+              "test_eax_je_done"]
+    new_dword = (ent | 0x4000) & 0xFFFFFFFF
+    b1 |= 0x40
+    if (ret458f49 & 0xFFFFFFFF) != 0:
+        steps.append("set_entry_byte1_20")
+        new_dword = (new_dword | 0x2000) & 0xFFFFFFFF
+        b1 |= 0x20
+        return {"branch": "init_ran_error_bit", "steps": steps,
+                "ret": new_dword, "entry_byte1_new": b1}
+    return {"branch": "init_ran_flags", "steps": steps,
+            "ret": new_dword, "entry_byte1_new": b1}
+
+
+def stream_flags_set_458fdf(fd: int, value_edx: int,
+                            table_addr: int) -> dict:
+    """Flags setter @458fdf (slice
+    586): push ebx; or dh,40 (value
+    |=0x4000 byte1) (@458fe0); ebx=
+    edx; edx=eax<<2; eax=[4629d0];
+    [eax+edx]=ebx store (@458fe3-ef);
+    pop ret eax=table base."""
+    stored = ((value_edx & 0xFFFFFFFF) | 0x4000) & 0xFFFFFFFF
+    return {"steps": ["push_ebx", "or_dh_40", "store_table_entry",
+                      "pop_ret"],
+            "stored_value": stored, "entry_index": fd & 0xFFFFFFFF,
+            "ret": table_addr & 0xFFFFFFFF}
+
+
+def stream_init_458f49(fd: int, handle: int, ret45b58c: int) -> dict:
+    """Stream init @458f49 (slice 587):
+    push ebx,ecx,edx ebx=eax edx=eax
+    (@458f49-4e); edx=[[472900]+eax*4]
+    handle (@458f50-55); eax=ebx call
+    [4626b8] lock (@458f58-5a); push
+    edx call 45b58c GetFileType
+    (@458f60-61); cmp eax,2 jne
+    458f7c (@458f66-69); ==2 char dev:
+    eax=ebx call [4626bc] unlock
+    (@458f6b-6d) eax=1 pops ret
+    (@458f73-7b). Else unlock xor eax
+    ret0 (@458f7c-89)."""
+    steps = ["push_regs", "mov_ebx_edx_eax", "load_handle_table",
+             "call4626b8_lock", "push_handle_call45b58c_getfiletype",
+             "cmp_eax_2_je_char"]
+    if (ret45b58c & 0xFFFFFFFF) == 2:
+        return {"branch": "char_device_ret1",
+                "steps": steps + ["call4626bc_unlock", "mov_eax_1_pops_ret"],
+                "handle": handle & 0xFFFFFFFF, "ret": 1}
+    return {"branch": "not_char_ret0",
+            "steps": steps + ["call4626bc_unlock", "xor_eax_pops_ret"],
+            "handle": handle & 0xFFFFFFFF, "ret": 0}
+
+
+def iat_getfiletype_45b58c(ret_iat: int) -> dict:
+    """GetFileType thunk @45b58c
+    (slice 587): single jmp
+    [4734fc] (@45b58c). PE import
+    parse: KERNEL32.GetFileType at
+    IAT slot 0x4734FC. FILE_TYPE_
+    CHAR=2 is the init-check value
+    in 458f49. Ret passthrough."""
+    return {"steps": ["jmp_iat4734fc_getfiletype"],
+            "iat_slot": 0x4734FC, "import": "KERNEL32.GetFileType",
+            "ret": ret_iat & 0xFFFFFFFF}
+
+
+def io_local_dos_4544b7(eax_in: int, edx_in: int, ebx_in: int,
+                        ret45b4cc: int) -> dict:
+    """Local->DOS fwd @4544b7 (slice
+    588): push ecx,esi sub esp,8 local
+    (@4544b7-b9); esi=edx; edx=esp
+    &local push edx push eax call
+    45b4d2 FileTimeToLocalFileTime
+    (@4544bc-c2) result DISCARDED;
+    push ebx push esi lea eax,[esp+8]
+    &local push eax call 45b4cc
+    FileTimeToDosDateTime (@4544c7-
+    ce); add esp,8 pops ret eax=
+    45b4cc result passthrough.
+    Slots: [4734d0] FileTimeToLocal
+    FileTime, [4734cc] FileTimeToDos
+    DateTime (PE parse s588)."""
+    return {"steps": ["push_ecx_esi_sub8_local",
+                      "call45b4d2_filetimetolocal_discard",
+                      "call45b4cc_filetimetodos"],
+            "eax_in": eax_in & 0xFFFFFFFF, "edx_in": edx_in & 0xFFFFFFFF,
+            "ebx_in": ebx_in & 0xFFFFFFFF,
+            "ret": ret45b4cc & 0xFFFFFFFF}
+
+
+def io_dos_local_4544d9(ax_in: int, dx_in: int, ret45b4c0: int) -> dict:
+    """DOS->local fwd @4544d9 (slice
+    588): push ecx sub esp,8 (@4544d9-
+    da); ecx=esp &local push ecx
+    (@4544dd-df); ecx=dx&FFFF zero-
+    extended push (@4544e0-e5); ecx=
+    ax&FFFF push (@4544e6-eb); call
+    45b4c6 DosDateTimeToFileTime
+    (@4544ec) result discarded;
+    push ebx lea ebx,[esp+4] &local
+    push ebx call 45b4c0 LocalFile
+    TimeToFileTime (@4544f1-f7);
+    add esp,8 pop ret eax=45b4c0
+    result. Slots: [4734c0] DosDate
+    TimeToFileTime, [473524]
+    LocalFileTimeToFileTime."""
+    return {"steps": ["push_ecx_sub8_local",
+                      "push_local_dxword_axword",
+                      "call45b4c6_dostofiletime_discard",
+                      "call45b4c0_localtofiletime"],
+            "ax_word": ax_in & 0xFFFF, "dx_word": dx_in & 0xFFFF,
+            "ret": ret45b4c0 & 0xFFFFFFFF}
+
+
+def stat_fill_454501(dst_base: int, src_byte0: int, src_dword20: int,
+                     ret444b74: int) -> dict:
+    """Stat fill @454501 (slice 589):
+    push ebx,ecx,esi ecx=eax dst
+    esi=edx src (@454501-06);
+    ebx=eax+16 edx=eax+18
+    eax=esi+14 call 4544b7
+    FileTime->DOS (@454508-11)
+    result discarded; al=[esi]
+    [ecx+15]=al (@454516-18);
+    ebx=ff; eax=[esi+20] edx=esi+2c
+    [ecx+1a]=eax (@45451b-26);
+    eax=ecx+1e call 444b74
+    (@454529-2c); [ecx+11d]=0
+    (@454531); pops ret eax=
+    444b74 result passthrough."""
+    return {"steps": ["push_regs", "lea_dst_time_date_ptrs",
+                      "call4544b7_filetime_to_dos",
+                      "store_dst15_srcbyte0", "mov_ebx_ff",
+                      "copy_src20_to_dst1a", "call444b74_dst1e",
+                      "clear_dst11d_byte"],
+            "dos_time_ptr": (dst_base + 0x16) & 0xFFFFFFFF,
+            "dos_date_ptr": (dst_base + 0x18) & 0xFFFFFFFF,
+            "stores": {0x15: src_byte0 & 0xFF,
+                       0x1A: src_dword20 & 0xFFFFFFFF, 0x11D: 0},
+            "ret": ret444b74 & 0xFFFFFFFF}
+
+
+def lock_acquire_45453c(state_word: int, mask_edi: int,
+                         wait_outcomes: list) -> dict:
+    """Acquire loop @45453c (slice 590):
+    push ecx,esi,edi esi=eax edi=edx
+    (@45453c-41); loop @454543: cmp
+    [ebx],0 jne 45454e else [ebx]=0x80
+    (@454548); test [ebx],edi je
+    45455b (@45454e-50); !=0: eax=1
+    pops ret (@454552-5a). Wait:
+    push ebx push esi call 45b598
+    FindNextFileA (@45455b-5d); test
+    eax,eax jne 454543 loop (@454562-
+    64); ==0 pops ret eax=0 (@454566-
+    69). Wait_outcomes per call:
+    (call_ret, state_word_after).
+    Branches by acquisition point."""
+    steps = ["push_regs", "cmp_state_je_store80"]
+    state = state_word & 0xFFFFFFFF
+    mask = mask_edi & 0xFFFFFFFF
+    stored = False
+    if state == 0:
+        steps.append("store_state_80")
+        state = 0x80
+        stored = True
+    steps.append("test_state_mask_je_wait")
+    if (state & mask) != 0:
+        return {"branch": ("held_ret1_after_init" if stored
+                           else "held_ret1_existing"),
+                "steps": steps, "state_new": state, "ret": 1}
+    i = 0
+    waits = 0
+    while True:
+        if i >= len(wait_outcomes):
+            return {"branch": "inputs_exhausted", "steps": steps,
+                    "state_new": state, "waits": waits, "ret": None}
+        cret, safter = wait_outcomes[i]
+        i += 1
+        waits += 1
+        steps.append("call45b598_wait")
+        if (cret & 0xFFFFFFFF) == 0:
+            steps.append("pops_ret0")
+            return {"branch": "wait_gave_up_ret0", "steps": steps,
+                    "state_new": state, "waits": waits, "ret": 0}
+        state = safter & 0xFFFFFFFF
+        steps.append("cmp_state_je_store80_loop")
+        if state == 0:
+            steps.append("store_state_80_loop")
+            state = 0x80
+        steps.append("test_state_mask_je_wait_loop")
+        if (state & mask) != 0:
+            return {"branch": "acquired_ret1_after_wait",
+                    "steps": steps, "state_new": state, "waits": waits,
+                    "ret": 1}
+
+
+def iat_findnextfilea_45b598(ret_iat: int) -> dict:
+    """FindNextFileA thunk @45b598
+    (slice 590): single jmp
+    [4734dc] (@45b598). PE import
+    parse: KERNEL32.FindNextFileA
+    at IAT slot 0x4734DC. Wait call
+    of 45453c. Ret BOOL passthrough."""
+    return {"steps": ["jmp_iat4734dc_findnextfilea"],
+            "iat_slot": 0x4734DC, "import": "KERNEL32.FindNextFileA",
+            "ret": ret_iat & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
