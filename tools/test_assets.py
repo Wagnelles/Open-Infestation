@@ -12838,6 +12838,26 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertNotIn("add_ebx_bufcount",
                          ft(0x1000, 0, 0x10, 0)["steps"])
 
+    def test_lseekcur_458ff4(self):
+        # slice 581: lseek wrapper 458ff4 (fd table, fail errno, unlock)
+        lk = assets.lseek_cur_458ff4
+        fl = lk(0x1234, 0xFFFFFFFF)
+        self.assertEqual((fl["branch"], fl["ret"], fl["handle"]),
+                         ("lseek_fail_errno_ret_minus1", 0xFFFFFFFF,
+                          0x1234))
+        self.assertIn("call453fe8_errno", fl["steps"])
+        self.assertIn("call_glob4626bc_unlock", fl["steps"])
+        ok = lk(0x1234, 0x1000)
+        self.assertEqual((ok["branch"], ok["ret"], ok["handle"]),
+                         ("lseek_done", 0x1000, 0x1234))
+        self.assertNotIn("call453fe8_errno", ok["steps"])
+        self.assertEqual(ok["steps"],
+                         ["push_regs", "mov_ebx_edx_eax",
+                          "load_fd_table_entry", "call_glob4626b8_lock",
+                          "push_args_lseek_cur", "call45b4b4_lseek",
+                          "cmp_minus1_jne", "call_glob4626bc_unlock",
+                          "mov_eax_edx_pops_ret"])
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

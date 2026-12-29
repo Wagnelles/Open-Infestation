@@ -16052,6 +16052,28 @@ UNVERIFIED: 458ff4 lseek body,
 451beb flush body, 4544b7/4544d9
 io thunks, session consumption.
 
+## 5g397. Slice 581 results (lseek wrapper 458ff4)
+
+Lseek @458ff4: fd index -> handle
+via table [472900]+idx*4; lock
+[4626b8]; call 45b4b4(handle,0,0,
+SEEK_CUR=1); ret -1 -> errno call
+453fe8; unlock [4626bc] both paths;
+ret result. Tell chain now fully
+modelled 455cf6 -> 458ff4 -> 45b4b4
+seam.
+Modelled: lseek_cur_458ff4.
+
+Tests: assets 625/625 (fail errno
+step + ret -1, done exact steps,
+handle passthrough), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 1.5 GiB avail ·
+after: 1.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45b4b4 syscall body,
+451beb flush body, 453fe8 errno
+body, session consumption paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

@@ -24553,6 +24553,37 @@ def file_tell_455cf6(lseek_ret: int, flag_c: int, flag_d: int,
     return {"branch": "tell_done", "steps": steps, "ret": pos}
 
 
+def lseek_cur_458ff4(fd_table_entry: int, ret45b4b4: int) -> dict:
+    """Lseek-cur @458ff4 (slice 581):
+    push ebx,ecx,edx ebx=eax edx=eax
+    (@458ff4-f9); eax=[472900] edx=
+    [eax+edx*4] fd-table handle
+    (@458ffb-459000); eax=ebx call
+    [4626b8] lock (@459003-05); push
+    1,0,0,edx call 45b4b4 (@45900b-12
+    lseek(handle,0,0,SEEK_CUR=1));
+    edx=eax cmp -1 jne 459023
+    (@459017-1c); =-1: call 453fe8
+    errno (@45901e). 459023: eax=ebx
+    call [4626bc] unlock (@459023-25);
+    eax=edx pops ret (@45902b-30)."""
+    steps = ["push_regs", "mov_ebx_edx_eax", "load_fd_table_entry",
+             "call_glob4626b8_lock", "push_args_lseek_cur",
+             "call45b4b4_lseek", "cmp_minus1_jne"]
+    if (ret45b4b4 & 0xFFFFFFFF) == 0xFFFFFFFF:
+        return {"branch": "lseek_fail_errno_ret_minus1",
+                "steps": steps + ["call453fe8_errno",
+                                  "call_glob4626bc_unlock",
+                                  "mov_eax_edx_pops_ret"],
+                "handle": fd_table_entry & 0xFFFFFFFF,
+                "ret": 0xFFFFFFFF}
+    return {"branch": "lseek_done",
+            "steps": steps + ["call_glob4626bc_unlock",
+                              "mov_eax_edx_pops_ret"],
+            "handle": fd_table_entry & 0xFFFFFFFF,
+            "ret": ret45b4b4 & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
