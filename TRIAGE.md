@@ -23152,6 +23152,184 @@ New tooling default; commit every
 10 slices. This checkpoint commits
 901-910.
 
+## 5g736. Slice 911 results (new tooling)
+
+s910 checkpoint committed 1d702c5
+(parallel full-five ALL OK 18.5s).
+Fn449510 @449510: walk [471960]
+list (edx=[eax+4] next, arg=
+[[eax]] double-deref, call
+44960c seam discarded eax=edx);
+empty/final-next ret eax=0 ALWAYS
+(@449510-44952d). Modelled:
+sprite_fn449510_449510. Tests
+(NEW): targeted OK, assets 958/958
+(7.1s). Falsifier VERIFIED
+(diff-falsifier-s911-max); 911 CLOSED.
+
+## 5g737. Slice 912 results + splice recovery
+
+Fn449530 HEAD @449530: [471740]==0
+-> reporter(1,[471954]) 44abe0 seam
+ret threaded via jmp449606; else
+44e3b0 seam (edx=14h): ==0 ->
+reporter(2710h,[471954]) ret
+threaded; !=0 -> BODY @449585
+(slice 913+, seam). Modelled:
+sprite_fn449530_head_449530. Tests
+(NEW): targeted OK, assets 959/959.
+RECOVERY NOTE: a splice script
+crash truncated tools/assets.py;
+restored from HEAD 1d702c5 (through
+910), re-spliced 911+912 from /tmp
+blocks via ATOMIC temp+rename
+(now standard splice method). Diff
+vs HEAD clean +119. R1 pin-gap
+(44e3b0 low16 mutant survived) fixed
+with 0x10000 discriminator pin;
+delta VERIFIED (s912d-max); 912 CLOSED.
+
+## 5g738. Slice 913 results (new tooling)
+
+Fn449530 BODY @449585: esi=[oid]
+inner; [inner+10h]=oid, [inner]=obj;
+44334c seam (font edx, [462008]
+eax, ebx lo16) -> [inner+8]; ==0 ->
+fail1 (44e5a4+44ad44 ret threaded);
+440db8 seam (word[inner+4] arg) ->
+[inner+0ch]; ==0 -> fail2 same tail;
+success: [g740+0bah]=inner, RET0.
+Modelled: sprite_fn449530_body_449585.
+Tests (NEW): targeted OK, assets
+960/960 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s913-max); 913 CLOSED.
+
+## 5g739. Slice 914 results (new tooling)
+
+Fn44960c @44960c: search [471960]
+list (inner=[node], FULL cmp key
+vs inner+0): FOUND -> teardown
+seams 443540/4411c4/44e5a4 all
+dead, xor RET0; NOTFOUND (empty/
+exhausted) -> reporter271ah
+44abe0 ret threaded (@44960c-
+44966c). Modelled:
+sprite_fn44960c_44960c. Tests
+(NEW): targeted OK, assets 961/961
+(7.3s). R1 pin-gaps (full-dword cmp
+discriminator + first-match duplicate)
+fixed test-only; delta VERIFIED
+(s914d-max); 914 CLOSED.
+
+## 5g740. Slice 915 results (new tooling)
+
+Fn449670 @449670: walk [471960]
+list calling 443540 ([inner+8]) +
+4411c4 ([inner+0ch]) per node (both
+discarded), final 44e670 seam ret
+threaded (empty list too)
+(@449670-4496a1). Modelled:
+sprite_fn449670_449670. Tests
+(NEW): targeted OK, assets 962/962
+(7.3s). Falsifier VERIFIED
+(diff-falsifier-s915-max); 915 CLOSED.
+
+## 5g741. Slice 916 results (new tooling)
+
+Fn4496a4 @4496a4: search [471960]
+list (FULL dword cmp key vs inner+0,
+first match): FOUND -> ret inner;
+NOTFOUND (empty/exhausted) -> ret0
+(@4496a4-4496c4). Modelled:
+sprite_fn4496a4_4496a4. Tests
+(NEW): targeted OK, assets 963/963
+(8.0s). Falsifier VERIFIED
+(diff-falsifier-s916-max); 916 CLOSED.
+
+## 5g742. Slice 917 results (new tooling)
+
+Fn4496c8 @4496c8: chain walk over
+10-byte entries (head key byte==0
+-> ret0; entry i>0 compared only
+if key!=0): MATCH copies 10 bytes
+to buffer [47196c]; buf+1!=0 ->
+ret 47196ch; buf+1==0 -> fixup
+buf+1 = buf+6 + byte[head+2],
+ret 47196ch; scan exhausted -> ret0
+(@4496c8-449742). Modelled:
+sprite_fn4496c8_4496c8. Tests
+(NEW): targeted OK, assets 964/964
+(7.7s). Falsifier VERIFIED
+(diff-falsifier-s917-max); 917 CLOSED.
+
+## 5g743. Slice 918 results (new tooling)
+
+Fn449744 @449744: [g740+0bah]==0
+-> ret0; lookup1 (4496c8, real)
+hit -> ret threaded; dl ranges
+UNSIGNED: 61-7a lowercase ->
+453d1e transform, 41-5a upper ->
+452448 transform (via 44977d),
+else fallback; transform&ff ->
+lookup2 (4496c8) hit -> ret
+threaded; miss -> fallback ret
+chain+4 (@449744-4497b1).
+Modelled: sprite_fn449744_449744.
+Tests (NEW): targeted OK, assets
+965/965 (7.3s). R1 pin-gap (dl=ffh
+unsigned discriminator) fixed
+test-only (+7ah inclusive); delta
+VERIFIED (s918d-max); 918 CLOSED.
+
+## 5g744. Slice 919 results (new tooling)
+
+Fn4497b4 @4497b4: [g740+0bah]==0
+-> ret0; else 449744 lookup(arb bl)
+-> edi; 44add0 pack seam dead;
+448614 seam (edx=edi+2) dead;
+xor eax; al=byte[edi+1]; ret =
+obj + buf1 (@4497b4-44980e).
+Modelled: sprite_fn4497b4_4497b4.
+Tests (NEW): targeted OK, assets
+966/966 (7.0s). Falsifier VERIFIED
+(diff-falsifier-s919-max); 919 CLOSED.
+
+## 5g745. Slice 920 results (new tooling)
+
+Fn449810 @449810: stack args
+esi@esp+1ch edi@20h (5 pushes +
+sub4); 44de08 seam setup dead;
+ah=buf[471854] test je ret esi
+threaded; LOOP bl=buf char,
+call 4497b4 (real 919; esi=
+result threaded), dl=next buf
+byte test jne LOOP; exit ret
+esi (@449810-44986b). Modelled:
+sprite_fn449810_449810. Tests
+(NEW): targeted OK, assets
+967/967 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s920-max); 920 CLOSED.
+
+## 5g746. s920 checkpoint close (911-920)
+
+Slices 911-920 all CLOSED VERIFIED
+(falsifiers s911-max, s912-max+delta
+s912d-max, s913-max, s914-max+delta
+s914d-max, s915-max, s916-max,
+s917-max, s918-max+delta s918d-max,
+s919-max, s920-max). Fn448e94
+complete (s910); then fn4494b4,
+fn4494e0, fn449510 walk, fn449530
+head+body, fn44960c, fn449670,
+fn4496a4, fn4496c8 lookup,
+fn449744 layered lookup, fn4497b4,
+fn449810 string walk. Checkpoint:
+full five via PARALLEL runner ALL
+OK, 17.8s wall. Splice-recovery
+(atomic temp+rename) is standard
+since 912. This checkpoint commits
+911-920.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
