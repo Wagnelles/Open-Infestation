@@ -22485,6 +22485,19 @@ A000h/cap201h, reporter2710h
 retBBBBh), engine 66/66, sdl
 19/19, viewer 6/6, blk0 17/17.
 
+## 5g700. Optimization step 0: baseline timings
+
+Protocol: 1 warm-up run discarded, 3 timed runs/suite,
+profiler OFF, wall-clock medians, sequential from repo
+root with -B; loadavg recorded per run. Medians: assets
+7.57s (7.60/7.43/7.57), engine 36.15s (36.15/46.63/35.61;
+run2 load spike, median robust), sdl 27.45s
+(27.92/27.45/27.30), viewer 3.53s (3.53/3.49/3.68), blk0
+0.05s. Counts verified 927/66/19/6/17, rc0 all.
+Loadavg-1min 0.86->2.0 during engine block, settling
+~1.5. These are the BEFORE numbers for interleaved A/B
+comparisons (items 1/2/5). Full plan: OPTIMIZATIONS.md.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
