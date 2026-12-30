@@ -23728,6 +23728,170 @@ blk0 17 (1097 total) OK.
 fn449f60 bracket @44a29d + mid
 @44a325 bodies pending (943+).
 
+## 5g771. Slice 943 results (new tooling)
+
+Fn449f60 BRACKET @44a29d: word
+[4620a4]!=0 WORD -> restart;
+copy loop from '[' max31 until
+']' 5dh/NUL (dl==0 -> empty);
+append ']' + NUL; call 44a658
+ax-WORD gate (!=0 restart;
+==0 -> 44ec90 disc + reporter
+2710 xor ret0) (@44a29d-44a324).
+Modelled: sprite_fn449f60_bracket_44a29d.
+Tests (NEW): targeted OK, assets
+990/990 (8.0s). Falsifier VERIFIED
+(diff-falsifier-s943-max); 943 CLOSED.
+
+## 5g772. Slice 944 results (new tooling)
+
+Fn449f60 MID head @44a325: di
+WORD [4620a4] gate; token copy
+max32 stop ws/NUL/'='; scan2
+ws/NUL; ws-skip; ':' flag;
+'=' gate restart; value "\n"
+escape loop (remaining-count
+dec-before-body, collapse+
+shift) + trailing-newline strip
+(@44a325-44a448). Modelled:
+sprite_fn449f60_mid_44a325.
+Tests (NEW): targeted OK, assets
+991/991 (7.9s). Falsifier VERIFIED
+(diff-falsifier-s944-max); 944 CLOSED.
+
+## 5g773. Slice 945 results (new tooling)
+
+Fn449f60 MIDTAIL @44a44c: flag
+WORD gate; colon block (strlen
+scan ecx=len, ebp=1b2h-len,
+44a728 seam FULL retry loop);
+44a658 ax-WORD gate (restart /
+44ec90 disc + reporter2710 xor
+ret0) (@44a44c-44a4dc). Fn449f60
+COMPLETE. Modelled:
+sprite_fn449f60_midtail_44a44c.
+Tests (NEW): targeted OK, assets
+992/992 (8.2s). R1 defect (flag
+gate WORD not dword) fixed
+model+test; delta VERIFIED
+(s945d-max); 945 CLOSED.
+
+## 5g774. Slice 946 results (new tooling)
+
+HandlerA @44a4fc: first-byte0
+ret0; 453cd7(45cf28)==0 ret0;
+453cd7(45cf30)==0 ret1; ctype
+next-char bit20 gate clear ->
+44a728 seam (FULL !=0 ret0 /
+==0 recurse seam ret threaded);
+set -> atoi4523db seam ret
+(result!=0) (@44a4fc-44a588).
+Modelled: sprite_handlera_44a4fc.
+Tests (NEW): targeted OK, assets
+993/993 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s946-max); 946 CLOSED.
+
+## 5g775. Slice 947 results (new tooling)
+
+Loop wrapper @44a58c: saves
+regs, edi=eax esi=edx ebp=ebx;
+loop call 44a728 seam (push 0/
+ebp args) FULL test je retry;
+nonzero ret threaded
+(@44a58c-44a5ae). Modelled:
+sprite_loop44a58c. Tests (NEW):
+targeted OK, assets 994/994
+(8.2s). Falsifier VERIFIED
+(diff-falsifier-s947-max); 947 CLOSED.
+
+## 5g776. Slice 948 results (new tooling)
+
+HandlerB @44a5b0: frame bufs,
+call 44a5e8 seam (discarded),
+call 44a728 seam; test FULL
+sete al ret (result==0)
+(@44a5b0-44a5e7). Modelled:
+sprite_handlerb_44a5b0. Tests
+(NEW): targeted OK, assets
+995/995 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s948-max); 948 CLOSED.
+
+## 5g777. Slice 949 results (new tooling)
+
+Sub-fn @44a5e8: zero out1/out2
+first bytes; text[0]=='[' scan
+for ']' (found -> temp space +
+453c12 seam, restore, ret seam;
+notfound/NUL -> plain); plain
+copy text incl NUL to out1
+(@44a5e8-44a656). Modelled:
+sprite_sub44a5e8. Tests (NEW):
+targeted OK, assets 996/996
+(7.4s). Falsifier VERIFIED
+(diff-falsifier-s949-max); 949 CLOSED.
+
+## 5g778. Slice 950 results (new tooling)
+
+Fn44a658 @44a658: walk [head]
+list to tail cell; calloc(1,12)
+seam FULL gate (null xor ret0);
+link new node at tail.next or
+head; strdup seam1 -> node+4;
+ecx!=0 strdup seam2 -> node+8;
+ret1 (@44a658-44a6b6).
+Modelled: sprite_fn44a658.
+Tests (NEW): targeted OK, assets
+997/997 (8.0s). Falsifier VERIFIED
+(diff-falsifier-s950-max); 950 CLOSED.
+
+## 5g779. Slice 951 results (new tooling)
+
+Fn44a6b8 @44a6b8: null obj ret;
+magic [obj+4]==0xCAAF FULL gate
+(mismatch ret obj kept); walk
+node chain freeing s1/s2 strs
+(44dc8c seams, skip nulls) +
+node fill/free, head fill/free
+(@44a6b8-44a727). Modelled:
+sprite_fn44a6b8. Tests (NEW):
+targeted OK, assets 998/998
+(8.0s). Falsifier VERIFIED
+(diff-falsifier-s951-max); 951 CLOSED.
+
+## 5g780. Slice 952 results (new tooling)
+
+Fn44a728 HEAD @44a728: stack-arg
+memset gate (arg2/buf/size>1
+signed); obj magic 0xCAAF FULL
+gate -> reporter2711 exit ret
+threaded; str-null flag (ecx)
++ 44de30 seam when nonempty;
+obj retest -> reporter2712 /
+next node loop (@44a728-44a7e6).
+Modelled: sprite_fn44a728_head_44a728.
+Tests (NEW): targeted OK, assets
+999/999 (8.0s). Falsifier VERIFIED
+(diff-falsifier-s952-max); 952 CLOSED.
+
+## 5g781. Checkpoint 943-952 (parallel full-five)
+
+Slices 943-952 verified & committed:
+fn449f60 bracket/mid/midtail
+(fn449f60 COMPLETE), handlerA,
+loop44a58c, handlerB, sub44a5e8,
+fn44a658, fn44a6b8, fn44a728 head.
+Suites (parallel, 19.8s): assets
+999, engine 66, sdl 19, viewer 6,
+blk0 17 (1107 total) OK.
+Owner direction (2026-12-30): at
+slicing completion, checkpoint +
+integration plan in TRIAGE here,
+goal round cap set near current
+round so it stops automatically;
+integration phase only on owner
+resume. Fn44a728 loop @44a7e6
+pending (953+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

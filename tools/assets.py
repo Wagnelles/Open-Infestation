@@ -43825,6 +43825,590 @@ def sprite_fn449f60_tail2_44a210(seam453cd7_r18: int,
             "store_4620a4": None}
 
 
+def sprite_fn449f60_bracket_44a29d(word4620a4_val: int,
+                                   bracket_bytes: bytes,
+                                   dl_in: int,
+                                   seam44a658_result: int,
+                                   seam_restart_result: int) -> dict:
+    """Sprite fn449f60 BRACKET
+    @44a29d (slice 943; entry
+    ebx at '[', dl=5bh):
+    eax=[4620a4h] cmp word
+    [eax],0 (WORD) jne
+    RESTART @449fa7; eax=
+    20h count; esi=&buf;
+    test dl,dl je append
+    (dl==0 empty); loop
+    @44a2ca cmp byte[ebx],
+    5dh ']' je append; dec
+    eax jne copyfallthrough
+    append (max31 copied);
+    copy @44a2be dl=
+    byte[ebx] inc ebx store
+    dl=byte[ebx] inc esi
+    test je append; append
+    @44a2d2 byte[esi]=5dh
+    inc esi eax=[esp+1e0h]
+    ebx=0 byte[esi]=0 call
+    44a658 SEAM; test ax
+    WORD jne RESTART; ==0:
+    eax=[esp+1d8h] call
+    44ec90 disc push 2710h
+    [4719d4h] call 44abe0
+    reporter xor eax RET0
+    (@44a29d-44a324).
+    bracket_bytes = bytes
+    from entry '['."""
+    steps = ["word4620a4_gate"]
+    if (word4620a4_val & 0xFFFF) != 0:
+        steps.append("restart_word")
+        return {"steps": steps, "branch": "restart_word",
+                "ret_eax": seam_restart_result & 0xFFFFFFFF,
+                "token": None, "term_index": None}
+    steps.append("bracket_copy_loop")
+    data = bytes(bracket_bytes)
+    out = bytearray()
+    i = 0
+    if (dl_in & 0xFF) != 0:
+        cnt = 0x20
+        while True:
+            cur = data[i] if i < len(data) else 0
+            if cur == 0x5D:
+                break
+            cnt -= 1
+            if cnt == 0:
+                break
+            out.append(cur)
+            i += 1
+            nxt = data[i] if i < len(data) else 0
+            if nxt == 0:
+                break
+    steps.append("append5d_nul_call44a658_seam")
+    if (seam44a658_result & 0xFFFF) != 0:
+        steps.append("ax_ok_restart")
+        return {"steps": steps, "branch": "restart_44a658ok",
+                "ret_eax": seam_restart_result & 0xFFFFFFFF,
+                "token": bytes(out), "term_index": i}
+    steps.append("reporter2710_call44abe0_xor_ret0")
+    return {"steps": steps, "branch": "reporter2710_ret0",
+            "ret_eax": 0, "token": bytes(out), "term_index": i}
+
+
+def sprite_fn449f60_mid_44a325(word4620a4_val: int,
+                               text_bytes: bytes,
+                               remaining_in: int,
+                               seam_next_result: int,
+                               seam_restart_result: int) -> dict:
+    """Sprite fn449f60 MID
+    @44a325 (slice 944; entry
+    ebx at 1st non-ws char):
+    eax=[4620a4h] di=word
+    [eax]; [esp+1e4h]=0 flag;
+    test di WORD jne RESTART
+    @449fa7; token copy edx=
+    21h to buf until ws/NUL/
+    3dh '=' max32; term0;
+    [ebx]==3dh skip scan2
+    else scan2 skip non-ws
+    run to ws/NUL; ws-skip
+    {20,9,0a}; [ebx]==3ah ':'
+    -> flag=1 inc; [ebx]==
+    3dh else RESTART; inc;
+    value escape loop (cnt
+    ecx=remaining_in=1b2h-
+    offset; first dec before
+    body; '\\n' pair -> 0ah
+    collapse+shift; ebx+1 per
+    body; byte[ebx]==0 done);
+    dl=byte[ebx-1] term0;
+    dl==0ah strip last byte;
+    @44a44c next seam
+    (@44a325-44a448; 945:
+    flag gate/colon/44a658).
+    text_bytes from entry."""
+    steps = ["wordgate_di"]
+    if (word4620a4_val & 0xFFFF) != 0:
+        steps.append("restart_word")
+        return {"steps": steps, "branch": "restart_word",
+                "ret_eax": seam_restart_result & 0xFFFFFFFF,
+                "token": None, "flag_colon": None,
+                "value": None, "value_index": None}
+    steps.append("token_copy_max32_eqstop")
+    data = bytes(text_bytes)
+    ws = (0x20, 0x09, 0x0A)
+    i = 0
+    while i < len(data) and i < 32 and data[i] != 0 and \
+            data[i] not in ws and data[i] != 0x3D:
+        i += 1
+    token = data[:i]
+    steps.append("term0_scan2")
+    if not (i < len(data) and data[i] == 0x3D):
+        while i < len(data) and data[i] != 0 and data[i] not in ws:
+            i += 1
+    steps.append("wsskip_colonflag_eqgate")
+    while i < len(data) and data[i] in ws:
+        i += 1
+    flag = 0
+    if i < len(data) and data[i] == 0x3A:
+        flag = 1
+        i += 1
+    if not (i < len(data) and data[i] == 0x3D):
+        steps.append("restart_eq")
+        return {"steps": steps, "branch": "restart_eq",
+                "ret_eax": seam_restart_result & 0xFFFFFFFF,
+                "token": token, "flag_colon": flag,
+                "value": None, "value_index": None}
+    i += 1
+    vstart = i
+    steps.append("escape_loop")
+    raw = data[vstart:]
+    nul = raw.find(b"\x00")
+    val = bytearray(raw if nul < 0 else raw[:nul])
+    pos = 0
+    if val:
+        cnt = (remaining_in - 1) & 0xFFFFFFFF
+        if cnt != 0:
+            while True:
+                p = pos
+                if val[p] == 0x5C and p + 1 < len(val) and \
+                        val[p + 1] == 0x6E:
+                    val[p] = 0x0A
+                    del val[p + 1]
+                pos += 1
+                if pos >= len(val) or val[pos] == 0:
+                    break
+                cnt = (cnt - 1) & 0xFFFFFFFF
+                if cnt == 0:
+                    break
+    value = bytes(val[:pos])
+    if pos > 0 and val[pos - 1] == 0x0A:
+        value = bytes(val[:pos - 1])
+    steps.append("trailing_strip_next_seam")
+    return {"steps": steps, "branch": "next_seam",
+            "ret_eax": seam_next_result & 0xFFFFFFFF,
+            "token": token, "flag_colon": flag,
+            "value": value, "value_index": vstart}
+
+
+def sprite_fn449f60_midtail_44a44c(flag_dword_val: int,
+                                   text_len_in: int,
+                                   eax_in: int,
+                                   seam44a728_result: int,
+                                   seam44a658_result: int,
+                                   seam_restart_result: int) -> dict:
+    """Sprite fn449f60 MIDTAIL
+    @44a44c (slice 945):
+    cmp WORD [esp+1e4h],0
+    (flag, WORD) je
+    44a48c; !=0 colon block:
+    edi=esp ebp=1b2h esi=
+    [esp+1dch] ecx=-1 scasb
+    scan text-at-esp for NUL
+    ecx=len(text_len_in);
+    ebp=1b2h-ecx; loop:
+    push 0 ecx=esi(value)
+    ebx=esi push ebp eax=
+    [esp+1e0h] edx=0 call
+    44a728 SEAM test eax
+    FULL je loop-retry;
+    @44a48c ebx=[esp+1dch]
+    edx=&buf eax=[esp+1e0h]
+    call 44a658 SEAM; test
+    ax WORD jne RESTART
+    @449fa7; ==0: eax=
+    [esp+1d8h] call 44ec90
+    disc push 2710h
+    [4719d4h] call 44abe0
+    reporter xor eax RET0
+    epilogue (@44a44c-
+    44a4dc). seam728==0 ->
+    colon_retry_loop seam
+    boundary (binary loops).
+    Fn449f60 COMPLETE."""
+    steps = ["flag_gate_word"]
+    colon_arg = None
+    if (flag_dword_val & 0xFFFF) != 0:
+        steps.append("colon_strlen_call44a728_seam")
+        colon_arg = (0x1B2 - (text_len_in & 0xFFFFFFFF)) & 0xFFFFFFFF
+        if (seam44a728_result & 0xFFFFFFFF) == 0:
+            steps.append("colon_retry_loop")
+            return {"steps": steps, "branch": "colon_retry_loop",
+                    "ret_eax": None, "colon_arg": colon_arg}
+        steps.append("colon_44a728_ok_call44a658_seam")
+    else:
+        steps.append("call44a658_seam")
+    if (seam44a658_result & 0xFFFF) != 0:
+        steps.append("ax_ok_restart")
+        return {"steps": steps, "branch": "restart_44a658ok",
+                "ret_eax": seam_restart_result & 0xFFFFFFFF,
+                "colon_arg": colon_arg}
+    steps.append("reporter2710_call44abe0_xor_ret0")
+    return {"steps": steps, "branch": "reporter2710_ret0",
+            "ret_eax": 0, "colon_arg": colon_arg}
+
+
+def sprite_handlera_44a4fc(text_bytes: bytes,
+                           seam453cd7_r28: int,
+                           seam453cd7_r30: int,
+                           ctype_byte_val: int,
+                           seam4523db_result: int,
+                           seam44a728_result: int,
+                           seam_recurse_result: int) -> dict:
+    """Sprite handlerA @44a4fc
+    (slice 946; entry eax=
+    eax_in, edx=text ptr,
+    called from fn449f60
+    post handlerA): esi=eax
+    ebx=edx; cmp byte[edx],
+    0 je ret0 @44a580; edx=
+    45cf28h eax=ebx call
+    453cd7 SEAM test FULL
+    je ret0; edx=45cf30h
+    call test FULL je eax=1
+    ret; al=byte[ebx] inc al
+    and eax,ff ([45de98h+
+    eax] ctype of next char);
+    test byte,20h je 44a560;
+    !=0: eax=ebx call 4523db
+    atoi SEAM; test eax
+    setne/and/setne -> ret
+    (atoi!=0); @44a560: push
+    0,3ch ecx=&framebuf eax=
+    esi edx=0 call 44a728
+    SEAM test FULL jne ret0;
+    ==0: edx=esp eax=esi
+    call 44a4fc RECURSE SEAM
+    ret recurse result
+    (@44a4fc-44a588).
+    ctype_byte_val = table
+    byte at (first+1)&ff."""
+    steps = []
+    data = bytes(text_bytes)
+    first = data[0] if data else 0
+    if first == 0:
+        steps.append("ret0_firstbyte")
+        return {"steps": steps, "branch": "ret0_firstbyte",
+                "ret_eax": 0}
+    steps.append("call453cd7_45cf28_seam")
+    if (seam453cd7_r28 & 0xFFFFFFFF) == 0:
+        steps.append("ret0_call28")
+        return {"steps": steps, "branch": "ret0_453cd7_28",
+                "ret_eax": 0}
+    steps.append("call453cd7_45cf30_seam")
+    if (seam453cd7_r30 & 0xFFFFFFFF) == 0:
+        steps.append("ret1_call30")
+        return {"steps": steps, "branch": "ret1_453cd7_30",
+                "ret_eax": 1}
+    steps.append("ctype_next_bit20_gate")
+    if (ctype_byte_val & 0x20) == 0:
+        steps.append("call44a728_seam")
+        if (seam44a728_result & 0xFFFFFFFF) != 0:
+            steps.append("ret0_call728")
+            return {"steps": steps, "branch": "call728_ret0",
+                    "ret_eax": 0}
+        steps.append("recurse44a4fc_seam")
+        return {"steps": steps, "branch": "recurse_ret",
+                "ret_eax": seam_recurse_result & 0xFFFFFFFF}
+    steps.append("atoi4523db_seam")
+    r = 1 if (seam4523db_result & 0xFFFFFFFF) != 0 else 0
+    return {"steps": steps, "branch": "atoi_ret", "ret_eax": r}
+
+
+def sprite_loop44a58c(eax_in: int, edx_in: int, ebx_in: int,
+                      seam44a728_result: int) -> dict:
+    """Sprite loop wrapper
+    @44a58c (slice 947; entry
+    after handlerA padding):
+    push ecx/esi/edi/ebp;
+    edi=eax esi=edx ebp=ebx;
+    loop @44a596: push 0;
+    ecx=esi ebx=esi push ebp
+    eax=edi edx=0 call
+    44a728 SEAM; test eax
+    FULL je loop; pops;
+    ret (eax=44a728 result
+    nonzero threaded)
+    (@44a58c-44a5ae).
+    seam==0 -> retry_loop
+    seam boundary (binary
+    re-calls 44a728)."""
+    steps = ["loop_call44a728_seam"]
+    if (seam44a728_result & 0xFFFFFFFF) == 0:
+        steps.append("retry_loop")
+        return {"steps": steps, "branch": "retry_loop_seam",
+                "ret_eax": None}
+    steps.append("ret44a728_threaded")
+    return {"steps": steps, "branch": "ret44a728",
+            "ret_eax": seam44a728_result & 0xFFFFFFFF}
+
+
+def sprite_handlerb_44a5b0(eax_in: int, text_bytes: bytes,
+                           seam44a5e8_result: int,
+                           seam44a728_result: int) -> dict:
+    """Sprite handlerB wrapper
+    @44a5b0 (slice 948; entry
+    eax=eax_in edx=text,
+    called from fn449f60
+    post handlerB): push
+    ebx/ecx/esi sub esp,40h;
+    esi=eax eax=edx ebx=esp
+    edx=esp+20h call 44a5e8
+    SEAM (sub-fn, slice 949;
+    result discarded here);
+    push 0 xor ecx lea ebx=
+    [esp+4] push 0 edx=
+    esp+28h eax=esi call
+    44a728 SEAM; test eax
+    FULL sete al xor ah,ah;
+    ret (eax==0) (@44a5b0-
+    44a5e7)."""
+    steps = ["call44a5e8_seam_disc"]
+    steps.append("call44a728_seam_sete")
+    r = 1 if (seam44a728_result & 0xFFFFFFFF) == 0 else 0
+    return {"steps": steps, "branch": "ret728_sete", "ret_eax": r}
+
+
+def sprite_sub44a5e8(text_bytes: bytes,
+                     seam453c12_result: int) -> dict:
+    """Sprite sub-fn @44a5e8
+    (slice 949; entry eax=
+    text edx=out2 ebx=out1,
+    called from handlerB):
+    edi=eax ecx=edx;
+    byte[ebx]=0 byte[edx]=
+    byte[ebx] (zero out1/
+    out2 1st bytes); cmp
+    byte[edi],5bh '[' jne
+    plain @44a635; == '[':
+    dl=5dh esi=edi scan loop
+    @44a5ff for ']' (je found
+    @44a617) / NUL (je
+    esi=0 @44a615 -> plain);
+    found: push ebx/ecx/
+    45cf38h/edi+1 byte[esi]=
+    20h temp call 453c12
+    SEAM add esp,10h
+    byte[esi]=dl restore
+    pops ret (eax=seam kept);
+    plain @44a635: copy text
+    incl NUL to out1 pairwise
+    loop; out2 stays empty;
+    pops ret (@44a5e8-44a656).
+    Found-path out1/out2 =
+    None (453c12 seam may
+    write out bufs)."""
+    steps = ["zero_out1_out2_firstbytes"]
+    data = bytes(text_bytes)
+    nul = data.find(b"\x00")
+    txt = data if nul < 0 else data[:nul]
+    if txt[:1] == b"[":
+        steps.append("scan_for_bracket")
+        idx = txt.find(b"]")
+        if idx >= 0:
+            steps.append("found_453c12_seam")
+            return {"steps": steps, "branch": "bracket_453c12_seam",
+                    "ret_eax": seam453c12_result & 0xFFFFFFFF,
+                    "found_index": idx, "out1": None, "out2": None}
+        steps.append("notfound_plain")
+    else:
+        steps.append("plain_copy")
+    return {"steps": steps, "branch": "plain_copy",
+            "ret_eax": None, "found_index": None,
+            "out1": txt, "out2": b""}
+
+
+def sprite_fn44a658(chain_ptrs, ecx_in: int,
+                    seam44dc6c_result: int,
+                    seam44dc9c_r1: int,
+                    seam44dc9c_r2: int) -> dict:
+    """Sprite fn44a658 @44a658
+    (slice 950; entry eax=
+    &head edx=str1 ebx=str2):
+    edi=eax esi=edx ecx=ebx;
+    eax=[eax] ebx=0; test FULL
+    je alloc; loop ebx=eax
+    eax=[eax] test jne loop
+    (walk to tail cell);
+    edx=0ch eax=1 call
+    44dc6c calloc SEAM; edx=
+    eax test FULL jne link;
+    ==0 xor eax ret0; link:
+    ebx==0 [edi]=eax else
+    [ebx]=eax; eax=esi call
+    44dc9c strdup SEAM
+    [edx+4]=eax; test ecx
+    FULL je ret1; eax=ecx
+    call strdup [edx+8]=eax;
+    eax=1 ret (@44a658-44a6b6).
+    chain_ptrs = link-order
+    node ptrs from head
+    ([eax] chain; walk tail
+    derived; 0 stops walk).
+    link_target=0 -> head
+    store [edi]."""
+    steps = ["walk_list_to_tail"]
+    chain = list(chain_ptrs)
+    tail = 0
+    idx = 0
+    cur = chain[0] if chain else 0
+    while cur != 0:
+        tail = cur
+        idx += 1
+        cur = chain[idx] if idx < len(chain) else 0
+    steps.append("calloc44dc6c_seam")
+    if (seam44dc6c_result & 0xFFFFFFFF) == 0:
+        steps.append("calloc_fail_xor_ret0")
+        return {"steps": steps, "branch": "calloc_fail_ret0",
+                "ret_eax": 0, "walked_tail": tail,
+                "link_target": None, "store_node4": None,
+                "store_node8": None}
+    steps.append("link_tail" if tail != 0 else "link_head")
+    steps.append("strdup1_seam_store_node4")
+    node8 = None
+    if (ecx_in & 0xFFFFFFFF) != 0:
+        steps.append("strdup2_seam_store_node8")
+        node8 = seam44dc9c_r2 & 0xFFFFFFFF
+    steps.append("ret1")
+    return {"steps": steps, "branch": "append_ret1",
+            "ret_eax": 1, "walked_tail": tail,
+            "link_target": tail,
+            "store_node4": seam44dc9c_r1 & 0xFFFFFFFF,
+            "store_node8": node8}
+
+
+def sprite_fn44a6b8(obj_ptr: int, magic_d4: int, nodes,
+                    seam44dc8c_head_result: int) -> dict:
+    """Sprite fn44a6b8 @44a6b8
+    (slice 951; entry eax=
+    obj, called from fn449ee2
+    tail on 449f60==0):
+    edi=eax; test eax FULL
+    je exit ret (eax kept);
+    cmp DWORD [eax+4],caafh
+    FULL jne exit ret (eax=
+    obj kept); esi=[eax]
+    first node; test je
+    headfree @44a70c; loop:
+    ecx=esi ebx=[ecx+4] esi=
+    [esi] next; ebx!=0 eax=
+    ebx call 44dc8c SEAM;
+    ebp=[ecx+8] ebp!=0 eax=
+    ebp call 44dc8c; ebx=0ch
+    eax=ecx edx=0 call 44fa50
+    SEAM; eax=ecx call 44dc8c;
+    test esi jne loop;
+    headfree: ebx=8 eax=edi
+    edx=0 call 44fa50; eax=
+    edi call 44dc8c head
+    SEAM (eax kept); pops
+    ret (@44a6b8-44a727).
+    nodes = [(node,s1,s2)]
+    chain from [obj]."""
+    steps = []
+    if (obj_ptr & 0xFFFFFFFF) == 0:
+        steps.append("null_obj_ret")
+        return {"steps": steps, "branch": "null_obj_ret",
+                "ret_eax": 0, "freed_nodes": 0, "freed_strs": 0}
+    steps.append("magic_cmp_caaf")
+    if (magic_d4 & 0xFFFFFFFF) != 0xCAAF:
+        steps.append("magic_mismatch_ret")
+        return {"steps": steps, "branch": "magic_mismatch_ret",
+                "ret_eax": obj_ptr & 0xFFFFFFFF,
+                "freed_nodes": 0, "freed_strs": 0}
+    steps.append("free_nodes_loop")
+    freed_nodes = 0
+    freed_strs = 0
+    for node_ptr, s1_ptr, s2_ptr in nodes:
+        freed_nodes += 1
+        if (s1_ptr & 0xFFFFFFFF) != 0:
+            freed_strs += 1
+        if (s2_ptr & 0xFFFFFFFF) != 0:
+            freed_strs += 1
+    steps.append("free_head_44fa50_44dc8c")
+    return {"steps": steps, "branch": "freed_ret",
+            "ret_eax": seam44dc8c_head_result & 0xFFFFFFFF,
+            "freed_nodes": freed_nodes, "freed_strs": freed_strs}
+
+
+def sprite_fn44a728_head_44a728(obj_ptr: int, magic_d4: int,
+                                saved_str_ptr: int,
+                                str_first_byte: int,
+                                buf_ptr: int,
+                                stack_arg1_size: int,
+                                stack_arg2: int,
+                                seam444b74_result: int,
+                                seam44de30_result: int,
+                                seam_reporter_result: int,
+                                seam_next_result: int) -> dict:
+    """Sprite fn44a728 HEAD
+    @44a728 (slice 952; entry
+    eax=obj edx=str ecx=buf
+    ebx plus stack args
+    [esp+3ch]=arg1 size
+    [esp+40h]=arg2):
+    ebp=eax [esp+24h]=edx
+    esi=ebx edi=ecx; edx=
+    arg2 test je skip; test
+    ecx je skip; ebx=arg1
+    cmp 1 signed jle skip;
+    dec ebx eax=ecx call
+    444b74 SEAM (disc) term
+    byte[edi+arg1-1]=0;
+    test ebp je reporter;
+    cmp [ebp+4],caafh FULL
+    je ok; reporter2711:
+    push 2711h,[4719d4h]
+    call 44abe0 jmp exit
+    @44a87f ret (eax kept);
+    ok: edx=0 eax=[esp+24h]
+    [esp+28h]=0; eax==0 or
+    byte[eax]==0 -> eax=1
+    else eax=0; setne al
+    ecx=eax flag; test ax
+    WORD jne @44a7c5; ==0:
+    push str/45cf40h/&frame
+    call 44de30 SEAM disc;
+    @44a7c5 test ebp jne
+    next @44a7e6 (953 seam);
+    ==0 reporter2712 ret8
+    (@44a728-44a7e6)."""
+    steps = ["entry_saves_stack_args"]
+    size_u = stack_arg1_size & 0xFFFFFFFF
+    size_s = size_u - 0x100000000 if size_u & 0x80000000 else size_u
+    memset_called = False
+    if (stack_arg2 & 0xFFFFFFFF) != 0 and \
+            (buf_ptr & 0xFFFFFFFF) != 0 and size_s > 1:
+        steps.append("memset444b74_seam_term0")
+        memset_called = True
+    steps.append("obj_magic_gate_caaf")
+    if (obj_ptr & 0xFFFFFFFF) == 0 or \
+            (magic_d4 & 0xFFFFFFFF) != 0xCAAF:
+        steps.append("reporter2711_seam_exit")
+        return {"steps": steps, "branch": "reporter2711_exit",
+                "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                "memset_called": memset_called, "str_flag": None,
+                "called_44de30": False}
+    steps.append("strnull_flag_setne")
+    str_flag = 1 if (saved_str_ptr & 0xFFFFFFFF) == 0 or \
+        (str_first_byte & 0xFF) == 0 else 0
+    called_44de30 = False
+    if str_flag == 0:
+        steps.append("call44de30_seam")
+        called_44de30 = True
+    steps.append("obj_retest_44a7c5")
+    if (obj_ptr & 0xFFFFFFFF) == 0:
+        steps.append("reporter2712_seam_ret")
+        return {"steps": steps, "branch": "reporter2712_ret",
+                "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                "memset_called": memset_called, "str_flag": str_flag,
+                "called_44de30": called_44de30}
+    steps.append("next_node_loop_seam")
+    return {"steps": steps, "branch": "next_seam",
+            "ret_eax": seam_next_result & 0xFFFFFFFF,
+            "memset_called": memset_called, "str_flag": str_flag,
+            "called_44de30": called_44de30}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
