@@ -15999,6 +15999,219 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual(at(b"-", tab)["ret_eax"], 0)
         self.assertEqual(at(b"2147483648", tab)["ret_eax"], 0x80000000)
 
+    def test_vshandlers751(self):
+        # slice 751: vsprintf handlers 444476/4444a9 + reload 4444c7
+        sh = assets.vsprintf_string_handler_444476
+        dh = assets.vsprintf_dword_handler_4444a9
+        rl = assets.vsprintf_reload_4444c7
+        nul = bytes([0])
+        r = sh(b"hi" + nul + b"junk", 0)
+        self.assertEqual((r["out"], r["copied"], r["ret_count"],
+                          r["vararg_advance"], r["branch"]),
+                         (b"hi" + nul, 3, 1, 4, "reload"))
+        r = sh(nul, 5)
+        self.assertEqual((r["out"], r["copied"], r["ret_count"]),
+                         (nul, 1, 6))
+        r = sh(b"abc", 0xFFFFFFFF)
+        self.assertEqual((r["out"], r["copied"], r["ret_count"]),
+                         (b"abc" + nul, 4, 0))
+        tab = [0] * 256
+        tab[ord(" ") + 1] = 2
+        for ch in "0123456789":
+            tab[ord(ch) + 1] = 0x20
+        r = dh(b"-45" + nul, tab, 2)
+        self.assertEqual((r["stored_dword"], r["atoi_index"],
+                          r["ret_count"], r["branch"]),
+                         (0xFFFFFFD3, 3, 3, "reload"))
+        r = dh(b"123", tab, 0)
+        self.assertEqual((r["stored_dword"], r["ret_count"]), (123, 1))
+        r = rl(0, 65, 3)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("countret", 3))
+        r = rl(120, 0, 3)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("countret", 3))
+        r = rl(120, 97, 3)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("loop_head", None))
+
+    def test_ringslot752(self):
+        # slice 752: ring slot store 444d1c (counter ring, sanitize 4)
+        rs = assets.ring_slot_store_444d1c
+        nul = bytes([0])
+        r = rs(0, b"ABCD")
+        self.assertEqual((r["branch"], r["stored_counter"],
+                          r["slot_va"], r["slot_bytes"], r["ret_eax"]),
+                         ("kept", 1, 0x47165B, b"ABCD" + nul, 0x47165B))
+        r = rs(3, b"WXYZ")
+        self.assertEqual((r["branch"], r["stored_counter"],
+                          r["slot_va"], r["slot_bytes"]),
+                         ("reset", 0, 0x471656, b"WXYZ" + nul))
+        r = rs(2, bytes([0x41, 0x01, 0x7B, 0x7A]))
+        self.assertEqual((r["branch"], r["index"], r["slot_va"],
+                          r["slot_bytes"]),
+                         ("kept", 3, 0x471665, b"A..z" + nul))
+        r = rs(0xFFFFFFFF, bytes([0x20, 0x1F, 0x7A, 0x7B]))
+        self.assertEqual((r["branch"], r["stored_counter"],
+                          r["slot_va"], r["slot_bytes"]),
+                         ("kept", 0, 0x471656, b" .z." + nul))
+
+    def test_dwordfind753(self):
+        # slice 753: dword find 444d9c + path head bool 444db4
+        fd = assets.dword_list_find_444d9c
+        ph = assets.path_head_bool_444db4
+        r = fd([10, 20, 30], 20, 0x5000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["index"]),
+                         ("found", 0x5004, 1))
+        r = fd([10, 20, 30], 30, 0x5000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["index"]),
+                         ("found", 0x5008, 2))
+        r = fd([10, 20, 30], 99, 0x5000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["index"]),
+                         ("not_found", 0, None))
+        r = fd([0, 20], 20, 0x5000)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("not_found", 0))
+        r = fd([7], 7, 0x5000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["index"]),
+                         ("found", 0x5000, 0))
+        r = ph(0xFFFFFFFF)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("bool0", 0xFFFF0000))
+        r = ph(0x12345678)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("bool1", 0x12340001))
+
+    def test_dualopen754(self):
+        # slice 754: dual-open head 444dcc (path gate, rb/wb fopen gates)
+        dh = assets.dual_open_head_444dcc
+        r = dh(0xFFFFFFFF, 0x11223344, 0xAAAA0001, 0xBBBB0002)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["saved_field104c"], r["read_handle"]),
+                         ("path_fail", 0, None, None))
+        r = dh(0x1234, 0x11223344, 0, 0xBBBB0002)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["saved_field104c"], r["read_handle"],
+                          r["write_handle"]),
+                         ("rb_null", 0, 0x11223344, 0, None))
+        r = dh(0x1234, 0x11223344, 0xAAAA0001, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["read_handle"], r["write_handle"]),
+                         ("wb_null", 0, 0xAAAA0001, 0))
+        r = dh(0x1234, 0x11223344, 0xAAAA0001, 0xBBBB0002)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["saved_field104c"], r["read_handle"],
+                          r["write_handle"]),
+                         ("body", None, 0x11223344,
+                          0xAAAA0001, 0xBBBB0002))
+        r = dh(0xFFFFFFFE, 0x11223344, 0xAAAA0001, 0xBBBB0002)
+        self.assertEqual(r["branch"], "body")
+
+    def test_dualbody755(self):
+        # slice 755: dual-open body head 444e5d (read0 ret1, write mismatch, percent)
+        bh = assets.dual_open_body_head_444e5d
+        r = bh(0, 0x5555, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"], r["pct_prev"],
+                          r["error_arg"]),
+                         ("done_ret1", 1, 0, None))
+        r = bh(0x1000, 0x800, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"], r["error_arg"]),
+                         ("write_mismatch", 0, 0x77))
+        r = bh(0x1000, 0x1000, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"], r["error_arg"]),
+                         ("percent", None, None))
+        r = bh(1, 0, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("write_mismatch", 0))
+
+    def test_dualpct756(self):
+        # slice 756: dual-open percent 444eca (div pct, callback gate)
+        pc = assets.dual_open_percent_444eca
+        r = pc(0, 0x1000, 0x10000, 0, True)
+        self.assertEqual((r["branch"], r["total_new"], r["quotient"],
+                          r["pct_stored"], r["callback_called"],
+                          r["callback_arg"]),
+                         ("loop_callback", 0x1000, 6, 6, True, 6))
+        r = pc(0, 0x1000, 0x10000, 6, True)
+        self.assertEqual((r["branch"], r["pct_stored"],
+                          r["callback_called"]),
+                         ("loop_unchanged", 6, False))
+        r = pc(0, 0x1000, 0x10000, 0, False)
+        self.assertEqual((r["branch"], r["quotient"], r["pct_stored"],
+                          r["callback_called"]),
+                         ("loop_null_callback", 6, 0, False))
+        r = pc(5, 7, 0, 3, True)
+        self.assertEqual((r["branch"], r["total_new"], r["quotient"],
+                          r["pct_stored"]),
+                         ("divzero_seam", 12, None, 3))
+        r = pc(0xFFFFFFFF, 1, 0x10000, 0, True)
+        self.assertEqual((r["branch"], r["total_new"], r["quotient"]),
+                         ("loop_unchanged", 0, 0))
+        r = pc(30000000, 0, 0x10000, 0, True)
+        self.assertEqual((r["branch"], r["quotient"], r["pct_stored"]),
+                         ("loop_callback", 45776, 45776))
+
+    def test_diskfree757(self):
+        # slice 757: disk free product 444f28 (GetDiskFreeSpaceA slots, imul chain)
+        dp = assets.disk_free_product_444f28
+        r = dp(8, 512, 0x1000, 0x9999, 1)
+        self.assertEqual((r["ret_eax"], r["branch"]), (0x1000000, "product"))
+        r = dp(2, 4, 0xFFFFFFFF, 0, 0)
+        self.assertEqual(r["ret_eax"], 0xFFFFFFF8)
+        r = dp(1, 1, 1, 1, 0xFFFFFFFF)
+        self.assertEqual((r["ret_eax"], r["callee_result_ignored"]),
+                         (1, 0xFFFFFFFF))
+        r = dp(8, 512, 0x1000, 0x9999, 0)
+        self.assertEqual(r["ret_eax"], 0x1000000)
+
+    def test_spriteinit758(self):
+        # slice 758: sprite thread init 444f68 (cb defaults, stores)
+        si = assets.sprite_thread_init_444f68
+        r = si(0x1111, 0x2222, 0x3333)
+        self.assertEqual((r["ret_eax"], r["stored_47166c"],
+                          r["stored_471684"], r["ecx_default_taken"],
+                          r["stored_471688"], r["ebx_default_taken"]),
+                         (0, 0x3333, 0x1111, False, 0x2222, False))
+        r = si(0, 0, 0x3333)
+        self.assertEqual((r["stored_471684"], r["ecx_default_taken"],
+                          r["stored_471688"], r["ebx_default_taken"]),
+                         (0x444F60, True, 0x444F64, True))
+        r = si(0x1111, 0, 0x3333)
+        self.assertEqual((r["stored_471684"], r["stored_471688"],
+                          r["ebx_default_taken"]),
+                         (0x1111, 0x444F64, True))
+
+    def test_spriterun759(self):
+        # slice 759: sprite list run gate 444fb4 (ax==0 runs callback iterate)
+        sr = assets.sprite_list_run_444fb4
+        r = sr(1, 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["callback_called"]),
+                         ("skipped_empty", 1, False))
+        r = sr(0, 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["callback_called"]),
+                         ("ran_callback", 0x7777, True))
+        r = sr(0x00010000, 0x7777)
+        self.assertEqual((r["branch"], r["callback_called"]),
+                         ("ran_callback", True))
+        r = sr(0xFFFF0001, 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["callback_called"]),
+                         ("skipped_empty", 0xFFFF0001, False))
+
+    def test_spriteobj760(self):
+        # slice 760: sprite obj head 444fd8 (arg1 default, init gate, reporter)
+        sh = assets.sprite_obj_head_444fd8
+        r = sh(0xAAAA, 0x5555, 0x12345678, 0x9ABCDEF0, 0, 0x777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["stored_arg1"],
+                          r["arg1_default_taken"], r["sar_pre2"]),
+                         ("body_kept", None, 0x5555, False, None))
+        r = sh(0, 0, 0xFFFF0000, 0x00020000, 0x1234, 0x777)
+        self.assertEqual((r["branch"], r["stored_arg1"],
+                          r["arg1_default_taken"], r["sar_pre2"],
+                          r["sar_pre4"], r["reporter_handle"]),
+                         ("body_init", 0x461EC0, True, -1, 2, None))
+        r = sh(0, 0x5555, 0x12345678, 0x9ABCDEF0, 0, 0x777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["stored_arg1"],
+                          r["sar_pre2"], r["sar_pre4"],
+                          r["reporter_handle"]),
+                         ("null_reporter", 0, 0x5555, 4660, -25924, 0x777))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

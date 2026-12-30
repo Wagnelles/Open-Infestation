@@ -33286,6 +33286,482 @@ def atoi_4523db(data: bytes, table: list) -> dict:
             "ret_eax": val, "index": i}
 
 
+def vsprintf_string_handler_444476(tmp: bytes,
+                                   count: int) -> dict:
+    """Vsprintf string handler
+    @444476 (slice 751): esi=esp
+    tmp buf; edi=[ebp+0] vararg
+    out ptr; push edi save; loop
+    copies [esi]/[esi+1] pairs to
+    [edi]/[edi+1] until copied
+    byte==0 incl (@44447c-92);
+    pop edi; count[esp+100h]++;
+    ebp+=4 vararg adv; jmp reload
+    @4444c7 (@444494-a7). Past-end
+    byte_at depiction = 0."""
+    steps = ["handler_string_copy"]
+    out = bytearray()
+    i = 0
+    while True:
+        b = tmp[i] if i < len(tmp) else 0
+        out.append(b)
+        i += 1
+        if b == 0:
+            break
+    steps.append("count_inc_vararg_adv4")
+    steps.append("reload_4444c7_seam")
+    return {"steps": steps, "branch": "reload",
+            "out": bytes(out), "copied": i,
+            "ret_count": (count + 1) & 0xFFFFFFFF,
+            "vararg_advance": 4}
+
+
+def vsprintf_dword_handler_4444a9(tmp: bytes, table: list,
+                                  count: int) -> dict:
+    """Vsprintf dword handler
+    @4444a9 (slice 751): eax=esp
+    tmp; call atoi 4523db (s750
+    composed); ebx=[ebp+0] vararg
+    out ptr; [ebx]=eax dword store;
+    count[esp+100h]++; ebp+=4;
+    fallthrough reload @4444c7
+    (@4444a9-c7)."""
+    steps = ["handler_dword_call_atoi_4523db"]
+    r = atoi_4523db(tmp, table)
+    steps.append("store_dword_inc_count_vararg4")
+    steps.append("reload_4444c7_seam")
+    return {"steps": steps, "branch": "reload",
+            "stored_dword": r["ret_eax"],
+            "atoi_index": r["index"],
+            "ret_count": (count + 1) & 0xFFFFFFFF,
+            "vararg_advance": 4}
+
+
+def vsprintf_reload_4444c7(fmt_byte: int, buf_byte: int,
+                           count: int) -> dict:
+    """Vsprintf reload @4444c7
+    (slice 751): ecx=[esp+124h]
+    fmt ptr; cl=[ecx]; test cl
+    jne 444413; else countret
+    @4444d8 eax=count (@4444c7-d8).
+    @444413 cmp [edx] buf byte,0
+    je countret; else loop head
+    @44441c SEAM (@444413-22)."""
+    steps = ["reload_fmt_byte"]
+    if (fmt_byte & 0xFF) == 0:
+        steps.append("fmt_end_countret")
+        return {"steps": steps, "branch": "countret",
+                "ret_eax": count & 0xFFFFFFFF}
+    steps.append("buf_byte_check_444413")
+    if (buf_byte & 0xFF) == 0:
+        steps.append("buf_empty_countret")
+        return {"steps": steps, "branch": "countret",
+                "ret_eax": count & 0xFFFFFFFF}
+    steps.append("loop_head_seam")
+    return {"steps": steps, "branch": "loop_head",
+            "ret_eax": None}
+
+
+def ring_slot_store_444d1c(counter_old: int,
+                         input_bytes: bytes) -> dict:
+    """Ring slot store @444d1c
+    (slice 752): saves; [esp]=eax
+    input dword; edx=[461e58h]
+    counter inc store; cmp edx,4
+    jl keep SIGNED (@444d27-3b);
+    else [461e58h]=0. edx=re-read;
+    slot=471656h+edx*5 (lea*4+add);
+    copy 4 bytes [esp]->slot via
+    repnz movs (@444d41-74);
+    [slot+4]=0 (@444d77); loop 4x:
+    cl=[eax] cmp 20h jb dot; cmp
+    7ah jbe keep; else [eax]=2eh
+    '.' (@444d7b-8c); ret eax=slot
+    (@444d8e-98). Input depiction:
+    4 bytes (pad 0)."""
+    steps = ["save_input_inc_counter"]
+    idx = (counter_old + 1) & 0xFFFFFFFF
+    signed_idx = idx - 0x100000000 if idx >= 0x80000000 else idx
+    if signed_idx < 4:
+        steps.append("counter_keep_lt4_signed")
+        branch = "kept"
+        stored_counter = idx
+    else:
+        steps.append("counter_reset_zero")
+        branch = "reset"
+        stored_counter = 0
+    slot_va = (0x471656 + stored_counter * 5) & 0xFFFFFFFF
+    steps.append("slot_copy4_terminator0")
+    src = bytes(input_bytes[:4]).ljust(4, bytes([0]))
+    slot = bytearray(src)
+    steps.append("sanitize_4_bytes")
+    for k in range(4):
+        if slot[k] < 0x20 or slot[k] > 0x7A:
+            slot[k] = 0x2E
+    steps.append("ret_slot_ptr")
+    return {"steps": steps, "branch": branch,
+            "stored_counter": stored_counter,
+            "index": stored_counter,
+            "slot_va": slot_va,
+            "slot_bytes": bytes(slot) + bytes([0]),
+            "ret_eax": slot_va}
+
+
+def dword_list_find_444d9c(values: list, target: int,
+                           base_va: int) -> dict:
+    """Dword list find @444d9c
+    (slice 753): push ecx; cmp
+    [eax],0 je xor eax ret0
+    (@444d9d-a0/b0); loop: cmp
+    edx,[eax] je ret eax=ptr
+    (@444da2-a4/b2); ecx=[eax+4];
+    eax+=4; test ecx jne loop;
+    else xor eax ret0 (@444da6-b0).
+    Flat dword array depiction;
+    past-end next dword = 0.
+    Found returns entry VA,
+    not index/value."""
+    steps = ["entry_zero_check"]
+    def val(i):
+        return values[i] & 0xFFFFFFFF if i < len(values) else 0
+    if val(0) == 0:
+        steps.append("first_zero_ret0")
+        return {"steps": steps, "branch": "not_found",
+                "ret_eax": 0, "index": None}
+    i = 0
+    while True:
+        steps.append("cmp_target")
+        if (target & 0xFFFFFFFF) == val(i):
+            steps.append("found_ret_ptr")
+            return {"steps": steps, "branch": "found",
+                    "ret_eax": (base_va + 4 * i) & 0xFFFFFFFF,
+                    "index": i}
+        nxt = val(i + 1)
+        i += 1
+        if nxt == 0:
+            steps.append("next_zero_ret0")
+            return {"steps": steps, "branch": "not_found",
+                    "ret_eax": 0, "index": None}
+
+
+def path_head_bool_444db4(call_result: int) -> dict:
+    """Path head bool wrap
+    @444db4 (slice 753): push edx;
+    sub esp,48h; edx=esp buf;
+    call 44ef7d path head SEAM
+    (s679); cmp eax,-1; setne al;
+    xor ah,ah (@444db4-c7); epilogue
+    ret ax-bool, eax upper16 kept
+    from call result."""
+    steps = ["call_path_head_44ef7d_seam"]
+    r = call_result & 0xFFFFFFFF
+    if (r != 0xFFFFFFFF):
+        steps.append("setne_bool1_xor_ah")
+        return {"steps": steps, "branch": "bool1",
+                "ret_eax": (r & 0xFFFF0000) | 1}
+    steps.append("setne_bool0_xor_ah")
+    return {"steps": steps, "branch": "bool0",
+            "ret_eax": r & 0xFFFF0000}
+
+
+def dual_open_head_444dcc(path_result: int, field1016: int,
+                          fopen1_result: int,
+                          fopen2_result: int) -> dict:
+    """Dual-open head @444dcc
+    (slice 754): pushes sub
+    esp,105ch; esi=eax in1;
+    [esp+1048h]=edx in2 saved;
+    [esp+1058h]=ebx saved; edx=
+    [esp+1000h] path buf; call
+    44ef7d path head SEAM (s679);
+    cmp eax,-1 jne cont; xor eax
+    jmp shared epilogue @444f1c
+    ret0 (@444ded-f9). Cont:
+    eax=[esp+1016h] field;
+    [esp+104ch]=eax store;
+    edx=45cc24h 'rb'; eax=esi;
+    call 44e02e fopen SEAM;
+    edi=eax [esp+1050h]=eax;
+    test je inline ret0 epilogue
+    (@444e25-31). Then edx=
+    45cc28h 'wb'; eax=[esp+1048h];
+    call 44e02e; ebp=eax; test
+    jne body @444e5d; else eax=edi
+    call 44ec90 fclose SEAM; xor
+    eax ret0 (@444e32-5c)."""
+    steps = ["entry_saves", "call_path_head_44ef7d_seam"]
+    if (path_result & 0xFFFFFFFF) == 0xFFFFFFFF:
+        steps.append("path_fail_xor_ret0_shared_epilogue")
+        return {"steps": steps, "branch": "path_fail",
+                "ret_eax": 0, "saved_field104c": None,
+                "read_handle": None, "write_handle": None}
+    steps.append("store_field104c_fopen_rb_seam")
+    f1 = fopen1_result & 0xFFFFFFFF
+    if f1 == 0:
+        steps.append("rb_null_xor_ret0")
+        return {"steps": steps, "branch": "rb_null",
+                "ret_eax": 0,
+                "saved_field104c": field1016 & 0xFFFFFFFF,
+                "read_handle": 0, "write_handle": None}
+    steps.append("store_handles_fopen_wb_seam")
+    f2 = fopen2_result & 0xFFFFFFFF
+    if f2 == 0:
+        steps.append("wb_null_fclose_read_seam_ret0")
+        return {"steps": steps, "branch": "wb_null",
+                "ret_eax": 0,
+                "saved_field104c": field1016 & 0xFFFFFFFF,
+                "read_handle": f1, "write_handle": 0}
+    steps.append("body_seam_444e5d")
+    return {"steps": steps, "branch": "body",
+            "ret_eax": None,
+            "saved_field104c": field1016 & 0xFFFFFFFF,
+            "read_handle": f1, "write_handle": f2}
+
+
+def dual_open_body_head_444e5d(read_result: int,
+                               write_result: int,
+                               in2_saved: int) -> dict:
+    """Dual-open body head
+    @444e5d (slice 755): edx=0
+    edi=0 [esp+1054h]=0 pct0
+    (@444e5d-61); loop @444e68:
+    ecx=[esp+1050h] read handle,
+    ebx=1000h edx=1 eax=esp buf,
+    call 451bfb read SEAM; esi=eax;
+    test je @444f04 close read+
+    write 44ec90 SEAM x2 eax=1
+    shared epilogue ret1.
+    Write: edx=1 ecx=ebp write
+    handle ebx=eax eax=esp call
+    4521f5 SEAM; cmp eax,esi je
+    percent @444eca. Mismatch:
+    fclose read, fclose write,
+    eax=[esp+1048h] in2 call
+    44ab68 SEAM; xor eax ret0
+    inline epilogue (@444e8a-c9).
+    Per-iteration depiction;
+    edi/pct carried by percent
+    segment @444eca (slice756)."""
+    steps = ["init_pct0_edi0", "read_call_451bfb_seam"]
+    rd = read_result & 0xFFFFFFFF
+    if rd == 0:
+        steps.append("read0_close_both_ret1")
+        return {"steps": steps, "branch": "done_ret1",
+                "ret_eax": 1, "pct_prev": 0,
+                "error_arg": None}
+    steps.append("write_call_4521f5_seam_cmp")
+    if (write_result & 0xFFFFFFFF) != rd:
+        steps.append("write_mismatch_close_error_ret0")
+        return {"steps": steps, "branch": "write_mismatch",
+                "ret_eax": 0, "pct_prev": 0,
+                "error_arg": in2_saved & 0xFFFFFFFF}
+    steps.append("percent_seam_444eca")
+    return {"steps": steps, "branch": "percent",
+            "ret_eax": None, "pct_prev": 0,
+            "error_arg": None}
+
+
+def dual_open_percent_444eca(total_prev: int,
+                             read_result: int, field104c: int,
+                             pct_prev: int,
+                             callback_present: bool) -> dict:
+    """Dual-open percent block
+    @444eca (slice 756): edi+=esi
+    total=edi+read_count wrap;
+    eax=edi*64h imul (@444eca-cc);
+    ebx=[esp+104ch] field divisor;
+    xor edx; div ebx unsigned
+    (@444ecf-d8) quotient eax;
+    cmp eax,[esp+1054h] pct_prev
+    je read loop @444e68 (@444eda-e1);
+    cmp [esp+1058h],0 callback
+    saved ebx je loop (@444ee3-eb);
+    [esp+1054h]=eax store pct;
+    call [esp+1058h] callback SEAM
+    eax=pct; jmp loop (@444ef1-ff).
+    Divisor 0 = binary #DE crash;
+    depicted divzero_seam."""
+    steps = ["percent_add_imul100_div"]
+    total = (total_prev + read_result) & 0xFFFFFFFF
+    divisor = field104c & 0xFFFFFFFF
+    if divisor == 0:
+        steps.append("divzero_seam_crash_depiction")
+        return {"steps": steps, "branch": "divzero_seam",
+                "ret_eax": None, "total_new": total,
+                "quotient": None, "pct_stored": pct_prev & 0xFFFFFFFF,
+                "callback_called": False, "callback_arg": None}
+    q = ((total * 100) & 0xFFFFFFFF) // divisor
+    steps.append("cmp_pct_prev")
+    if q == (pct_prev & 0xFFFFFFFF):
+        steps.append("pct_unchanged_loop")
+        return {"steps": steps, "branch": "loop_unchanged",
+                "ret_eax": None, "total_new": total,
+                "quotient": q, "pct_stored": q,
+                "callback_called": False, "callback_arg": None}
+    steps.append("cmp_callback_present")
+    if not callback_present:
+        steps.append("callback_null_loop_no_store")
+        return {"steps": steps, "branch": "loop_null_callback",
+                "ret_eax": None, "total_new": total,
+                "quotient": q, "pct_stored": pct_prev & 0xFFFFFFFF,
+                "callback_called": False, "callback_arg": None}
+    steps.append("store_pct_call_callback_seam")
+    return {"steps": steps, "branch": "loop_callback",
+            "ret_eax": None, "total_new": total,
+            "quotient": q, "pct_stored": q,
+            "callback_called": True, "callback_arg": q}
+
+
+def disk_free_product_444f28(sectors_per_cluster: int,
+                             bytes_per_sector: int,
+                             free_clusters: int,
+                             total_clusters: int,
+                             callee_result: int) -> dict:
+    """Disk free product @444f28
+    (slice 757): push ecx/edx saves;
+    sub esp,10h 4 out slots; pushes
+    &slot0 &slot1 &slot2 &slot3 eax
+    (root) call [4731dch] KERNEL32
+    GetDiskFreeSpaceA SEAM stdcall
+    (@444f28-40); eax=[esp+4] slot1
+    free_clusters; imul [esp+0ch]
+    slot3 sectors_per_cluster; imul
+    [esp+8] slot2 bytes_per_sector
+    (@444f47-50); epilogue ret.
+    Callee result + total slot0
+    ignored (no test). 32-bit imul
+    wrap each multiply."""
+    steps = ["push_out_slot_addrs_call_seam_stdcall"]
+    fc = free_clusters & 0xFFFFFFFF
+    spc = sectors_per_cluster & 0xFFFFFFFF
+    bps = bytes_per_sector & 0xFFFFFFFF
+    steps.append("imul_free_x_sectors")
+    r = (fc * spc) & 0xFFFFFFFF
+    steps.append("imul_x_bytes_per_sector")
+    r = (r * bps) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "product",
+            "ret_eax": r,
+            "callee_result_ignored": callee_result & 0xFFFFFFFF,
+            "total_clusters_ignored": total_clusters & 0xFFFFFFFF}
+
+
+def sprite_thread_init_444f68(eax_in: int, edx_in: int,
+                              call1_result: int) -> dict:
+    """Sprite thread init @444f68
+    (slice 758): push ebx/ecx;
+    ecx=eax cb1; ebx=edx cb2;
+    edx=45ccb8h 'sprite' eax=
+    461e90h desc call 44ab90
+    SEAM; [47166ch]=eax store;
+    edx=0 eax=471670h call
+    44e1a0 SEAM result ignored;
+    test ecx jne keep else ecx=
+    444f60h zero-stub (31c0 8bc0
+    c3); [471684h]=ecx store;
+    test ebx jne keep else ebx=
+    444f64h ret-stub (c3); [471688h]
+    =ebx store; xor eax ret0 pops
+    (@444f68-b0)."""
+    steps = ["save_cb_regs", "call_44ab90_sprite_seam"]
+    steps.append("store_47166c_call44e1a0_seam")
+    ecx_default = (eax_in & 0xFFFFFFFF) == 0
+    ecx = 0x444F60 if ecx_default else eax_in & 0xFFFFFFFF
+    steps.append("store_471684_cb1")
+    ebx_default = (edx_in & 0xFFFFFFFF) == 0
+    ebx = 0x444F64 if ebx_default else edx_in & 0xFFFFFFFF
+    steps.append("store_471688_cb2_ret0")
+    return {"steps": steps, "branch": "init_done",
+            "ret_eax": 0,
+            "stored_47166c": call1_result & 0xFFFFFFFF,
+            "stored_471684": ecx, "ecx_default_taken": ecx_default,
+            "stored_471688": ebx, "ebx_default_taken": ebx_default}
+
+
+def sprite_list_run_444fb4(check_result: int,
+                           cb_result: int) -> dict:
+    """Sprite list run gate
+    @444fb4 (slice 759): push edx;
+    eax=471670h list desc; call
+    44e70c is-empty SEAM (s398:
+    1 iff count0); test ax,ax jne
+    done (@444fb4-c2); else edx=
+    4452fch callback fn ptr (code
+    VA, not string) eax=471670h
+    call 44eaac cb-iterate SEAM
+    (s667); pop edx ret (@444fd3-d4).
+    Ran only when ax==0 (nonempty);
+    ret = callee result kept."""
+    steps = ["call_isempty_44e70c_seam", "test_ax"]
+    cr = check_result & 0xFFFFFFFF
+    if (cr & 0xFFFF) != 0:
+        steps.append("ax_nonzero_skip_callback")
+        return {"steps": steps, "branch": "skipped_empty",
+                "ret_eax": cr, "callback_called": False}
+    steps.append("call_iterate_44eaac_seam")
+    return {"steps": steps, "branch": "ran_callback",
+            "ret_eax": cb_result & 0xFFFFFFFF,
+            "callback_called": True}
+
+
+def sprite_obj_head_444fd8(eax_in: int, stack_arg1: int,
+                           pre2_dword: int, pre4_dword: int,
+                           init_result: int,
+                           sprite_handle: int) -> dict:
+    """Sprite obj head @444fd8
+    (slice 760): pushes esi/edi/
+    ebp sub esp,10h; ebp=eax, esi=
+    edx ptr, [esp+8]=ebx, edi=ecx;
+    cmp [esp+20h] stackarg1,0 jne
+    keep else =[461ec0h] default
+    (@444fe8-fef); test ebp jne
+    @445027 (@444ff7-f9); init block:
+    eax=[esi+4] ecx=[esi+2]
+    unaligned; sar eax,10h sar ecx,
+    10h signed; push eax call
+    44b0b0 SEAM; eax=esp call
+    440bb0 SEAM ebp=eax; or byte
+    [esp+35h],20h flag SEAM-eff
+    (@444ffb-022); test ebp jne body
+    @445040; else push 5 push
+    [47166ch] sprite handle call
+    44abe0 reporter SEAM xor eax
+    jmp epilogue @4450a2 ret0
+    (@445027-03e)."""
+    steps = ["save_regs_arg1_gate"]
+    arg1_default = (stack_arg1 & 0xFFFFFFFF) == 0
+    stored_arg1 = 0x461EC0 if arg1_default else stack_arg1 & 0xFFFFFFFF
+    if arg1_default:
+        steps.append("arg1_default_461ec0")
+    def sar16(v):
+        s = v & 0xFFFFFFFF
+        signed = s - 0x100000000 if s >= 0x80000000 else s
+        return signed >> 16
+    if (eax_in & 0xFFFFFFFF) != 0:
+        steps.append("eax_kept_skip_init")
+        return {"steps": steps, "branch": "body_kept",
+                "ret_eax": None, "stored_arg1": stored_arg1,
+                "arg1_default_taken": arg1_default,
+                "sar_pre2": None, "sar_pre4": None,
+                "reporter_handle": None}
+    steps.append("init_calls_seam_sar16")
+    ebp = init_result & 0xFFFFFFFF
+    if ebp != 0:
+        steps.append("init_ok_body")
+        return {"steps": steps, "branch": "body_init",
+                "ret_eax": None, "stored_arg1": stored_arg1,
+                "arg1_default_taken": arg1_default,
+                "sar_pre2": sar16(pre2_dword),
+                "sar_pre4": sar16(pre4_dword),
+                "reporter_handle": None}
+    steps.append("null_reporter5_seam_ret0")
+    return {"steps": steps, "branch": "null_reporter",
+            "ret_eax": 0, "stored_arg1": stored_arg1,
+            "arg1_default_taken": arg1_default,
+            "sar_pre2": sar16(pre2_dword),
+            "sar_pre4": sar16(pre4_dword),
+            "reporter_handle": sprite_handle & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

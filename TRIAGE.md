@@ -20000,6 +20000,209 @@ abc 0, 9999999999 wrap
 80000000h), engine 66/66, sdl
 19/19, viewer 6/6, blk0 17/17.
 
+## 5g567. Slice 751 results (vsprintf handlers + reload)
+
+String handler @444476: copy tmp
+bytes (pairs incl NUL) to vararg
+out [ebp]; count++; ebp+=4; jmp
+reload. Dword handler @4444a9:
+call atoi 4523db (s750) on tmp,
+store eax to [ebp] dword; count++;
+ebp+=4; fallthrough reload.
+Reload @4444c7: cl=[fmt]; 0 ->
+countret eax=count; else @444413
+buf[0]==0 -> countret; else loop
+head @44441c. Vsprintf 4443d0 loop
+now modelled head-to-ret modulo
+entry/literal glue (s748/s749).
+Modelled: vsprintf_string_handler_444476,
+vsprintf_dword_handler_4444a9,
+vsprintf_reload_4444c7.
+
+Tests: assets 795/795 (hi+NUL
+copied3 count1 adv4, empty tmp
+copied1, abc past-end depiction
+copied4 count wrap0, -45 stored
+ffffffd3h idx3 count3, 123 count1,
+reload fmt-end/buf-empty countret,
+loop-head seam), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g568. Slice 752 results (ring slot store)
+
+Store @444d1c: [461e58h] counter
+inc; signed cmp 4 jl keep else
+reset 0; slot=471656h+idx*5; copy
+input dword 4 bytes; [slot+4]=0;
+sanitize each of 4 bytes: <20h or
+>7ah -> '.'; ret eax=slot.
+Modelled: ring_slot_store_444d1c.
+Note: tick getter 444d10 already
+modelled s254 (GetTickCount IAT
+[4731e8] verified); 443d5c driver
+already modelled s367.
+
+Tests: assets 796/796 (idx1 kept
+slot 47165bh ABCD, idx4->reset0
+slot base, bytes 41/01/7b/7a ->
+A..z idx3, wrap ffffffff->kept0
+bytes 20/1f/7a/7b -> ' .z.'),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g569. Slice 753 results (dword find + path bool)
+
+Find @444d9c: [eax]==0 -> ret0;
+loop cmp edx,[eax] hit -> ret
+eax entry ptr; else ecx=[eax+4],
+eax+=4, ecx!=0 loop else ret0.
+Bool wrap @444db4: call path head
+44ef7d SEAM (s679); cmp eax,-1
+setne al; xor ah,ah (upper16
+kept). Modelled: dword_list_find_444d9c,
+path_head_bool_444db4.
+
+Tests: assets 797/797 (20 found
+idx1 ptr5004h, 30 found idx2
+[last, next0], 99 not-found,
+first-zero not-found, [7] idx0,
+-1 bool0 ffff0000h, val bool1
+12340001h), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g570. Slice 754 results (dual-open head)
+
+Head @444dcc: saves in1/in2/ebx;
+path head 44ef7d SEAM; ==-1 full32
+-> xor ret0 via shared epilogue
+@444f1c; else store [buf+16h]
+field104c; fopen 'rb' @45cc24 SEAM
+44e02e null -> ret0; fopen 'wb'
+@45cc28 SEAM null -> fclose read
+44ec90 SEAM ret0; else body
+@444e5d. Modelled: dual_open_head_444dcc.
+
+Tests: assets 798/798 (path-fail
+ret0 field None, rb-null ret0
+field stored, wb-null fclose-seam
+ret0 handles pinned, both-ok body
+handles, fffffffe path body),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g571. Slice 755 results (dual-open body head)
+
+Body @444e5d: pct [esp+1054h]=0,
+edi=0; read loop @444e68 call
+451bfb SEAM; esi=result; 0 ->
+close both 44ec90 SEAMs eax=1
+ret1; write call 4521f5 SEAM;
+eax!=esi -> close both, error
+44ab68 SEAM eax=in2 [1048h],
+xor ret0; equal -> percent
+@444eca. Modelled:
+dual_open_body_head_444e5d
+(per-iteration depiction).
+
+Tests: assets 799/799 (read0
+done-ret1, write-mismatch ret0
+error-arg in2, equal percent-seam,
+read1/write0 mismatch), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g572. Slice 756 results (dual-open percent)
+
+Percent @444eca: total+=read;
+pct=total*100 div field104c
+unsigned; pct==prev -> loop
+@444e68; callback [1058h]==0 ->
+loop no-store; else store pct,
+call callback SEAM arg=pct,
+loop. Divisor0 #DE depicted
+seam. Dual-open fn 444dcc now
+modelled head-to-ret (s754-756).
+Modelled: dual_open_percent_444eca.
+
+Tests: assets 800/800 (q6
+callback stored6, unchanged6
+no-call, null-callback no-store0,
+divzero seam total12, wrap total0
+q0 unchanged, unsigned q45776),
+engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g573. Slice 757 results (disk free product)
+
+Wrapper @444f28: 4 out slots;
+GetDiskFreeSpaceA [4731dch]
+KERNEL32 SEAM stdcall args
+root eax, &sectors &bytes/sec
+&free &total; ret = free *
+sectors * bytes/sec imul wrap;
+callee result/total ignored.
+Modelled: disk_free_product_444f28.
+
+Tests: assets 801/801 (1000hx8x512
+=1000000h product, wrap fffffff8h,
+callee-1 ignored ret1, callee0
+still product), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g574. Slice 758 results (sprite thread init)
+
+Init @444f68: ecx=eax ebx=edx
+saved; call 44ab90 SEAM 'sprite'
+@45ccb8 desc 461e90h; store
+[47166ch]; call 44e1a0 SEAM
+ignored; cb1 0 -> default zero-stub
+444f60h (xor eax; ret bytes) else
+keep -> [471684h]; cb2 0 -> ret-stub
+444f64h else keep -> [471688h];
+xor eax ret0. Modelled:
+sprite_thread_init_444f68.
+
+Tests: assets 802/802 (both kept
+stores, both defaults taken 444f60/
+444f64, mixed kept/default),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g575. Slice 759 results (sprite list run gate)
+
+Gate @444fb4: call 44e70c SEAM
+is-empty s398 on desc 471670h;
+test ax,ax jne skip; ax==0 ->
+call 44eaac SEAM cb-iterate s667
+edx=4452fch fn ptr; ret callee
+result kept. Modelled:
+sprite_list_run_444fb4.
+
+Tests: assets 803/803 (empty1
+skip ret1, nonempty0 ran ret7777h,
+ax0-upper-set ran [16-bit test],
+ax1-upper-set skip ret ffff0001h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g576. Slice 760 results (sprite obj head)
+
+Head @444fd8: stackarg1 0 ->
+default 461ec0h; eax!=0 -> body
+@445040 kept; eax==0 -> init block
+sar16 [esi+2]/[esi+4] signed,
+calls 44b0b0/440bb0 SEAMs; result
+0 -> reporter5 44abe0 SEAM handle
+[47166ch] ret0; nonzero -> body
+init. Modelled: sprite_obj_head_444fd8.
+
+Tests: assets 804/804 (kept body
+arg kept sar None, init body
+default arg sar -1/2, null-reporter
+ret0 sar 4660/-25924 handle777h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
