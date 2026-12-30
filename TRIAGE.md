@@ -24048,6 +24048,162 @@ file at slicing completion, audit
 by owner before any integration.
 Next fn @44ab68 pending (963+).
 
+## 5g793. Slice 963 results (new tooling)
+
+Micro @44ab68: push ecx/edx/eax
+args; call 45b5aa seam FULL
+test (nonzero xor ret0 / zero
+call 453fe8 seam ret threaded)
+(@44ab68-44ab80). Modelled:
+sprite_micro44ab68. Tests (NEW):
+targeted OK, assets 1010/1010
+(7.7s). Falsifier VERIFIED
+(diff-falsifier-s963-max); 963 CLOSED.
+
+## 5g794. Slice 964 results (new tooling)
+
+Fn44ab92 @44ab92: calloc(1,16)
+seam FULL gate (null ret0);
+walk +0ch chain from [4621ac]
+(id starts 1, inc per node);
+link node at tail/global+0ch,
+store id/+4=edx_in/+8=eax_in,
+ret id (@44ab92-44abdc).
+Modelled: sprite_fn44ab92.
+Tests (NEW): targeted OK, assets
+1011/1011 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s964-max); 964 CLOSED.
+
+## 5g795. Slice 965 results (new tooling)
+
+Reporter44abe0 HEAD @44abe0:
+stack args handle/code; handle
+==0 -> copy default str
+[4620fd] to frame buf, reload
+code, jmp @44ad1a seam; handle
+!=0 -> @44ac2e code reload
+next seam (@44abe0-44ac2e).
+Modelled: sprite_reporter44abe0_head_44abe0.
+Tests (NEW): targeted OK, assets
+1012/1012 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s965-max); 965 CLOSED.
+
+## 5g796. Slice 966 results (new tooling)
+
+Reporter WALK @44ac2e: globals
+store; registry loop (id match
+-> 44de30 seam disc); code>=2710
+unsigned or id-match gate ->
+sublist scan (first-val0-zero
+skip node; match sets esi,
+later matches overwrite);
+@44aca1 esi==0 notfound seam /
+!=0 buffer seam (@44ac2e-44aca7).
+Modelled: sprite_reporter44abe0_walk_44ac2e.
+Tests (NEW): targeted OK, assets
+1013/1013 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s966-max); 966 CLOSED.
+
+## 5g797. Slice 967 results (new tooling)
+
+Reporter BUFFER @44acab: found
+-> strlen + 44de08 seam, copy
+frame to [4719e0]; notfound ->
+copy msg2 [4620ef] to [4719e0];
+converge eax=code ebp=global
+reload @44ad1a epilogue ret;
+head-default enters @44ad1a
+(@44acab-44ad2c). Modelled:
+sprite_reporter44abe0_buffer_44acab.
+Tests (NEW): targeted OK, assets
+1014/1014 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s967-max); 967 CLOSED.
+Reporter44abe0 COMPLETE.
+
+## 5g798. Slice 968 results (new tooling)
+
+Reporter tail micros: clear
+@44ad30 ([4620dc]=[4620e0]=0,
+eax kept), getcode @44ad44
+(eax=[4620dc]), getmsg
+@44ad4a ([4620dc]==0 FULL ->
+eax=4620e6 default else
+4719e0 out buf) (@44ad30-44ad60).
+Modelled: sprite_clear44ad30,
+sprite_getcode44ad44,
+sprite_getmsg44ad4a. Tests
+(NEW): targeted OK, assets
+1015/1015 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s968-max); 968 CLOSED.
+
+## 5g799. Slice 969 results (new tooling)
+
+Fn44ad64 @44ad64: key select
+(eax!=0 else [4620e0] global
+else 0); walk [4621a0]
+registry +0ch chain (id match
+-> eax=[node+4]; miss ->
+45d09ch); store global back;
+ret (@44ad64-44ada2).
+Modelled: sprite_fn44ad64.
+Tests (NEW): targeted OK, assets
+1016/1016 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s969-max); 969 CLOSED.
+
+## 5g800. Slice 970 results (new tooling)
+
+Word micros: set @44ada4
+(ax=[4620e4] old word kept
+upper, [4620e4]=eax_in low16,
+ret mixed); get @44adb8
+(ax=[4620e4], upper kept)
+(@44ada4-44adc0). Modelled:
+sprite_setword44ada4,
+sprite_getword44adb8. Tests
+(NEW): targeted OK, assets
+1017/1017 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s970-max); 970 CLOSED.
+
+## 5g801. Slice 971 results (new tooling)
+
+Fn44add2 @44add2: eax==0 ->
+453ff7 seam disc (ecx=2fh
+addrs); store word[esi]=edx_in
+lo, word[esi+2]=ebx_in lo;
+ret eax=esi (@44add2-44ae07).
+Modelled: sprite_fn44add2.
+Tests (NEW): targeted OK, assets
+1018/1018 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s971-max); 971 CLOSED.
+
+## 5g802. Slice 972 results (new tooling)
+
+Fn44ae08 @44ae08: fixed 4-byte
+copy dst=eax src=edx (ecx=4,
+shr2 movsd x1, movsb x0);
+ret eax=dst (@44ae08-44ae2d).
+Modelled: sprite_fn44ae08.
+Tests (NEW): targeted OK, assets
+1019/1019 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s972-max); 972 CLOSED.
+
+## 5g803. Checkpoint 963-972 (parallel full-five)
+
+Slices 963-972 verified & committed:
+micro44ab68, fn44ab92, reporter
+44abe0 head/walk/buffer + tail
+micros (COMPLETE), fn44ad64,
+word set/get micros, fn44add2,
+fn44ae08 memcpy4.
+Suites (parallel, 18.2s): assets
+1019, engine 66, sdl 19, viewer 6,
+blk0 17 (1127 total) OK.
+Integration pause remains owner-
+direction: draft plan in SEPARATE
+file at slicing completion, audit
+by owner before any integration.
+Next fn @44ae30 pending (973+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
