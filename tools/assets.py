@@ -32012,6 +32012,592 @@ def segment_list_valid_443ab0(segments: list) -> dict:
             "ret_eax": 1, "bad_index": None}
 
 
+def tag_find_copy_443af1(find_result: int,
+                         found_out: int) -> dict:
+    """Tag find copy @443af1
+    (slice 731): pushes;
+    sub esp,4 outslot; esi=
+    eax; eax=esp push;
+    edx=74786574h 'text'
+    ecx=0 ebx=0 eax=esi
+    call 44334c find SEAM
+    (@443afb-0b); ecx=eax
+    test je exit ret0
+    (@443b10-14/36). Else
+    ebx=63h edx=[esp] out
+    eax=47151dh buf call
+    444b74 bounded-copy s591
+    SEAM (@443b16-23); edx=
+    ecx eax=esi call 44358c
+    register SEAM (@443b28-2c);
+    eax=47151dh ret buf
+    (@443b31-3d)."""
+    steps = ["outslot_alloc", "find_text_44334c_seam"]
+    if (find_result & 0xFFFFFFFF) == 0:
+        steps.append("notfound_exit0")
+        return {"steps": steps, "branch": "not_found",
+                "ret_eax": 0}
+    steps.append("copy99_444b74_seam")
+    steps.append("register_44358c_seam")
+    return {"steps": steps, "branch": "found_copied",
+            "ret_eax": 0x47151D,
+            "copy_count_arg": 0x63}
+
+
+def ident_parse_444a8c(mode_edx: int) -> dict:
+    """Ident parse @444a8c
+    (slice 732): ebx=eax str,
+    eax=edx mode (@444a8d-8f);
+    cmp edx,1 jb mode0 /
+    jbe mode1 (@444a91-96);
+    cmp edx,2 je mode2 else
+    xor eax ret0 (@444a98-a0).
+    mode0: test edx jne dead
+    xor-ret (@444aa1-a3/af3);
+    push 471638h out, 45cbf0h
+    '$Id: %[^.].c', ebx call
+    453c12 sscanf SEAM ret
+    471638h (@444aa5-bd).
+    mode1: out 471624h fmt
+    45cc00h '$Id: %*s %s'
+    (@444abf-d8). mode2: out
+    471610h fmt 45cc0ch
+    '$Id: %*s %*s %[^ ]'
+    (@444ad9-f2)."""
+    steps = ["mode_dispatch"]
+    mode = mode_edx & 0xFFFFFFFF
+    if mode == 0:
+        steps.append("mode0_sscanf_seam")
+        return {"steps": steps, "branch": "mode0",
+                "ret_eax": 0x471638, "fmt_va": 0x45CBF0}
+    if mode == 1:
+        steps.append("mode1_sscanf_seam")
+        return {"steps": steps, "branch": "mode1",
+                "ret_eax": 0x471624, "fmt_va": 0x45CC00}
+    if mode == 2:
+        steps.append("mode2_sscanf_seam")
+        return {"steps": steps, "branch": "mode2",
+                "ret_eax": 0x471610, "fmt_va": 0x45CC0C}
+    steps.append("badmode_ret0")
+    return {"steps": steps, "branch": "bad_mode",
+            "ret_eax": 0, "fmt_va": None}
+
+
+def seg_list_format_443b40(capacity: int,
+                           segments: list) -> dict:
+    """Seg list format @443b40
+    (slice 733): ebp frame,
+    ebx=eax out, [ebp-8]=edx
+    capacity (@443b4d-4f);
+    call 44e9a8 unlock SEAM;
+    BYTE[ebx]=0 (@443b5c);
+    [ebp-4]=[47150ch] listA
+    je exit ret ebx
+    (@443b5f-69/c28). Loop:
+    seg=[[ebp-4]] call 443af4
+    find-copy s731 SEAM ->
+    esi (@443b6f-7b); esi!=0:
+    edx=2 call 444a8c s732
+    SEAM +5 arg1 push
+    (@443b81-95); esi==0:
+    eax=45cbc0h empty arg1
+    (@443b90). arg2: esi!=0
+    edx=1 call 444a8c SEAM
+    push; else eax=45cbc0h
+    (@443b96-bd). sprintf
+    44de30 SEAM tmp=fmt
+    45cbc4h '%s: %s %s, '
+    (field18,arg2,arg1)
+    (@443bae-c3); strlen
+    tmp+out scasb; total>=
+    capacity unsigned jae ->
+    exit ret ebx NO append
+    (@443bc6-eb); else
+    strcat append (@443bed-
+    c14); cursor=[cur+4]
+    !=0 loop else ret ebx
+    (@443c16-28). segments =
+    (present, field18, mode1,
+    mode2) string depiction."""
+    steps = ["unlock_44e9a8_seam", "clear_out_byte0"]
+    cap = capacity & 0xFFFFFFFF
+    out = ""
+    steps.append("load_listA")
+    appended = 0
+    for present, field18, mode1, mode2 in segments:
+        steps.append("find_copy_443af4_seam")
+        if present:
+            steps.append("ident_mode2_plus5_arg1")
+            steps.append("ident_mode1_arg2")
+            arg1 = mode2
+            arg2 = mode1
+        else:
+            steps.append("empty_args_45cbc0")
+            arg1 = ""
+            arg2 = ""
+        steps.append("sprintf_44de30_seam")
+        piece = f"{field18}: {arg2} {arg1}, "
+        steps.append("capacity_check")
+        if len(out) + len(piece) >= cap:
+            steps.append("capacity_exit")
+            return {"steps": steps, "branch": "capacity_exit",
+                    "ret_text": out, "appended": appended}
+        steps.append("strcat_append")
+        out += piece
+        appended += 1
+    steps.append("list_end_exit")
+    return {"steps": steps, "branch": "list_end",
+            "ret_text": out, "appended": appended}
+
+
+def timer_init_443c40(lookup_result: int) -> dict:
+    """Timer init @443c40
+    (slice 734): push edx;
+    edx=45cbd0h 'timer',
+    eax=461e14h table; call
+    44ab90 lookup SEAM;
+    [4715dch]=eax; xor eax;
+    pop edx ret0 (@443c40-58)."""
+    steps = ["push_edx", "lookup_timer_44ab90_seam",
+             "store_global_4715dc", "ret0"]
+    return {"steps": steps, "branch": "inited",
+            "ret_eax": 0,
+            "stored_global": lookup_result & 0xFFFFFFFF,
+            "name_va": 0x45CBD0, "table_va": 0x461E14}
+
+
+def reg_wrap_a_443c5c(eax_in: int, ebx_in: int, edx_in: int,
+                      core_result: int) -> dict:
+    """Reg wrap A @443c5c
+    (slice 734): push ecx;
+    push 0 stackarg; ecx=
+    ebx; ebx=edx; edx=0;
+    call 443cb8 core SEAM;
+    pop ecx ret (@443c5c-6b).
+    Core sees eax=eax_in,
+    ebx=edx_in, ecx=ebx_in,
+    edx=0, stack0=0."""
+    steps = ["push_ecx", "push_stack0", "shuffle_regs",
+             "call_443cb8_core_seam", "pop_ret"]
+    return {"steps": steps, "branch": "wrapped",
+            "ret_eax": core_result & 0xFFFFFFFF,
+            "core_eax": eax_in & 0xFFFFFFFF,
+            "core_ebx": edx_in & 0xFFFFFFFF,
+            "core_ecx": ebx_in & 0xFFFFFFFF,
+            "core_edx": 0}
+
+
+def reg_wrap_b_443c6c(eax_in: int, ebx_in: int, edx_in: int,
+                      core_result: int) -> dict:
+    """Reg wrap B @443c6c
+    (slice 734): push ecx;
+    push 0; ecx=ebx; ebx=
+    edx; test eax,eax; eax!=0
+    -> edx=eax else edx=1
+    (@443c73-80); call 443cb8
+    core SEAM; pop ret."""
+    steps = ["push_ecx", "push_stack0", "shuffle_regs"]
+    eax = eax_in & 0xFFFFFFFF
+    if eax != 0:
+        steps.append("edx_from_eax")
+        core_edx = eax
+    else:
+        steps.append("edx_default1")
+        core_edx = 1
+    steps.append("call_443cb8_core_seam")
+    steps.append("pop_ret")
+    return {"steps": steps, "branch": "wrapped",
+            "ret_eax": core_result & 0xFFFFFFFF,
+            "core_eax": eax,
+            "core_ebx": edx_in & 0xFFFFFFFF,
+            "core_ecx": ebx_in & 0xFFFFFFFF,
+            "core_edx": core_edx}
+
+
+def timer_register_core_443cb8(eax_in: int, ebx_in: int,
+                               ecx_in: int, edx_in: int,
+                               flag_47160a: int, word_471608: int,
+                               stack_arg: int,
+                               alloc_result: int) -> dict:
+    """Timer register core
+    @443cb8 (slice 735):
+    esi=eax edi=edx
+    (@443cbb-bd); ebx==0 ->
+    push 2710h, ebx=
+    [4715dch] handle push,
+    jmp reporter (@443cc3-cf/
+    d4b). Else ax=[47160ah]
+    word edx=1ch; pool=ax==0
+    ?4715e0h : 4715f4h; call
+    44e3b0 pool-insert s500
+    SEAM ebp=eax (@443cd4-f5);
+    eax==0 -> push 2710h
+    edx=[4715dch] push ->
+    reporter (@443cf7-f9/d3f-4a).
+    Reporter: call 44abe0
+    SEAM add esp,8 xor eax
+    ret0 (@443d4b-53).
+    Success: [eax]=edi
+    [eax+4]=esi [eax+8]=ebx
+    dx=[47160ah] [eax+ch]=ecx
+    dx==0 ? edx=0 : edx=2
+    (@443cfb-d1b); word
+    [eax+1ah]=baabh magic;
+    [eax+10h]=dx word;
+    [eax+16h]=ebp node;
+    edx=[esp+10h] stackarg
+    [eax+12h]=dx word;
+    dx=[471608h] [eax+14h]=dx;
+    ret4 eax=node (@443d1d-58)."""
+    steps = ["save_eax_edx"]
+    if (ebx_in & 0xFFFFFFFF) == 0:
+        steps.append("push2710_handle")
+        steps.append("reporter_44abe0_seam")
+        return {"steps": steps, "branch": "reporter_null_ebx",
+                "ret_eax": 0}
+    steps.append("pool_select_47160a")
+    pool = 0x4715E0 if (flag_47160a & 0xFFFF) == 0 else 0x4715F4
+    steps.append("pool_insert_44e3b0_seam")
+    node = alloc_result & 0xFFFFFFFF
+    if node == 0:
+        steps.append("push2710_handle")
+        steps.append("reporter_44abe0_seam")
+        return {"steps": steps, "branch": "reporter_alloc_fail",
+                "ret_eax": 0, "pool_desc": pool}
+    steps.append("fill_node_fields")
+    word10 = 0 if (flag_47160a & 0xFFFF) == 0 else 2
+    fields = {
+        0x00: edx_in & 0xFFFFFFFF,
+        0x04: eax_in & 0xFFFFFFFF,
+        0x08: ebx_in & 0xFFFFFFFF,
+        0x0C: ecx_in & 0xFFFFFFFF,
+        0x10: word10,
+        0x12: stack_arg & 0xFFFF,
+        0x14: word_471608 & 0xFFFF,
+        0x16: node,
+        0x1A: 0xBAAB,
+    }
+    return {"steps": steps, "branch": "registered",
+            "ret_eax": node, "pool_desc": pool,
+            "node_fields": fields}
+
+
+def timer_node_dispatch_443d84(node_present: bool, word10: int,
+                                flag_47160a: int, node16: int,
+                                reporter_result: int) -> dict:
+    """Node dispatch @443d84
+    (slice 736): push ebx/edx;
+    test eax,eax jne ok
+    (@443d86-88); null:
+    push 2712h edx=[4715dch]
+    push call 44abe0 reporter
+    SEAM add esp,8 pops ret
+    (@443d8a-a0 eax=reporter).
+    Ok: cmp WORD[eax+10h],2
+    jne flagpath (@443da1-a6);
+    ==2: WORD[eax+1ah]=0
+    edx=[eax+16h] eax=4715f4h
+    jmp unlink (@443da8-daddb).
+    Flagpath bx=[47160ah]
+    test bx,bx je unlinkpath
+    (@443db8-c2); bx!=0:
+    WORD[eax+10h]=1 xor eax
+    pops ret NO unlink
+    (@443dc4-ce). Unlinkpath:
+    edx=[eax+16h] WORD[eax+1ah]
+    =bx(0) eax=4715e0h
+    (@443dcf-d6); call 44e5a4
+    unlink SEAM xor eax ret0
+    (@443ddb-e4)."""
+    steps = ["push_saves", "test_node"]
+    if not node_present:
+        steps.append("reporter2712_44abe0_seam")
+        return {"steps": steps, "branch": "reporter_null",
+                "ret_eax": reporter_result & 0xFFFFFFFF}
+    steps.append("cmp_word10_2")
+    if (word10 & 0xFFFF) == 2:
+        steps.append("clear_word1a")
+        steps.append("unlink_pool4715f4_seam")
+        return {"steps": steps, "branch": "unlink_f4",
+                "ret_eax": 0, "word1a_new": 0,
+                "pool_desc": 0x4715F4,
+                "unlink_arg": node16 & 0xFFFFFFFF}
+    steps.append("flag_wordpath")
+    if (flag_47160a & 0xFFFF) != 0:
+        steps.append("mark_word10_1_ret0")
+        return {"steps": steps, "branch": "mark_word10_1",
+                "ret_eax": 0, "word10_new": 1}
+    steps.append("unlink_pool4715e0_seam")
+    return {"steps": steps, "branch": "unlink_e0",
+            "ret_eax": 0,
+            "word1a_new": 0,
+            "pool_desc": 0x4715E0,
+            "unlink_arg": node16 & 0xFFFFFFFF}
+
+
+def timer_key_walk_443de8(key_eax: int, flag_47160a: int,
+                          list_e8: list, list_fc: list,
+                          final_eax: int) -> dict:
+    """Timer key walk @443de8
+    (slice 737): pushes; ecx=
+    eax key; edx=[4715e8h]
+    listE8 je second-list
+    (@443ded-f7/2f). Loop:
+    eax=[edx] node si=
+    WORD[eax+14h] ebx=
+    [edx+4] next; cmp cx,si
+    (word) jne next (@443df9-
+    e05/29). Match: di=
+    [47160ah] test di jne
+    WORD[eax+10h]=1 mark
+    next (@443e07-19); di==0:
+    WORD[eax+1ah]=di(0)
+    eax=4715e0h pool call
+    44e5a4 unlink SEAM
+    (@443e1b-24) next.
+    Second list [4715fch]
+    @443e2f: match ->
+    WORD[eax+1ah]=0 eax=
+    4715f4h call unlink
+    SEAM (@443e39-52).
+    End pops ret (eax residue
+    = final_eax seam).
+    lists = (word14,node_id)."""
+    steps = ["save_key_cx"]
+    key = key_eax & 0xFFFF
+    actions = []
+    steps.append("walk_list_e8")
+    for i, (w14, nid) in enumerate(list_e8):
+        if (w14 & 0xFFFF) == key:
+            if (flag_47160a & 0xFFFF) != 0:
+                steps.append("mark_word10_1")
+                actions.append(("mark", nid))
+            else:
+                steps.append("clear_word1a_unlink_e0_seam")
+                actions.append(("unlink_e0", nid))
+    steps.append("walk_list_fc")
+    for i, (w14, nid) in enumerate(list_fc):
+        if (w14 & 0xFFFF) == key:
+            steps.append("clear_word1a_unlink_f4_seam")
+            actions.append(("unlink_f4", nid))
+    steps.append("exit_ret")
+    return {"steps": steps, "branch": "walked",
+            "ret_eax": final_eax & 0xFFFFFFFF,
+            "actions": actions}
+
+
+def timer_tick_head_443e70(init_word: int, cached_in: int,
+                           tick1_result: int,
+                           tick2_result: int) -> dict:
+    """Timer tick head @443e70
+    (slice 738): pushes;
+    cmp WORD[461e0eh],0 jne
+    inited-seam @443fe3
+    (@443e76-7e). Else ebx=1
+    edx=[4715d8h] WORD
+    [47160ah]=bx flag=1
+    (@443e84-8f); edx==0 ->
+    call 444d10 tick SEAM
+    [4715d8h]=eax (@443e96-9f);
+    call 444d10 SEAM edi=eax
+    (@443ea4-af); cmp eax,
+    ebx([4715d8h]) jae skip
+    else [4715d8h]=eax store
+    min (@443eb1-b5); esi=
+    [4715d8h] ecx=edi-esi
+    test ecx jbe zero-seam
+    @443fd4 (@443eba-c6);
+    else elapsed-seam
+    @443ecc."""
+    steps = ["push_saves"]
+    if (init_word & 0xFFFF) != 0:
+        steps.append("already_inited_seam")
+        return {"steps": steps, "branch": "already_inited_seam",
+                "ret_eax": None}
+    steps.append("set_flag_47160a_1")
+    cached = cached_in & 0xFFFFFFFF
+    if cached == 0:
+        steps.append("tick1_init_cache_seam")
+        cached = tick1_result & 0xFFFFFFFF
+    steps.append("tick2_444d10_seam")
+    t2 = tick2_result & 0xFFFFFFFF
+    if t2 < cached:
+        steps.append("store_min_cache")
+        cached = t2
+    elapsed = (t2 - cached) & 0xFFFFFFFF
+    steps.append("elapsed_compute")
+    if elapsed == 0:
+        steps.append("zero_elapsed_seam")
+        branch = "zero_elapsed_seam"
+    else:
+        steps.append("elapsed_positive_seam")
+        branch = "elapsed_positive_seam"
+    return {"steps": steps, "branch": branch,
+            "ret_eax": None, "flag_new": 1,
+            "cached_new": cached, "elapsed": elapsed}
+
+
+def timer_expiry_walk_443ecc(elapsed: int, global_word: int,
+                             nodes: list) -> dict:
+    """Timer expiry walk
+    @443ecc (slice 739):
+    edx=[4715e8h] list esi=
+    [edx+4] next (@443ecc-eda);
+    loop eax=0 ax=WORD[edx+14h]
+    ebp=[461e10h] cmp eax,ebp
+    je next (@443ee1-eed);
+    WORD[edx+10h]!=0 -> next
+    (@443ef3-f8); eax=
+    [edx+4] countdown cmp ecx
+    (elapsed),eax jae fire
+    (@443efe-111... @443f03
+    jae 443f11); else ebx=
+    eax-ecx [edx+4]=ebx
+    partial-sub next
+    (@443f05-0c). Fire:
+    eax=[edx+ch] call [edx+8]
+    callback SEAM fires++
+    (@443f11-14); WORD
+    [edx+10h]==1 -> next
+    NO store (@443f17-1c/74);
+    [edx]==0 period ->
+    WORD[edx+10h]=1 ->
+    lockcheck (@443f1e-21/60).
+    Else ebx=elapsed-
+    countdown; looprep:
+    ax=WORD[edx+12h]; ax==0:
+    ebx<=period jbe store
+    period-ebx else store0
+    (@443f51-5e/48-4c);
+    ax!=0: ebx<=period jbe
+    store period-ebx; word10
+    ==1 -> store period-ebx
+    (@443f37-48); else fire
+    again ebx-=period loop
+    (@443f3e-46/33). Store ->
+    lockcheck @443f66: eax=
+    4715e0h call44e708 SEAM
+    test eax je phase2-exit
+    else next (@443f70-78).
+    nodes=(word14,word10,
+    countdown,period,repeat12,
+    cb_word10,lock_result)."""
+    steps = ["walk_list_e8"]
+    el = elapsed & 0xFFFFFFFF
+    gw = global_word & 0xFFFFFFFF
+    results = []
+    for (w14, w10, countdown, period, rep12, cbw10,
+         lock_res) in nodes:
+        cd = countdown & 0xFFFFFFFF
+        per = period & 0xFFFFFFFF
+        if (w14 & 0xFFFF) == gw:
+            steps.append("skip_eq_global")
+            results.append(("skip_global", cd, 0))
+            continue
+        if (w10 & 0xFFFF) != 0:
+            steps.append("skip_word10")
+            results.append(("skip_word10", cd, 0))
+            continue
+        if el < cd:
+            steps.append("partial_subtract")
+            results.append(("partial", (cd - el) & 0xFFFFFFFF, 0))
+            continue
+        steps.append("fire_callback_seam")
+        fires = 1
+        if (cbw10 & 0xFFFF) == 1:
+            steps.append("cb_word10_1_next")
+            results.append(("fired_once_done", cd, fires))
+            continue
+        if per == 0:
+            steps.append("mark_word10_1")
+            steps.append("lockcheck_44e708_seam")
+            if (lock_res & 0xFFFFFFFF) == 0:
+                steps.append("phase2_exit")
+                results.append(("fired_mark1_lock_exit", cd, fires))
+                return {"steps": steps, "branch": "phase2_exit",
+                        "results": results}
+            results.append(("fired_mark1", cd, fires))
+            continue
+        budget = (el - cd) & 0xFFFFFFFF
+        new_cd = None
+        while True:
+            if (rep12 & 0xFFFF) == 0:
+                steps.append("rep0_store")
+                new_cd = ((per - budget) & 0xFFFFFFFF
+                          if budget <= per else 0)
+                break
+            steps.append("rep_check")
+            if budget <= per or (cbw10 & 0xFFFF) == 1:
+                steps.append("rep_store_period_minus")
+                new_cd = (per - budget) & 0xFFFFFFFF
+                break
+            steps.append("fire_callback_seam")
+            fires += 1
+            budget = (budget - per) & 0xFFFFFFFF
+        steps.append("lockcheck_44e708_seam")
+        if (lock_res & 0xFFFFFFFF) == 0:
+            steps.append("phase2_exit")
+            results.append(("fired_lock_exit", new_cd, fires))
+            return {"steps": steps, "branch": "phase2_exit",
+                    "results": results}
+        results.append(("fired_rescheduled", new_cd, fires))
+    steps.append("walk_end_phase2_seam")
+    return {"steps": steps, "branch": "walk_end",
+            "results": results}
+
+
+def timer_phase2_443f7e(entry: str, list_e8: list,
+                        list_fc: list, tick2: int,
+                        transfer_result: int) -> dict:
+    """Timer phase2 @443f7e
+    (slice 740): edx=[4715e8h]
+    je fc-walk (@443fad);
+    loop eax=[edx] cx=WORD
+    [eax+10h] ebx=[edx+4];
+    cx==1 -> WORD[eax+1ah]=0
+    eax=4715e0h call 44e5a4
+    unlink SEAM (@443f88-a2);
+    edx=ebx !=0 loop.
+    FC walk @443fad: eax=
+    [4715fch] ebx=0; loop
+    edx=[eax] WORD[edx+10h]
+    =bx(0) zero-all; eax=
+    [eax+4] !=0 loop
+    (@443fb6-c3). edx=
+    4715f4h eax=4715e0h call
+    44e830 transfer s661 SEAM
+    (@443fc5-cf). Common
+    tail @443fd4 (also zero-
+    elapsed entry from head
+    @443ec6): esi=0
+    [4715d8h]=edi(tick2)
+    WORD[47160ah]=si flag=0
+    pops ret (@443fd4-e9).
+    entry='zero' -> tail only,
+    ret=tick2 (eax preserved)."""
+    steps = []
+    t2 = tick2 & 0xFFFFFFFF
+    if entry == "zero":
+        steps.append("zero_entry_tail")
+        steps.append("store_cache_tick2_clear_flag")
+        return {"steps": steps, "branch": "zero_tail",
+                "ret_eax": t2, "cached_new": t2, "flag_new": 0}
+    steps.append("walk_list_e8_cleanup")
+    unlinked = []
+    for word10, nid in list_e8:
+        if (word10 & 0xFFFF) == 1:
+            steps.append("clear_word1a_unlink_e0_seam")
+            unlinked.append(nid)
+    steps.append("walk_list_fc_zero_word10")
+    steps.append("transfer_44e830_seam")
+    steps.append("store_cache_tick2_clear_flag")
+    return {"steps": steps, "branch": "phase2_done",
+            "ret_eax": transfer_result & 0xFFFFFFFF,
+            "cached_new": t2, "flag_new": 0,
+            "unlinked": unlinked,
+            "fc_zeroed": len(list_fc)}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

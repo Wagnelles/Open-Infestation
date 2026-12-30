@@ -15594,6 +15594,205 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["branch"], r["bad_index"]),
                          ("bad_segment", 0))
 
+    def test_tagfind_443af1(self):
+        # slice 731: tag find copy 443af1 (find "text" tag, copy99, register)
+        tf = assets.tag_find_copy_443af1
+        r = tf(0, 0xAAAA0000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("not_found", 0))
+        self.assertNotIn("copy99_444b74_seam", r["steps"])
+        r = tf(0xBBBB0000, 0xCCCC0000)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["copy_count_arg"]),
+                         ("found_copied", 0x47151D, 0x63))
+        self.assertEqual(r["steps"],
+                         ["outslot_alloc", "find_text_44334c_seam",
+                          "copy99_444b74_seam", "register_44358c_seam"])
+
+    def test_ident444a8c(self):
+        # slice 732: ident selector 444a8c (mode 0/1/2 static bufs, else 0)
+        ip = assets.ident_parse_444a8c
+        r = ip(0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["fmt_va"]),
+                         ("mode0", 0x471638, 0x45CBF0))
+        r = ip(1)
+        self.assertEqual((r["branch"], r["ret_eax"], r["fmt_va"]),
+                         ("mode1", 0x471624, 0x45CC00))
+        r = ip(2)
+        self.assertEqual((r["branch"], r["ret_eax"], r["fmt_va"]),
+                         ("mode2", 0x471610, 0x45CC0C))
+        r = ip(3)
+        self.assertEqual((r["branch"], r["ret_eax"], r["fmt_va"]),
+                         ("bad_mode", 0, None))
+        self.assertEqual(ip(0xFFFFFFFF)["branch"], "bad_mode")
+
+    def test_segformat_443b40(self):
+        # slice 733: seg list format 443b40 (find-copy, ident args, capacity)
+        sf = assets.seg_list_format_443b40
+        r = sf(0x100, [])
+        self.assertEqual((r["branch"], r["ret_text"], r["appended"]),
+                         ("list_end", "", 0))
+        r = sf(0x100, [(True, "seg", "AAA", "BBB")])
+        self.assertEqual((r["branch"], r["ret_text"], r["appended"]),
+                         ("list_end", "seg: AAA BBB, ", 1))
+        r = sf(14, [(True, "seg", "AAA", "BBB")])
+        self.assertEqual((r["branch"], r["ret_text"], r["appended"]),
+                         ("capacity_exit", "", 0))
+        r = sf(15, [(True, "seg", "AAA", "BBB")])
+        self.assertEqual((r["branch"], r["appended"]),
+                         ("list_end", 1))
+        r = sf(0x100, [(False, "seg", "AAA", "BBB")])
+        self.assertEqual(r["ret_text"], "seg:  , ")
+        r = sf(0x100, [(True, "a", "X", "Y"), (True, "b", "P", "Q")])
+        self.assertEqual((r["ret_text"], r["appended"]),
+                         ("a: X Y, b: P Q, ", 2))
+
+    def test_timer734(self):
+        # slice 734: timer init 443c40 + register wraps 443c5c/443c6c
+        ti = assets.timer_init_443c40
+        wa = assets.reg_wrap_a_443c5c
+        wb = assets.reg_wrap_b_443c6c
+        r = ti(0xAAAA0000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["stored_global"],
+                          r["name_va"], r["table_va"]),
+                         ("inited", 0, 0xAAAA0000, 0x45CBD0, 0x461E14))
+        r = wa(0x1111, 0xBBBB0000, 0xCCCC0000, 0xDDDD0000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["core_eax"],
+                          r["core_ebx"], r["core_ecx"], r["core_edx"]),
+                         ("wrapped", 0xDDDD0000, 0x1111, 0xCCCC0000,
+                          0xBBBB0000, 0))
+        r = wb(0, 0xBBBB0000, 0xCCCC0000, 0xDDDD0000)
+        self.assertEqual((r["core_edx"], r["core_ebx"]),
+                         (1, 0xCCCC0000))
+        r = wb(0x1234, 0xBBBB0000, 0xCCCC0000, 0xDDDD0000)
+        self.assertEqual((r["core_edx"], r["core_eax"]), (0x1234, 0x1234))
+
+    def test_timerreg_443cb8(self):
+        # slice 735: timer register core 443cb8 (reporter paths, node fill)
+        rc = assets.timer_register_core_443cb8
+        r = rc(0x1111, 0, 0x2222, 0x3333, 0, 0x4444, 0x5555, 0xAAAA0000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("reporter_null_ebx", 0))
+        r = rc(0x1111, 0x6666, 0x2222, 0x3333, 1, 0x4444, 0x5555, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["pool_desc"]),
+                         ("reporter_alloc_fail", 0, 0x4715F4))
+        r = rc(0x1111, 0x6666, 0x2222, 0x3333, 0, 0x4444, 0x12345678,
+               0xAAAA0000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["pool_desc"]),
+                         ("registered", 0xAAAA0000, 0x4715E0))
+        self.assertEqual(r["node_fields"],
+                         {0: 0x3333, 4: 0x1111, 8: 0x6666, 0xC: 0x2222,
+                          0x10: 0, 0x12: 0x5678, 0x14: 0x4444,
+                          0x16: 0xAAAA0000, 0x1A: 0xBAAB})
+        r = rc(0x1111, 0x6666, 0x2222, 0x3333, 1, 0x4444, 0x5555,
+               0xAAAA0000)
+        self.assertEqual((r["pool_desc"], r["node_fields"][0x10]),
+                         (0x4715F4, 2))
+
+    def test_nodedispatch_443d84(self):
+        # slice 736: timer node dispatch 443d84 (reporter null, unlink pools)
+        nd = assets.timer_node_dispatch_443d84
+        r = nd(False, 0, 0, 0xAAAA0000, 0xBBBB0000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("reporter_null", 0xBBBB0000))
+        r = nd(True, 2, 0x7777, 0xAAAA0000, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["word1a_new"],
+                          r["pool_desc"], r["unlink_arg"]),
+                         ("unlink_f4", 0, 0, 0x4715F4, 0xAAAA0000))
+        r = nd(True, 1, 0x7777, 0xAAAA0000, 0)
+        self.assertEqual((r["branch"], r["word10_new"], r["ret_eax"]),
+                         ("mark_word10_1", 1, 0))
+        self.assertNotIn("word1a_new", r)
+        r = nd(True, 0, 0, 0xAAAA0000, 0)
+        self.assertEqual((r["branch"], r["word1a_new"]), ("unlink_e0", 0))
+
+    def test_keywalk_443de8(self):
+        # slice 737: timer key walk 443de8 (word14 key, mark/unlink per list)
+        kw = assets.timer_key_walk_443de8
+        r = kw(0x1234, 1, [(0x1234, 0xAAAA0000), (0x9999, 0xBBBB0000)],
+               [(0x1234, 0xCCCC0000)], 0xDDDD0000)
+        self.assertEqual(r["actions"],
+                         [("mark", 0xAAAA0000), ("unlink_f4", 0xCCCC0000)])
+        self.assertEqual(r["ret_eax"], 0xDDDD0000)
+        r = kw(0x1234, 0, [(0x1234, 0xAAAA0000)], [], 0)
+        self.assertEqual(r["actions"], [("unlink_e0", 0xAAAA0000)])
+        r = kw(0x1234, 0, [], [], 0)
+        self.assertEqual((r["branch"], r["actions"]), ("walked", []))
+        r = kw(0x1234, 0, [(0x9999, 0xAAAA0000)], [(0x1234, 0xBBBB0000)], 0)
+        self.assertEqual(r["actions"], [("unlink_f4", 0xBBBB0000)])
+        r = kw(0xAAAA1234, 1, [(0x1234, 0xAAAA0000)], [], 0)
+        self.assertEqual(r["actions"], [("mark", 0xAAAA0000)])
+        r = kw(0x1234, 1, [(0x1234, 1), (0x1234, 2)], [(0x1234, 3)], 0)
+        self.assertEqual(r["actions"],
+                         [("mark", 1), ("mark", 2), ("unlink_f4", 3)])
+        r = kw(0x1234, 0x10000, [(0x1234, 0xAAAA0000)], [], 0)
+        self.assertEqual(r["actions"], [("unlink_e0", 0xAAAA0000)])
+        r = kw(0x1234, 0x10001, [(0x1234, 0xAAAA0000)], [], 0)
+        self.assertEqual(r["actions"], [("mark", 0xAAAA0000)])
+
+    def test_tickhead_443e70(self):
+        # slice 738: timer tick head 443e70 (init flag, cache min, elapsed)
+        th = assets.timer_tick_head_443e70
+        r = th(1, 0, 0, 0)
+        self.assertEqual(r["branch"], "already_inited_seam")
+        r = th(0, 0, 100, 50)
+        self.assertEqual((r["branch"], r["flag_new"], r["cached_new"],
+                          r["elapsed"]),
+                         ("zero_elapsed_seam", 1, 50, 0))
+        r = th(0, 100, 0, 150)
+        self.assertEqual((r["branch"], r["cached_new"], r["elapsed"]),
+                         ("elapsed_positive_seam", 100, 50))
+        r = th(0, 100, 0, 100)
+        self.assertEqual((r["branch"], r["elapsed"]),
+                         ("zero_elapsed_seam", 0))
+        r = th(0, 0x10, 0, 0xFFFFFFF0)
+        self.assertEqual((r["branch"], r["cached_new"], r["elapsed"]),
+                         ("elapsed_positive_seam", 0x10, 0xFFFFFFE0))
+
+    def test_expiry739(self):
+        # slice 739: timer expiry walk 443ecc (skip/partial/fire/reschedule)
+        ew = assets.timer_expiry_walk_443ecc
+        r = ew(100, 7, [(7, 0, 50, 10, 1, 0, 1)])
+        self.assertEqual(r["results"], [("skip_global", 50, 0)])
+        r = ew(100, 7, [(9, 1, 50, 10, 1, 0, 1)])
+        self.assertEqual(r["results"], [("skip_word10", 50, 0)])
+        r = ew(100, 7, [(9, 0, 150, 10, 1, 0, 1)])
+        self.assertEqual(r["results"], [("partial", 50, 0)])
+        r = ew(100, 7, [(9, 0, 30, 0, 0, 0, 1)])
+        self.assertEqual(r["results"], [("fired_mark1", 30, 1)])
+        r = ew(100, 7, [(9, 0, 30, 10, 1, 1, 1)])
+        self.assertEqual(r["results"], [("fired_once_done", 30, 1)])
+        r = ew(250, 7, [(9, 0, 30, 100, 5, 0, 1)])
+        self.assertEqual((r["branch"], r["results"]),
+                         ("walk_end", [("fired_rescheduled", 80, 3)]))
+        r = ew(250, 7, [(9, 0, 30, 100, 0, 0, 1)])
+        self.assertEqual(r["results"], [("fired_rescheduled", 0, 1)])
+        r = ew(100, 7, [(9, 0, 30, 10, 1, 0, 0), (9, 0, 30, 10, 1, 0, 1)])
+        self.assertEqual((r["branch"], len(r["results"])),
+                         ("phase2_exit", 1))
+        r = ew(100, 7, [(9, 0, 30, 0, 0, 0, 0), (9, 0, 30, 10, 1, 0, 1)])
+        self.assertEqual((r["branch"], r["results"]),
+                         ("phase2_exit", [("fired_mark1_lock_exit", 30, 1)]))
+        r = ew(30, 7, [(9, 0, 30, 10, 1, 0, 1)])
+        self.assertEqual(r["results"], [("fired_rescheduled", 10, 1)])
+
+    def test_phase2_740(self):
+        # slice 740: timer phase2 cleanup 443f7e (unlink marked, zero fc, tail)
+        p2 = assets.timer_phase2_443f7e
+        r = p2("zero", [], [], 0x1234, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["cached_new"],
+                          r["flag_new"]),
+                         ("zero_tail", 0x1234, 0x1234, 0))
+        r = p2("phase2", [(1, 0xAAAA0000), (0, 0xBBBB0000),
+                          (1, 0xCCCC0000)], [(0, 1), (5, 2)], 0x99, 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["cached_new"],
+                          r["flag_new"], r["fc_zeroed"]),
+                         ("phase2_done", 0x7777, 0x99, 0, 2))
+        self.assertEqual(r["unlinked"], [0xAAAA0000, 0xCCCC0000])
+        r = p2("phase2", [], [], 0x42, 0)
+        self.assertEqual((r["branch"], r["unlinked"], r["fc_zeroed"]),
+                         ("phase2_done", [], 0))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

@@ -19588,6 +19588,214 @@ valid empty1/all-ok1/bad-idx1/
 null-idx0), engine 66/66, sdl
 19/19, viewer 6/6, blk0 17/17.
 
+## 5g547. Slice 731 results (tag find copy)
+
+Find @443af1: stack outslot;
+edx=74786574h 'text' tag ecx=0
+ebx=0 call 44334c find SEAM;
+==0 -> ret0. Else ebx=63h
+bounded-copy 444b74 s591 SEAM
+to buf 47151dh, call 44358c
+register SEAM, ret buf ptr.
+Modelled: tag_find_copy_443af1.
+
+Tests: assets 775/775 (not-found
+ret0 no-copy step, found ret
+47151dh count63h steps exact),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g548. Slice 732 results (ident selector)
+
+Selector @444a8c: mode jb/jbe/je
+dispatch: 0 -> sscanf fmt
+'@45cbf0 $Id: %[^.].c' into
+471638h; 1 -> '@45cc00 $Id: %*s
+%s' into 471624h; 2 -> '@45cc0c
+$Id: %*s %*s %[^ ]' into 471610h;
+else ret0. Strings read from
+binary. Modelled: ident_parse_444a8c.
+
+Tests: assets 776/776 (mode0/1/2
+buf+fmt exact, mode3 bad ret0,
+ffffffff bad_mode), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g549. Slice 733 results (seg list format)
+
+Format @443b40: unlock SEAM;
+byte0 out=0; loop listA segs:
+443af4 find-copy s731 SEAM;
+present -> ident mode2+5 arg1 /
+mode1 arg2 (444a8c s732 SEAMS),
+absent -> empty 45cbc0 args;
+sprintf 44de30 SEAM '%s: %s %s, '
+(field18,arg2,arg1) to tmp;
+len(tmp)+len(out)>=cap unsigned
+-> exit ret out NO append; else
+strcat append; next seg ret out.
+Modelled: seg_list_format_443b40.
+
+Tests: assets 777/777 (empty list,
+one present seg text exact,
+capacity14 boundary exit no-append
+(cap15 appends; piece len14),
+absent-name 'seg:  , ', two-seg
+accumulate), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g550. Slice 734 results (timer init + wraps)
+
+Init @443c40: lookup 'timer'
+@45cbd0 in table 461e14h via
+44ab90 SEAM -> [4715dch],
+xor eax ret0. WrapA @443c5c:
+push0, ecx=ebx ebx=edx edx=0
+call 443cb8 core SEAM ret.
+WrapB @443c6c: same shuffle
+but edx = eax!=0 ? eax : 1.
+Modelled: timer_init_443c40,
+reg_wrap_a_443c5c, reg_wrap_b_443c6c.
+
+Tests: assets 778/778 (init
+stored/ret0/name+table vas,
+wrapA shuffle core fields,
+wrapB edx default1/from-eax),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g551. Slice 735 results (timer register core)
+
+Core @443cb8: ebx==0 -> push
+2710h+handle[4715dc] reporter
+44abe0 SEAM ret0; else pool =
+flag[47160a]==0 ? 4715e0h :
+4715f4h, 44e3b0 insert s500
+SEAM size1ch; alloc==0 ->
+same reporter ret0; else fill
+node [+0]=edx [+4]=eax [+8]=ebx
+[+ch]=ecx [+10h]=flag?2:0
+[+12h]=stackarg word [+14h]=
+[471608h] [+16h]=node magic
+[+1ah]=baabh; ret node.
+Modelled: timer_register_core_443cb8.
+
+Tests: assets 779/779 (ebx0
+reporter ret0, allocfail flag1
+reporter pool4715f4, success
+flag0 fields exact pool
+4715e0, flag1 word10=2 pool
+4715f4), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g552. Slice 736 results (timer node dispatch)
+
+Dispatch @443d84: node==0 ->
+reporter 2712h/44abe0 SEAM ret
+reporter eax. word[node+10h]==2
+-> word1a=0, unlink pool4715f4h
+SEAM ret0. Else flag[47160ah]!=0
+-> word10=1 ret0 NO unlink;
+flag==0 -> word1a=0 unlink
+pool4715e0h SEAM ret0. Unlink
+arg=[node+16h]. Modelled:
+timer_node_dispatch_443d84.
+
+Tests: assets 780/780 (null
+reporter passthrough, word2
+f4/word1a0, word1 flag7777h
+mark word10=1 no-unlink,
+word0 flag0 e0/word1a0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g553. Slice 737 results (timer key walk)
+
+Walk @443de8: cx=eax key word;
+list [4715e8h]: word14 match ->
+flag[47160ah]!=0 ? word10=1 mark
+: word1a=0+unlink pool4715e0h
+SEAM; continue walk. List
+[4715fch]: match -> word1a=0+
+unlink pool4715f4h SEAM. Ret
+eax residue seam. Modelled:
+timer_key_walk_443de8.
+
+Tests: assets 781/781 (flag1
+mark+fc-unlink actions, flag0
+e8-unlink_e0, empty walked [],
+fc-only match unlink_f4),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g554. Slice 738 results (timer tick head)
+
+Head @443e70: word[461e0eh]!=0
+-> inited-seam @443fe3. Else
+flag[47160ah]=1; cached==0 ->
+444d10 tick SEAM1 store cache;
+444d10 SEAM2; tick2<cache
+unsigned -> store min cache;
+elapsed=tick2-cache; ==0 ->
+zero-seam @443fd4 else
+elapsed-seam @443ecc. Modelled:
+timer_tick_head_443e70.
+
+Tests: assets 782/782 (inited
+seam, cache-init+min50 zero,
+elapsed50 positive, equal zero,
+wrap elapsed ffffffe0 unsigned),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g555. Slice 739 results (timer expiry walk)
+
+Walk @443ecc: word14==[461e10h]
+global (zero-ext cmp) skip;
+word10!=0 skip; elapsed<
+countdown -> partial subtract
+store; else fire cb SEAM:
+cb-word10==1 -> done no-store;
+period==0 -> word10=1 mark THEN
+lockcheck; else budget=elapsed-
+rep0 budget<=period ? store
+period-budget : store0; rep!=0
+loop budget<=period or word10
+==1 -> store period-budget else
+refire budget-=period. Lockcheck
+44e708 SEAM==0 -> phase2 exit
+else next node. Modelled:
+timer_expiry_walk_443ecc.
+
+Tests: assets 783/783 (skip-global,
+skip-word10, partial50, mark1,
+once-done, reschedule80 fires3,
+rep0 store0, lock0 phase2-exit
+truncates walk, mark1-lock-exit,
+elapsed==countdown fires),
+engine 66/66, sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g556. Slice 740 results (timer phase2 cleanup)
+
+Phase2 @443f7e: walk listE8
+word10==1 -> word1a=0 + unlink
+pool4715e0h SEAM; walk listFC
+word10=0 all; call 44e830
+transfer s661 SEAM (4715e0h/
+4715f4h). Common tail @443fd4
+(zero-elapsed entry too):
+[4715d8h]=tick2 flag[47160ah]=0
+ret. Timer tick fn complete
+head..ret (s738+s739+s740).
+Modelled: timer_phase2_443f7e.
+
+Tests: assets 784/784 (zero-tail
+ret tick2 cached flag0, phase2
+unlinked marked2 fc-zeroed2
+cached99 ret7777h, empty lists),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
