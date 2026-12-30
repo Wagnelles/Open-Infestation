@@ -14953,6 +14953,134 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual(rb((15, 15), (25, 35), R)["steps"][-1],
                          "p2y_gt_bot_clip")
 
+    def test_rectclip_44fd0a(self):
+        # slice 691: rect clip-left 44fd0a (interpolate y at rectx)
+        cl = assets.rect_clip_left_44fd0a
+        r = cl((0, 0), (20, 10), 5)
+        self.assertEqual((r["branch"], r["new_p1"]), ("clipped", (5, 2)))
+        self.assertEqual(cl((0, 10), (20, 0), 5)["new_p1"], (5, 8))
+        self.assertEqual(cl((0, 7), (0, 9), 5)["new_p1"], (5, 0))
+        r = cl((10, 3), (20, 10), 5)
+        self.assertEqual((r["branch"], r["new_p1"]),
+                         ("no_clip", (10, 3)))
+        self.assertEqual(cl((5, 1), (5, 2), 5)["branch"], "no_clip")
+
+    def test_rectclip2_44fd7d(self):
+        # slice 692: rect clips p2-left + p1-right 44fd7d/44fde6
+        cb = assets.rect_clip_p2left_p1right_44fd7d
+        r = cb((20, 0), (0, 10), 5, 29)
+        self.assertEqual((r["new_p2"], r["new_p1"], r["p1_clipped"]),
+                         ((5, 17), (20, 0), False))
+        r = cb((40, 0), (20, 10), 5, 29)
+        self.assertEqual((r["new_p1"], r["new_p2"], r["p1_clipped"]),
+                         ((29, 6), (20, 10), True))
+        self.assertEqual(cb((40, 3), (40, 9), 5, 29)["new_p1"], (29, 0))
+        self.assertEqual(cb((20, 0), (20, 10), 5, 29)["new_p2"], (20, 10))
+        r = cb((40, 0), (0, 10), 5, 29)
+        self.assertEqual((r["new_p1"], r["new_p2"]), ((29, 3), (5, 18)))
+        r = cb((29, 7), (29, 3), 5, 29)
+        self.assertEqual((r["new_p1"], r["p1_clipped"]), ((29, 7), False))
+        self.assertEqual(cb((0, 3), (0, 9), 5, 29)["new_p2"], (5, 0))
+
+    def test_rectclip45_44fe56(self):
+        # slice 693: rect clips p2-right + p1-top 44fe56/44fec6
+        cb = assets.rect_clip_p2right_p1top_44fe56
+        r = cb((20, 0), (40, 10), 40, 0, 10, 29)
+        self.assertEqual((r["new_p2"], r["new_p1"], r["clip4"],
+                          r["clip5"]),
+                         ((29, 4), (40, 10), True, True))
+        r = cb((20, 0), (40, 10), 20, 15, 10, 29)
+        self.assertEqual((r["clip4"], r["clip5"]), (False, False))
+        r = cb((20, 5), (20, 5), 99, 5, 10, 29)
+        self.assertEqual((r["new_p2"], r["new_p1"]),
+                         ((29, 0), (0, 10)))
+
+    def test_rectclip6_44ff3b(self):
+        # slice 694: rect clip6 p2-top 44ff3b (struct skip, orig interp)
+        c6 = assets.rect_clip_p2top_44ff3b
+        r = c6((20, 20), (40, 0), (40, 0), 10)
+        self.assertEqual((r["branch"], r["new_p2"], r["clipped"]),
+                         ("clipped", (30, 10), True))
+        r = c6((20, 20), (40, 0), (40, 15), 10)
+        self.assertEqual((r["branch"], r["new_p2"]),
+                         ("no_clip", (40, 15)))
+        self.assertEqual(c6((20, 5), (40, 5), (40, 0), 10)["new_p2"],
+                         (0, 10))
+        self.assertEqual(c6((20, 20), (40, 0), (40, 10), 10)["branch"],
+                         "no_clip")
+
+    def test_rectclipbottoms_44ffad(self):
+        # slice 695: rect bottom clips p1/p2 44ffad/45000b (struct skip)
+        bc = assets.rect_clip_bottoms_44ffad
+        r = bc((0, 40), (20, 0), 40, 0, 29)
+        self.assertEqual((r["new_p1"], r["new_p2"], r["clip7"],
+                          r["clip8"]),
+                         ((6, 29), (20, 0), True, False))
+        self.assertEqual(bc((0, 0), (20, 40), 0, 40, 29)["new_p2"],
+                         (14, 29))
+        r = bc((0, 40), (20, 40), 40, 40, 29)
+        self.assertEqual((r["new_p1"], r["new_p2"]), ((0, 29), (0, 29)))
+        r = bc((0, 29), (20, 29), 29, 29, 29)
+        self.assertEqual((r["clip7"], r["clip8"]), (False, False))
+
+    def test_rectfinal_450069(self):
+        # slice 696: rect final contains 450069 + interp 45009c
+        fc = assets.rect_final_contains_450069
+        ip = assets.interp_45009c
+        self.assertEqual((fc(1, 1)["branch"], fc(1, 1)["ret_eax"]),
+                         ("both_ok_ret1", 1))
+        self.assertEqual(fc(0, 1)["branch"], "p1_fail_ret0")
+        self.assertEqual(fc(1, 0)["branch"], "p2_fail_ret0")
+        self.assertEqual(ip(0, 0, 10, 20, 5)["ret_eax"], 10)
+        self.assertEqual((ip(7, 3, 3, 9, 9)["branch"],
+                          ip(7, 3, 3, 9, 9)["ret_eax"]),
+                         ("den0_ret0", 0))
+        self.assertEqual(ip(0, 0, 3, 10, 1)["ret_eax"], 3)
+
+    def test_strpbrk_455e09(self):
+        # slice 697: strpbrk 455e09 (bitmap charset scan -> first match)
+        sp = assets.strpbrk_455e09
+        r = sp(b"file*name", b"*?")
+        self.assertEqual((r["branch"], r["ret_offset"]), ("match", 4))
+        self.assertEqual(sp(b"file", b"*?")["ret_offset"], None)
+        self.assertEqual(sp(b"ab?", b"*?")["ret_offset"], 2)
+        self.assertEqual(sp(b"", b"*?")["branch"], "no_match")
+        self.assertEqual(sp(b"a?b", b"*\x00?")["ret_offset"], None)
+        self.assertEqual(sp(b"*", b"*?")["ret_offset"], 0)
+
+    def test_charsetbitmap_458908(self):
+        # slice 698: charset bitmap builder 458908 (zero32, set bits)
+        cb = assets.charset_bitmap_458908
+        b = cb(b"*?")["bitmap"]
+        self.assertEqual((len(b), b[5], b[7]), (32, 4, 128))
+        self.assertEqual(cb(b"")["bitmap"], bytes(32))
+        self.assertEqual(cb(b"\x00*")["bitmap"], bytes(32))
+        self.assertEqual(cb(b"\xff")["bitmap"][31], 128)
+        self.assertEqual(cb(b"**")["bitmap"][5], 4)
+
+    def test_accesswrap_455e53(self):
+        # slice 699: access wrap 455e53 (thunk nonzero -> 0, zero -> errno)
+        aw = assets.access_wrap_455e53
+        r = aw(1)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("ok_ret0", 0))
+        r = aw(0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("fail_errno_seam", None))
+        self.assertEqual(aw(-1)["branch"], "ok_ret0")
+        self.assertEqual(aw(0x100000000)["branch"], "fail_errno_seam")
+
+    def test_dosunpack_455e6c(self):
+        # slice 700: DOS time unpack 455e6c (tm fields + mktime seam)
+        du = assets.dos_unpack_455e6c
+        r = du(0x58CF, 0x6DAF, 999)
+        self.assertEqual(r["fields"],
+                         {"sec": 30, "min": 45, "hour": 13, "mday": 15,
+                          "mon": 5, "year": 124, "isdst": 0xFFFFFFFF})
+        self.assertEqual(r["ret_eax"], 999)
+        f = du(0, 0, 0)["fields"]
+        self.assertEqual((f["year"], f["mon"], f["mday"], f["sec"]),
+                         (80, -1, 0, 0))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

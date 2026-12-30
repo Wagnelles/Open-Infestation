@@ -30275,6 +30275,437 @@ def rect_stageb_44fcbf(p1: tuple, p2: tuple, rect: tuple) -> dict:
             "ret_eax": None, "right_m1": right, "bot_m1": bot}
 
 
+def rect_clip_left_44fd0a(p1: tuple, p2: tuple,
+                           rect_x: int) -> dict:
+    """Rect clip-left @44fd0a
+    (slice 691, first clip):
+    ax=WORD[p1] cmp WORD[rect]
+    jge 44fd7d skip (@44fd0a-10).
+    Else interpolate: denom =
+    p1x-p2x ==0 -> eax=0
+    (@44fd3f-47); else eax =
+    y1 + ((rectx-x1)*(y2-y1)) /
+    (x2-x1) idiv trunc toward
+    zero (@44fd49-71); [p1+2]w=ax
+    new y, [p1]w=rectx word
+    (@44fd73-7a)."""
+    def sxw(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v & 0x8000 else v
+    steps = ["p1x_vs_rectx_test"]
+    x1, y1 = sxw(p1[0]), sxw(p1[1])
+    x2, y2 = sxw(p2[0]), sxw(p2[1])
+    rx = sxw(rect_x)
+    if x1 >= rx:
+        steps.append("no_clip_skip")
+        return {"steps": steps, "branch": "no_clip",
+                "new_p1": (p1[0] & 0xFFFF, p1[1] & 0xFFFF)}
+    steps.append("interpolate_y_at_rectx")
+    if x1 == x2:
+        steps.append("degenerate_dx0_y0")
+        ny = 0
+    else:
+        num = (rx - x1) * (y2 - y1)
+        den = x2 - x1
+        q = abs(num) // abs(den)
+        if (num < 0) != (den < 0):
+            q = -q
+        ny = (y1 + q) & 0xFFFF
+    steps.append("store_clipped_p1")
+    return {"steps": steps, "branch": "clipped",
+            "new_p1": (rect_x & 0xFFFF, ny)}
+
+
+def rect_clip_p2left_p1right_44fd7d(p1: tuple, p2: tuple,
+                                    rect_x: int,
+                                    right: int) -> dict:
+    """Clips 2+3 @44fd7d/fde6
+    (slice 692): p2-left: ax=
+    WORD[p2] cmp WORD[rect]
+    jge fde6 (@44fd7d-83)
+    else y=y2+trunc((rectx-x1)*
+    (y1-y2)/(x1-x2)) idiv,
+    x2-x1==0 -> y=0; store
+    [p2+2]w,[p2]w=rectx
+    (@44fd85-fde3). p1-right:
+    eax=sxword[p1] cmp ebp=
+    right[esp+5c] jle skip
+    fe56 (@44fde6-ef); else
+    y=y2+trunc((right-x2)*
+    (y1-y2)/(x1-x2)), denom
+    x2-x1==0 -> y=0; store
+    [p1+2]w,[p1]w=right-word
+    (@44fdf1-fe53)."""
+    def sxw(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v & 0x8000 else v
+    def tdiv(num, den):
+        q = abs(num) // abs(den)
+        return -q if (num < 0) != (den < 0) else q
+    steps = ["p2_vs_rectx_test"]
+    x1, y1 = sxw(p1[0]), sxw(p1[1])
+    x2, y2 = sxw(p2[0]), sxw(p2[1])
+    rx = sxw(rect_x)
+    rgt = sxw(right)
+    np2 = (p2[0] & 0xFFFF, p2[1] & 0xFFFF)
+    if x2 < rx:
+        steps.append("p2_clip_interpolate")
+        if x2 == x1:
+            steps.append("degenerate_dx0_y0")
+            ny = 0
+        else:
+            ny = (y2 + tdiv((rx - x1) * (y1 - y2),
+                            x1 - x2)) & 0xFFFF
+        np2 = (rect_x & 0xFFFF, ny)
+        # NOTE: clip3 below reads ORIGINAL stack copies, not np2
+        # (binary clip2 stores to caller struct esi; clip3 reads
+        # [esp+2]/[esp+4] copies made at 44fc3b-4c — R1-proved).
+    else:
+        steps.append("p2_no_clip")
+    steps.append("p1_vs_right_test")
+    np1 = (p1[0] & 0xFFFF, p1[1] & 0xFFFF)
+    clip1 = False
+    if x1 > rgt:
+        clip1 = True
+        steps.append("p1_clip_interpolate")
+        if x2 == x1:
+            steps.append("degenerate_dx0_y0")
+            ny = 0
+        else:
+            ny = (y2 + tdiv((rgt - x2) * (y1 - y2),
+                            x1 - x2)) & 0xFFFF
+        np1 = (right & 0xFFFF, ny)
+    else:
+        steps.append("p1_no_clip")
+    return {"steps": steps, "branch": "done",
+            "new_p1": np1, "new_p2": np2, "p1_clipped": clip1}
+
+
+def rect_clip_p2right_p1top_44fe56(p1: tuple, p2: tuple,
+                                   p2_cur_x: int, p1_cur_y: int,
+                                   rect_y: int,
+                                   right: int) -> dict:
+    """Clips 4+5 @44fe56/fec6
+    (slice 693): clip4 p2-right:
+    eax=sxword[p2-struct] (post-
+    clip2) cmp right jle fec6
+    skip (@44fe56-5f); else from
+    ORIGINALS: y=y1+trunc(
+    (right-x1)*(y2-y1)/(x2-x1))
+    idiv, x1-x2==0 -> y=0; store
+    [p2+2]w,[p2]w=right-word
+    (@44fe61-fec3). clip5 p1-top:
+    ax=[p1-struct+2] cmp recty
+    jge ff3b skip (@44fec6-ce);
+    else x=x1+trunc((recty-y1)*
+    (x2-x1)/(y2-y1)), den==0 ->
+    x=0; store [p1]w=x,[p1+2]w=
+    recty-word (@44fed0-ff37)."""
+    def sxw(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v & 0x8000 else v
+    def tdiv(num, den):
+        q = abs(num) // abs(den)
+        return -q if (num < 0) != (den < 0) else q
+    steps = ["p2struct_vs_right_test"]
+    x1, y1 = sxw(p1[0]), sxw(p1[1])
+    x2, y2 = sxw(p2[0]), sxw(p2[1])
+    rgt = sxw(right)
+    ry = sxw(rect_y)
+    np2 = (p2_cur_x & 0xFFFF, p2[1] & 0xFFFF)
+    clip4 = False
+    if sxw(p2_cur_x) > rgt:
+        clip4 = True
+        steps.append("p2right_interpolate_orig")
+        if x1 == x2:
+            steps.append("degenerate_dx0_y0")
+            ny = 0
+        else:
+            ny = (y1 + tdiv((rgt - x1) * (y2 - y1),
+                            x2 - x1)) & 0xFFFF
+        np2 = (right & 0xFFFF, ny)
+    else:
+        steps.append("p2right_no_clip")
+    steps.append("p1struct_vs_recty_test")
+    np1 = (p1[0] & 0xFFFF, p1_cur_y & 0xFFFF)
+    clip5 = False
+    if sxw(p1_cur_y) < ry:
+        clip5 = True
+        steps.append("p1top_interpolate_orig")
+        if y1 == y2:
+            steps.append("degenerate_dy0_x0")
+            nx = 0
+        else:
+            nx = (x1 + tdiv((ry - y1) * (x2 - x1),
+                            y2 - y1)) & 0xFFFF
+        np1 = (nx, rect_y & 0xFFFF)
+    else:
+        steps.append("p1top_no_clip")
+    return {"steps": steps, "branch": "done", "new_p1": np1,
+            "new_p2": np2, "clip4": clip4, "clip5": clip5}
+
+
+def rect_clip_p2top_44ff3b(p1: tuple, p2: tuple,
+                           p2_cur: tuple, rect_y: int) -> dict:
+    """Clip6 p2-top @44ff3b
+    (slice 694): ax=[p2struct+2]
+    cmp recty-word jge ffad skip
+    (@44ff3b-43); else from
+    ORIGINALS: x=x2+trunc(
+    (recty-y2)*(x1-x2)/(y1-y2))
+    idiv, den y2-y1==0 -> x=0;
+    store [p2]w=x, [p2+2]w=
+    recty-word (@44ff45-ffa9).
+    Next clips at ffad+."""
+    def sxw(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v & 0x8000 else v
+    def tdiv(num, den):
+        q = abs(num) // abs(den)
+        return -q if (num < 0) != (den < 0) else q
+    steps = ["p2structy_vs_recty_test"]
+    x1, y1 = sxw(p1[0]), sxw(p1[1])
+    x2, y2 = sxw(p2[0]), sxw(p2[1])
+    ry = sxw(rect_y)
+    if sxw(p2_cur[1]) >= ry:
+        steps.append("p2top_no_clip")
+        return {"steps": steps, "branch": "no_clip",
+                "new_p2": (p2_cur[0] & 0xFFFF, p2_cur[1] & 0xFFFF),
+                "clipped": False}
+    steps.append("p2top_interpolate_orig")
+    if y1 == y2:
+        steps.append("degenerate_dy0_x0")
+        nx = 0
+    else:
+        nx = (x2 + tdiv((ry - y2) * (x1 - x2),
+                        y1 - y2)) & 0xFFFF
+    steps.append("store_clipped_p2")
+    return {"steps": steps, "branch": "clipped",
+            "new_p2": (nx, rect_y & 0xFFFF), "clipped": True}
+
+
+def rect_clip_bottoms_44ffad(p1: tuple, p2: tuple,
+                             p1_cur_y: int, p2_cur_y: int,
+                             bot: int) -> dict:
+    """Bottom clips @44ffad/
+    45000b (slice 695): clip7
+    p1: eax=sar([p1struct]dword)
+    cmp edi bot jle skip
+    (@44ffad-b4); else x=x2+
+    trunc((bot-y2)*(x1-x2)/
+    (y1-y2)) idiv from ORIGI-
+    NALS, edx=y2-y1==0 -> x=0;
+    store [p1]w=x,[p1+2]w=di bot
+    word (@44ffb6-45007).
+    Clip8 p2: eax=sar([p2struct])
+    cmp bot jle final 450069
+    (@45000b-12); else x=x1+
+    trunc((bot-y1)*(x2-x1)/
+    (y2-y1)), dy==0 -> x=0;
+    store [p2]w=x,[p2+2]w=bot
+    word (@450014-65). Final
+    contains checks 450069+."""
+    def sxw(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v & 0x8000 else v
+    def tdiv(num, den):
+        q = abs(num) // abs(den)
+        return -q if (num < 0) != (den < 0) else q
+    steps = ["p1structy_vs_bot_test"]
+    x1, y1 = sxw(p1[0]), sxw(p1[1])
+    x2, y2 = sxw(p2[0]), sxw(p2[1])
+    bt = sxw(bot)
+    np1 = (p1[0] & 0xFFFF, p1_cur_y & 0xFFFF)
+    clip7 = False
+    if sxw(p1_cur_y) > bt:
+        clip7 = True
+        steps.append("p1bottom_interpolate_orig")
+        if y1 == y2:
+            steps.append("degenerate_dy0_x0")
+            nx = 0
+        else:
+            nx = (x2 + tdiv((bt - y2) * (x1 - x2),
+                            y1 - y2)) & 0xFFFF
+        np1 = (nx, bot & 0xFFFF)
+    else:
+        steps.append("p1bottom_no_clip")
+    steps.append("p2structy_vs_bot_test")
+    np2 = (p2[0] & 0xFFFF, p2_cur_y & 0xFFFF)
+    clip8 = False
+    if sxw(p2_cur_y) > bt:
+        clip8 = True
+        steps.append("p2bottom_interpolate_orig")
+        if y1 == y2:
+            steps.append("degenerate_dy0_x0")
+            nx = 0
+        else:
+            nx = (x1 + tdiv((bt - y1) * (x2 - x1),
+                            y2 - y1)) & 0xFFFF
+        np2 = (nx, bot & 0xFFFF)
+    else:
+        steps.append("p2bottom_no_clip")
+    return {"steps": steps, "branch": "done", "new_p1": np1,
+            "new_p2": np2, "clip7": clip7, "clip8": clip8}
+
+
+def rect_final_contains_450069(p1_contains_ax: int,
+                                p2_contains_ax: int) -> dict:
+    """Rect final @450069
+    (slice 696): edx=ecx eax=
+    ebx call 44b1f8 contains
+    s201 SEAM p1struct; ax==0
+    je 450085 eax=0 ret; else
+    edx=esi call contains
+    p2struct; ax!=0 jne 45008f
+    eax=1 ret; else eax=0 ret
+    (@450069-9b)."""
+    steps = ["contains_p1_seam"]
+    if (p1_contains_ax & 0xFFFF) == 0:
+        steps.append("p1_fail_ret0")
+        return {"steps": steps, "branch": "p1_fail_ret0", "ret_eax": 0}
+    steps.append("contains_p2_seam")
+    if (p2_contains_ax & 0xFFFF) != 0:
+        steps.append("both_ok_ret1")
+        return {"steps": steps, "branch": "both_ok_ret1",
+                "ret_eax": 1}
+    steps.append("p2_fail_ret0")
+    return {"steps": steps, "branch": "p2_fail_ret0", "ret_eax": 0}
+
+
+def interp_45009c(a_eax: int, b_ebx: int, c_ecx: int,
+                  d_edx: int, e_stack: int) -> dict:
+    """Interp @45009c: esi=eax a;
+    eax=ebx-ecx; ==0 -> ret eax=0
+    (@45009d-a3/bd); else eax=
+    edx(d)-esi(a); edx=[esp+8]
+    arg e; edx-=ebx(b); imul
+    edx,eax; ecx-=ebx (c-b);
+    idiv; eax+=esi(a); ret4
+    (@4500a5-bb)."""
+    def tdiv(num, den):
+        q = abs(num) // abs(den)
+        return -q if (num < 0) != (den < 0) else q
+    steps = ["den_test"]
+    if (b_ebx - c_ecx) == 0:
+        steps.append("den0_ret0")
+        return {"steps": steps, "branch": "den0_ret0", "ret_eax": 0}
+    steps.append("imul_idiv_seam")
+    val = a_eax + tdiv((e_stack - b_ebx) * (d_edx - a_eax),
+                       c_ecx - b_ebx)
+    return {"steps": steps, "branch": "interp_done",
+            "ret_eax": val & 0xFFFFFFFF}
+
+
+def strpbrk_455e09(name: bytes, charset: bytes) -> dict:
+    """Strpbrk @455e09 (slice
+    697): ebx=eax str; bitmap
+    458908 SEAM on esp 20h from
+    edx charset (@455e0d-11).
+    Scan: al=[ebx] test je
+    eax=0 ret; edx=al sar3
+    byte-index; dl=bitmap[edx];
+    al&=7; eax=masktable
+    [45e014h+eax]; test edx,eax
+    jne: eax=ebx (match ptr)
+    ret; else ebx++ loop
+    (@455e45-52). Returns first
+    match offset modelled."""
+    steps = ["bitmap_build_458908_seam"]
+    charset_set = set(charset.split(b"\x00", 1)[0])
+    i = 0
+    while i < len(name):
+        c = name[i]
+        if c == 0:
+            break
+        steps.append("scan_byte")
+        if c in charset_set:
+            steps.append("match_ret_ptr")
+            return {"steps": steps, "branch": "match",
+                    "ret_offset": i}
+        i += 1
+    steps.append("end_ret0")
+    return {"steps": steps, "branch": "no_match", "ret_offset": None}
+
+
+def charset_bitmap_458908(charset: bytes) -> dict:
+    """Charset bitmap @458908
+    (slice 698): esi=eax bitmap,
+    ecx=edx charset, ebx=20h,
+    edx=0 call 44fa50 memset
+    SEAM zero 32B (@45890b-16).
+    Loop dl=[ecx] test je end;
+    eax=dl sar3 idx; dl&=7
+    edx byte; dl=masktable
+    [45e014h+edx] (=1<<(c&7));
+    dh=bitmap[idx]; dh|=dl;
+    bitmap[idx]=dh; ecx++
+    (@45891d-40)."""
+    steps = ["memset_zero_44fa50_seam"]
+    bitmap = bytearray(32)
+    mask_table = (1, 2, 4, 8, 16, 32, 64, 128)
+    for c in charset.split(b"\x00", 1)[0]:
+        steps.append("set_bit")
+        bitmap[c >> 3] |= mask_table[c & 7]
+    return {"steps": steps, "branch": "built",
+            "bitmap": bytes(bitmap)}
+
+
+def access_wrap_455e53(thunk_result: int) -> dict:
+    """Access wrap @455e53
+    (slice 699): push ecx,edx,
+    eax; call 45b4ae thunk SEAM
+    (args preserved reg); test
+    eax,eax; jne 455e67 eax=0
+    ret; equal call 453fe8
+    errno SEAM ret (@455e53-66).
+    Used by s680 root checks."""
+    steps = ["push_args_call_45b4ae_seam"]
+    if (thunk_result & 0xFFFFFFFF) != 0:
+        steps.append("nonzero_ret0")
+        return {"steps": steps, "branch": "ok_ret0", "ret_eax": 0}
+    steps.append("zero_errno_453fe8_seam")
+    return {"steps": steps, "branch": "fail_errno_seam",
+            "ret_eax": None}
+
+
+def dos_unpack_455e6c(date_word: int, time_word: int,
+                      mktime_result: int) -> dict:
+    """DOS unpack @455e6c
+    (slice 700): push ebx sub
+    esp,24h; ebx=eax date:
+    year=((d&fe00h)>>9)+50h
+    ->[esp+14h] (@455e70-7e);
+    day=d&1fh ->[esp+ch]
+    (@455e82-87); hour=
+    (t&f800h)>>11 ->[esp+8]
+    (@455e8b-9f); month=
+    ((d&1e0h)>>5)-1 ->
+    [esp+10h] (@455e8d-a5);
+    min=(t&7e0h)>>5 ->
+    [esp+4] (@455ea9-b6);
+    sec=(t&1fh)*2 ->[esp]
+    (@455eae-ba); edx=
+    ffffffffh ->[esp+20h]
+    isdst; eax=esp tm-struct
+    call 4528f6 mktime SEAM
+    ret (@455ebd-ed1)."""
+    steps = ["unpack_fields"]
+    d = date_word & 0xFFFF
+    t = time_word & 0xFFFF
+    fields = {
+        "sec": (t & 0x1F) * 2,
+        "min": (t & 0x7E0) >> 5,
+        "hour": (t & 0xF800) >> 11,
+        "mday": d & 0x1F,
+        "mon": ((d & 0x1E0) >> 5) - 1,
+        "year": ((d & 0xFE00) >> 9) + 0x50,
+        "isdst": 0xFFFFFFFF,
+    }
+    steps.append("mktime_4528f6_seam")
+    return {"steps": steps, "branch": "unpacked",
+            "fields": fields, "ret_eax": mktime_result & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

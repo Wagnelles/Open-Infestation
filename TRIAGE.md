@@ -18809,6 +18809,185 @@ p1y-bot clip, p1y-lt clip),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g507. Slice 691 results (rect clip-left)
+
+Clip @44fd0a first: p1x>=rectx
+(word jge) skip to fd7d. Else
+interpolate: x1==x2 -> y=0
+quirk; else y=y1+(rectx-x1)*
+(y2-y1)/(x2-x1) idiv trunc;
+store [p1+2]w=y, [p1]w=rectx.
+Modelled: rect_clip_left_44fd0a.
+
+Tests: assets 735/735 ((0,0)/
+(20,10)@5 -> (5,2), neg slope
+(5,8) trunc, degenerate (5,0),
+no-clip inside, equality no-clip),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g508. Slice 692 results (rect clips 2+3)
+
+Clip2 @44fd7d p2-left: p2x>=
+rectx skip fde6; else y2+
+trunc((rectx-x1)(y1-y2)/(x1-x2))
+idiv, dx0 -> y0; store rectx.
+Clip3 @44fde6 p1-right: p1x<=
+right skip fe56; else y2+trunc
+((right-x2)(y1-y2)/(x1-x2)),
+dx0 -> y0; store right word.
+Modelled: rect_clip_p2left_p1right_44fd7d.
+
+Tests: assets 736/736 (p2 clip
+(5,17) p1nc, p1 clip (29,6)
+p2nc, degenerate (29,0), p2
+skip unchanged, both-clip
+clip3 uses ORIGINALS (29,3)/
+(5,18) R1-proved, equality skip,
+p2-degenerate (5,0)),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g509. Slice 693 results (rect clips 4+5)
+
+Clip4 @44fe56 p2-right: skip test
+reads p2 STRUCT (post-clip2 x)
+vs right jle; interpolate from
+ORIGINALS y1+trunc((right-x1)*
+(y2-y1)/(x2-x1)), dx0 -> y0.
+Clip5 @44fec6 p1-top: skip reads
+p1 struct y vs recty jge;
+x=x1+trunc((recty-y1)*(x2-x1)/
+(y2-y1)), dy0 -> x0.
+Modelled: rect_clip_p2right_p1top_44fe56.
+
+Tests: assets 737/737 (both fire
+np2(29,4) np1(40,10), struct-x
+skip false/false, both degenerate
+(29,0)/(0,10)), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g510. Slice 694 results (rect clip6 p2-top)
+
+Clip6 @44ff3b: skip reads p2
+struct y vs recty word jge;
+interpolate ORIGINALS x=x2+
+trunc((recty-y2)*(x1-x2)/
+(y1-y2)) idiv, dy0 -> x0; store
+[p2]w=x [p2+2]w=recty.
+Modelled: rect_clip_p2top_44ff3b.
+
+Tests: assets 738/738 (clip
+(30,10), struct-y skip (40,15),
+degenerate (0,10), equality
+skip), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g511. Slice 695 results (rect bottom clips)
+
+Clip7 @44ffad p1-bottom: struct
+sar y vs bot jle skip; x=x2+
+trunc((bot-y2)*(x1-x2)/(y1-y2))
+from ORIGINALS, dy0 -> x0; store
+bot word. Clip8 @45000b p2-
+bottom twin: x=x1+trunc((bot-y1)*
+(x2-x1)/(y2-y1)). Final contains
+450069+ next slice.
+Modelled: rect_clip_bottoms_44ffad.
+
+Tests: assets 739/739 (clip7
+(6,29) clip8skip, clip8 (14,29),
+both degenerate (0,29)x2,
+equality-at-bot skips),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g512. Slice 696 results (rect final + interp)
+
+Final @450069: contains p1struct
+44b1f8 SEAM ax0 -> ret0; contains
+p2struct ax!=0 -> eax1 ret; else
+ret0. Interp @45009c: esi=a;
+b-c==0 -> ret0; else a+trunc(
+(e-b)*(d-a)/(c-b)) idiv ret4.
+Rect fn 44fc18 now modelled
+head..ret (s689-696 segments).
+Modelled: rect_final_contains_450069,
+interp_45009c.
+
+Tests: assets 740/740 (both-ok
+ret1, p1-fail ret0, p2-fail ret0,
+interp10, den0 ret0, trunc3),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g513. Slice 697 results (strpbrk scan)
+
+Scan @455e09: bitmap 458908 SEAM
+(esp 20h) from charset edx; per
+byte c: idx=c sar3, mask table
+[45e014h+c&7]; bitmap&mask!=0 ->
+ret str ptr; c==0 -> eax0 ret.
+Closes s679 wildcard seam.
+Modelled: strpbrk_455e09.
+
+Tests: assets 741/741 (star@4
+match, none, quest@2, empty
+no-match, charset-NUL truncates
+set, offset0), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g514. Slice 698 results (charset bitmap builder)
+
+Builder @458908: esi=bitmap
+ecx=charset; memset 44fa50
+SEAM zero 32B; per byte until
+NUL: idx=c sar3, mask table
+[45e014h]=(1,2,4,8,16,32,64,128)
+[c&7], bitmap[idx]|=mask.
+Closes s697 bitmap seam.
+Modelled: charset_bitmap_458908.
+
+Tests: assets 742/742 (*? bits
+idx5=4 idx7=128 len32, empty
+zeros, NUL-stop zeros, ff idx31
+=128, dup idempotent), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g515. Slice 699 results (access wrap)
+
+Wrap @455e53: push ecx,edx,eax;
+call 45b4ae thunk SEAM; eax!=0 ->
+eax=0 ret; eax==0 -> 453fe8
+errno SEAM ret. Used by s680
+root checks (inverted sense:
+nonzero thunk = ok here).
+Modelled: access_wrap_455e53.
+
+Tests: assets 743/743 (nonzero
+ret0, zero errno seam, -1 dword
+nonzero ret0, 2^32 trunc zero
+errno), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g516. Slice 700 results (DOS time unpack)
+
+Unpack @455e6c: tm fields from
+date/time words: year=((d&fe00h)
+>>9)+50h [esp+14h], day=d&1fh,
+mon=((d&1e0h)>>5)-1, hour=
+(t&f800h)>>11, min=(t&7e0h)>>5,
+sec=(t&1fh)*2, isdst=-1; mktime
+4528f6 SEAM ret.
+Modelled: dos_unpack_455e6c.
+
+Tests: assets 744/744 (2024-06-15
+13:45:30 fields exact ret999,
+zero words year80 mon-1),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
