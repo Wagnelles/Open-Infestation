@@ -22465,7 +22465,7 @@ getword ret12345678h), engine
 66/66, sdl 19/19, viewer 6/6,
 blk0 17/17.
 
-## 5g699. Slice 883 results (sprite fn4482e8 complete; audit pending)
+## 5g699. Slice 883 results (sprite fn4482e8 complete)
 
 Fn4482e8 @4482e8: arg2==0 ->
 reporter2712h ret threaded;
@@ -22476,7 +22476,8 @@ zero -> reporter2710h ret, else
 free old + store new buf/cap +
 copy seams xor ret0. Modelled:
 sprite_fn4482e8_4482e8. NOTE:
-falsifier audit pending at pause.
+falsifier audit VERIFIED
+on resume (closed).
 
 Tests: assets 927/927 (reporter
 2712h retAAAAh, seam0 ret0, fits
