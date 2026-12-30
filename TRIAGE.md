@@ -23522,6 +23522,212 @@ cadence every-10-verified kept in
 spirit). This checkpoint commits
 921-931.
 
+## 5g759. Slice 932 results (new tooling)
+
+Checkpoint committed f2968bb
+(parallel full-five ALL OK 18.5s).
+Fn449d30 @449d30: cell[0]!=0 ->
+ret obj threaded; else 443c6c
+seam (eax=[+4] edx=[+8]) store
+[0]=result ret threaded.
+Fn449d50 @449d50: cell[0]==0 ->
+ret obj threaded; else 443d84
+seam, [0]=0, ret seam threaded
+(@449d30-449d69). Modelled:
+sprite_fn449d30_449d30,
+sprite_fn449d50_449d50. Tests
+(NEW): targeted OK, assets 979/979
+(7.6s). Falsifier VERIFIED
+(diff-falsifier-s932-max); 932 CLOSED.
+
+## 5g760. Slice 933 results (new tooling)
+
+Fn449d6c @449d6c: find key in
+[471988] list (inner cmp FULL):
+empty -> ret key threaded;
+FOUND -> [key]!=0 ? 443d84 seam
+(*inner arg, dead) : skip; then
+44e5a4 seam ret threaded;
+EXHAUSTED -> ret LAST inner
+threaded (@449d6c-449da2).
+Modelled: sprite_fn449d6c_449d6c.
+Tests (NEW): targeted OK, assets
+980/980 (7.0s). Falsifier VERIFIED
+(diff-falsifier-s933-max); 933 CLOSED.
+
+## 5g761. Slice 934 results (new tooling)
+
+Fn449da4 @449da4: 44fa50 seam
+struct fill (cl byte, 3B copies
+q1/q2); ebp==2 -> [0ch]=1
+[1ch]=edx else both 0; 44e310
+seam (callback 449a88) ax-WORD
+gate: hit -> ret [[47198ch]],
+miss -> ret0; ret 8
+(@449da4-449e3e). Modelled:
+sprite_fn449da4_449da4. Tests
+(NEW): targeted OK, assets 981/981
+(7.6s). R1 pin-gap (ebp low16
+mutant survived; 0x10002 pin
+added) fixed test-only; delta
+VERIFIED (s934d-max); 934 CLOSED.
+
+## 5g762. Slice 935 results (new tooling)
+
+Fn449e44 @449e44 (sibling of
+fn449da4): 44fa50 seam (dead
+result here), stores esi/ecx/
+bl-byte/0, sete flag (esi==2
+FULL cmp) -> [0ch], callback
+449bc4, 44e310 ax-WORD gate
+hit -> ret [[47198ch]] else
+ret0 (@449e44-449eb7).
+Modelled: sprite_fn449e44_449e44.
+Tests (NEW): targeted OK, assets
+982/982 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s935-max); 935 CLOSED.
+
+## 5g763. Slice 936 results (new tooling)
+
+Micro @449eb8: 44e310 ax-WORD
+gate hit -> ret [[47198ch]]
+else ret0 (args eax=471980h
+edx=eax ebx=edx). Fn449ee2
+HEAD @449ee2: word[4620a0]==0
+(WORD) -> 44ab90 seam store
+[4719d4] + word=1; calloc
+44dc6c seam: null -> reporter
+2710 + xor ret0; else BODY
+@449f3e seam (slice 937)
+(@449eb8-449f3e). Modelled:
+sprite_micro449eb8_449eb8,
+sprite_fn449ee2_head_449ee2.
+Tests (NEW): targeted OK, assets
+983/983 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s936-max); 936 CLOSED.
+
+## 5g764. Slice 937 results (new tooling)
+
+Fn449ee2 TAIL @449f3e: [alloc+4]
+=0xcaaf magic store; 449f60 seam
+(real fn slice 938+): ==0 ->
+44a6b8 seam free-call (dead),
+ret ecx=0; !=0 -> ret threaded
+(@449f3e-449f5e). Fn449ee2
+COMPLETE. Modelled:
+sprite_fn449ee2_tail_449f3e. Tests
+(NEW): targeted OK, assets 984/984
+(7.6s). R1 pin-gap (low16 zero-test
+mutant survived; 0x10000 pin added)
+fixed test-only; delta VERIFIED
+(s937d-max); 937 CLOSED.
+
+## 5g765. Slice 938 results (new tooling)
+
+Fn449f60 HEAD @449f60: 44e02e
+seam FULL gate (null ->
+reporter2715 + xor ret0);
+44e11a seam (null -> cleanup
+44ec90 disc, ret eax_in
+threaded); ws-skip {20,09,0a}
+dispatch on ah: <23h (0ah
+restart-seam dead-by-skip /
+else mid), ==23h hash,
+<3bh mid, ==3bh restart,
+==5bh bracket, else mid
+(@449f60-449ffa+targets).
+Bodies 44a004/44a29d/44a325
+= slices 939+. Modelled:
+sprite_fn449f60_head_449f60.
+Tests (NEW): targeted OK, assets
+985/985 (7.0s). Falsifier VERIFIED
+(diff-falsifier-s938-max); 938 CLOSED.
+
+## 5g766. Slice 939 results (new tooling)
+
+Fn449f60 HASH @44a004: token
+copy max32 (lead non-ws run;
+empty if first ws/NUL);
+453cd7 seam gate (!=0 ->
+@44a0cd next seam); word
+[4620a4]==0 WORD gate else
+restart; ws-skip2; ch 22h/< ->
+quote scan to 22h/>/NUL,
+store0 + recurse449f60 seam
+(dead) -> restart; else
+restart (@44a004-44a0c8).
+Modelled: sprite_fn449f60_hash_44a004.
+Tests (NEW): targeted OK, assets
+986/986 (7.4s). R1 pin-gap ('>'
+terminator mutant survived) fixed
+test-only; delta VERIFIED
+(s939d-max); 939 CLOSED.
+
+## 5g767. Slice 940 results (new tooling)
+
+Fn449f60 CHAIN @44a0cd: 453cd7
+chain (45cf04/45cf08/45cf10):
+any==0 -> wordgate, all!=0 ->
+@44a210 next seam (941); word
+[4620a4]!=0 WORD -> append
+word=1 at ptr+2, restart; else
+ws-skip + token scan (term at
+first ws/NUL) (@44a0cd-44a172).
+Modelled: sprite_fn449f60_chain_44a0cd.
+Tests (NEW): targeted OK, assets
+987/987 (8.0s). R1 pin-gap (0x0a
+ws mutant survived) fixed test-only
+(+0x0b non-ws); delta VERIFIED
+(s940d-max); 940 CLOSED.
+
+## 5g768. Slice 941 results (new tooling)
+
+Fn449f60 POST @44a172: term0
+store; 453cd7 recheck==0 ->
+handlerA 44a4fc sete-word
+append; !=0 -> handlerB
+44a5b0 sete-word append +
+453cd7(45cf10) recheck==0 ->
+overwrite word (invert sete);
+both: [4719d8]=new ptr,
+restart (@44a172-44a20b).
+Modelled: sprite_fn449f60_post_44a172.
+Tests (NEW): targeted OK, assets
+988/988 (7.5s). R1 pin-gaps (handlerB
+WORD sete 0x10000 + B stores) fixed
+test-only; delta VERIFIED
+(s941d-max); 941 CLOSED.
+
+## 5g769. Slice 942 results (new tooling)
+
+Fn449f60 TAIL2 @44a210:
+453cd7(45cf18)==0 -> cmp
+[4719d8] vs [4620a4] FULL
+mismatch restart / equal
+sete word restart; !=0 ->
+453cd7(45cf20)==0 -> ptr-=2
+restart; !=0 -> 44ec90 disc
++ reporter4 xor ret0
+(@44a210-44a298).
+Modelled: sprite_fn449f60_tail2_44a210.
+Tests (NEW): targeted OK, assets
+989/989 (8.0s). Falsifier VERIFIED
+(diff-falsifier-s942-max); 942 CLOSED.
+
+## 5g770. Checkpoint 932-942 (parallel full-five)
+
+Slices 932-942 verified & committed:
+fn449d30/fn449d50 cells, fn449d6c,
+fn449da4, fn449e44, micro449eb8 +
+fn449ee2 head, fn449ee2 tail
+(COMPLETE), fn449f60 head/hash/
+chain/post/tail2 segments.
+Suites (parallel, 19.0s): assets
+989, engine 66, sdl 19, viewer 6,
+blk0 17 (1097 total) OK.
+fn449f60 bracket @44a29d + mid
+@44a325 bodies pending (943+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
