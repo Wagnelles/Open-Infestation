@@ -22429,6 +22429,62 @@ above724h reporter), engine
 66/66, sdl 19/19, viewer 6/6,
 blk0 17/17.
 
+## 5g697. Slice 881 results (sprite fn448274 slot pop)
+
+Fn448274 @448274: cursor
+[461f1ch] ja 4716a4h (unsigned
+strict) slot pop eax=[cursor-4],
+[471740h]=eax, cursor-=4 ret0;
+empty -> reporter271dh pushes
+[g73c,271dh] ret threaded.
+Modelled: sprite_fn448274_448274.
+
+Tests: assets 925/925 (boundary
+a4h reporter ret7777h, pop
+cursor4716a1h store9000h ret0,
+pop 4717fch storeAAAAh), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g698. Slice 882 results (sprite fn4482b4 find + getword0)
+
+Fn4482b4 @4482b4: bx=word[eax]
+zero-ext cmp full edx-target
+match ret eax-in; else +2c
+child loop recursive first
+nonzero ret threaded; exhaust
+xor ret0. Getword0 @4482e4
+ax=word[eax] ret (upper kept).
+Modelled: sprite_fn4482b4_4482b4,
+sprite_getword0_4482e4.
+
+Tests: assets 926/926 (self ret
+8000h, child retB123h idx1,
+exhaust ret0, big-target no-match,
+getword ret12345678h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g699. Slice 883 results (sprite fn4482e8 complete; audit pending)
+
+Fn4482e8 @4482e8: arg2==0 ->
+reporter2712h ret threaded;
+44ee30 seam zero -> ret0;
+strlen+1 vs cap jbe fits -> copy
+seams xor ret0; else alloc44dc20
+zero -> reporter2710h ret, else
+free old + store new buf/cap +
+copy seams xor ret0. Modelled:
+sprite_fn4482e8_4482e8. NOTE:
+falsifier audit pending at pause.
+
+Tests: assets 927/927 (reporter
+2712h retAAAAh, seam0 ret0, fits
+done/boundary, realloc store
+A000h/cap201h, reporter2710h
+retBBBBh), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

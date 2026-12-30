@@ -40072,6 +40072,164 @@ def sprite_fn448230_448230(eax_in: int,
     return out
 
 
+def sprite_fn448274_448274(cursor461f1c: int,
+                           slot_value: int,
+                           g47173c: int,
+                           reporter_result: int) -> dict:
+    """Sprite fn448274 @448274
+    (slice 881; reverse of 448230
+    s880): push ebx/ecx/edx;
+    edx=[461f1ch] cmp edx,4716a4h
+    ja ok @44829dh (unsigned
+    strictly above); else push
+    271dh push [47173ch] call
+    44abe0 SEAM add esp,8 pops
+    ret=reporter threaded; ok:
+    ebx=edx-4 eax=[ebx] slot
+    [461f1ch]=ebx [471740h]=eax
+    xor eax pops ret0
+    (@448274-4482b2)."""
+    steps = ["cursor_cmp_4716a4_ja"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "reporter_pushes": None, "store_g740": None,
+           "store_cursor": None}
+    cursor = cursor461f1c & 0xFFFFFFFF
+    if cursor <= 0x4716A4:
+        steps.append("empty_reporter271d_ret_threaded")
+        out["branch"] = "reporter_ret"
+        out["ret_eax"] = reporter_result & 0xFFFFFFFF
+        out["reporter_pushes"] = [g47173c & 0xFFFFFFFF, 0x271D]
+        return out
+    steps.append("pop_slot_store740_xor_ret0")
+    out["branch"] = "pop_ret0"
+    out["ret_eax"] = 0
+    out["store_g740"] = slot_value & 0xFFFFFFFF
+    out["store_cursor"] = (cursor - 4) & 0xFFFFFFFF
+    return out
+
+
+def sprite_fn4482b4_4482b4(eax_obj: int, edx_target: int,
+                           own_word: int,
+                           children: list) -> dict:
+    """Sprite fn4482b4 @4482b4
+    (slice 882, recursive word
+    find): push ebx/ecx; ecx=edx;
+    ebx=0 bx=word[eax]; cmp ebx,edx
+    FULL dword je pops ret=eax_in;
+    ebx=[eax+2ch] null -> xor eax
+    pops ret0; loop edx=ecx eax=
+    [ebx] call4482b4 SEAM-rec test
+    eax,eax jne pops ret=rec eax
+    threaded; ebx=[ebx+4] test jne
+    loop; xor ret0 (@4482b4-4482e0).
+    children=(child_obj, rec_ret)."""
+    steps = ["cmp_ownword_full_target"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "found_index": None, "child_calls": 0}
+    if (own_word & 0xFFFF) == (edx_target & 0xFFFFFFFF):
+        steps.append("self_match_ret_eax_in")
+        out["branch"] = "self_ret"
+        out["ret_eax"] = eax_obj & 0xFFFFFFFF
+        return out
+    steps.append("child_loop_recursive_seam")
+    for i, (_child, rec) in enumerate(children):
+        out["child_calls"] += 1
+        if (rec & 0xFFFFFFFF) != 0:
+            steps.append("child_nonzero_ret_threaded")
+            out["branch"] = "child_ret"
+            out["ret_eax"] = rec & 0xFFFFFFFF
+            out["found_index"] = i
+            return out
+    steps.append("exhaust_xor_ret0")
+    out["branch"] = "exhaust_ret0"
+    out["ret_eax"] = 0
+    return out
+
+
+def sprite_getword0_4482e4(eax_in: int, word0: int) -> dict:
+    """Sprite getword0 micro
+    @4482e4 (slice 882): ax=word
+    [eax]; ret (@4482e4-4482e7).
+    ret = eax_in with low16 =
+    word0 (upper preserved)."""
+    ret = (eax_in & 0xFFFF0000) | (word0 & 0xFFFF)
+    return {"steps": ["load_word_ax_ret"], "branch": "done",
+            "ret_eax": ret & 0xFFFFFFFF}
+
+
+def sprite_fn4482e8_4482e8(arg1_obj: int, arg2: int,
+                           g47173c: int,
+                           seam44ee30_result: int,
+                           str_len: int,
+                           cap_a4_old: int,
+                           old50_buf: int,
+                           alloc_result: int,
+                           reporter2712_result: int,
+                           reporter2710_result: int) -> dict:
+    """Sprite fn4482e8 @4482e8
+    (slice 883): pushes sub esp,
+    12ch ebp=arg1 [esp+148h] edx=
+    arg2 [esp+14ch]; arg2==0 ->
+    reporter pushes [g73c,2712h]
+    call44abe0 jmp epilogue ret=
+    reporter threaded; lea eax=
+    [esp+150h] ebx=&[esp+128h]
+    [esp+128h]=eax eax=esp call
+    44de08 SEAM; [esp+128h]=0;
+    eax=esp edx=[ebp+50h] call
+    44ee30 SEAM test je epilogue
+    ret=eax(0); scasb strlen esp
+    edx=len+1 cmp edx,[ebp+a4h]
+    jbe copy @4483ach; else eax=
+    edx call44dc20 SEAM alloc
+    ebx=eax null -> reporter
+    pushes [g73c,2710h] ret thread;
+    nonzero free44dc8c old50,
+    [ebp+50h]=ebx [ebp+a4h]=edx;
+    copy pair-loop esp->[ebp+50]
+    until NUL incl; seams word11h
+    +word3 447bc8; xor eax ret0
+    (@4482e8-44843f)."""
+    steps = ["arg2_gate_44de08_44ee30_seams"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "reporter_pushes": None, "store50": None,
+           "store_a4": None}
+    if (arg2 & 0xFFFFFFFF) == 0:
+        steps.append("arg2_zero_reporter2712_ret_threaded")
+        out["branch"] = "reporter2712_ret"
+        out["ret_eax"] = reporter2712_result & 0xFFFFFFFF
+        out["reporter_pushes"] = [g47173c & 0xFFFFFFFF, 0x2712]
+        return out
+    steps.append("seam44ee30_test")
+    if (seam44ee30_result & 0xFFFFFFFF) == 0:
+        steps.append("seam44ee30_zero_epilogue_ret0")
+        out["branch"] = "seam0_ret0"
+        out["ret_eax"] = 0
+        return out
+    steps.append("strlen_len1_cmp_cap_jbe")
+    need = (str_len + 1) & 0xFFFFFFFF
+    if need <= (cap_a4_old & 0xFFFFFFFF):
+        steps.append("fits_copy_seams_xor_ret0")
+        out["branch"] = "done_ret0"
+        out["ret_eax"] = 0
+        out["store50"] = old50_buf & 0xFFFFFFFF
+        out["store_a4"] = cap_a4_old & 0xFFFFFFFF
+        return out
+    steps.append("alloc44dc20_seam")
+    if (alloc_result & 0xFFFFFFFF) == 0:
+        steps.append("alloc_zero_reporter2710_ret_threaded")
+        out["branch"] = "reporter2710_ret"
+        out["ret_eax"] = reporter2710_result & 0xFFFFFFFF
+        out["reporter_pushes"] = [g47173c & 0xFFFFFFFF, 0x2710]
+        return out
+    steps.append("free_old_store_newbuf_newcap_copy_seams_xor_ret0")
+    out["branch"] = "realloc_done_ret0"
+    out["ret_eax"] = 0
+    out["store50"] = alloc_result & 0xFFFFFFFF
+    out["store_a4"] = need
+    return out
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
