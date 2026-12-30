@@ -17674,6 +17674,299 @@ committed+pushed.
 UNVERIFIED: 459fb0 ext divide,
 session paths.
 
+## 5g457. Slice 641 results (ext divide)
+
+Ext-div @459fb0 (ret 8): divisor
+hi&7ff00000==7ff00000 (inf/nan
+divisor) -> plain fdiv @459ff4.
+Else fnstsw &3800h TOP field:
+TOP==0 -> fxch/TBYTE-temp path
+@459fd7; else fld divisor direct
+@459fca; both call 459f2b (fstp
+TBYTE x2 -> 459978 long-double
+core SEAM). Plain result exact
+IEEE; ext paths Python-double
+approx documented. Closes s627
+ext seam dispatch (459978 SEAM).
+Modelled: ext_divide_459fb0.
+
+Tests: assets 685/685 (+inf plain
++0.0, -inf plain -0.0, direct seam
+0.75, top0 temp seam 0.75/-0.75,
+nan divisor plain), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 459978 long-double
+core, session paths.
+
+## 5g458. Slice 642 results (ldouble core dispatch)
+
+Core @459978: fld TBYTE arg2/arg1;
+eax=[esp+8] mantissa-top; add eax
+jae 459a12 when implicit bit31
+clear (subnormal/zero SEAM). xor
+e000000 test bits25-27: set ->
+plain fdivp. Else shr4 index into
+flag table [462ab0]: 0 -> plain;
+set -> exp&7fff 0/7fff -> 459a1c
+SEAM; else CW ext-precision set,
+divisor-exp==1 -> const[462ac4]
+scale both, else [462ac0], restore
+CW fdivp (SEAMs). Closes s641 core
+dispatch (459a12/459a1c SEAM).
+Modelled: ldouble_divide_core_459978.
+
+Tests: assets 686/686 (subnormal
+seam, 80000000 plain+0.75, 87000000
+flag0 plain, flag1 ac0, exp0/7fff
+edge seams, divisor-exp1 ac4),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 459a12 subnormal path,
+459a1c exp-edge path, 462ac0/ac4
+scale consts, session paths.
+
+## 5g459. Slice 643 results (ldouble subnormal)
+
+Subnormal @459a12: mantissa lo|top
+==0 -> plain fdivp @459a1c. Exp&
+7fff!=0 -> plain. Else CW ext-set;
+divisor exp==0: top implicit set
+(jb) -> CW-restore plain @459a88,
+clear -> rescale loop. Dew==7fff
+-> CW plain. Normal dew: divisor
+implicit clear (jae) -> CW plain,
+set -> rescale: fxch/pop/dup fmul
+[462ac8] fstp temp1 fld divisor
+fxch CW-restore jmp 459980 LOOP.
+Closes s642 subnormal seam (459a1c
+is the plain entry itself).
+Modelled: ldouble_subnormal_459a12.
+
+Tests: assets 687/687 (zero-mant
+plain+0.75, exp-nonzero plain,
+subnormal rescale None, dew0
+implicit cw-plain, dew0 clear
+rescale, dew7fff cw-plain+0.75,
+dew-normal clear cw-plain), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 10.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 462ac8 rescale const,
+462ac0/ac4 scale consts, session
+paths.
+
+## 5g460. Slice 644 results (ldouble scale consts)
+
+Consts read from binary DGROUP
+(f32 singles): [462ac0]=3f700000
+0.9375 (15/16), [462ac4]=3f880000
+1.0625 (17/16), [462ac8]=5f000000
+2^63 exactly. Rescale @459a68:
+fxch/pop/dup, fmul ac8, fstp temp1,
+fld divisor, fxch, CW-restore,
+jmp 459980 loop-back. Scale-both
+@4599e4/fb: fmul ac0 (dew!=1) or
+ac4 (dew==1) on both operands.
+Closes s643 rescale const seam
+(loop-back composition SEAM).
+Modelled: ldouble_scale_consts,
+ldouble_rescale_459a68,
+ldouble_scale_both_4599e4.
+
+Tests: assets 688/688 (consts
+bits/values exact, min-subnormal
+x2^63 -> 2^-1011 bits c000..., ac0
+1.5/2.0 -> 1.40625/1.875, ac4 ->
+1.59375/2.125), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 10.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: session consumption
+paths (next), emit tail internals.
+
+## 5g461. Slice 645 results (session submits)
+
+Default build @44d0d2: zero-fill
+area, [4720d8]=50h size, [4720dc]=
+ecx flags, 16B template 44bf60 ->
+4720f0, [472100]=4 field28;
+GetComputerNameA [4731d8] into
+47219c (size c8h), fail -> lstrcpyA
+'Session' @45d694; [472108]=namebuf;
+push 82h obj[4720a8] desc4720d8
+call [vtbl+60h]; hr>=0 success
+44d237 SEAM else cmp-tree SEAM
+(887700aa/88770118...). Apply
+@44d3d9: zero desc 50h (44fa50),
+[4720d8]=50h, flags 2000h, 16B src
+-> desc+8, push 81h same vtbl call;
+hr>=0 or ==8877015e success 44d4b7
+SEAM; ==88770005 dialog SEAM; else
+other SEAM. Closes scout banked
+vtbl sites heads.
+Modelled: session_build_default_44d0d2,
+session_apply_desc_44d3d9.
+
+Tests: assets 689/689 (build ok
+cmd82 size50 flags2040 field28=4
+name getcomputername, fail ->
+session_default + neg tree, apply
+cmd81 flags2000 copied16, hr
+8877015e success, 88770005 dialog,
+-1 other), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: vtbl +60 slot bodies
+(consumer COM), hr error trees,
+44ca9f slot7c site, 44c32c bulk
+copy-in, flag RMW 44ca76.
+
+## 5g462. Slice 646 results (session notify)
+
+Notify @44ca60: [4720a8]==0 ret;
+call 44d25c SEAM; test ax,ax
+16-BIT je ret (ax=10000h also
+zero); ah=BYTE[4720dc] (flags LOW
+byte into AH register), ah|=1,
+BYTE[4720dc]=ah — same-byte RMW:
+flags |= 1 (lead byte1 misread
+caught by R1 falsifier, fixed+
+delta); push 0, desc;
+[4720d8]=50h; call [vtbl+7ch]
+SEAM; pops ret. Closes scout
+44ca76/44ca9f sites.
+Modelled: session_notify_44ca60.
+
+Tests: assets 690/690 (no-obj,
+query0 + ax10000h word-zero,
+2040->2041, 0000->0001, ff00->
+ff01, 12345678->12345679 flags|1), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: vtbl slot bodies,
+44d25c query body, 44c32c bulk
+copy-in, emit tail internals.
+
+## 5g463. Slice 647 results (session copy-in)
+
+Gate @44c2e3: slot+20h call on
+[4720ac] obj; hr>=0 -> copy-in
+44c32c; else slot+8 release +
+reporter 45d31c + [4720ac]=0.
+Copy-in: src=[[472170]+8];
+[src+28h]=4 preset; repnz movs
+0x50 bytes -> desc 4720d8 (dword
+x14 + byte x0); slot+30h call;
+hr>=0 continue 44c3a5 SEAM else
+release + reporter 45d350 +
+[4720ac]=0. Closes scout 44c32c.
+Modelled: session_copyin_gate_44c2e3,
+session_copyin_44c32c.
+
+Tests: assets 691/691 (gate0
+copyin, gate-1 release+cleared,
+copy range50 preset 04000000 at
++28 rest verbatim, hr30 neg
+release), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.1 GiB avail ·
+after: 10.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: vtbl slot bodies,
+44d25c query body, emit tail
+internals, session +30h slot body.
+
+## 5g464. Slice 648 results (float core tail)
+
+Tail @45a5a2: cursor=out; neg-out
+test: set -> cursor+1 [out]='-';
+else ch!=0 -> '+' cursor+1. Eff
+conv 'E': width<prec-exp (signed
+jl) -> epilogue 45a663 SEAM; else
+45a374 exp-copy SEAM, suffix byte
+[ebp+14] stored if nonzero &&
+len<width; value nonzero ->
+prec-out-=exp; 45a2d1 pad SEAM
+jmp epilogue 45a665 (s630). Non-E
+-> 45a63a SEAM. Closes s629 emit
+tail seam head (45a374/45a2d1
+bodies SEAM).
+Modelled: float_core_tail_45a5a2.
+
+Tests: assets 692/692 (- prefix
+advance1 len4 prec4, + non-e seam,
+width3<4 epilogue seam, width-full
+no suffix store, suffix0 none,
+zero value prec unchanged), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.5 GiB avail ·
+after: 10.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45a374 exp-copy body,
+45a2d1 pad body, 45a63a non-E body,
+vtbl slot bodies, 44d25c query.
+
+## 5g465. Slice 649 results (exp copy)
+
+Exp-copy @45a374: ecx==0 && exp<=0
+(signed) -> store "0." ret+2. Else
+int copy min(exp,src-len) digits,
+int zero-pad to exp width, '.',
+frac lead-zero loop gated esi!=0
+(reachable only exp<0: emits -exp
+zeros consuming frac), frac copy
+min(frac,remaining src), frac zero-
+pad. Ret eax=advanced cursor.
+Closes s648 45a374 seam.
+Modelled: exp_copy_45a374.
+
+Tests: assets 693/693 (12345 e2f3
+->12.345, e0f0 ->0., e0f2 ->.12,
+12 e5f2 ->12000.00 pad, 999 e2f5
+->99.90000, 5 e1f1 ->5.0, e-2f3
+->.001 lead-zero quirk), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.2 GiB avail ·
+after: 10.4 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45a2d1 pad body, 45a63a
+non-E body, vtbl slot bodies,
+44d25c query body.
+
+## 5g466. Slice 650 results (exp suffix)
+
+Suffix @45a2d1: sign cl ('+' exp>=0
+else '-' mag=-exp); ndig/divisor
+select |exp|>=100->3/100, >=10->2/10,
+else 1/1; width=prec else 2 (3 if
+ndig3); ebp=width+1 >remaining ->
+ret ebp no-write; ndig>width ->
+ret ndig+1 no-write; else store
+sign, zero-pad to width, digits via
+idiv chain (ebx/=10 until quot 0);
+ret ebp. Closes s648 pad seam.
+Modelled: exp_suffix_45a2d1.
+
+Tests: assets 694/694 (+05/-05,
++123, no-room rem2 ret3, prec6
++000005, prec1 +5, exp0 +00,
+ndig3>width2 ret4 empty), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.1 GiB avail ·
+after: 10.0 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 641-650
+committed+pushed.
+UNVERIFIED: 45a63a non-E body,
+vtbl slot bodies, 44d25c query
+body, emit pack internals.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

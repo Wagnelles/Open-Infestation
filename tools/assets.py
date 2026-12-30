@@ -27845,6 +27845,644 @@ def exp10_estimate_45afed(value_bits: int) -> dict:
             "branch": "nonzero"}
 
 
+def ext_divide_459fb0(value_bits: int, divisor_bits: int,
+                      top_field: int) -> dict:
+    """Ext divide @459fb0 (slice
+    641, ret 8): eax=[esp+c] divisor
+    hi &7ff00000 cmp 7ff00000 je
+    459ff4 plain fdiv [esp+8]
+    (@459fb0-ca...ff4). Else fnstsw
+    ax &3800h (TOP field bits11-13)
+    je 459fd7 ext-temp path; else
+    fld divisor call 459f2b direct
+    (@459fca-d4). Ext-temp: fxch,
+    fstp TBYTE temp, fld divisor,
+    call 459f2b, fld temp back
+    (@459fd7-f1). 459f2b: fstp x2
+    TBYTE temps call 459978 long-
+    double core SEAM (@459f2b-3d).
+    top_field param = FPU TOP at
+    entry (pow10 fld value -> 6).
+    Plain path result exact IEEE;
+    ext paths result via Python
+    double division (documented
+    approx of 80-bit seam)."""
+    import struct as _st
+    steps = ["divisor_exp_test"]
+    vb = value_bits & 0xFFFFFFFFFFFFFFFF
+    db = divisor_bits & 0xFFFFFFFFFFFFFFFF
+    dhi = (db >> 32) & 0xFFFFFFFF
+    v = _st.unpack("<d", _st.pack("<Q", vb))[0]
+    d = _st.unpack("<d", _st.pack("<Q", db))[0]
+    if (dhi & 0x7FF00000) == 0x7FF00000:
+        steps.append("plain_fdiv_459ff4")
+        branch = "plain_fdiv"
+    elif (top_field & 7) == 0:
+        steps.append("top0_ext_temp_459f2b_seam")
+        branch = "ext_via_temp_seam"
+    else:
+        steps.append("direct_459f2b_seam")
+        branch = "direct_seam"
+    result = v / d
+    return {"steps": steps, "branch": branch,
+            "result_bits": _st.unpack("<Q", _st.pack("<d", result))[0]}
+
+
+def ldouble_divide_core_459978(top_dword: int, exp_word: int,
+                               divisor_exp_word: int,
+                               flag_nonzero: bool,
+                               dividend_bits: int,
+                               divisor_bits: int) -> dict:
+    """Ldouble divide core @459978
+    (slice 642): fld TBYTE arg2,
+    fld TBYTE arg1 (@459978-7c)
+    temps from 459f2b fstp x2.
+    eax=[esp+8] arg1 mantissa-top
+    dword; add eax,eax jae 459a12
+    (@459980-86 CF=bit31 implicit:
+    clear -> subnormal/zero path
+    SEAM). xor eax,0xe000000 test
+    je 45999b (@45998c-96): nonzero
+    -> fdivp plain ret (@459998).
+    Shr path: eax>>1ch index cmp
+    BYTE[eax+462ab0],0 (@45999b-a5)
+    flag0 -> fdivp plain. Flag set:
+    eax=[esp+c] exp&7fff je / ==
+    7fff je 459a1c SEAM (@4599aa-b5);
+    CW save, PC=11/RC=00 fldcw
+    (@4599bc-d2); divisor exp
+    [esp+18]&7fff==1 -> fmul const
+    [462ac4] both @4599fb else
+    [462ac0] @4599e4; restore CW
+    fdivp (@4599f4-fa). Result via
+    Python double division (80-bit
+    core SEAM documented)."""
+    import struct as _st
+    steps = ["fld_temps"]
+    top = top_dword & 0xFFFFFFFF
+    if (top >> 31) == 0:
+        steps.append("subnormal_459a12_seam")
+        return {"steps": steps, "branch": "subnormal_seam",
+                "result_bits": None}
+    steps.append("xor_test_e000000")
+    eax2 = ((top << 1) & 0xFFFFFFFF) ^ 0x0E000000
+    v = _st.unpack("<d", _st.pack("<Q", dividend_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    d = _st.unpack("<d", _st.pack("<Q", divisor_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    result_bits = _st.unpack("<Q", _st.pack("<d", v / d))[0]
+    if eax2 & 0x0E000000:
+        steps.append("plain_fdivp")
+        return {"steps": steps, "branch": "plain_fdivp",
+                "result_bits": result_bits}
+    steps.append("shr_index_flag_test")
+    if not flag_nonzero:
+        steps.append("flag0_plain_fdivp")
+        return {"steps": steps, "branch": "plain_fdivp",
+                "result_bits": result_bits}
+    steps.append("expword_check")
+    ew = exp_word & 0x7FFF
+    if ew == 0 or ew == 0x7FFF:
+        steps.append("exp_edge_459a1c_seam")
+        return {"steps": steps, "branch": "exp_edge_seam",
+                "result_bits": None}
+    steps.append("cw_ext_precision_set")
+    dew = divisor_exp_word & 0x7FFF
+    if dew == 1:
+        steps.append("scale_462ac4_both_seam")
+        branch = "scaled_462ac4_seam"
+    else:
+        steps.append("scale_462ac0_both_seam")
+        branch = "scaled_462ac0_seam"
+    steps.append("restore_cw_fdivp_seam")
+    return {"steps": steps, "branch": branch,
+            "result_bits": result_bits}
+
+
+def ldouble_subnormal_459a12(mant_lo: int, mant_top: int,
+                             exp_word: int, divisor_exp: int,
+                             divisor_top: int,
+                             dividend_bits: int,
+                             divisor_bits: int) -> dict:
+    """Subnormal divide @459a12
+    (slice 643): eax=[esp+4] lo OR
+    [esp+8] top jne 459a1f; zero
+    mantissa -> fdivp @459a1c
+    (@459a12-1e). @459a1f: eax=
+    [esp+c] exp&7fff jne 459a1c
+    plain (@459a1f-28). Exp==0
+    subnormal: CW ext-set 33f/f3ff
+    (@459a2a-40); dew=[esp+18]&7fff:
+    dew==0 -> @459a60: eax=[esp+14]
+    divisor-top add jb 459a88
+    (implicit set -> CW-restore
+    plain fdivp @459a88-8e) else
+    fallthrough; dew==7fff je
+    459a88 (@459a4f-54); else eax=
+    divisor-top add jae 459a88
+    (implicit clear) (@459a56-5c).
+    Survivors @459a68: fxch pop
+    dup fmul [462ac8] fstp TBYTE
+    [esp+4] fld divisor fxch CW
+    restore jmp 459980 LOOP-BACK
+    core SEAM. Plain results via
+    Python double division."""
+    import struct as _st
+    steps = ["mantissa_zero_test"]
+    if (mant_lo | mant_top) & 0xFFFFFFFF == 0:
+        steps.append("zero_mantissa_plain_fdivp")
+        branch = "plain_fdivp"
+    elif (exp_word & 0x7FFF) != 0:
+        steps.append("exp_nonzero_plain_fdivp")
+        branch = "plain_fdivp"
+    else:
+        steps.append("subnormal_cw_ext_set")
+        dew = divisor_exp & 0x7FFF
+        dtop31 = (divisor_top >> 31) & 1
+        if dew == 0:
+            steps.append("divisor_exp0_test")
+            branch = ("cw_plain_fdivp_459a88" if dtop31
+                      else "rescale_loop_459a68_seam")
+        elif dew == 0x7FFF:
+            steps.append("divisor_exp7fff_cw_plain")
+            branch = "cw_plain_fdivp_459a88"
+        else:
+            steps.append("divisor_top_add_test")
+            branch = ("cw_plain_fdivp_459a88" if not dtop31
+                      else "rescale_loop_459a68_seam")
+    if branch == "rescale_loop_459a68_seam":
+        steps.append("rescale_mul_462ac8_loopback_seam")
+        return {"steps": steps, "branch": branch, "result_bits": None}
+    v = _st.unpack("<d", _st.pack("<Q", dividend_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    d = _st.unpack("<d", _st.pack("<Q", divisor_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    return {"steps": steps, "branch": branch,
+            "result_bits": _st.unpack("<Q", _st.pack("<d", v / d))[0]}
+
+
+def ldouble_scale_consts() -> dict:
+    """Ldouble scale consts (slice
+    644) read from binary DGROUP
+    (@462ac0/ac4/ac8 f32 singles,
+    fileoff 5aa00+va-45c000):
+    [462ac0]=3f700000 0.9375 (15/16)
+    [462ac4]=3f880000 1.0625 (17/16)
+    [462ac8]=5f000000 2^63 exactly.
+    @4599e4/fb fmul both operands by
+    ac0 (dew!=1) or ac4 (dew==1) in
+    s642 scaled paths; @459a6e fmul
+    dividend by ac8 in rescale loop
+    @459a68 then jmp 459980."""
+    return {"ac0_bits": 0x3F700000, "ac0_value": 0.9375,
+            "ac4_bits": 0x3F880000, "ac4_value": 1.0625,
+            "ac8_bits": 0x5F000000, "ac8_value": 9223372036854775808.0}
+
+
+def ldouble_rescale_459a68(dividend_bits: int,
+                           divisor_bits: int) -> dict:
+    """Rescale loop @459a68-83
+    (slice 644): fxch st1; fstp st0
+    (drop divisor dup); fld st0;
+    fmul DWORD[462ac8] (2^63);
+    fstp TBYTE[esp+4] temp1 := scaled
+    dividend (@459a68-74); fld TBYTE
+    [esp+10] divisor; fxch; fldcw
+    restore; jmp 459980 LOOP-BACK to
+    core head with new temp1 words.
+    Scaling by 2^63 exact in binary
+    (power of two); modelled on
+    double values (temp1 derives
+    from a double-widened TBYTE)."""
+    import struct as _st
+    steps = ["fxch_pop_dup", "fmul_ac8_2pow63", "fstp_temp1", "jmp459980_seam"]
+    x = _st.unpack("<d", _st.pack(
+        "<Q", dividend_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    scaled = x * 9223372036854775808.0
+    return {"steps": steps,
+            "scaled_bits": _st.unpack("<Q", _st.pack("<d", scaled))[0],
+            "ac8_bits": 0x5F000000}
+
+
+def ldouble_scale_both_4599e4(value_bits: int, divisor_bits: int,
+                              use_ac4: bool) -> dict:
+    """Scale both @4599e4-fb (slice
+    644): dew==1 -> fmul [462ac4]
+    (17/16) st0, fxch, fmul [462ac4],
+    fxch; else [462ac0] (15/16) same
+    dance (@4599e4-f8 / @4599fb-11).
+    Then CW restore + fdivp (s642).
+    Both operands scaled identically
+    (ratio unchanged barring range);
+    modelled with Python doubles."""
+    import struct as _st
+    c = 1.0625 if use_ac4 else 0.9375
+    v = _st.unpack("<d", _st.pack(
+        "<Q", value_bits & 0xFFFFFFFFFFFFFFFF))[0] * c
+    d = _st.unpack("<d", _st.pack(
+        "<Q", divisor_bits & 0xFFFFFFFFFFFFFFFF))[0] * c
+    return {"steps": ["fmul_both_" + ("ac4" if use_ac4 else "ac0")],
+            "value_bits": _st.unpack("<Q", _st.pack("<d", v))[0],
+            "divisor_bits": _st.unpack("<Q", _st.pack("<d", d))[0],
+            "const_bits": 0x3F880000 if use_ac4 else 0x3F700000}
+
+
+def session_build_default_44d0d2(flags_ecx: int, name_ok: bool,
+                                  hresult: int) -> dict:
+    """Session default build
+    @44d0d2-153 (slice 645): fill
+    44fa50 zero @4720f0 area; ebx=
+    50h [4720d8]=50h size; [4720dc]=
+    ecx flags (@44d0e3-f0); movs x4
+    16B template 44bf60 -> 4720f0
+    (@44d0f7-fa); [472100]=4 (+28h)
+    (@44d10a); push 47219c size c8h
+    call [4731d8] GetComputerNameA
+    (@44d0fb-114) test eax jne
+    44d130 skip; fail: lstrcpyA
+    [473220] 45d694 'Session' ->
+    47219c (@44d11f-29). [472108]=
+    47219c (@44d130). push 82h eax=
+    [4720a8] push 4720d8 edx=[eax]
+    push eax call [edx+60h]
+    (@44d13a-4c); test eax jge
+    44d237 success SEAM; negative:
+    cmp tree 887700aa/88770118 SEAM
+    (@44d151-6d+)."""
+    steps = ["zero_fill_44fa50_seam", "size50_flags_store",
+             "template16_copy_44bf60", "field28_eq4"]
+    steps.append("getcomputername_seam")
+    if name_ok:
+        name_src = "getcomputername"
+        steps.append("name_ok_skip_default")
+    else:
+        name_src = "session_default"
+        steps.append("lstrcpy_session_default")
+    steps.append("nameptr_store_472108")
+    steps.append("vtbl_call_cmd82_slot60_seam")
+    hr = hresult
+    if hr >= 0:
+        branch = "success_44d237_seam"
+        steps.append("hr_nonnegative_success")
+    else:
+        branch = "neg_hr_tree_seam"
+        steps.append("hr_negative_tree_seam")
+    return {"steps": steps, "branch": branch, "cmd": 0x82,
+            "size_field": 0x50, "flags": flags_ecx & 0xFFFFFFFF,
+            "field28": 4, "name_src": name_src,
+            "desc_addr": 0x4720D8, "obj_slot": 0x4720A8,
+            "name_ptr_slot": 0x472108, "name_buf": 0x47219C}
+
+
+def session_apply_desc_44d3d9(src16: bytes, hresult: int) -> dict:
+    """Session apply @44d3d9-438
+    (slice 645): ebx=50h eax=
+    4720d8 edx=0 call 44fa50 zero
+    desc (@44d3d9-e5); edi=4720e0
+    [4720d8]=50h ecx=2000h movs x4
+    16B esi->desc+8 [4720dc]=2000h
+    (@44d3ea-403). push 81h eax=
+    [4720a8] push 4720d8 edx=[eax]
+    push eax call [edx+60h]
+    (@44d409-1b); test eax jge
+    44d4b7 success SEAM; cmp
+    8877015e je success (@44d420-
+    2d); cmp 88770005 jne 44d456
+    SEAM else error path push
+    45d7c8 dialog SEAM (@44d433-41)."""
+    steps = ["zero_desc_44fa50_seam", "size50_store",
+             "copy16_to_desc_plus8", "flags2000_store",
+             "vtbl_call_cmd81_slot60_seam"]
+    hr = hresult
+    hru = hr & 0xFFFFFFFF
+    if hr >= 0 or hru == 0x8877015E:
+        branch = "success_44d4b7_seam"
+        steps.append("hr_success_or_8877015e")
+    elif hru == 0x88770005:
+        branch = "error5_dialog_seam"
+        steps.append("hr_88770005_dialog")
+    else:
+        branch = "other_neg_seam"
+        steps.append("hr_other_neg")
+    return {"steps": steps, "branch": branch, "cmd": 0x81,
+            "size_field": 0x50, "flags": 0x2000,
+            "copied16": bytes(src16)[:16],
+            "desc_addr": 0x4720D8, "obj_slot": 0x4720A8}
+
+
+def session_notify_44ca60(obj_nonnull: bool, query_ax: int,
+                          flags_dword: int) -> dict:
+    """Session notify @44ca60
+    (slice 646): cmp [4720a8],0 je
+    ret (@44ca63-6a); call 44d25c
+    SEAM query; test ax,ax (16-BIT
+    word!) je ret (@44ca6c-74).
+    ah=[4720dc] flags low byte into
+    AH register; push 0; ah|=1;
+    push 4720d8 desc; BYTE
+    [4720dc]=ah (@44ca76-86) —
+    SAME byte RMW: flags |= 1
+    (falsifier-caught lead error:
+    ah is register high byte, not
+    flags byte1). eax=[4720a8] ebx=50h
+    push eax edx=[eax] [4720d8]=50h
+    call [edx+7ch] (@44ca8c-9f);
+    pops ret. Slot body SEAM."""
+    steps = ["obj_null_check"]
+    if not obj_nonnull:
+        steps.append("no_obj_ret")
+        return {"steps": steps, "branch": "no_obj",
+                "flags_new": None, "slot": None}
+    steps.append("call44d25c_query_seam")
+    if (query_ax & 0xFFFF) == 0:
+        steps.append("query_ax_word_zero_ret")
+        return {"steps": steps, "branch": "query_zero",
+                "flags_new": None, "slot": None}
+    steps.append("flags_byte_rmw")
+    flags = flags_dword & 0xFFFFFFFF
+    flags_new = flags | 0x01
+    steps.append("size50_store_vtbl7c_call_seam")
+    return {"steps": steps, "branch": "notify_seam",
+            "flags_new": flags_new, "slot": 0x7C,
+            "size_field": 0x50, "desc_addr": 0x4720D8,
+            "obj_slot": 0x4720A8}
+
+
+def session_copyin_gate_44c2e3(slot20_hr: int) -> dict:
+    """Copyin gate @44c2e3-2f7
+    (slice 647): esi=esp scratch;
+    push esi,eax; edx=[4720ac];
+    push 0; ebx=[edx]; push edx;
+    call [ebx+20h] slot20 SEAM;
+    test eax jge 44c32c copyin.
+    Else: push [4720ac] call
+    [vtbl+8] release SEAM; reporter
+    44abe0 string 45d31c SEAM;
+    [4720ac]=0 cleared (@44c304-1a);
+    pops ret."""
+    if slot20_hr >= 0:
+        return {"steps": ["slot20_call_seam", "hr_nonneg_copyin"],
+                "branch": "copyin_entry", "obj2_cleared": False}
+    return {"steps": ["slot20_call_seam", "hr_neg_release_seam",
+                     "reporter_45d31c_seam", "obj2_cleared_store"],
+            "branch": "error_release_seam", "obj2_cleared": True}
+
+
+def session_copyin_44c32c(src_desc: bytes, slot30_hr: int) -> dict:
+    """Bulk copy-in @44c32c-370
+    (slice 647): eax=[472170];
+    edx=[eax+8] src desc; ecx=50h;
+    [edx+28h]=4 preset (@44c339);
+    edi=4720d8 esi=[eax+8] push edi;
+    eax=ecx ecx>>2 repnz movs dword
+    x14; cl=al&3 repnz movs byte x0
+    (@44c340-55) — full 0x50 copy
+    [[472170]+8] -> desc 4720d8 with
+    +28h dword already 4. pop edi.
+    ebx=[472170]; push ebx,0;
+    eax=[4720ac]; push 0; edx=[eax];
+    push eax; call [edx+30h] slot30
+    SEAM (@44c358-6b); test jge
+    44c3a5 continue SEAM; else
+    release slot+8 + reporter
+    45d350 SEAM + [4720ac]=0
+    (@44c370-98)."""
+    import struct as _st
+    steps = ["load_src_desc_ptr", "preset_field28_eq4", "copy50_dword_rep"]
+    src = bytearray(bytes(src_desc)[:0x50].ljust(0x50, b"\x00"))
+    src[0x28:0x2C] = _st.pack("<I", 4)
+    steps.append("slot30_call_seam")
+    if slot30_hr >= 0:
+        branch = "continue_44c3a5_seam"
+        steps.append("hr30_nonneg_continue")
+    else:
+        branch = "release_45d350_seam"
+        steps.append("hr30_neg_release_seam")
+    return {"steps": steps, "branch": branch,
+            "desc_out": bytes(src), "desc_addr": 0x4720D8,
+            "src_obj_slot": 0x472170, "size_copy": 0x50}
+
+
+def float_core_tail_45a5a2(neg_out: int, ch_flag: int,
+                           conv_eff: int, width_edi: int,
+                           prec_esi: int, exp_arg: int,
+                           prec_out_in: int, suffix_dl: int,
+                           value_bits: int, copy_len: int) -> dict:
+    """Float core tail @45a5a2
+    (slice 648): eax=[ebp-c] out
+    edx=[ebp-18] neg-out [ebp-10]=
+    eax cursor eax++ (@45a5a2-ab);
+    neg!=0: cursor=eax(out+1)
+    [out]=2dh '-' jmp 45a5c8
+    (@45a5ac-b9); else test ch je
+    skip; ch!=0: cursor=out+1
+    [out]=2bh '+' (@45a5bb-c5).
+    edx=cl eff-conv; eax=edi+1;
+    cmp 45h jne 45a63a SEAM
+    (@45a5c8-d2). E: edx=[ebp+c]
+    exp ecx=esi prec-exp; cmp
+    edi,ecx jl 45a663 epilogue
+    SEAM (@45a5d4-dd); eax=cursor
+    ebx=exp edx=scratch call
+    45a374 SEAM exp-copy (@45a5e3-
+    eb); dl=[ebp+14] suffix;
+    esi=eax-out len; dl!=0 &&
+    esi<edi: [eax]=dl eax++ esi++
+    (@45a5f3-609). Value zero test
+    [ebp-20/24]: nonzero ->
+    [ebp-1c] prec-out -= exp
+    (@45a60c-21). ebx=[ebp+10]
+    edx=prec-out ecx=edi-esi
+    eax=cursor call 45a2d1 SEAM
+    pad; esi+=eax jmp 45a665
+    epilogue (s630)."""
+    steps = ["cursor_setup"]
+    prefix = 0
+    advance = 0
+    if neg_out & 0xFFFFFFFF:
+        prefix = 0x2D
+        advance = 1
+        steps.append("minus_prefix_store")
+    elif ch_flag & 0xFF:
+        prefix = 0x2B
+        advance = 1
+        steps.append("plus_prefix_store")
+    else:
+        steps.append("no_prefix")
+    if (conv_eff & 0xFF) != 0x45:
+        steps.append("non_e_45a63a_seam")
+        return {"steps": steps, "branch": "non_e_seam",
+                "prefix_char": prefix, "cursor_advance": advance,
+                "len_after": advance, "prec_out_adj": prec_out_in}
+    steps.append("e_width_gate")
+    if width_edi < prec_esi - exp_arg:
+        steps.append("width_lt_epilogue_seam")
+        return {"steps": steps, "branch": "epilogue_45a663_seam",
+                "prefix_char": prefix, "cursor_advance": advance,
+                "len_after": advance, "prec_out_adj": prec_out_in}
+    steps.append("exp_copy_45a374_seam")
+    length = copy_len
+    if (suffix_dl & 0xFF) != 0 and length < width_edi:
+        steps.append("suffix_byte_store")
+        length += 1
+    vb = value_bits & 0xFFFFFFFFFFFFFFFF
+    lo = vb & 0xFFFFFFFF
+    hi = (vb >> 32) & 0x7FFFFFFF
+    prec_adj = prec_out_in
+    if hi != 0 or lo != 0:
+        prec_adj = prec_out_in - exp_arg
+        steps.append("prec_out_minus_exp")
+    else:
+        steps.append("value_zero_prec_unchanged")
+    steps.append("pad_45a2d1_seam_epilogue")
+    return {"steps": steps, "branch": "e_continue_seam",
+            "prefix_char": prefix, "cursor_advance": advance,
+            "len_after": length, "prec_out_adj": prec_adj}
+
+
+def exp_copy_45a374(src_digits: bytes, exp_ebx: int,
+                    frac_ecx: int) -> dict:
+    """Exp copy @45a374 (slice 649):
+    esi=ebx exp ecx=frac edx=src.
+    ecx==0 && ebx<=0 (signed jg):
+    store '0','.' ret (@45a37b-88).
+    Int copy @45a389-98: while
+    esi>0: bl=[edx] 0 break; edx++
+    esi-- [eax]=bl eax++. Int pad
+    @45a39a-a5: while esi>0 esi--
+    store '0'. Store '.' (@45a3a7).
+    Frac lead-zero loop @45a3ab-b9
+    (esi!=0 gate — entered when
+    exp<0: int loops skipped, esi
+    negative; emits zeros inc-ing
+    esi to 0 consuming frac).
+    Frac copy @45a3bf-ca: while
+    ecx>0 bh=[edx] 0 -> pad; copy
+    ecx--. Frac pad @45a3cc-d5:
+    while ecx!=0 ecx-- store '0'.
+    Ret eax advanced. Src past-end
+    reads as 0."""
+    steps = ["setup_esi_exp"]
+    src = bytes(src_digits)
+    def at(i):
+        return src[i] if i < len(src) else 0
+    if frac_ecx == 0 and exp_ebx <= 0:
+        steps.append("zero_frac_nonpos_exp_0dot")
+        return {"steps": steps, "out_bytes": b"0.", "ret_advance": 2}
+    out = []
+    esi = exp_ebx
+    i = 0
+    steps.append("int_copy_loop")
+    while esi > 0:
+        b = at(i)
+        if b == 0:
+            break
+        i += 1
+        esi -= 1
+        out.append(b)
+    steps.append("int_zero_pad")
+    while esi > 0:
+        esi -= 1
+        out.append(0x30)
+    steps.append("store_dot")
+    out.append(0x2E)
+    ecx = frac_ecx
+    if ecx > 0 and esi != 0:
+        steps.append("frac_leadzero_loop")
+        while esi != 0:
+            esi += 1
+            out.append(0x30)
+            ecx -= 1
+            if ecx == 0:
+                break
+    if ecx > 0:
+        steps.append("frac_copy_loop")
+        while ecx > 0:
+            b = at(i)
+            if b == 0:
+                break
+            i += 1
+            out.append(b)
+            ecx -= 1
+        steps.append("frac_zero_pad")
+        while ecx != 0:
+            ecx -= 1
+            out.append(0x30)
+    return {"steps": steps, "out_bytes": bytes(out),
+            "ret_advance": len(out)}
+
+
+def exp_suffix_45a2d1(exp_edx: int, prec_ebx: int,
+                      remaining_ecx: int) -> dict:
+    """Exp suffix @45a2d1 (slice
+    650): edi=eax out esi=edx exp
+    [esp]=ecx remaining; eax=ebx
+    prec (@45a2d7-e0). Sign: exp
+    jge cl='+' else cl='-' esi=-exp
+    (@45a2e0-e8). Digits: esi>=64h
+    ebx=100 edx=3; >=0ah ebx=10
+    edx=2; else edx=ebx=1 (@45a2ec-
+    30d). eax=prec: ==0 -> eax=2,
+    edx==3 -> eax=3 (@45a30f-1d).
+    ebp=eax+1; ebp>remaining jg ret
+    ebp no-write (@45a322-25,36b);
+    edx>eax jg ebp=edx+1 ret
+    (@45a327-29,368). Write: [edi]=
+    cl sign edi++; while eax>edx
+    eax-- [edi]='0' edi++ (@45a32b-
+    36); digits: idiv ebx chain
+    esi/=ebx store +30h esi%=ebx
+    ebx/=10 until quotient 0
+    (@45a338-64). Ret eax=ebp."""
+    steps = ["sign_select"]
+    if exp_edx >= 0:
+        sign = 0x2B
+        mag = exp_edx
+    else:
+        sign = 0x2D
+        mag = -exp_edx
+        steps.append("neg_exp_abs")
+    steps.append("digits_needed_select")
+    if mag >= 100:
+        div = 100
+        ndig = 3
+    elif mag >= 10:
+        div = 10
+        ndig = 2
+    else:
+        div = 1
+        ndig = 1
+    width = prec_ebx
+    if width == 0:
+        width = 3 if ndig == 3 else 2
+        steps.append("prec0_width_default")
+    ebp_val = width + 1
+    if ebp_val > remaining_ecx:
+        steps.append("no_room_ret_ebp")
+        return {"steps": steps, "out_bytes": b"",
+                "ret_val": ebp_val, "branch": "no_room"}
+    if ndig > width:
+        steps.append("ndig_gt_width_ret")
+        return {"steps": steps, "out_bytes": b"",
+                "ret_val": ndig + 1, "branch": "ndig_too_big"}
+    steps.append("sign_byte_store")
+    out = [sign]
+    eax = width
+    steps.append("zero_pad_loop")
+    while eax > ndig:
+        eax -= 1
+        out.append(0x30)
+    steps.append("digit_emit_loop")
+    esi = mag
+    ebx = div
+    while True:
+        q = esi // ebx if ebx != 0 else 0
+        out.append((q + 0x30) & 0xFF)
+        esi = esi % ebx
+        ebx_new = ebx // 10
+        ebx = ebx_new
+        if ebx_new == 0:
+            break
+    return {"steps": steps, "out_bytes": bytes(out),
+            "ret_val": ebp_val, "branch": "written"}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

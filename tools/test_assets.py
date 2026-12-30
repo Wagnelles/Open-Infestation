@@ -14097,6 +14097,213 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual(e10(B(5e-324))["exp_out"], -1022)
         self.assertEqual(e10(B(1e17))["exp_out"], 57)
 
+    def test_extdiv_459fb0(self):
+        # slice 641: ext divide 459fb0 (plain fdiv gate, TOP branch)
+        import struct as _st
+        ed = assets.ext_divide_459fb0
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = ed(B(1.5), B(float("inf")), 6)
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("plain_fdiv", B(0.0)))
+        r = ed(B(1.5), B(float("-inf")), 6)
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("plain_fdiv", B(-0.0)))
+        r = ed(B(1.5), B(2.0), 6)
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("direct_seam", B(0.75)))
+        r = ed(B(1.5), B(2.0), 0)
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("ext_via_temp_seam", B(0.75)))
+        r = ed(B(-1.5), B(2.0), 0)
+        self.assertEqual(r["result_bits"], B(-0.75))
+        self.assertEqual(ed(B(1.5), 0x7FF8000000000000, 6)["branch"],
+                         "plain_fdiv")
+
+    def test_ldcore_459978(self):
+        # slice 642: ldouble divide core 459978 (dispatch tree)
+        import struct as _st
+        lc = assets.ldouble_divide_core_459978
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        C = lambda top, ew, dew, fl: lc(top, ew, dew, fl, B(1.5), B(2.0))
+        self.assertEqual(C(0x00001234, 0x3FFF, 0x3FFF, True)["branch"],
+                         "subnormal_seam")
+        r = C(0x80000000, 0x3FFF, 0x3FFF, True)
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("plain_fdivp", B(0.75)))
+        self.assertEqual(C(0x87000000, 0x3FFF, 0x3FFF, False)["branch"],
+                         "plain_fdivp")
+        self.assertEqual(C(0x87000000, 0x3FFF, 0x3FFF, True)["branch"],
+                         "scaled_462ac0_seam")
+        self.assertEqual(C(0x87000000, 0x0000, 0x3FFF, True)["branch"],
+                         "exp_edge_seam")
+        self.assertEqual(C(0x87000000, 0x7FFF, 0x3FFF, True)["branch"],
+                         "exp_edge_seam")
+        self.assertEqual(C(0x87000000, 0x3FFF, 1, True)["branch"],
+                         "scaled_462ac4_seam")
+        self.assertEqual(C(0x87000000, 0x3FFF, 2, True)["branch"],
+                         "scaled_462ac0_seam")
+
+    def test_ldsub_459a12(self):
+        # slice 643: ldouble subnormal path 459a12 (plain/cw/rescale loop)
+        import struct as _st
+        ls = assets.ldouble_subnormal_459a12
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        C = lambda *a: ls(*a, B(1.5), B(2.0))
+        r = C(0, 0, 0x3FFF, 0x3FFF, 0x80000000)
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("plain_fdivp", B(0.75)))
+        self.assertEqual(C(1, 0, 0x3FFF, 0x3FFF, 0x80000000)["branch"],
+                         "plain_fdivp")
+        r = C(1, 0, 0, 0x3FFF, 0x80000000)
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("rescale_loop_459a68_seam", None))
+        self.assertEqual(C(1, 0, 0, 0, 0x80000000)["branch"],
+                         "cw_plain_fdivp_459a88")
+        self.assertEqual(C(1, 0, 0, 0, 0x00001234)["branch"],
+                         "rescale_loop_459a68_seam")
+        r = C(1, 0, 0, 0x7FFF, 0x80000000)
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("cw_plain_fdivp_459a88", B(0.75)))
+        self.assertEqual(C(1, 0, 0, 0x3FFF, 0x00001234)["branch"],
+                         "cw_plain_fdivp_459a88")
+
+    def test_ldscale_462ac0(self):
+        # slice 644: ldouble scale consts 462ac0/ac4/ac8 + rescale entry
+        import struct as _st
+        sc = assets.ldouble_scale_consts
+        rs = assets.ldouble_rescale_459a68
+        sb = assets.ldouble_scale_both_4599e4
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        U = lambda b: _st.unpack("<d", _st.pack("<Q", b))[0]
+        c = sc()
+        self.assertEqual((c["ac0_bits"], c["ac0_value"],
+                          c["ac4_bits"], c["ac4_value"],
+                          c["ac8_bits"], c["ac8_value"]),
+                         (0x3F700000, 0.9375, 0x3F880000, 1.0625,
+                          0x5F000000, 9223372036854775808.0))
+        self.assertEqual(rs(B(5e-324), B(2.0))["scaled_bits"],
+                         0x00C0000000000000)
+        r = sb(B(1.5), B(2.0), False)
+        self.assertEqual((U(r["value_bits"]), U(r["divisor_bits"]),
+                          r["const_bits"]),
+                         (1.40625, 1.875, 0x3F700000))
+        r = sb(B(1.5), B(2.0), True)
+        self.assertEqual((U(r["value_bits"]), U(r["divisor_bits"]),
+                          r["const_bits"]),
+                         (1.59375, 2.125, 0x3F880000))
+
+    def test_session_44d0d2(self):
+        # slice 645: session build/apply 44d0d2/44d3d9 (vtbl +60 submits)
+        import struct as _st
+        sb = assets.session_build_default_44d0d2
+        sa = assets.session_apply_desc_44d3d9
+        S = lambda u: _st.unpack("<i", _st.pack("<I", u))[0]
+        r = sb(0x2040, True, 0)
+        self.assertEqual((r["branch"], r["cmd"], r["size_field"],
+                          r["flags"], r["field28"], r["name_src"]),
+                         ("success_44d237_seam", 0x82, 0x50, 0x2040, 4,
+                          "getcomputername"))
+        r = sb(0x2040, False, S(0x887700AA))
+        self.assertEqual((r["name_src"], r["branch"]),
+                         ("session_default", "neg_hr_tree_seam"))
+        src = bytes(range(16))
+        r = sa(src, 0)
+        self.assertEqual((r["branch"], r["cmd"], r["flags"],
+                          r["copied16"]),
+                         ("success_44d4b7_seam", 0x81, 0x2000, src))
+        self.assertEqual(sa(src, S(0x8877015E))["branch"],
+                         "success_44d4b7_seam")
+        self.assertEqual(sa(src, S(0x88770005))["branch"],
+                         "error5_dialog_seam")
+        self.assertEqual(sa(src, -1)["branch"], "other_neg_seam")
+
+    def test_sessionnotify_44ca60(self):
+        # slice 646: session notify 44ca60 (obj/query gates, flags byte RMW)
+        sn = assets.session_notify_44ca60
+        self.assertEqual(sn(False, 1, 0x2040)["branch"], "no_obj")
+        self.assertEqual(sn(True, 0, 0x2040)["branch"], "query_zero")
+        self.assertEqual(sn(True, 0x10000, 0x2040)["branch"], "query_zero")
+        r = sn(True, 1, 0x2040)
+        self.assertEqual((r["branch"], r["flags_new"], r["slot"],
+                          r["size_field"]),
+                         ("notify_seam", 0x2041, 0x7C, 0x50))
+        self.assertEqual(sn(True, 1, 0x0000)["flags_new"], 0x0001)
+        self.assertEqual(sn(True, 1, 0xFF00)["flags_new"], 0xFF01)
+        self.assertEqual(sn(True, 1, 0x12345678)["flags_new"], 0x12345679)
+
+    def test_sessioncopyin_44c32c(self):
+        # slice 647: session copyin gate+bulk 44c2e3/44c32c (0x50 copy)
+        import struct as _st
+        g = assets.session_copyin_gate_44c2e3
+        ci = assets.session_copyin_44c32c
+        self.assertEqual((g(0)["branch"], g(0)["obj2_cleared"]),
+                         ("copyin_entry", False))
+        r = g(-1)
+        self.assertEqual((r["branch"], r["obj2_cleared"]),
+                         ("error_release_seam", True))
+        src = bytes(range(0x50))
+        r = ci(src, 0)
+        d = r["desc_out"]
+        self.assertEqual((r["branch"], len(d), d[0x28:0x2C]),
+                         ("continue_44c3a5_seam", 0x50,
+                          _st.pack("<I", 4)))
+        self.assertEqual(d[:0x28], src[:0x28])
+        self.assertEqual(d[0x2C:], src[0x2C:])
+        self.assertEqual(ci(src, -5)["branch"], "release_45d350_seam")
+
+    def test_floattail_45a5a2(self):
+        # slice 648: float core tail 45a5a2 (sign prefix, E gate, suffix)
+        import struct as _st
+        ft = assets.float_core_tail_45a5a2
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = ft(-1, 0, 0x45, 10, 6, 2, 6, 0x65, B(1.5), 3)
+        self.assertEqual((r["branch"], r["prefix_char"],
+                          r["cursor_advance"], r["len_after"],
+                          r["prec_out_adj"]),
+                         ("e_continue_seam", 0x2D, 1, 4, 4))
+        r = ft(0, 1, 0x46, 10, 6, 2, 6, 0x65, B(1.5), 3)
+        self.assertEqual((r["branch"], r["prefix_char"]),
+                         ("non_e_seam", 0x2B))
+        r = ft(0, 0, 0x45, 3, 6, 2, 6, 0x65, B(1.5), 3)
+        self.assertEqual((r["branch"], r["prefix_char"]),
+                         ("epilogue_45a663_seam", 0))
+        r = ft(0, 0, 0x45, 5, 6, 2, 6, 0x65, B(1.5), 5)
+        self.assertEqual((r["len_after"], r["prec_out_adj"]), (5, 4))
+        r = ft(0, 0, 0x45, 10, 6, 2, 6, 0, B(1.5), 3)
+        self.assertEqual(r["len_after"], 3)
+        r = ft(0, 0, 0x45, 10, 6, 2, 6, 0x65, B(0.0), 3)
+        self.assertEqual((r["len_after"], r["prec_out_adj"]), (4, 6))
+
+    def test_expcopy_45a374(self):
+        # slice 649: exp copy 45a374 (decimal point insertion)
+        ec = assets.exp_copy_45a374
+        self.assertEqual(ec(b"12345", 2, 3)["out_bytes"], b"12.345")
+        r = ec(b"12345", 0, 0)
+        self.assertEqual((r["out_bytes"], r["ret_advance"]), (b"0.", 2))
+        self.assertEqual(ec(b"12345", 0, 2)["out_bytes"], b".12")
+        self.assertEqual(ec(b"12", 5, 2)["out_bytes"], b"12000.00")
+        self.assertEqual(ec(b"999", 2, 5)["out_bytes"], b"99.90000")
+        self.assertEqual(ec(b"5", 1, 1)["out_bytes"], b"5.0")
+        self.assertEqual(ec(b"12345", -2, 3)["out_bytes"], b".001")
+
+    def test_expsuffix_45a2d1(self):
+        # slice 650: exp suffix 45a2d1 (sign/pad/digits, width gates)
+        es = assets.exp_suffix_45a2d1
+        r = es(5, 0, 10)
+        self.assertEqual((r["out_bytes"], r["ret_val"], r["branch"]),
+                         (b"+05", 3, "written"))
+        self.assertEqual(es(-5, 0, 10)["out_bytes"], b"-05")
+        self.assertEqual(es(123, 0, 10)["out_bytes"], b"+123")
+        r = es(5, 0, 2)
+        self.assertEqual((r["out_bytes"], r["ret_val"], r["branch"]),
+                         (b"", 3, "no_room"))
+        self.assertEqual(es(5, 6, 10)["out_bytes"], b"+000005")
+        self.assertEqual(es(5, 1, 10)["out_bytes"], b"+5")
+        self.assertEqual(es(0, 0, 10)["out_bytes"], b"+00")
+        r = es(123, 2, 10)
+        self.assertEqual((r["out_bytes"], r["ret_val"], r["branch"]),
+                         (b"", 4, "ndig_too_big"))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
