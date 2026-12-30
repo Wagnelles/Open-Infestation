@@ -67,7 +67,7 @@ in `Jogo original/` (gitignored, never modified, never committed). Public repo:
   the headless FIFO path is proven, the on-screen path is not.
 - **Playtesting:** full missions side by side against the original; fix differences.
 - Stopping point is usefulness (mapping diminishing returns + playable parity),
-  not the round cap (1024).
+  not the round cap (raised to 2048 at slice 656).
 
 ## The per-slice workflow (do not improvise)
 
@@ -77,18 +77,13 @@ in `Jogo original/` (gitignored, never modified, never committed). Public repo:
    target fully, assert anchor count == 1 and length, then write).
 3. Run targeted test, then full suites **sequentially, one at a time, never in
    parallel** (assets → engine → sdl → viewer → blk0).
-   **RAM guard (added slice 545):** full suites run via
-   **`tools/run_suites.sh`** (targeted single-test runs stay manual, first).
-   The script itself does a `free -h` check **before the engine suite** and
-   **after all suites**, and refuses engine/sdl below 1 GiB available
-   (machine: 16 GiB; ≥2 GiB OK, 1–2 GiB WARN). Mechanical, not memory-based.
-   `--check-only` mode prints both checks without running suites.
-   **RAM-critical action (owner rule, slice 551):** if available RAM falls
-   below 1 GiB (or the guard trips), do not just skip suites — **pause the
-   ongoing goal itself** (`update_goal` pause where the tool allows a direct
-   human turn; otherwise stop all work, honor the pause across auto-rounds,
-   and leave a clear report for the owner). Never keep working a goal whose
-   machine is out of memory.
+   **RAM guard REMOVED (owner direction, slice 656):** the
+   nvidia-drm slab leak is fixed and RAM stayed healthy (~10 GiB
+   available) for many hours. `tools/run_suites.sh` now just runs
+   the suites sequentially with no memory checks; targeted
+   single-test runs stay manual, first. If RAM pressure ever
+   recurs: check `grep Slab /proc/meminfo` + `sudo slabtop` first
+   (root cause was SUnreclaim kmalloc-128 growth).
 4. Add TRIAGE.md section (§5gNNN) before `## 6. Open questions / UNVERIFIED`.
 5. Dispatch a fresh read-only falsifier subagent (`diff-falsifier-s<N>-max`,
    opencode-go / muse-ember-1.1, effort max) with an acceptance spec and required
@@ -97,10 +92,8 @@ in `Jogo original/` (gitignored, never modified, never committed). Public repo:
    Clean first-round verdict = close immediately, no edits for observations.
 6. Close with the 4-gate footer (TECHNICAL / INTEGRATION / SEMANTIC /
    FALSIFICATION) + subagent receipt table naming the actual agent.
-   Every TRIAGE slice entry must include a **RAM receipt line**
-   (`RAM before engine: X GiB avail · after: Y GiB avail ✓`) copied from
-   `tools/run_suites.sh` output — a missing line is a visible gap the
-   falsifier should flag.
+   (RAM receipt lines were required until slice 656; removed by
+   owner direction — historical TRIAGE receipts remain as history.)
 7. **Commit+push every 10 slices** to `Wagnelles/Open-Infestation` only.
    Verify `git ls-files | grep -c ghidra-project` == 0 before pushing.
 

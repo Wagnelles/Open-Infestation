@@ -14304,6 +14304,170 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["out_bytes"], r["ret_val"], r["branch"]),
                          (b"", 4, "ndig_too_big"))
 
+    def test_floatnone_45a63a(self):
+        # slice 651: float non-E body 45a63a (total gate + epilogue compose)
+        fb = assets.float_none_body_45a63a
+        r = fb(1, 2, 3, 10, 5)
+        self.assertEqual((r["branch"], r["total_cmp"], r["esi_out"],
+                          r["via"]),
+                         ("tail_call", 7, 5, "copy_path"))
+        r = fb(1, 2, 3, 5, 5)
+        self.assertEqual((r["branch"], r["esi_out"], r["via"]),
+                         ("star_refill", 6, "width_gate"))
+        r = fb(1, 2, 3, 7, 8)
+        self.assertEqual((r["branch"], r["esi_out"], r["via"]),
+                         ("star_refill", 8, "copy_path"))
+        r = fb(0, 0, 0, 20, 3)
+        self.assertEqual((r["branch"], r["total_cmp"]),
+                         ("tail_call", 1))
+
+    def test_tailpad_45a3d7(self):
+        # slice 652: float tail pad 45a3d7 (right-align, dot fixes, spaces)
+        tp = assets.float_tail_pad_45a3d7
+        self.assertEqual(tp(b"12.5", 6)["out_bytes"], b"  12.5")
+        self.assertEqual(tp(b".5", 5)["out_bytes"], b"  0.5")
+        self.assertEqual(tp(b"+.5", 6)["out_bytes"], b"  +0.5")
+        self.assertEqual(tp(b"-0.5", 6)["out_bytes"], b"  -0.5")
+        r = tp(b"123", 3)
+        self.assertEqual((r["out_bytes"], r["branch"]), (b"123", "equal"))
+        self.assertEqual(tp(b"-.5", 6)["out_bytes"], b"  -0.5")
+        self.assertEqual(tp(b"1e5", 8)["out_bytes"], b"     1e5")
+
+    def test_sessionquery_44d25c(self):
+        # slice 653: session query 44d25c (both globals nonzero -> ax 1)
+        sq = assets.session_query_44d25c
+        self.assertEqual((sq(True, True)["ax"], sq(True, True)["branch"]),
+                         (1, "ready"))
+        self.assertEqual((sq(True, False)["ax"],
+                          sq(True, False)["branch"]), (0, "b0_null"))
+        self.assertEqual((sq(False, True)["ax"],
+                          sq(False, True)["branch"]), (0, "a8_null"))
+        self.assertEqual(sq(False, False)["branch"], "a8_null")
+
+    def test_sessionop_44d278(self):
+        # slice 654: session op 44d278 (word flag, local setup, hr dispatch)
+        import struct as _st
+        so = assets.session_op_44d278
+        S = lambda u: _st.unpack("<i", _st.pack("<I", u))[0]
+        r = so(True, 1, 0)
+        self.assertEqual((r["branch"], r["edi_flag"], r["setup_done"],
+                          r["slot"]),
+                         ("success_44d37e_seam", 0x100, True, 0x18))
+        self.assertEqual(so(True, 0x10000, 0)["edi_flag"], 0)
+        r = so(False, 5, S(0x88770028))
+        self.assertEqual((r["branch"], r["setup_done"], r["edi_flag"]),
+                         ("reporter_45d738_seam", False, 0x100))
+        self.assertEqual(so(True, 1, S(0x8877003C))["branch"],
+                         "reporter_45d758_seam")
+        self.assertEqual(so(True, 1, S(0x887700AA))["branch"],
+                         "aa_next_seam")
+        self.assertEqual(so(True, 1, -1)["branch"], "next_44d35f_seam")
+
+    def test_emitpack_45acb5(self):
+        # slice 655: emit pack 45acb5 (sar16 OR-accumulate, zero outs)
+        pk = assets.emit_pack_45acb5
+        r = pk([0, 0, 0, 0], 0x46, 6, 2)
+        self.assertEqual((r["branch"], r["neg_out"], r["prec_out_store"],
+                          r["prec_work"]),
+                         ("zero_zeroemit_after_f_sub", 0, 0, 4))
+        self.assertEqual(pk([0x00010000, 0, 0, 0], 0x45, 6, 2)["branch"],
+                         "nonzero_zeroemit_seam")
+        r = pk([0x0000FFFF, 0, 0, 0], 0x45, 6, 2)
+        self.assertEqual((r["branch"], r["prec_work"]),
+                         ("zero_zeroemit_direct", 6))
+        self.assertEqual(pk([0, 0, 0x80000000, 0], 0x46, 6, 2)["branch"],
+                         "nonzero_zeroemit_seam")
+        self.assertEqual(pk([0xFFFF0000, 0, 0, 0], 0x45, 6, 2)
+                         ["prec_out_local"], -1)
+
+    def test_sessiontail_44d338(self):
+        # slice 656: session op tail/success/wrap 44d338/44d37e/44d39c
+        import struct as _st
+        t = assets.session_op_tail_44d338
+        s = assets.session_op_success_44d37e
+        w = assets.session_op_wrap_44d39c
+        S = lambda u: _st.unpack("<i", _st.pack("<I", u))[0]
+        self.assertEqual((t(S(0x887700AA))["branch"],
+                          t(S(0x887700AA))["reporter_arg"]),
+                         ("reporter_45d77c_seam", 0x45D77C))
+        self.assertEqual(t(-1)["branch"], "reporter_45d79c_seam")
+        self.assertEqual(t(S(0x88770028))["branch"],
+                         "reporter_45d79c_seam")
+        r = s(0xDEADBEEF, 0x12345)
+        self.assertEqual((r["store_b0"], r["store_b4"], r["ret_eax"]),
+                         (0xDEADBEEF, 0x2345, 0))
+        self.assertEqual((w()["dx_forced"], w()["edi_flag"]), (1, 0x100))
+
+    def test_sessionapplywrap_44d3a9(self):
+        # slice 657: session apply wrap 44d3a9 (obj gate -> reporter/apply)
+        aw = assets.session_apply_wrap_44d3a9
+        r = aw(False)
+        self.assertEqual((r["branch"], r["reporter_arg"], r["obj_slot"]),
+                         ("reporter_45d688_seam", 0x45D688, 0x4720A8))
+        r = aw(True)
+        self.assertEqual((r["branch"], r["reporter_arg"]),
+                         ("apply_entry_seam", None))
+
+    def test_poollookup_44e7e4(self):
+        # slice 658: pool lookup 44e7e4 + apply caller 44d4d4
+        pl = assets.pool_lookup_44e7e4
+        ac = assets.session_apply_caller_44d4d4
+        self.assertEqual((pl(5, 3, True, 9)["ret_elem"],
+                          pl(5, 3, True, 9)["branch"]), (None, "idx_oob"))
+        self.assertEqual((pl(3, 3, True, 9)["ret_elem"],
+                          pl(3, 3, True, 9)["branch"]), (None, "idx_oob"))
+        self.assertEqual(pl(3, 4, True, 5)["ret_elem"], 3)
+        self.assertEqual(pl(0, 4, False, 9)["branch"], "first_null")
+        self.assertEqual(pl(2, 4, True, 1)["branch"], "link_null")
+        r = pl(2, 4, True, 5)
+        self.assertEqual((r["ret_elem"], r["branch"]), (2, "found"))
+        self.assertEqual(pl(0, 4, True, 0)["ret_elem"], 0)
+        r = ac(0x107, 0x1234, True, 0x5000)
+        self.assertEqual((r["branch"], r["idx"], r["src_ptr"],
+                          r["edx_restored"]),
+                         ("apply_wrap_call_seam", 7, 0x5000, 0x1234))
+        self.assertEqual(ac(3, 0x1234, False, 0x5000)["branch"],
+                         "lookup_null_seam")
+
+    def test_sessionregister_44d4f2(self):
+        # slice 659: session register 44d4f2 (HEAT/mplayer names, alloc)
+        sr = assets.session_register_44d4f2
+        self.assertEqual((sr(b"HEAT", True, 9)["branch"],
+                          sr(b"HEAT", True, 9)["ret_eax"],
+                          sr(b"HEAT", True, 9)["ret_imm"]),
+                         ("heat_match_ret1", 1, 0x18))
+        self.assertEqual(sr(b"heat", False, 9)["branch"], "heat_match_ret1")
+        self.assertEqual(sr(b"Play On Mplayer", True, 9)["branch"],
+                         "mplayer_match_ret1")
+        self.assertEqual(sr(b"play on mplayer", False, 9)["branch"],
+                         "mplayer_match_ret1")
+        r = sr(b"HEATX", False, 9)
+        self.assertEqual((r["branch"], r["reporter_arg"], r["ret_eax"]),
+                         ("alloc_null_reporter_seam", 0x2710, 1))
+        r = sr(b"SessionX", True, 9)
+        self.assertEqual((r["branch"], r["src_len"], r["ret_imm"]),
+                         ("registered_seam", 9, 0x18))
+        self.assertEqual(sr(b"HEAT\x00junk", False, 9)["branch"],
+                         "heat_match_ret1")
+
+    def test_poolfind_44e804(self):
+        # slice 660: pool find 44e804 (key walk, unlink-on-match)
+        pf = assets.pool_find_44e804
+        r = pf(20, [])
+        self.assertEqual((r["branch"], r["ret_eax"], r["found_index"]),
+                         ("empty_ret0", 0, None))
+        r = pf(20, [10, 20, 30])
+        self.assertEqual((r["branch"], r["ret_eax"], r["found_index"]),
+                         ("found_unlink_seam", 1, 1))
+        self.assertEqual(pf(10, [10, 20])["found_index"], 0)
+        r = pf(99, [10, 20, 30])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("not_found_ret0", 0))
+        self.assertEqual(pf(0x100000010, [16])["branch"],
+                         "found_unlink_seam")
+        self.assertEqual(pf(16, [0x100000010])["branch"],
+                         "found_unlink_seam")
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

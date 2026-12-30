@@ -17967,6 +17967,246 @@ UNVERIFIED: 45a63a non-E body,
 vtbl slot bodies, 44d25c query
 body, emit pack internals.
 
+## 5g467. Slice 651 results (float non-E body)
+
+Non-E @45a63a: total=(prec-out+1)
++prec-esi+cursor-off; width<total
+(signed jl) -> esi=width+1 (eax
+from lea @45a5cc) epilogue star.
+Else 45a374 exp-copy s649 call,
+esi=copy-len, fallthrough 45a663
+epilogue s630 gate (star/tail
+composed via float_epilogue_45a665).
+Closes s648 non-E seam.
+Modelled: float_none_body_45a63a.
+
+Tests: assets 695/695 (total7 w10
+copy5 tail, w5<7 star width+1=6,
+w7==7 copy8 star via epilogue,
+zero-ish tail), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 9.9 GiB avail ·
+after: 10.0 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: vtbl slot bodies,
+44d25c query body, emit pack
+internals, 45a3d7 tail body.
+
+## 5g468. Slice 652 results (float tail pad)
+
+Tail-pad @45a3d7: len==width ret;
+reverse-copy len bytes to field
+end; first byte '.': write '0'
+before it; sign+/- followed by
+'.': move sign right, '0' after
+it; space-fill 44fa50 leading
+ebx cells. Precondition len<=width
+(epilogue s630). Closes s651 tail
+seam; float core 45a448 now
+modelled head..ret modulo slot
+bodies in callee seams.
+Modelled: float_tail_pad_45a3d7.
+
+Tests: assets 696/696 (12.5->2sp,
+.5->0.5 fix, +.5->+0.5 fix, -0.5
+plain, equal ret, -.5 fix, 1e5
+space pad), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 9.9 GiB avail ·
+after: 9.9 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: vtbl slot bodies,
+44d25c query body, emit pack
+internals (@45acb5 region).
+
+## 5g469. Slice 653 results (session query)
+
+Query @44d25c: [4720a8]==0 -> eax=0
+ret; [4720b0]==0 -> eax=0 ret;
+else eax=1 ret. Caller s646 tests
+ax word. [4720b0] = obj field +8.
+Closes s646 query seam.
+Modelled: session_query_44d25c.
+
+Tests: assets 697/697 (TT->1 ready,
+TF->0 b0_null, FT->0 a8_null,
+FF->0 a8_null), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.0 GiB avail ·
+after: 9.9 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: vtbl slot bodies,
+emit pack internals (@45acb5),
+44d278 next session fn.
+
+## 5g470. Slice 654 results (session op)
+
+Op @44d278: edi=100h iff dx word
+(test dx,dx 16-bit) nonzero; ptr1
+nonzero -> local zero16 44fa50 +
+strdup2 454472 seam (dup stored
+[esp+8]); slot+18h call SEAM
+(obj [4720a8], args edi/0/0/
+[4720bc]/locals), then 4543e4
+free-insert SEAM cleanup. HR:
+>=0 success 44d37e SEAM; ==88770028
+reporter 45d738 jmp epilogue;
+==8877003c reporter 45d758 ret;
+==887700aa/other -> 44d35f SEAM.
+Modelled: session_op_44d278.
+
+Tests: assets 698/698 (dx1 flag100
+setup success, dx10000h word0
+flag0, ptr-null setup skipped +
+hr28 reporter, hr3c reporter ret,
+hr aa next, hr-1 next), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 9.8 GiB avail ·
+after: 9.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: vtbl slot bodies,
+emit pack internals (@45acb5),
+44d338+ hr tree tail.
+
+## 5g471. Slice 655 results (emit pack)
+
+Pack @45acb5: [ebp-1c]=sar16(buf
+[-2c]); OR-accumulate sar16 of
+dwords at -2c/-2e/-2a/-28; acc!=0
+-> zero-emit 45ace7 SEAM. Else
+neg-out=0 prec-out=0 stores; conv
+'F' full-dword cmp: prec-work -=
+exp-out fallthrough zero-emit;
+else direct zero-emit. sar16==0
+iff upper 16 bits zero (low-word
+buffer takes zero branch).
+Closes s632 emit tail seam.
+Modelled: emit_pack_45acb5.
+
+Tests: assets 699/699 (zero buf
+F: outs0 prec4, hi-word set ->
+nonzero seam, low-word-only ->
+zero direct prec6, sign-bit word
+-> nonzero, ffff0000 prec-local
+-1), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.1 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: vtbl slot bodies,
+44d338+ hr tree tail, 45ace7
+zero-emit internals (s633 done).
+
+## 5g472. Slice 656 results (session op tail)
+
+Tail @44d338: hr==887700aa ->
+reporter 45d77c pops ret; else
+reporter 45d79c pops ret. Success
+@44d37e: [4720b0]=[esp+10h] slot18
+out local; [4720b4]=dx word zero-
+extended (xor+mov ax); eax=0
+epilogue. Wrapper @44d39c: push
+edx edx=1 call op (s654 flags
+100h) pop edx ret. Closes s654
+hr tree tail.
+Modelled: session_op_tail_44d338,
+session_op_success_44d37e,
+session_op_wrap_44d39c.
+
+Tests: assets 700/700 (aa->
+reporter77c, -1/28->reporter79c,
+success stores deadbeef/2345
+word-trunc ret0, wrap dx1 flag100),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.1 GiB avail ·
+after: 10.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: vtbl slot bodies,
+44d3a9 next session fn (apply
+variant head seen), emit pack
+done.
+
+## 5g473. Slice 657 results (session apply wrap)
+
+Wrap @44d3a9: pushes; esi=eax
+src ebp=edx saved; [4720a8]==0 ->
+reporter 44abe0(45d688,1,
+[472128]) jmp 44d4cc epilogue
+SEAM; else fallthrough apply
+entry 44d3d9 (s645). Closes s645
+apply head.
+Modelled: session_apply_wrap_44d3a9.
+
+Tests: assets 701/701 (null ->
+reporter45d688 seam obj4720a8,
+present -> apply_entry seam),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g474. Slice 658 results (pool lookup + caller)
+
+Lookup @44e7e4: edx>=[eax+10h]
+unsigned jb else eax=0 ret; first
+[eax+8]==0 ret 0; walk +4 links
+dec edx until 0 ret elem, null
+link ret 0. Caller @44d4d4:
+ebx=edx save, edx=al zero-extended
+idx, eax=472184 table, lookup,
+eax=[eax] [eax] double-deref src,
+edx=ebx restore, call 44d3ac
+apply-wrap s657. Lookup-null
+deref seam.
+Modelled: pool_lookup_44e7e4,
+session_apply_caller_44d4d4.
+
+Tests: assets 702/702 (idx>=count
+null, idx==count null pin,
+first-null, link-null at
+step1, found idx2, idx0 found,
+caller idx-al-trunc7 src5000
+edx1234 restored, lookup-null
+seam), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g475. Slice 659 results (session register)
+
+Register @44d4f2: desc=[esp+20h],
+name=[desc+8]; strcmpi 453cd7
+(case-insens s249) vs "HEAT"@45d850
+je ret1; vs "Play On Mplayer"@45d858
+je ret1; else alloc 44dc6c(1,18h)
+null -> reporter 44abe0(2710h,
+[472128]) eax1. Else GlobalAlloc
+[4731ec](42h,src-len arg [esp+1ch])
++GlobalLock [4731f8] SEAMS memcpy
+dword+tail -> [ebx+10h]; strdup
+454472 name SEAM ->[ebx+14h]; 16B
+hdr copy from [472158] SEAMs;
+insert 44e2d8 SEAM; eax1 pops ret
+18h. IAT PE-confirmed.
+Modelled: session_register_44d4f2.
+
+Tests: assets 703/703 (HEAT ret1,
+heat case-insens, mplayer ret1,
+lowercase mplayer, HEATX alloc-null
+reporter2710, SessionX registered
+len9 ret18h, HEAT-NUL match),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g476. Slice 660 results (pool find)
+
+Find @44e804: ebx=eax table,
+eax=edx key; first [ebx+8]==0 ->
+eax0 ret; walk cmp eax,[node]
+head dword, next [node+4]; match
+-> unlink 44e5a4 s502 SEAM eax1
+ret; exhausted eax0 ret.
+Modelled: pool_find_44e804.
+
+Tests: assets 704/704 (empty ret0,
+key20 idx1 found unlink, key10
+idx0, key99 not-found ret0, dword
+trunc both sides match), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

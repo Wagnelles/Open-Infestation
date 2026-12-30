@@ -28483,6 +28483,427 @@ def exp_suffix_45a2d1(exp_edx: int, prec_ebx: int,
             "ret_val": ebp_val, "branch": "written"}
 
 
+def float_none_body_45a63a(cursor_off: int, prec_out: int,
+                           prec_esi: int, width: int,
+                           copy_len: int) -> dict:
+    """Float non-E body @45a63a
+    (slice 651): ebx=[ebp-10]
+    cursor edx=[ebp-1c] prec-out
+    ecx=[ebp-c] out; edx++ ebx-=
+    ecx (cursor-out len) edx+=esi
+    prec edx+=ebx (@45a63a-48);
+    cmp edi,edx jl 45a663 (width<
+    total -> esi=eax=width+1 from
+    lea @45a5cc, epilogue star).
+    Else ebx=prec-out edx=scratch
+    eax=cursor ecx=esi prec esi=
+    out call 45a374 exp-copy s649
+    (@45a64e-5c); eax-=esi copy-len
+    fallthrough 45a663 esi=eax.
+    Epilogue @45a665 s630: esi>edi
+    jg star-refill 45a518 else
+    45a3d7 tail SEAM. Composes
+    float_epilogue_45a665 verdict."""
+    steps = ["total_len_compute"]
+    total = (prec_out + 1) + prec_esi + cursor_off
+    if width < total:
+        steps.append("width_lt_total_epilogue")
+        epi = float_epilogue_45a665(width + 1, width)
+        steps.append("epilogue_gate_s630")
+        return {"steps": steps, "branch": epi["branch"],
+                "total_cmp": total, "esi_out": width + 1,
+                "via": "width_gate"}
+    steps.append("exp_copy_45a374_call_s649")
+    epi = float_epilogue_45a665(copy_len, width)
+    steps.append("epilogue_gate_s630")
+    return {"steps": steps, "branch": epi["branch"],
+            "total_cmp": total, "esi_out": copy_len,
+            "via": "copy_path"}
+
+
+def float_tail_pad_45a3d7(content: bytes, width: int) -> dict:
+    """Float tail pad @45a3d7
+    (slice 652): edi=eax out esi=
+    edx len ebx=width; cmp edx,ebx
+    je ret (@45a3e4-6). Save
+    [edi+1] byte2. Reverse-copy len
+    bytes to [edi+width-len..]
+    (@45a3ee-04 loop eax from end
+    dec). al=[edi] now (orig first
+    byte at out base): cmp '.' ->
+    ebx-- [edi+ebx]='0' (@45a40a-
+    14; ".5"->"0.5"). Sign '+/-':
+    byte2=='.' -> [edi+ebx]='0'
+    (over sign slot) ebx-- dl=[edi]
+    sign [edi+ebx]=dl (@45a420-31;
+    "+.5"->"+0.5"). Fill: edx=20h
+    eax=edi call 44fa50 spaces into
+    [edi..edi+ebx) (@45a434-3b).
+    Precondition len<=width (caller
+    epilogue s630); final buffer =
+    spaces + adjusted content."""
+    steps = ["len_eq_width_check"]
+    data = bytes(content)
+    ln = len(data)
+    if ln == width:
+        steps.append("equal_ret")
+        return {"steps": steps, "out_bytes": data, "branch": "equal"}
+    steps.append("reverse_copy_right_align")
+    buf = bytearray(width)
+    buf[width - ln:] = data
+    fill = width - ln
+    steps.append("first_byte_dot_check")
+    first = data[0] if ln > 0 else 0
+    if first == 0x2E:
+        buf[width - ln - 1] = 0x30
+        fill -= 1
+        steps.append("leading_zero_before_dot")
+    elif first in (0x2B, 0x2D) and ln > 1 and data[1] == 0x2E:
+        buf[width - ln] = 0x30
+        buf[width - ln - 1] = first
+        fill -= 1
+        steps.append("sign_then_zero_before_dot")
+    steps.append("space_fill_44fa50")
+    for i in range(fill):
+        buf[i] = 0x20
+    return {"steps": steps, "out_bytes": bytes(buf),
+            "branch": "padded"}
+
+
+def session_query_44d25c(obj_a8_nonnull: bool,
+                         field_b0_nonnull: bool) -> dict:
+    """Session query @44d25c (slice
+    653): cmp [4720a8],0 je xor-ret
+    (@44d25c-63); cmp [4720b0],0 je
+    xor-ret (@44d265-6c); mov eax,1
+    ret (@44d26e-73); zero path
+    xor eax,eax ret (@44d274-76).
+    Returns ax=1 iff both globals
+    nonzero (caller tests ax word
+    @44ca71 s646). [4720b0] is
+    session-obj field +8."""
+    steps = ["obj_a8_check"]
+    if not obj_a8_nonnull:
+        steps.append("a8_null_ret0")
+        return {"steps": steps, "ax": 0, "branch": "a8_null"}
+    steps.append("field_b0_check")
+    if not field_b0_nonnull:
+        steps.append("b0_null_ret0")
+        return {"steps": steps, "ax": 0, "branch": "b0_null"}
+    steps.append("both_nonnull_ret1")
+    return {"steps": steps, "ax": 1, "branch": "ready"}
+
+
+def session_op_44d278(ptr1_nonnull: bool, dx_word: int,
+                      hresult: int) -> dict:
+    """Session op @44d278 (slice
+    654): ecx=eax ptr1 esi=edx;
+    edi=0; test dx,dx 16-BIT je
+    skip; edi=100h (@44d280-8b).
+    ecx==0 je 44d2bb skip setup;
+    else ebx=10h eax=esp edx=0
+    call 44fa50 zero16; [esp]=10h
+    eax=ecx edx=10h ebx=0 call
+    454472 strdup2 s579 SEAM;
+    [esp+8]=dup [esp+c]=0
+    (@44d290-b7). Push edi,0,0,
+    [4720bc],&local,&local2,obj;
+    edx=[obj] call [edx+18h] slot18
+    SEAM (@44d2bb-d9); edx=eax;
+    eax=[esp+8] call 4543e4 free-
+    insert s573 SEAM (@44d2dc-e2).
+    test edx jge 44d37e success
+    SEAM; cmp 88770028 je reporter
+    44abe0 45d738 SEAM jmp epilogue
+    (@44d2ef-0c); cmp 8877003c je
+    reporter 45d758 ret (@44d311-
+    37); cmp 887700aa jne 44d35f
+    SEAM (@44d338-3e+)."""
+    steps = ["flags_word_test"]
+    edi_flag = 0x100 if (dx_word & 0xFFFF) != 0 else 0
+    if edi_flag:
+        steps.append("edi_100_set")
+    setup = bool(ptr1_nonnull)
+    if setup:
+        steps.append("local_zero16_strdup_seam")
+    else:
+        steps.append("setup_skipped")
+    steps.append("slot18_call_seam")
+    steps.append("free_insert_4543e4_seam")
+    hr = hresult
+    hru = hr & 0xFFFFFFFF
+    if hr >= 0:
+        branch = "success_44d37e_seam"
+        steps.append("hr_nonneg_success")
+    elif hru == 0x88770028:
+        branch = "reporter_45d738_seam"
+        steps.append("hr_28_reporter")
+    elif hru == 0x8877003C:
+        branch = "reporter_45d758_seam"
+        steps.append("hr_3c_reporter_ret")
+    elif hru == 0x887700AA:
+        branch = "aa_next_seam"
+        steps.append("hr_aa_next")
+    else:
+        branch = "next_44d35f_seam"
+        steps.append("hr_other_next")
+    return {"steps": steps, "branch": branch, "edi_flag": edi_flag,
+            "setup_done": setup, "slot": 0x18}
+
+
+def emit_pack_45acb5(buf_dwords: list, conv_full: int,
+                     prec_work_ebx: int, exp_out_edx: int) -> dict:
+    """Emit pack @45acb5-e5
+    (slice 655): eax=[ebp-2c]
+    sar10h [ebp-1c]=eax (@45acb5-
+    bb); eax=sar[ebp-2e]|w0,
+    edi=sar[ebp-2a]|, edi=sar
+    [ebp-28]| (@45acbe-d7) OR-
+    accumulate high words of 4
+    buf dwords (read order -2c,
+    -2e, -2a, -28). jne 45ace7
+    zero-emit SEAM if acc!=0.
+    Else [esi]=0 neg-out [ecx]=0
+    prec-out (@45acdb-dd); cmp
+    conv[ebp+1c],46h 'F' jne
+    45ace7; F: ebx-=edx prec-work
+    minus exp-out (@45ace5) fall
+    zero-emit. sar16==0 iff upper
+    16 bits zero (low-word-only
+    buffer takes zero branch)."""
+    def sar16(v):
+        v &= 0xFFFFFFFF
+        return (v >> 16) - 0x10000 if v & 0x80000000 else v >> 16
+    steps = ["pack_word0_store"]
+    w0 = sar16(buf_dwords[0])
+    acc = w0
+    steps.append("pack_or_accumulate")
+    for d in buf_dwords[1:]:
+        acc |= sar16(d)
+    if acc != 0:
+        steps.append("nonzero_zeroemit_seam")
+        return {"steps": steps, "branch": "nonzero_zeroemit_seam",
+                "prec_out_local": w0, "neg_out": None,
+                "prec_out_store": None, "prec_work": prec_work_ebx}
+    steps.append("zero_outs_store")
+    prec_work = prec_work_ebx
+    if (conv_full & 0xFFFFFFFF) == 0x46:
+        prec_work = prec_work_ebx - exp_out_edx
+        steps.append("f_conv_prec_sub_exp")
+        branch = "zero_zeroemit_after_f_sub"
+    else:
+        branch = "zero_zeroemit_direct"
+    steps.append("zeroemit_45ace7_seam")
+    return {"steps": steps, "branch": branch,
+            "prec_out_local": w0, "neg_out": 0,
+            "prec_out_store": 0, "prec_work": prec_work}
+
+
+def session_op_tail_44d338(hresult: int) -> dict:
+    """Session op hr tail @44d338
+    (slice 656): cmp edx,887700aa
+    jne 44d35f (@44d338-3e); equal:
+    reporter 44abe0(45d77c,1,
+    [472128]) add esp pops ret
+    (@44d340-5e). Else @44d35f:
+    reporter(45d79c,1,[472128])
+    pops ret (@44d35f-7d)."""
+    if (hresult & 0xFFFFFFFF) == 0x887700AA:
+        return {"steps": ["cmp_aa_je", "reporter_45d77c_seam",
+                          "pop_ret"],
+                "branch": "reporter_45d77c_seam", "reporter_arg": 0x45D77C}
+    return {"steps": ["cmp_aa_jne", "reporter_45d79c_seam", "pop_ret"],
+            "branch": "reporter_45d79c_seam", "reporter_arg": 0x45D79C}
+
+
+def session_op_success_44d37e(out_local: int, dx_word: int) -> dict:
+    """Session op success @44d37e
+    (slice 656, from hr>=0 jge):
+    eax=[esp+10h] slot18 out local;
+    [4720b0]=eax (@44d37e-87);
+    xor eax; mov ax,si zero-extended
+    dx word; [4720b4]=eax
+    (@44d389-8c); xor eax ret 0
+    (@44d391) epilogue pops. Stores
+    out handle to obj+8 global and
+    flags word to +0x14 global."""
+    return {"steps": ["store_b0_out_local", "store_b4_dx_word"],
+            "store_b0": out_local & 0xFFFFFFFF,
+            "store_b4": dx_word & 0xFFFF, "ret_eax": 0}
+
+
+def session_op_wrap_44d39c() -> dict:
+    """Session op wrap @44d39c-a8
+    (slice 656): push edx; edx=1;
+    call 44d278 session-op (s654)
+    with dx word forced 1 (edi flag
+    100h set); pop edx; ret. Arg
+    eax (ptr1) passthrough."""
+    return {"steps": ["push_edx_save", "edx_eq1_call_op_seam",
+                     "pop_edx_ret"],
+            "dx_forced": 1, "edi_flag": 0x100}
+
+
+def session_apply_wrap_44d3a9(obj_nonnull: bool) -> dict:
+    """Session apply wrap @44d3a9
+    (slice 657): push ebx,ecx,esi,
+    edi,ebp; esi=eax src-desc ebp=
+    edx saved (@44d3ac-b3); cmp
+    [4720a8],0 jne 44d3d9 apply
+    body (s645 session_apply_desc);
+    null: reporter 44abe0(45d688,1,
+    [472128]) (@44d3be-cc) add
+    esp,0ch jmp 44d4cc epilogue
+    SEAM pops/ret. Nonnull falls
+    into apply entry @44d3d9."""
+    steps = ["push_regs_save_args"]
+    if not obj_nonnull:
+        steps.append("obj_null_reporter_seam")
+        steps.append("jmp_epilogue_44d4cc_seam")
+        return {"steps": steps, "branch": "reporter_45d688_seam",
+                "reporter_arg": 0x45D688, "obj_slot": 0x4720A8}
+    steps.append("apply_entry_44d3d9_seam")
+    return {"steps": steps, "branch": "apply_entry_seam",
+            "reporter_arg": None, "obj_slot": 0x4720A8}
+
+
+def pool_lookup_44e7e4(idx_edx: int, count_10: int,
+                       first_nonnull: bool,
+                       links_ok_steps: int) -> dict:
+    """Pool lookup @44e7e4 (slice
+    658): cmp edx,[eax+10h] jb ok
+    else eax=0 ret (@44e7e4-e9);
+    eax=[eax+8] first; test eax je
+    ret eax=0 (@44e7ec-f3); loop
+    @44e7fc-fe test edx jne walk:
+    eax=[eax+4] dec edx test eax
+    je ret (@44e7f4-fa). Returns
+    elem ptr (modelled as index)
+    or 0. links_ok_steps = max
+    non-null +4 hops available."""
+    steps = ["count_check_jb"]
+    idx = idx_edx & 0xFFFFFFFF
+    if idx >= (count_10 & 0xFFFFFFFF):
+        steps.append("idx_ge_count_ret0")
+        return {"steps": steps, "ret_elem": None, "branch": "idx_oob"}
+    steps.append("load_first_link")
+    if not first_nonnull:
+        steps.append("first_null_ret0")
+        return {"steps": steps, "ret_elem": None, "branch": "first_null"}
+    steps.append("walk_links")
+    remaining = idx
+    taken = 0
+    while remaining != 0:
+        if taken >= links_ok_steps:
+            steps.append("link_null_ret0")
+            return {"steps": steps, "ret_elem": None,
+                    "branch": "link_null"}
+        taken += 1
+        remaining -= 1
+    steps.append("found_ret_elem")
+    return {"steps": steps, "ret_elem": idx, "branch": "found"}
+
+
+def session_apply_caller_44d4d4(al_byte: int, edx_saved: int,
+                                lookup_found: bool,
+                                src_ptr: int) -> dict:
+    """Apply caller @44d4d4 (slice
+    658): push ebx; ebx=edx save;
+    edx=0 dl=al zero-extended idx;
+    eax=472184 table; call 44e7e4
+    lookup (above); eax=[eax]
+    eax=[eax] double-deref src;
+    edx=ebx; call 44d3ac apply-wrap
+    s657; pop ebx ret (@44d4d4-f1).
+    Lookup-null derefs [0] in binary
+    (seam branch)."""
+    steps = ["save_edx", "idx_from_al", "lookup_44e7e4_seam"]
+    if not lookup_found:
+        steps.append("null_deref_seam")
+        return {"steps": steps, "branch": "lookup_null_seam",
+                "idx": al_byte & 0xFF, "src_ptr": None}
+    steps.append("double_deref_src")
+    steps.append("call_apply_wrap_s657_seam")
+    return {"steps": steps, "branch": "apply_wrap_call_seam",
+            "idx": al_byte & 0xFF, "src_ptr": src_ptr & 0xFFFFFFFF,
+            "edx_restored": edx_saved & 0xFFFFFFFF}
+
+
+def session_register_44d4f2(name: bytes, alloc_nonnull: bool,
+                            src_len: int) -> dict:
+    """Session register @44d4f2
+    (slice 659): pushes; esi=
+    [esp+1c] src-len arg, ebp=
+    [esp+20] desc; name=[ebp+8].
+    strcmpi 453cd7 s249 vs
+    "HEAT"@45d850 je 44d5a8
+    eax=1 ret18 (@44d500-0f);
+    vs "Play On Mplayer"@45d858
+    je same (@44d515-24). Else
+    ebx=44dc6c(1,18h) alloc;
+    null -> reporter 44abe0
+    (2710h,[472128]) eax=1
+    (@44d53f-58). Else GlobalAlloc
+    [4731ec](42h,esi) + GlobalLock
+    [4731f8] SEAMS, dword+tail
+    memcpy to lockptr ->[ebx+10h],
+    strdup 454472 [ebp+8] SEAM
+    ->[ebx+14h], 16B hdr copy
+    from [472158] SEAM, insert
+    44e2d8 SEAM; eax=1 epilogue
+    pops ret 18h (@44d55a-b1)."""
+    steps = ["name_cmp_heat"]
+    if strcmpi_453cd7(name, b"HEAT") == 0:
+        steps.append("heat_match_ret1")
+        return {"steps": steps, "branch": "heat_match_ret1",
+                "ret_eax": 1, "ret_imm": 0x18}
+    steps.append("name_cmp_mplayer")
+    if strcmpi_453cd7(name, b"Play On Mplayer") == 0:
+        steps.append("mplayer_match_ret1")
+        return {"steps": steps, "branch": "mplayer_match_ret1",
+                "ret_eax": 1, "ret_imm": 0x18}
+    steps.append("alloc_1_18")
+    if not alloc_nonnull:
+        steps.append("alloc_null_reporter_seam")
+        return {"steps": steps, "branch": "alloc_null_reporter_seam",
+                "ret_eax": 1, "ret_imm": 0x18, "reporter_arg": 0x2710}
+    steps.append("globalalloc_lock_copy_seam")
+    steps.append("strdup_name_seam")
+    steps.append("hdr16_insert_seam")
+    return {"steps": steps, "branch": "registered_seam",
+            "ret_eax": 1, "ret_imm": 0x18, "src_len": src_len}
+
+
+def pool_find_44e804(key_edx: int, elem_keys: list) -> dict:
+    """Pool find @44e804 (slice
+    660): ebx=eax table, eax=edx
+    key; edx=[ebx+8] first test
+    je 44e829 eax=0 ret (@44e804-
+    0e). Loop cmp eax,[edx] jne
+    next+4 (@44e810-27); equal:
+    eax=ebx call 44e5a4 unlink
+    s502 SEAM, eax=1 pop ret
+    (@44e814-21). Exhausted:
+    eax=0 ret. elem_keys = head
+    dwords in chain order."""
+    steps = ["load_first"]
+    key = key_edx & 0xFFFFFFFF
+    if len(elem_keys) == 0:
+        steps.append("empty_ret0")
+        return {"steps": steps, "branch": "empty_ret0", "ret_eax": 0,
+                "found_index": None}
+    steps.append("walk_compare")
+    for i, k in enumerate(elem_keys):
+        if (k & 0xFFFFFFFF) == key:
+            steps.append("match_unlink_44e5a4_seam")
+            return {"steps": steps, "branch": "found_unlink_seam",
+                    "ret_eax": 1, "found_index": i}
+        steps.append("next_link")
+    steps.append("exhausted_ret0")
+    return {"steps": steps, "branch": "not_found_ret0", "ret_eax": 0,
+            "found_index": None}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
