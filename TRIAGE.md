@@ -21855,6 +21855,192 @@ body stores16/26/36/46), engine
 66/66, sdl 19/19, viewer 6/6,
 blk0 17/17.
 
+## 5g667. Slice 851 results (sprite fn4472b0)
+
+Fn4472b0 @4472b0: eax/g47175c/
+447550-SEAM ax-word gates -> join
+447314h; fallthrough prejoin
+44fa50/447bc8 SEAMs + [47175c]=0;
+join find44334c SEAM magic
+77656976h (weiv) zero -> ret0
+else ctor446d8c SEAM ret=ctor.
+Modelled: sprite_fn4472b0_4472b0.
+
+Tests: assets 895/895 (eax-zero
+join ret0 axval5678h, full ctor
+path retB000h args8000/9000/
+1111h/2222h, ax-word gate skip,
+g-zero skip), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g668. Slice 852 results (sprite wrap44735c + destroy head)
+
+Wrap @44735c: eax==0 ret0 else
+447380 SEAM ecx=[obj+2] discarded,
+447de8 SEAM ret threaded. Destroy
+head @447380: [obj+beh]!=0 ->
+443d84 SEAM + store0; 447550 SEAM
+ax-word gates prework (44fa50/
+447bc8 SEAMs + g47175c=0) -> tail
+seam @4473ee. Modelled:
+sprite_wrap44735c_44735c,
+sprite_destroy447380_head_447380.
+
+Tests: assets 896/896 (wrap zero/
+call ret7777h, be-zero/ax-word/
+prework-store-g paths), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g669. Slice 853 results (sprite destroy447380 mid)
+
+Mid @4473ee: obj==g471758 store0;
+list walk val4 match -> 44e5a4
+SEAM break; 447550 SEAM ax-word
+-> g471760=[obj+2]; seams; child
+loop recursive447380 SEAMs exit
+store [obj+c2]=0 (loaded null).
+Modelled: sprite_destroy447380_
+mid_4473ee.
+
+Tests: assets 897/897 (eq-store,
+match idx1, g7609000h, children2;
+no-match/ax-word/children0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g670. Slice 854 results (sprite destroy447380 tail complete)
+
+Tail @447474: 44dc8c SEAM; ac!=0
+and byte21 bit2 clear -> 4411c4
+SEAM free; 44e804 SEAM arg
+[obj+2]+24h ret threaded.
+Drain micro @4474b2: child loop
+447380 SEAMs exit jmp 446c3dh
+shared pop ret0. Fn447380 head-
+to-ret (s852-s854). Modelled:
+sprite_destroy447380_tail_447474,
+sprite_drainmicro_4474b2.
+
+Tests: assets 898/898 (ac-zero/
+free/bit2-skip/ff-skip ret7777h
+arg9024h; drain calls2/0 ret0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g671. Slice 855 results (sprite fn4474cc recursive find)
+
+Fn4474cc @4474cc: 44b1f8/4485d4
+SEAM ax-word gates xor ret0;
+child loop recursive SEAM first
+nonzero ret threaded; else
+no-child ret=self. Modelled:
+sprite_fn4474cc_4474cc.
+
+Tests: assets 899/899 (gate1
+ax-word ret0, gate2 ret0, empty
+self8000h, found idx1 retC000h,
+miss self), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g672. Slice 856 results (sprite find447514 + member447550)
+
+Find @447514: root chain
+[[461ef8]+2c] via +4, 44b1f8 SEAM
+ax-word first nonzero ret=child,
+else xor ret0. Member @447550:
+eax==0 ret0; cmp walk root then
+children (+2c deref) equal ret1
+else ret0. Modelled:
+sprite_find447514_447514,
+sprite_member447550_447550.
+
+Tests: assets 900/900 (find empty/
+ax-word-skip foundB000h idx1/
+none; member zero-entry, root
+idx0, deep idx2, absent), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g673. Slice 857 results (sprite fn4475a6 head+dispatch)
+
+Head @4475a6: sar16 diffs vs
+[471740h] fields, [47182a]=word
+[obj+eh]; g471758==0 -> seam
+447710h; [obj] cmp5 ja ret1 else
+jmp table@447574h (DATA raw-
+verified idx0..5). Arms word
+8/9/10 ret1; idx3 byte40h gate
+11/9; idx4/5 word14/15 ebx8081h
+word@1eh. Modelled:
+sprite_fn4475a6_head_4475a6.
+
+Tests: assets 901/901 (zero-seam
+diffs7/5 store7777h, default ret1,
+arm0 word8, byte40h 11 vs 01h 9,
+arm4 14/8081h, arm5 15), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g674. Slice 858 results (sprite fn4475a6 zero dispatch)
+
+Zero block @447710 (g758==0,
+edi=0): [obj] cmp5 ja epilogue
+eax=edi ret0; jmp table2@44758c
+idx0..5. Arm0 word8 447ca0 SEAM
+ret threaded; arm1 447934 SEAM
+edx=word[obj+eh] ret threaded;
+arm4 clone45 @4478a7 (not shared
+@4476d3) word14/447cf4-SEAM ret
+threaded ax!=0 else tail seam;
+idx2/3/5 big-arm seams. Modelled:
+sprite_fn4475a6_zero_447710.
+(R1 defect: idx4 entry/callee/ret
+fixed vs raw table2 + binary.)
+
+Tests: assets 902/902 (default
+ret0, arm0 retAAAAh word8,
+arm1 retBBBBh, clone45 retCCCCh
+word14 / ax-word tail seam,
+big seams idx2/5), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g675. Slice 859 results (sprite fn4475a6 zero idx3 arm)
+
+Arm3 @447723: 4474cc SEAM found
+zero -> epilogue ret0; byte40h
+clear -> arm1 447934 SEAM ret;
+else word11 chain loop 447bc8
+SEAMs exit ax==1 or next-null
+ret edi threaded. Modelled:
+sprite_fn4475a6_zero3_447723.
+
+Tests: assets 903/903 (zero ret0,
+arm1 retBBBBh, loop ax1 ret1
+iters2, next-null ret3333h,
+ax-word ret12340001h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g676. Slice 860 results (sprite fn4475a6 zero idx2 arm)
+
+Arm2 @4477bb: 4474cc SEAM
+([461ef8h]) found zero -> ret0;
+found==g47175c skip-both; g75c
+nonzero -> 447bc8 SEAM word0dh;
+447bc8 SEAM word0ch + store
+g75c=found; 447cf4 SEAM word0ah
+discarded xor ret0. Modelled:
+sprite_fn4475a6_zero2_4477bb.
+(R1 defect: cf4 common-tail step
+missing on same-skip path fixed.)
+
+Tests: assets 904/904 (zero,
+same-skip, g75c-zero skip-first,
+full both bc8 storeA000h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
