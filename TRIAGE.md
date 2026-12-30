@@ -24348,6 +24348,153 @@ file at slicing completion, audit
 by owner before any integration.
 Next fn @44b13c pending (983+).
 
+## 5g815. Slice 983 results (new tooling)
+
+Fn44b13c @44b13c union-assign:
+B.w/h both zero -> exit A
+unchanged; A.w/h both zero ->
+memcpy8 B->A exit; else union
+minx/miny + selx/sely right/
+bottom stores (@44b13c-44b1f1).
+Modelled: sprite_fn44b13c.
+Tests (NEW): targeted OK, assets
+1030/1030 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s983-max); 983 CLOSED.
+
+## 5g816. Slice 984 results (new tooling)
+
+Fn44b1f8 @44b1f8 origin
+containment: B.x>=A.x,
+B.x<A.x+A.w, B.y>=A.y,
+B.y<A.y+A.h signed16
+(sar halves) else 0;
+inside eax=1 (@44b1f8-
+44b240). Modelled:
+sprite_fn44b1f8. Tests
+(NEW): targeted OK, assets
+1031/1031 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s984-max); 984 CLOSED.
+
+## 5g817. Slice 985 results (new tooling)
+
+Fn44b244 @44b244 overlap-
+inclusive: A.right-1>=B.x,
+A.x<=B.right-1, A.bottom-1
+>=B.y, A.y<=B.bottom-1
+signed16 else 0; overlap
+eax=1 setne ret
+(@44b244-44b2a0). Modelled:
+sprite_fn44b244. Tests
+(NEW): targeted OK, assets
+1032/1032 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s985-max); 985 CLOSED.
+
+## 5g818. Slice 986 results (new tooling)
+
+Is-empty micro @44b2a4:
+word[eax+4]==0 -> eax=1;
+word[eax+6]!=0 -> eax=0;
+fallthrough eax=1 (w==0
+or h==0 WORD) (@44b2a4-
+44b2ba). Modelled:
+sprite_isempty44b2a4. Tests
+(NEW): targeted OK, assets
+1033/1033 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s986-max); 986 CLOSED.
+
+## 5g819. Slice 987 results (new tooling)
+
+Fn44b2bc HEAD @44b2bc: zero-size
+gates (A/B w/h WORD==0 -> fail
+ret0); overlap-inclusive cmps
+(dec -1 edges, sar/movsx) fail
+ret0 / success memcpy seam
+@44b330 (@44b2bc-44b330).
+Modelled: sprite_fn44b2bc_head_44b2bc.
+Tests (NEW): targeted OK, assets
+1034/1034 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s987-max); 987 CLOSED.
+
+## 5g820. Slice 988 results (new tooling)
+
+Fn44b2bc TAIL @44b330: memcpy8
+A->dest; intersection adjust
+(left/right/top/bottom word
+subs per signed cmps); eax=1
+exit (@44b330-44b3e9).
+Fn44b2bc COMPLETE. Modelled:
+sprite_fn44b2bc_tail_44b330.
+Tests (NEW): targeted OK, assets
+1035/1035 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s988-max); 988 CLOSED.
+
+## 5g821. Slice 989 results (new tooling)
+
+Rect-equal @44b3ec: 4 WORD
+cmps x/y/w/h (any differ ->
+ret0; all equal eax=1)
+(@44b3ec-44b41d). Modelled:
+sprite_recteq44b3ec. Tests
+(NEW): targeted OK, assets
+1036/1036 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s989-max); 989 CLOSED.
+
+## 5g822. Slice 990 results (new tooling)
+
+Fn44b420 @44b420 full
+containment: A.x>=B.x,
+A.y>=B.y, A.right<=B.right,
+A.bottom<=B.bottom
+signed16 else 0; inside
+eax=1 (@44b420-44b47f).
+Modelled: sprite_fn44b420.
+Tests (NEW): targeted OK, assets
+1037/1037 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s990-max); 990 CLOSED.
+
+## 5g823. Slice 991 results (new tooling)
+
+Init stub @44b480: jmp loop
+fill [472060] table x9 desc
+(44ba8ch); 44fa50 fills x2
+disc; 44ab90 load seam store
+[472084] ret threaded
+(@44b480-44b4d4). Modelled:
+sprite_init44b480. Tests
+(NEW): targeted OK, assets
+1038/1038 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s991-max); 991 CLOSED.
+
+## 5g824. Slice 992 results (new tooling)
+
+Dispatch fn @44b4d8: ebx=24h
+loop sub4 cmp -4: call
+dword[ecx+472060h] seam
+indirect (eax=1 edx=0) x9
+desc offsets 20h..0; ret
+last result (@44b4d8-44b506).
+Modelled: sprite_fn44b4d8.
+Tests (NEW): targeted OK, assets
+1039/1039 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s992-max); 992 CLOSED.
+
+## 5g825. Checkpoint 983-992 (parallel full-five)
+
+Slices 983-992 verified & committed:
+fn44b13c union-assign, fn44b1f8
+containment, fn44b244 overlap,
+isempty micro, fn44b2bc head+tail
+(COMPLETE), recteq, fn44b420
+contains, init stub, dispatch fn.
+Suites (parallel, 18.4s): assets
+1039, engine 66, sdl 19, viewer 6,
+blk0 17 (1147 total) OK.
+Integration pause remains owner-
+direction: draft plan in SEPARATE
+file at slicing completion, audit
+by owner before any integration.
+Next fn @44b508 pending (993+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

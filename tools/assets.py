@@ -45506,6 +45506,328 @@ def sprite_fn44b108(eax_obj: int, x: int, y: int, w: int, h: int,
             "store_word6": (h - 2 * ebx_in) & 0xFFFF}
 
 
+def sprite_fn44b13c(eax_a: int, a_x: int, a_y: int,
+                    a_w: int, a_h: int, edx_b: int,
+                    b_x: int, b_y: int, b_w: int, b_h: int) -> dict:
+    """Sprite fn44b13c @44b13c
+    (slice 983; entry eax=A
+    edx=B rects): ebx=eax;
+    B.w==0 and B.h==0 WORD
+    -> exit ret A unchanged;
+    A.w==0 and A.h==0 ->
+    memcpy8 B->A inline
+    (ecx=8 repnz) exit;
+    else union: minx/miny
+    signed16 word cmps;
+    selx = A if A.x>B.x else
+    B (right=sel.x+sel.w
+    sar halves); sely = A if
+    A.y>B.y else B (bottom);
+    stores minx/miny,
+    right-minx, bottom-miny
+    (@44b13c-44b1f1)."""
+    steps = []
+    aw = a_w & 0xFFFF
+    ah = a_h & 0xFFFF
+    bw = b_w & 0xFFFF
+    bh = b_h & 0xFFFF
+    if bw == 0 and bh == 0:
+        steps.append("b_zero_exit")
+        return {"steps": steps, "branch": "b_zero_exit",
+                "ret_eax": eax_a & 0xFFFFFFFF,
+                "store_word0": a_x & 0xFFFF,
+                "store_word2": a_y & 0xFFFF,
+                "store_word4": aw, "store_word6": ah}
+    if aw == 0 and ah == 0:
+        steps.append("memcpy8_b_to_a")
+        return {"steps": steps, "branch": "memcpy8_exit",
+                "ret_eax": eax_a & 0xFFFFFFFF,
+                "store_word0": b_x & 0xFFFF,
+                "store_word2": b_y & 0xFFFF,
+                "store_word4": bw, "store_word6": bh}
+    steps.append("union_minmax")
+    min_x_s = min(_s16(a_x), _s16(b_x))
+    min_y_s = min(_s16(a_y), _s16(b_y))
+    if _s16(a_x) > _s16(b_x):
+        right = _s16(a_x) + _s16(a_w)
+    else:
+        right = _s16(b_x) + _s16(b_w)
+    if _s16(a_y) > _s16(b_y):
+        bottom = _s16(a_y) + _s16(a_h)
+    else:
+        bottom = _s16(b_y) + _s16(b_h)
+    steps.append("store_union_words")
+    return {"steps": steps, "branch": "union_ret",
+            "ret_eax": eax_a & 0xFFFFFFFF,
+            "store_word0": min_x_s & 0xFFFF,
+            "store_word2": min_y_s & 0xFFFF,
+            "store_word4": (right - min_x_s) & 0xFFFF,
+            "store_word6": (bottom - min_y_s) & 0xFFFF}
+
+
+def sprite_fn44b1f8(eax_a: int, edx_b: int,
+                    a_x: int, a_y: int, a_w: int, a_h: int,
+                    b_x: int, b_y: int) -> dict:
+    """Sprite fn44b1f8 @44b1f8
+    (slice 984; entry eax=A
+    edx=B rects): bx=[edx]
+    B.x cmp [eax] A.x WORD
+    jl ret0; ecx=sar A.w
+    ebx=movsx A.x add right;
+    ecx=movsx B.x cmp jge
+    ret0; bx=[edx+2] B.y cmp
+    [eax+2] A.y jl ret0;
+    ebx=sar A.y edx=sar B.y
+    eax=sar A.h add bottom
+    cmp jge ret0; eax=1 ret
+    (@44b1f8-44b240)."""
+    steps = ["origin_inside_cmps"]
+    inside = _s16(b_x) >= _s16(a_x) and \
+        _s16(b_x) < _s16(a_x) + _s16(a_w) and \
+        _s16(b_y) >= _s16(a_y) and \
+        _s16(b_y) < _s16(a_y) + _s16(a_h)
+    ret = 1 if inside else 0
+    return {"steps": steps, "branch": "contains_ret",
+            "ret_eax": ret, "inside": inside}
+
+
+def sprite_fn44b244(eax_a: int, edx_b: int,
+                    a_x: int, a_y: int, a_w: int, a_h: int,
+                    b_x: int, b_y: int, b_w: int, b_h: int) -> dict:
+    """Sprite fn44b244 @44b244
+    (slice 985; entry eax=A
+    edx=B rects): ecx=sar
+    A.w ebx=movsx A.x esi=
+    ebx+ecx-1 cmp esi,movsx
+    B.x jl ret0setne; esi=
+    sar B.w ecx=B.x+esi dec
+    cmp ebx,ecx jg ret0;
+    ebx=sar A.y eax=sar A.h
+    ecx=ebx+eax eax=sar B.y
+    dec ecx cmp jl ret0;
+    edx=sar B.h eax+=edx dec
+    cmp ebx,eax jg ret0;
+    eax=1 join test/setne
+    ret (@44b244-44b2a0)."""
+    steps = ["overlap_inclusive_cmps"]
+    inside = _s16(a_x) + _s16(a_w) - 1 >= _s16(b_x) and \
+        _s16(a_x) <= _s16(b_x) + _s16(b_w) - 1 and \
+        _s16(a_y) + _s16(a_h) - 1 >= _s16(b_y) and \
+        _s16(a_y) <= _s16(b_y) + _s16(b_h) - 1
+    ret = 1 if inside else 0
+    return {"steps": steps, "branch": "overlap_ret",
+            "ret_eax": ret, "inside": inside}
+
+
+def sprite_isempty44b2a4(w: int, h: int) -> dict:
+    """Sprite is-empty micro
+    @44b2a4 (slice 986; entry
+    eax=rect after lea pad):
+    cmp word[eax+4],0 je
+    eax=1 ret; cmp word
+    [eax+6],0 jne xor eax
+    ret; eax=1 ret
+    (@44b2a4-44b2ba)."""
+    steps = ["cmp_w_h_zero_words"]
+    empty = (w & 0xFFFF) == 0 or (h & 0xFFFF) == 0
+    return {"steps": steps, "branch": "isempty_ret",
+            "ret_eax": 1 if empty else 0, "empty": empty}
+
+
+def sprite_fn44b2bc_head_44b2bc(a_x: int, a_y: int,
+                                a_w: int, a_h: int,
+                                b_x: int, b_y: int,
+                                b_w: int, b_h: int,
+                                seam_next_result: int) -> dict:
+    """Sprite fn44b2bc HEAD
+    @44b2bc (slice 987; entry
+    eax=A edx=B rects, ebx=
+    dest): push regs sub
+    esp,4 ebp=eax; zero gates
+    WORD [A+4]/[A+6]/[B+4]/
+    [B+6]==0 je fail
+    @44b329 xor eax jmp
+    @44b3e2 exit; overlap
+    cmps (sar/movsx, dec -1
+    edges like fn44b244)
+    jl/jg/jle fail; success
+    @44b330 memcpy+adjust
+    seam (@44b2bc-44b330)."""
+    steps = ["zero_size_gates"]
+    if (a_w & 0xFFFF) == 0 or (a_h & 0xFFFF) == 0 or \
+            (b_w & 0xFFFF) == 0 or (b_h & 0xFFFF) == 0:
+        steps.append("zero_gate_ret0")
+        return {"steps": steps, "branch": "zero_gate_ret0",
+                "ret_eax": 0, "inside": False}
+    steps.append("overlap_inclusive_cmps")
+    inside = _s16(a_x) + _s16(a_w) - 1 >= _s16(b_x) and \
+        _s16(a_x) <= _s16(b_x) + _s16(b_w) - 1 and \
+        _s16(a_y) + _s16(a_h) - 1 >= _s16(b_y) and \
+        _s16(a_y) <= _s16(b_y) + _s16(b_h) - 1
+    if not inside:
+        steps.append("overlap_fail_ret0")
+        return {"steps": steps, "branch": "overlap_fail_ret0",
+                "ret_eax": 0, "inside": False}
+    steps.append("overlap_ok_next_seam")
+    return {"steps": steps, "branch": "overlap_ok_next",
+            "ret_eax": seam_next_result & 0xFFFFFFFF,
+            "inside": True}
+
+
+def sprite_fn44b2bc_tail_44b330(a_x: int, a_y: int,
+                                a_w: int, a_h: int,
+                                b_x: int, b_y: int,
+                                b_w: int, b_h: int) -> dict:
+    """Sprite fn44b2bc TAIL
+    @44b330 (slice 988; entry
+    overlap-ok from head,
+    ebp=A edx=B ebx=dest):
+    memcpy8 A->dest inline
+    (ecx=8 repnz); A.right=
+    movsx A.x+sar A.w;
+    B.right=movsx B.x+sar
+    B.w; [esp]=B.bottom=
+    sar B.y+sar B.h;
+    A.x<B.x signed: dest.w-=
+    (B.x-A.x) dest.x=B.x;
+    A.right>=B.right: dest.w
+    -=(A.right-B.right);
+    A.y<B.y: dest.h-=
+    (B.y-A.y) dest.y=B.y;
+    A.bottom>=B.bottom:
+    dest.h-=(A.bottom-
+    B.bottom); eax=1 exit
+    (@44b330-44b3e9)."""
+    steps = ["memcpy8_a_to_dest"]
+    dx = a_x & 0xFFFF
+    dy = a_y & 0xFFFF
+    dw = a_w & 0xFFFF
+    dh = a_h & 0xFFFF
+    a_right = _s16(a_x) + _s16(a_w)
+    b_right = _s16(b_x) + _s16(b_w)
+    a_bottom = _s16(a_y) + _s16(a_h)
+    b_bottom = _s16(b_y) + _s16(b_h)
+    if _s16(a_x) < _s16(b_x):
+        steps.append("adjust_left")
+        dw = (dw - ((b_x - a_x) & 0xFFFF)) & 0xFFFF
+        dx = b_x & 0xFFFF
+    if a_right >= b_right:
+        steps.append("adjust_right")
+        dw = (dw - ((a_right - b_right) & 0xFFFF)) & 0xFFFF
+    if _s16(a_y) < _s16(b_y):
+        steps.append("adjust_top")
+        dh = (dh - ((b_y - a_y) & 0xFFFF)) & 0xFFFF
+        dy = b_y & 0xFFFF
+    if a_bottom >= b_bottom:
+        steps.append("adjust_bottom")
+        dh = (dh - ((a_bottom - b_bottom) & 0xFFFF)) & 0xFFFF
+    return {"steps": steps, "branch": "tail_ret1", "ret_eax": 1,
+            "store_word0": dx, "store_word2": dy,
+            "store_word4": dw, "store_word6": dh}
+
+
+def sprite_recteq44b3ec(a_x: int, a_y: int, a_w: int, a_h: int,
+                        b_x: int, b_y: int, b_w: int, b_h: int) -> dict:
+    """Sprite rect-equal
+    @44b3ec (slice 989; entry
+    eax=A edx=B): push ebx;
+    bx=word[eax] cmp [edx]
+    jne ret0; bx=[eax+2] cmp
+    [edx+2] jne ret0;
+    bx=[eax+4] cmp [edx+4]
+    jne ret0; ax=[eax+6] cmp
+    [edx+6] jne ret0; eax=1
+    ret (@44b3ec-44b41d)."""
+    steps = ["cmp4_words"]
+    equal = (a_x & 0xFFFF) == (b_x & 0xFFFF) and \
+        (a_y & 0xFFFF) == (b_y & 0xFFFF) and \
+        (a_w & 0xFFFF) == (b_w & 0xFFFF) and \
+        (a_h & 0xFFFF) == (b_h & 0xFFFF)
+    ret = 1 if equal else 0
+    return {"steps": steps, "branch": "recteq_ret",
+            "ret_eax": ret, "equal": equal}
+
+
+def sprite_fn44b420(a_x: int, a_y: int, a_w: int, a_h: int,
+                    b_x: int, b_y: int, b_w: int, b_h: int) -> dict:
+    """Sprite fn44b420 @44b420
+    (slice 990; entry eax=A
+    edx=B after mov eax,eax
+    pad @44b41e): bx=[eax]
+    cx=[edx] cmp WORD jl
+    ret0; bx=[eax+2] cmp
+    [edx+2] jl ret0; A.right
+    =movsx A.x+sar A.w;
+    B.right=movsx B.x+sar
+    B.w cmp jg ret0;
+    A.bottom=sar A.y+sar
+    A.h; B.bottom=sar B.y+
+    sar B.h cmp jg ret0;
+    eax=1 ret (@44b420-
+    44b47f)."""
+    steps = ["contains_cmps"]
+    inside = _s16(a_x) >= _s16(b_x) and \
+        _s16(a_y) >= _s16(b_y) and \
+        _s16(a_x) + _s16(a_w) <= _s16(b_x) + _s16(b_w) and \
+        _s16(a_y) + _s16(a_h) <= _s16(b_y) + _s16(b_h)
+    ret = 1 if inside else 0
+    return {"steps": steps, "branch": "containsfull_ret",
+            "ret_eax": ret, "inside": inside}
+
+
+def sprite_init44b480(seam44fa50_r1: int, seam44fa50_r2: int,
+                      seam44ab90_result: int) -> dict:
+    """Sprite init stub
+    @44b480 (slice 991):
+    push ebx/edx; eax=24h
+    edx=44ba8ch jmp loop
+    @44b494: eax-=4 cmp
+    -4 jne store dword
+    [eax+472060h]=edx
+    (9 slots descending
+    472080h..472060h);
+    ebx=100h eax=471a60h
+    edx=0 call 44fa50 disc;
+    ebx=100h eax=471f60h
+    call disc; edx=45d1ech
+    eax=462224h call
+    44ab90 SEAM; [472084h]
+    =eax; pops ret eax kept
+    (@44b480-44b4d4)."""
+    steps = ["fill_table_472060_x9"]
+    slots = tuple(0x472060 + off for off in range(0x20, -1, -4))
+    steps.append("fill44fa50_x2_disc")
+    steps.append("load44ab90_store472084")
+    return {"steps": steps, "branch": "init_ret",
+            "ret_eax": seam44ab90_result & 0xFFFFFFFF,
+            "table_slots": slots,
+            "table_value": 0x44BA8C,
+            "store_472084": seam44ab90_result & 0xFFFFFFFF}
+
+
+def sprite_fn44b4d8(seam_results) -> dict:
+    """Sprite dispatch fn
+    @44b4d8 (slice 992):
+    push ebx/ecx/edx; ebx=
+    24h; loop: ebx-=4 cmp
+    -4 jne body; body ecx=
+    ebx eax=1 edx=0 call
+    dword[ecx+472060h]
+    SEAM indirect; ebx-=4
+    cmp -4 jne body; pops
+    ret (@44b4d8-44b506).
+    Offsets desc 20h..0
+    (9 calls into table
+    filled by init stub)."""
+    steps = ["dispatch_loop_9_calls"]
+    offsets = tuple(range(0x20, -1, -4))
+    results = tuple(r & 0xFFFFFFFF for r in seam_results)
+    ret = results[-1] if results else 0
+    return {"steps": steps, "branch": "dispatch_ret",
+            "ret_eax": ret, "call_offsets": offsets,
+            "call_count": len(offsets), "seam_results": results}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
