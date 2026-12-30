@@ -35933,6 +35933,481 @@ def sprite_cb4461c8_head_4461c8(wordc6: int, fbe: int,
     return out
 
 
+def sprite_cb4461c8_tail_446236(eax_in: int, branch_in: str,
+                                 fbe_expire: int, be_result: int,
+                                 fb6: int, fba: int,
+                                 indirect_result: int, fae: int,
+                                 adv_result: int) -> dict:
+    """Sprite cb4461c8 tail @446236
+    (slice 801): expire @446236:
+    ebx=[be] edx=obj test je join;
+    eax=ebx call 443d84 SEAM [be]=0;
+    join: word[obj+6ch]=0; cmp [b6h]
+    je epilogue @44628c (ret=eax:
+    be_result if cancelled else
+    eax_in head arrival); else eax=
+    [bah] call [b6] SEAM pops ret
+    ret=indirect result. Advance
+    @446273: eax=[ae]+1 [ae]=eax
+    edx=1 eax=obj call 446300 SEAM
+    epilogue ret=adv_result.
+    Fn 4461c8 head-to-ret s800+s801."""
+    steps = []
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "cancelledbe": False, "cleared_be": False,
+           "word6c_store": None, "indirect_eax_arg_fba": None,
+           "store_ae": None, "adv_edx_arg": None}
+    if branch_in == "advance":
+        steps.append("advance_inc_ae_call446300_seam_ret")
+        out["branch"] = "advance_done"
+        out["store_ae"] = (fae + 1) & 0xFFFFFFFF
+        out["adv_edx_arg"] = 1
+        out["ret_eax"] = adv_result & 0xFFFFFFFF
+        return out
+    steps.append("expire_cancel_be_gate")
+    if (fbe_expire & 0xFFFFFFFF) != 0:
+        steps.append("cancel_be_443d84_seam_clear")
+        out["cancelledbe"] = True
+        out["cleared_be"] = True
+    steps.append("word6c_zero_b6_gate")
+    out["word6c_store"] = 0
+    if (fb6 & 0xFFFFFFFF) == 0:
+        steps.append("b6_zero_epilogue_ret_eaxthread")
+        out["branch"] = "expire_eaxret"
+        out["ret_eax"] = (be_result if out["cancelledbe"]
+                         else eax_in) & 0xFFFFFFFF
+        return out
+    steps.append("indirect_b6_call_seam_ret")
+    out["branch"] = "expire_indirect"
+    out["indirect_eax_arg_fba"] = fba & 0xFFFFFFFF
+    out["ret_eax"] = indirect_result & 0xFFFFFFFF
+    return out
+
+
+def sprite_resetae_446294(faa_ptr: int, old_ae: int,
+                           call_result: int) -> dict:
+    """Sprite reset-ae @446294
+    (slice 802): pushes ebx/ecx/edx/
+    esi; ebx=eax obj; ecx=[eax+0aeh]
+    old_ae; eax=[eax+0aah]+16h new;
+    [ebx+0aeh]=eax; cmp ecx,eax jbe
+    done @4462cd (unsigned old<=new,
+    ret=eax=new_ae); loop: eax=obj
+    edx=0 call 446300 SEAM; esi=
+    [ae]+1 store; cmp ecx,esi ja
+    loop (old>esi); done pops ret
+    ret=last 446300 result when loop
+    ran (@446294-62d1). Calls =
+    old-new if old>new else 0."""
+    steps = ["store_new_ae_cmp"]
+    new_ae = (faa_ptr + 0x16) & 0xFFFFFFFF
+    old = old_ae & 0xFFFFFFFF
+    if old <= new_ae:
+        steps.append("jbe_skip_ret_newae")
+        return {"steps": steps, "branch": "done",
+                "ret_eax": new_ae, "new_ae": new_ae,
+                "loop_calls": 0, "loop_edx_arg": 0,
+                "final_ae": new_ae}
+    steps.append("loop_call446300_edx0_inc_ae")
+    return {"steps": steps, "branch": "done",
+            "ret_eax": call_result & 0xFFFFFFFF,
+            "new_ae": new_ae, "loop_calls": old - new_ae,
+            "loop_edx_arg": 0, "final_ae": old}
+
+
+def sprite_op446300_head_446300(byte_val: int, edx_in: int,
+                                 eax_in: int) -> dict:
+    """Sprite op446300 head @446300
+    (slice 803): pushes ebx/ecx/esi/
+    edi/ebp sub esp,4; ecx=eax obj;
+    esi=edx arg; ebp=4461c8h cb;
+    xor edx; edi=lea[eax+8]; [esp]=0;
+    eax=[ecx+0aeh]; dl=byte[eax];
+    dl-=0f5h; cmp dl,0ah ja default
+    @446641; and edx,0ffh; jmp table
+    [edx*4+4462d4h] (@446300-633).
+    Table f5..ff -> 446616,44657f,
+    4465c0,4463ed,4463c3,44641e,
+    446397,44651a,4464be,446468,
+    44633b. Arms/default seam."""
+    steps = ["save_regs_byte_dispatch"]
+    idx = ((byte_val & 0xFF) - 0xF5) & 0xFF
+    table = [0x446616, 0x44657F, 0x4465C0, 0x4463ED, 0x4463C3,
+             0x44641E, 0x446397, 0x44651A, 0x4464BE, 0x446468,
+             0x44633B]
+    if idx > 0xA:
+        steps.append("ja_default_446641_seam")
+        return {"steps": steps, "branch": "default_seam",
+                "ret_eax": None, "idx": idx, "arm_addr": 0x446641,
+                "esi_arg_saved": edx_in & 0xFFFFFFFF,
+                "cb_const_ebp": 0x4461C8, "local0": 0,
+                "edi_lea8": (eax_in + 8) & 0xFFFFFFFF}
+    steps.append("jmp_table_arm_seam")
+    return {"steps": steps, "branch": "arm_seam",
+            "ret_eax": None, "idx": idx, "arm_addr": table[idx],
+            "esi_arg_saved": edx_in & 0xFFFFFFFF,
+            "cb_const_ebp": 0x4461C8, "local0": 0,
+            "edi_lea8": (eax_in + 8) & 0xFFFFFFFF}
+
+
+def sprite_op446300_armff_44633b(edx_in: int, ae_ptr_head: int,
+                                  fbe: int, be_result: int,
+                                  fae: int, fb6: int, fba: int,
+                                  indirect_result: int) -> dict:
+    """Sprite op446300 arm-ff @44633b
+    (slice 804, byte 0xff idx10):
+    test si,si (16-bit!) je local
+    gate @446648 seam; ebx=[be]
+    edx=obj test je join; eax=ebx
+    call 443d84 SEAM [be]=0; join:
+    word[6ch]=0; esi=[ae]-1 [ae]=esi;
+    edi=[b6] test je epilogue
+    @446653 ret=eax (be_result if
+    cancelled else ae_ptr_head);
+    else eax=[ba] call [b6] SEAM
+    epilogue ret=indirect result
+    (@44633b-6396)."""
+    steps = ["test_si_gate"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "cancelledbe": False, "cleared_be": False,
+           "word6c_store": None, "store_ae_dec": None,
+           "indirect_eax_arg_fba": None}
+    if (edx_in & 0xFFFF) == 0:
+        steps.append("si_zero_local_gate_seam")
+        out["branch"] = "local_gate_seam"
+        return out
+    steps.append("cancel_be_gate")
+    if (fbe & 0xFFFFFFFF) != 0:
+        steps.append("cancel_be_443d84_seam_clear")
+        out["cancelledbe"] = True
+        out["cleared_be"] = True
+    steps.append("word6c_zero_dec_ae_b6_gate")
+    out["word6c_store"] = 0
+    out["store_ae_dec"] = (fae - 1) & 0xFFFFFFFF
+    if (fb6 & 0xFFFFFFFF) == 0:
+        steps.append("b6_zero_epilogue_ret_eaxthread")
+        out["branch"] = "armff_epilogue"
+        out["ret_eax"] = (be_result if out["cancelledbe"]
+                          else ae_ptr_head) & 0xFFFFFFFF
+        return out
+    steps.append("indirect_b6_call_seam_ret")
+    out["branch"] = "armff_indirect"
+    out["indirect_eax_arg_fba"] = fba & 0xFFFFFFFF
+    out["ret_eax"] = indirect_result & 0xFFFFFFFF
+    return out
+
+
+def sprite_op446300_armfb_446397(edx_in: int, faa_ptr: int,
+                                  local_flag: int) -> dict:
+    """Sprite op446300 arm-fb @446397
+    (slice 805, byte 0xfb idx6):
+    test si,si je local-gate @446648
+    seam; eax=[aa]+16h [ae]=eax;
+    cmp WORD[esp] local,0 je
+    redispatch head @446319 seam;
+    else pops ret (@446397-63c2)
+    ret=eax=stored new ae."""
+    steps = ["test_si_gate"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "store_ae": None}
+    if (edx_in & 0xFFFF) == 0:
+        steps.append("si_zero_local_gate_seam")
+        out["branch"] = "local_gate_seam"
+        return out
+    steps.append("store_new_ae_local_gate")
+    out["store_ae"] = (faa_ptr + 0x16) & 0xFFFFFFFF
+    if (local_flag & 0xFFFF) == 0:
+        steps.append("local_zero_redispatch_seam")
+        out["branch"] = "redispatch_seam"
+        return out
+    steps.append("pops_ret_newae")
+    out["branch"] = "armfb_ret"
+    out["ret_eax"] = out["store_ae"]
+    return out
+
+
+def sprite_op446300_armf9_4463c3(edx_in: int, ae_ptr_head: int,
+                                  fae: int, local_flag: int) -> dict:
+    """Sprite op446300 arm-f9 @4463c3
+    (slice 806, byte 0xf9 idx4):
+    test si,si je local-gate seam;
+    inc eax (arrival ae_ptr);
+    [cch]=eax; inc DWORD[ae];
+    cmp WORD local,0 je redispatch
+    seam; else pops ret=eax=ae_ptr+1
+    (@4463c3-63ec)."""
+    steps = ["test_si_gate"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "store_cc": None, "store_ae_inc": None}
+    if (edx_in & 0xFFFF) == 0:
+        steps.append("si_zero_local_gate_seam")
+        out["branch"] = "local_gate_seam"
+        return out
+    steps.append("inc_eax_store_cc_inc_ae_local_gate")
+    out["store_cc"] = (ae_ptr_head + 1) & 0xFFFFFFFF
+    out["store_ae_inc"] = (fae + 1) & 0xFFFFFFFF
+    if (local_flag & 0xFFFF) == 0:
+        steps.append("local_zero_redispatch_seam")
+        out["branch"] = "redispatch_seam"
+        return out
+    steps.append("pops_ret_inceax")
+    out["branch"] = "armf9_ret"
+    out["ret_eax"] = out["store_cc"]
+    return out
+
+
+def sprite_op446300_armf8_4463ed(edx_in: int, ae_ptr_head: int,
+                                  fcc: int, local_flag: int) -> dict:
+    """Sprite op446300 arm-f8 @4463ed
+    (slice 806, byte 0xf8 idx3):
+    test si,si je local-gate seam;
+    edx=[cch] test je same local
+    gate seam; [ae]=edx; cmp WORD
+    local,0 je redispatch seam;
+    else pops ret=eax arrival ae_ptr
+    (eax untouched) (@4463ed-641d)."""
+    steps = ["test_si_gate"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "store_ae": None}
+    if (edx_in & 0xFFFF) == 0:
+        steps.append("si_zero_local_gate_seam")
+        out["branch"] = "local_gate_seam"
+        return out
+    if (fcc & 0xFFFFFFFF) == 0:
+        steps.append("cc_zero_local_gate_seam")
+        out["branch"] = "local_gate_seam"
+        return out
+    steps.append("store_ae_cc_local_gate")
+    out["store_ae"] = fcc & 0xFFFFFFFF
+    if (local_flag & 0xFFFF) == 0:
+        steps.append("local_zero_redispatch_seam")
+        out["branch"] = "redispatch_seam"
+        return out
+    steps.append("pops_ret_arrival_eax")
+    out["branch"] = "armf8_ret"
+    out["ret_eax"] = ae_ptr_head & 0xFFFFFFFF
+    return out
+
+
+def sprite_op446300_armfa_44641e(edx_in: int, ae_ptr_head: int,
+                                  byte_ae1: int, faa_ptr: int,
+                                  local_flag: int) -> dict:
+    """Sprite op446300 arm-fa @44641e
+    (slice 807, byte 0xfa idx5):
+    test si,si je sub-body @44644d;
+    si!=0: dl=byte[ae_ptr+1]; eax=
+    [aa]+16h+edx; [ae]=eax; cmp WORD
+    local,0 je redispatch seam; else
+    pops ret=eax. Sub-body si==0:
+    inc eax; [ae]=eax; local je
+    redispatch; else ret=eax=ae_ptr+1
+    (@44641e-6467)."""
+    steps = ["test_si_gate"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "store_ae": None, "byte_loaded": None}
+    if (edx_in & 0xFFFF) == 0:
+        steps.append("si_zero_subbody_incae_local_gate")
+        out["store_ae"] = (ae_ptr_head + 1) & 0xFFFFFFFF
+        if (local_flag & 0xFFFF) == 0:
+            steps.append("local_zero_redispatch_seam")
+            out["branch"] = "redispatch_seam"
+            return out
+        steps.append("pops_ret_inceax")
+        out["branch"] = "subbody_ret"
+        out["ret_eax"] = out["store_ae"]
+        return out
+    steps.append("load_byte1_store_ae_local_gate")
+    out["byte_loaded"] = byte_ae1 & 0xFF
+    out["store_ae"] = (faa_ptr + 0x16 + (byte_ae1 & 0xFF)) & 0xFFFFFFFF
+    if (local_flag & 0xFFFF) == 0:
+        steps.append("local_zero_redispatch_seam")
+        out["branch"] = "redispatch_seam"
+        return out
+    steps.append("pops_ret_newae")
+    out["branch"] = "armfa_ret"
+    out["ret_eax"] = out["store_ae"]
+    return out
+
+
+def sprite_op446300_armfe_446468(edx_in: int, ae_ptr_head: int,
+                                  fbe: int, fae: int,
+                                  byte_after_inc: int,
+                                  reg_result: int,
+                                  local_flag: int) -> dict:
+    """Sprite op446300 arm-fe @446468
+    (slice 808, byte 0xfe idx9):
+    test si,si je join @4464a4;
+    eax=[be] word[c6]=1 call 443d84
+    SEAM (unconditional, result
+    discarded); eax=[ae]+1 store;
+    al=byte[eax] and eax,0ffh ebx=
+    obj edx=ebp cb4461c8h call
+    443c5c SEAM [be]=eax; join:
+    inc[ae]; cmp WORD local,0 je
+    redispatch seam; else pops ret
+    (@446468-64bd). Si-path ae +2,
+    si-zero join +1. Ret: reg_result
+    si-path, ae_ptr_head si-zero."""
+    steps = ["test_si_gate"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "word_c6_store": None, "cancel443d84_ran": False,
+           "cancel_eax_arg_fbe": None, "reg_eax_arg_byte": None,
+           "reg_edx_cb": 0x4461C8, "storebe": None,
+           "store_ae_final": None}
+    fae32 = fae & 0xFFFFFFFF
+    if (edx_in & 0xFFFF) == 0:
+        steps.append("si_zero_join_incae_local_gate")
+        out["store_ae_final"] = (fae32 + 1) & 0xFFFFFFFF
+        if (local_flag & 0xFFFF) == 0:
+            steps.append("local_zero_redispatch_seam")
+            out["branch"] = "redispatch_seam"
+            return out
+        steps.append("pops_ret_arrival_eax")
+        out["branch"] = "armfe_ret_join"
+        out["ret_eax"] = ae_ptr_head & 0xFFFFFFFF
+        return out
+    steps.append("wordc6_one_cancel443d84_seam_register443c5c_seam")
+    out["word_c6_store"] = 1
+    out["cancel443d84_ran"] = True
+    out["cancel_eax_arg_fbe"] = fbe & 0xFFFFFFFF
+    out["reg_eax_arg_byte"] = byte_after_inc & 0xFF
+    out["storebe"] = reg_result & 0xFFFFFFFF
+    out["store_ae_final"] = (fae32 + 2) & 0xFFFFFFFF
+    if (local_flag & 0xFFFF) == 0:
+        steps.append("join_incae_local_zero_redispatch_seam")
+        out["branch"] = "redispatch_seam"
+        return out
+    steps.append("join_incae_pops_ret_regresult")
+    out["branch"] = "armfe_ret"
+    out["ret_eax"] = reg_result & 0xFFFFFFFF
+    return out
+
+
+def sprite_op446300_armfd_4464be(edx_in: int, ae_ptr_head: int,
+                                  fbe: int, fae: int,
+                                  byte_after_inc: int,
+                                  reg_result: int,
+                                  local_flag: int) -> dict:
+    """Sprite op446300 arm-fd @4464be
+    (slice 809, byte 0xfd idx8):
+    twin of arm-fe: test si,si je
+    join @446500; eax=[be] word[c6]
+    =1 call 443d84 SEAM unconditional
+    discarded; ebx=[ae]+1 store;
+    al=byte[ebx] and eax,0ffh imul
+    eax,eax,3e8h (byte*1000); ebx=obj
+    edx=cb call 443c5c SEAM [be]=eax;
+    join inc[ae]; local WORD je
+    redispatch; else pops ret
+    (@4464be-6519)."""
+    steps = ["test_si_gate"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "word_c6_store": None, "cancel443d84_ran": False,
+           "cancel_eax_arg_fbe": None, "reg_eax_arg_byte1000": None,
+           "reg_edx_cb": 0x4461C8, "storebe": None,
+           "store_ae_final": None}
+    fae32 = fae & 0xFFFFFFFF
+    if (edx_in & 0xFFFF) == 0:
+        steps.append("si_zero_join_incae_local_gate")
+        out["store_ae_final"] = (fae32 + 1) & 0xFFFFFFFF
+        if (local_flag & 0xFFFF) == 0:
+            steps.append("local_zero_redispatch_seam")
+            out["branch"] = "redispatch_seam"
+            return out
+        steps.append("pops_ret_arrival_eax")
+        out["branch"] = "armfd_ret_join"
+        out["ret_eax"] = ae_ptr_head & 0xFFFFFFFF
+        return out
+    steps.append("wordc6_one_cancel443d84_seam_register443c5c_seam")
+    out["word_c6_store"] = 1
+    out["cancel443d84_ran"] = True
+    out["cancel_eax_arg_fbe"] = fbe & 0xFFFFFFFF
+    out["reg_eax_arg_byte1000"] = ((byte_after_inc & 0xFF) * 0x3E8) & 0xFFFFFFFF
+    out["storebe"] = reg_result & 0xFFFFFFFF
+    out["store_ae_final"] = (fae32 + 2) & 0xFFFFFFFF
+    if (local_flag & 0xFFFF) == 0:
+        steps.append("join_incae_local_zero_redispatch_seam")
+        out["branch"] = "redispatch_seam"
+        return out
+    steps.append("join_incae_pops_ret_regresult")
+    out["branch"] = "armfd_ret"
+    out["ret_eax"] = reg_result & 0xFFFFFFFF
+    return out
+
+
+def sprite_op446300_armfc_44651a(edx_in: int, ae_ptr_head: int,
+                                  fbe: int, be_result: int,
+                                  fae: int, byte_after_inc: int,
+                                  call43_result: int,
+                                  reg_result: int,
+                                  local_flag: int) -> dict:
+    """Sprite op446300 arm-fc @44651a
+    (slice 810, byte 0xfc idx7):
+    test si,si je join @446565;
+    eax=[be] word[c6]=1 call 443d84
+    SEAM unconditional (eax=be_result
+    stays); edx=[ae]+1 stored[ae];
+    ebx=byte[edx]; call 43fa07 SEAM
+    (eax=be_result arg); edx=eax sar
+    31; idiv ebx (signed, quot EAX
+    rem EDX); imul eax,edx,3e8h ->
+    rem*1000; ebx=obj edx=cb call
+    443c5c SEAM [be]=eax; join inc
+    [ae]; local WORD je redispatch;
+    else pops ret (@44651a-657e).
+    Byte==0 idiv fault depicted as
+    divzero_seam after pre-call store."""
+    steps = ["test_si_gate"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "word_c6_store": None, "cancel443d84_ran": False,
+           "cancel_eax_arg_fbe": None, "call43_eax_arg": None,
+           "divisor_byte": None, "reg_eax_arg_rem1000": None,
+           "reg_edx_cb": 0x4461C8, "storebe": None,
+           "store_ae_final": None}
+    fae32 = fae & 0xFFFFFFFF
+    if (edx_in & 0xFFFF) == 0:
+        steps.append("si_zero_join_incae_local_gate")
+        out["store_ae_final"] = (fae32 + 1) & 0xFFFFFFFF
+        if (local_flag & 0xFFFF) == 0:
+            steps.append("local_zero_redispatch_seam")
+            out["branch"] = "redispatch_seam"
+            return out
+        steps.append("pops_ret_arrival_eax")
+        out["branch"] = "armfc_ret_join"
+        out["ret_eax"] = ae_ptr_head & 0xFFFFFFFF
+        return out
+    steps.append("wordc6_one_cancel443d84_seam_incae_call43_seam")
+    out["word_c6_store"] = 1
+    out["cancel443d84_ran"] = True
+    out["cancel_eax_arg_fbe"] = fbe & 0xFFFFFFFF
+    out["call43_eax_arg"] = be_result & 0xFFFFFFFF
+    out["divisor_byte"] = byte_after_inc & 0xFF
+    if (byte_after_inc & 0xFF) == 0:
+        steps.append("idiv_divzero_fault_seam")
+        out["branch"] = "divzero_seam"
+        out["store_ae_final"] = (fae32 + 1) & 0xFFFFFFFF
+        return out
+    steps.append("idiv_rem1000_register443c5c_seam")
+    a = call43_result & 0xFFFFFFFF
+    sa = a - 0x100000000 if a >= 0x80000000 else a
+    b = byte_after_inc & 0xFF
+    q = abs(sa) // b
+    if sa < 0:
+        q = -q
+    rem = sa - q * b
+    out["reg_eax_arg_rem1000"] = (rem * 0x3E8) & 0xFFFFFFFF
+    out["storebe"] = reg_result & 0xFFFFFFFF
+    out["store_ae_final"] = (fae32 + 2) & 0xFFFFFFFF
+    if (local_flag & 0xFFFF) == 0:
+        steps.append("join_incae_local_zero_redispatch_seam")
+        out["branch"] = "redispatch_seam"
+        return out
+    steps.append("join_incae_pops_ret_regresult")
+    out["branch"] = "armfc_ret"
+    out["ret_eax"] = reg_result & 0xFFFFFFFF
+    return out
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

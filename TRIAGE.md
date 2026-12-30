@@ -20979,6 +20979,180 @@ advance, cancel-arg0 ran),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g617. Slice 801 results (sprite cb4461c8 tail)
+
+Tail @446236: expire -> [be]!=0
+cancel443d84 SEAM + clear, word6c
+=0, [b6]==0 ret eax-threaded
+(be-result or head-eax) else
+indirect-[b6] eax=[ba] ret result;
+advance @446273: [ae]++ edx=1 call
+446300 SEAM ret result. Fn 4461c8
+head-to-ret (s800+s801).
+Modelled: sprite_cb4461c8_tail_446236.
+
+Tests: assets 845/845 (expire+indirect
+ret9999h arg3333h, expire b6-zero
+ret7777h threaded, no-cancel ret
+8000h, indirect-no-cancel, advance
+ae9017h edx1 ret8888h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g618. Slice 802 results (sprite reset-ae loop)
+
+Fn @446294: new=[aa]+16h stored
+[ae]; old=[ae]prev; cmp old/new jbe
+skip ret=new-ae; loop call446300
+SEAM edx0 + inc [ae] while old>ae
+(count old-new); pops ret=last-call
+result when loop ran. Callee seam.
+Modelled: sprite_resetae_446294.
+
+Tests: assets 846/846 (3 calls final
+ae9019h ret7777h, old==new 0 ret
+9016h, old<new 0 final-new), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g619. Slice 803 results (sprite op446300 dispatch head)
+
+Head @446300: saves ecx=obj esi=edx
+ebp=4461c8h edi=obj+8 local0=0;
+dl=byte[[ae]]-0f5h cmp 0ah ja
+default446641h; jmp table@4462d4h
+11 entries f5..ff -> 446616/57f/
+5c0/3ed/3c3/41e/397/51a/4be/468/
+33b. Arms/default seam.
+Modelled: sprite_op446300_head_446300.
+
+Tests: assets 847/847 (ff idx10
+arm44633bh esi/cb/local/edi pins,
+f5 idx0 446616h, fa idx5 44641eh,
+f4 wrap255 default, 00 idx11
+default), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g620. Slice 804 results (sprite op446300 arm-ff)
+
+Arm @44633b (byte ffh): test si,si
+WORD je local-gate446648h seam;
+[be]!=0 cancel443d84 SEAM+clear;
+word[6c]=0; [ae]dec; [b6]==0 ->
+epilogue ret eax-threaded else
+indirect-[b6] eax=[ba] ret result.
+Modelled: sprite_op446300_armff_44633b.
+
+Tests: assets 848/848 (indirect ret
+9999h ae9015h arg3333h, epilogue
+ret9000h head-aeptr, epilogue ret
+7777h be-threaded, edx10000h si-word
+zero local-gate), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g621. Slice 805 results (sprite op446300 arm-fb)
+
+Arm @446397 (byte fbh): test si,si
+WORD je local-gate446648h seam;
+[ae]=[aa]+16h; cmp WORD local,0 je
+redispatch446319h seam; else pops
+ret=new-ae. Modelled:
+sprite_op446300_armfb_446397.
+
+Tests: assets 849/849 (local0
+redispatch ae9016h, local1 ret9016h,
+edx10000h si-word local-gate, local
+10000h word-zero redispatch), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g622. Slice 806 results (sprite op446300 arms f9/f8)
+
+Arm-f9 @4463c3 (byte f9h): si-gate;
+inc eax-arrival ->[cch]; inc[ae];
+local-word0 redispatch else ret
+ae_ptr+1. Arm-f8 @4463ed (byte
+f8h): si-gate; [cc]==0 same gate;
+[ae]=[cc]; local0 redispatch else
+ret=ae_ptr-arrival. Modelled:
+sprite_op446300_armf9_4463c3,
+sprite_op446300_armf8_4463ed.
+
+Tests: assets 850/850 (f9 cc9001h
+ae-inc9017h redispatch/ret, si-word
+gate; f8 aeABCDh redispatch, ret
+9000h arrival, cc0 gate), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g623. Slice 807 results (sprite op446300 arm-fa)
+
+Arm-fa @44641e (byte fah): si-word
+==0 -> sub-body inc[ae] local-gate;
+else [ae]=[aa]+16h+byte[ae_ptr+1];
+local-word0 redispatch else ret
+stored. Modelled:
+sprite_op446300_armfa_44641e.
+
+Tests: assets 851/851 (si1 byte5
+ae901Bh redispatch/ret, si0 sub-body
+ae9001h ret/redispatch, edx10000h
+si-word sub-body), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g624. Slice 808 results (sprite op446300 arm-fe)
+
+Arm-fe @446468 (byte feh): si-word
+==0 join-only inc[ae]; else wordc6
+=1 cancel443d84 SEAM unconditional,
+[ae]inc byte&ff register443c5c
+SEAM cb4461c8h storebe, join inc
+again (si-path +2); local-word0
+redispatch else ret threaded.
+Modelled: sprite_op446300_armfe_446468.
+
+Tests: assets 852/852 (si1 ae9018h
+ret7777h byte7 c6-1, local0
+redispatch, si0 ae9017h ret9000h
+arrival, fbe0 cancel-ran arg0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g625. Slice 809 results (sprite op446300 arm-fd)
+
+Arm-fd @4464be (byte fdh): FE twin
+with imul byte*3e8h register arg;
+si-word0 join-inc only; wordc6=1
+cancel443d84 SEAM unconditional;
+join inc again; local-word0
+redispatch else ret threaded.
+Modelled: sprite_op446300_armfd_4464be.
+
+Tests: assets 853/853 (arg7000 =
+7*3e8h ae9018h ret7777h, local0
+redispatch, si0 ae9017h ret9000h,
+fbe0 cancel-ran), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g626. Slice 810 results (sprite op446300 arm-fc)
+
+Arm-fc @44651a (byte fch): si-word0
+join-inc only; else wordc6=1
+cancel443d84 SEAM (eax=be-result
+feeds call43fa07 SEAM), [ae]inc
+byte divisor idiv rem*3e8h register
+443c5c SEAM storebe; join inc;
+local-word0 redispatch. Byte0
+idiv-fault depicted divzero seam.
+Modelled: sprite_op446300_armfc_44651a.
+
+Tests: assets 854/854 (rem3*1000=
+3000 ae9018h call43-arg4444h,
+local0 redispatch, byte0 divzero
+ae9017h, si0 ret9000h, negative
+rem-3 ->FFFFF448h), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
