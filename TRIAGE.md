@@ -24987,6 +24987,175 @@ completion, audit by owner before
 any integration. Next fn @44c4a4
 pending (1023+).
 
+## 5g859. Slice 1023 results (new tooling)
+
+Fn44c4a4 @44c4a4 wait loop:
+locals [[arg]+14h]+[472134h];
+loop IAT[473218h] FULL
+test !=0 exit / call
+44c4ec test ==0 loop;
+exit IAT[4731d0h] disc
+xor ret4 (@44c4a4-
+44c4e7). Modelled:
+sprite_fn44c4a4. Tests
+(NEW): targeted OK, assets
+1070/1070 (8.3s). Falsifier VERIFIED
+(diff-falsifier-s1023-max); 1023 CLOSED.
+
+## 5g860. Slice 1024 results (new tooling)
+
+Fn44c4ec HEAD @44c4ec:
+prologue sub 110h; parser
+44c6bc seam (buf 472265h
+size 400h); result cmp
+2/6/1 je exit seam @44c6aa
+else dispatch seam
+(@44c4ec-44c548). Modelled:
+sprite_fn44c4ec_head.
+Tests (NEW): targeted OK, assets
+1071/1071 (8.3s). Falsifier VERIFIED
+(diff-falsifier-s1024-max); 1024 CLOSED.
+
+## 5g861. Slice 1025 results (new tooling)
+
+Fn44c4ec DISPATCH @44c548:
+[esp+108h]!=0 pathB seam;
+type[ebp] UNSIGNED tree
+(<5: ==3 code2 / else A;
+==5 code3; <31h A; ==31h
+code1; ==104h code9; else
+A buf byte 0Ah); packet
+stores + common seam
+(@44c548-44c644). Modelled:
+sprite_fn44c4ec_dispatch.
+Tests (NEW): targeted OK, assets
+1072/1072 (8.1s). Falsifier VERIFIED
+(diff-falsifier-s1025-max); 1025 CLOSED.
+
+## 5g862. Slice 1026 results (new tooling)
+
+Fn44c4ec COMMON TAIL
+@44c644: IAT+45418c+IAT
+disc; ebx==0: parse==4
+restart seam / else xor
+ret0; ebx!=0: [472130h]
+gate cb eax=3 / absent
+44d990+43fa6b disc; call
+44ad44 ret kept (skip xor)
+(@44c644-44c6b8). Fn44c4ec
+COMPLETE. Modelled:
+sprite_fn44c4ec_tail.
+Tests (NEW): targeted OK, assets
+1073/1073 (8.1s). Falsifier VERIFIED
+(diff-falsifier-s1026-max); 1026 CLOSED.
+
+## 5g863. Slice 1027 results (new tooling)
+
+Parser HEAD @44c6bc: gate
+[4720a8h]/[4720b0h] WORD
+test ax fail eax=2 ret;
+vmethod[vt+64h] seam,
+[ebx]=out0 store; result
+SIGNED <0 or out0<4
+UNSIGNED -> err seam
+@44c74b; ok [esi]=out2,
+[46228ch]+=out0, eax=4 ret
+(@44c6bc-44c74b). Modelled:
+sprite_fn44c6bc_head.
+Tests (NEW): targeted OK, assets
+1074/1074 (8.5s). Falsifier VERIFIED
+(diff-falsifier-s1027-max); 1027 CLOSED.
+
+## 5g864. Slice 1028 results (new tooling)
+
+Parser ERR tail @44c74b:
+result==8877001eh eax=2 /
+==887700beh eax=6 / else
+eax=1 shared ret
+(@44c74b-44c77e). Parser
+COMPLETE. Modelled:
+sprite_fn44c6bc_err.
+Tests (NEW): targeted OK, assets
+1075/1075 (8.2s). Falsifier VERIFIED
+(diff-falsifier-s1028-max); 1028 CLOSED.
+
+## 5g865. Slice 1029 results (new tooling)
+
+Tail-jump micro @44c780:
+[4720a8h]!=0 jne 44c068
+tail seam; else ret entry
+eax kept (@44c780-44c78d).
+Modelled: sprite_fn44c780.
+Tests (NEW): targeted OK, assets
+1076/1076 (8.1s). Falsifier VERIFIED
+(diff-falsifier-s1029-max); 1029 CLOSED.
+
+## 5g866. Slice 1030 results (new tooling)
+
+Fn44c790 HEAD @44c790:
+ebx flag=(cx WORD!=0);
+gate a8/b0 fail xor ret0
+@44c8c5; call 44bfe8 disc;
+word[47219ah]!=0 or bh,2
+-> pathA vmethod[vt+c4h]
+seam else pathB [vt+68h]
+seam (@44c790-44c82e).
+Modelled: sprite_fn44c790_head.
+Tests (NEW): targeted OK, assets
+1077/1077 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1030-max); 1030 CLOSED.
+
+## 5g867. Slice 1031 results (new tooling)
+
+Fn44c790 TAIL @44c82e:
+stats stores (sel by cx
+WORD, [462288h]+=sel+ebx,
+[462290h]++); vresult
+UNSIGNED tree: reporter2
+(45d3ach) iff in set
+{80004001,80070057,
+88770078,96,e6,010eh,
+0168h} else xor ret0
+(@44c82e-44c8cd). Fn44c790
+COMPLETE. Modelled:
+sprite_fn44c790_tail.
+Tests (NEW): targeted OK, assets
+1078/1078 (7.9s). Falsifier VERIFIED
+(diff-falsifier-s1031-max); 1031 CLOSED.
+
+## 5g868. Slice 1032 results (new tooling)
+
+Wrapper @44c8d0: ecx&=ffffh;
+call 44c790 seam; FULL test
+==0 ret0; [472130h]==0 ->
+44d990 disc + xor + jmp
+43fa6b tail seam; else
+eax=1 call [472130h] disc
+ret cb result (@44c8d0-
+44c8fb). Modelled:
+sprite_fn44c8d0. Tests
+(NEW): targeted OK, assets
+1079/1079 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1032-max); 1032 CLOSED.
+
+## 5g869. Checkpoint 1023-1032 (parallel full-five)
+
+Slices 1023-1032 verified & committed:
+wait loop44c4a4, fn44c4ec
+head+dispatch+tail (COMPLETE),
+parser44c6bc head+err
+(COMPLETE), micro44c780,
+fn44c790 head+tail (COMPLETE),
+wrapper44c8d0. Suites (parallel,
+20.6s): assets 1079, engine 66,
+sdl 19, viewer 6, blk0 17 (1187
+total) OK. Integration pause
+remains owner-direction: draft
+plan in SEPARATE file at slicing
+completion, audit by owner before
+any integration. Next fn @44c900
+pending (1033+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
