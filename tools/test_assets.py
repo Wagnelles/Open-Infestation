@@ -20542,6 +20542,203 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["branch"], r["memset_called"]),
                          ("reporter2711_exit", False))
 
+    def test_sprite953(self):
+        # slice 953: fn44a728 loop (pathA/B node search @44a7e6)
+        t = assets.sprite_fn44a728_loop_44a7e6
+        r = t(1, 0xA000, 0x20, [5, 0], 0x777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["copied"],
+                          r["matched_b"], r["reporter_code"]),
+                         ("found_ret0", 0, True, False, None))
+        r = t(1, 0, 0x20, [0], 0x777)
+        self.assertEqual((r["branch"], r["copied"]), ("found_ret0", False))
+        r = t(1, 0xA000, 1, [0], 0x777)
+        self.assertEqual((r["branch"], r["copied"]), ("found_ret0", False))
+        r = t(1, 0xA000, 0x20, [5, 6], 0x777)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["reporter_code"], r["matched_b"]),
+                         ("notfound_reporter", 0x777, 2, False))
+        r = t(0, 0xA000, 0x20, [0], 0x777)
+        self.assertEqual((r["branch"], r["reporter_code"],
+                          r["matched_b"]),
+                         ("notfound_reporter", 2, True))
+        r = t(0, 0xA000, 0x20, [7], 0x777)
+        self.assertEqual((r["branch"], r["reporter_code"],
+                          r["matched_b"]),
+                         ("notfound_reporter", 1, False))
+        r = t(0, 0xA000, 0x20, [0, 0], 0x777)
+        self.assertEqual((r["branch"], r["copied"], r["matched_b"]),
+                         ("found_ret0", True, True))
+        r = t(0, 0xA000, 0x20, [], 0x777)
+        self.assertEqual((r["branch"], r["reporter_code"]),
+                         ("notfound_reporter", 1))
+        r = t(1, 0xA000, 0x20, [], 0x777)
+        self.assertEqual((r["branch"], r["reporter_code"]),
+                         ("notfound_reporter", 2))
+        r = t(1, 0xA000, 0xFFFFFFFF, [0], 0x777)
+        self.assertEqual((r["branch"], r["copied"]),
+                         ("found_ret0", False))
+
+    def test_sprite954(self):
+        # slice 954: fn44a8aa head (mode6/fmt gates + table dispatch)
+        t = assets.sprite_fn44a8aa_head_44a8aa
+        r = t(6, b" x", 0x555, 9, 0x999)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["dispatch_target"]),
+                         ("mode6_exit", 0x555, None))
+        r = t(0x10006, b" x", 0x555, 0, 0x999)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["dispatch_target"]),
+                         ("mode_oob_exit", 0, 0x44AAC3))
+        r = t(3, b" x", 0x555, 1, 0x999)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["dispatch_target"]),
+                         ("fmt_fail_ret44ad44", 0x999, None))
+        r = t(0, b" \t\nabc", 0x555, 0, 0x999)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["dispatch_target"], r["skipped"],
+                          r["fmt_index"]),
+                         ("dispatch_table", None, 0x44A986, 3, 3))
+        r = t(7, b"abc", 0x555, 0, 0x999)
+        self.assertEqual((r["branch"], r["dispatch_target"],
+                          r["skipped"]),
+                         ("dispatch_table", 0x44A936, 0))
+        r = t(5, b"\x00x", 0x555, 0, 0x999)
+        self.assertEqual((r["branch"], r["dispatch_target"],
+                          r["skipped"]),
+                         ("dispatch_table", 0x44AA86, 0))
+        r = t(8, b" abc", 0x555, 0, 0x999)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["dispatch_target"], r["skipped"]),
+                         ("mode_oob_exit", 0, 0x44AAC3, 1))
+
+    def test_sprite955(self):
+        # slice 955: fn44a8aa arm7 (src select + copy @44a936)
+        t = assets.sprite_fn44a8aa_arm7_44a936
+        r = t(0x41, 0x9000, 0x20, 0x777, 0x888)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["src_selector"], r["size_arg"]),
+                         ("arm7_ret0", 0, "fmt", 0x20))
+        r = t(0, 0x9000, 0x20, 0x777, 0x888)
+        self.assertEqual((r["branch"], r["src_selector"]),
+                         ("arm7_ret0", "edi"))
+        r = t(0, 0, 0x30, 0x777, 0x888)
+        self.assertEqual((r["branch"], r["src_selector"],
+                          r["size_arg"]),
+                         ("arm7_ret0", "default", 0x30))
+
+    def test_sprite956(self):
+        # slice 956: fn44a8aa arm0 (44ee30 chain + word store @44a986)
+        t = assets.sprite_fn44a8aa_arm0_44a986
+        r = t(0, 1, 1, 1, 0x1234)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_word_esi"]),
+                         ("empty_fmt_tail", 0, 0x1234))
+        r = t(0x61, 0, 1, 1, 0x1234)
+        self.assertEqual((r["branch"], r["store_word_esi"]),
+                         ("arm0_ret0", 0))
+        r = t(0x61, 1, 0, 1, 0x1234)
+        self.assertEqual(r["store_word_esi"], 0)
+        r = t(0x61, 1, 1, 0, 0x1234)
+        self.assertEqual(r["store_word_esi"], 0)
+        r = t(0x30, 1, 1, 1, 0x1234)
+        self.assertEqual(r["store_word_esi"], 0)
+        r = t(0x61, 1, 1, 1, 0x1234)
+        self.assertEqual((r["branch"], r["store_word_esi"]),
+                         ("arm0_ret0", 1))
+        r = t(0x61, 0x10000, 1, 1, 0x1234)
+        self.assertEqual(r["store_word_esi"], 1)
+
+    def test_sprite957(self):
+        # slice 957: fn44a8aa arm1 (atoi/movsx word store @44a9ea)
+        t = assets.sprite_fn44a8aa_arm1_44a9ea
+        r = t(0, 0x8001, 0x9999)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store_edx"],
+                          r["store_word_esi"]),
+                         ("arm1_ret0", 0, 0xFFFF8001, 0x8001))
+        r = t(0, 0x0010, 0x9999)
+        self.assertEqual((r["store_edx"], r["store_word_esi"]),
+                         (0x10, 0x10))
+        r = t(0x41, 0x8001, 0x12345678)
+        self.assertEqual((r["store_edx"], r["store_word_esi"]),
+                         (0x12345678, 0x5678))
+        r = t(0x41, 0, 0xFFFFFFFF)
+        self.assertEqual((r["store_edx"], r["store_word_esi"]),
+                         (0xFFFFFFFF, 0xFFFF))
+
+    def test_sprite958(self):
+        # slice 958: fn44a8aa arm2 (atoi/zero-ext word store @44aa13)
+        t = assets.sprite_fn44a8aa_arm2_44aa13
+        r = t(0, 0x8001, 0x9999)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store_edx"],
+                          r["store_word_esi"]),
+                         ("arm2_ret0", 0, 0x8001, 0x8001))
+        r = t(0, 0x10, 0x9999)
+        self.assertEqual((r["store_edx"], r["store_word_esi"]),
+                         (0x10, 0x10))
+        r = t(0x41, 0x8001, 0x12345678)
+        self.assertEqual((r["store_edx"], r["store_word_esi"]),
+                         (0x12345678, 0x5678))
+
+    def test_sprite959(self):
+        # slice 959: fn44a8aa arm3 (453d2c/dword store @44aa3c)
+        t = assets.sprite_fn44a8aa_arm3_44aa3c
+        r = t(0, 0xDEADBEEF, 0x9999)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_dword_esi"]),
+                         ("arm3_ret0", 0, 0xDEADBEEF))
+        r = t(0x41, 0xDEADBEEF, 0x12345678)
+        self.assertEqual((r["store_dword_esi"], r["ret_eax"]),
+                         (0x12345678, 0))
+        r = t(0x41, 0, 0xFFFFFFFF)
+        self.assertEqual(r["store_dword_esi"], 0xFFFFFFFF)
+
+    def test_sprite960(self):
+        # slice 960: fn44a8aa arm4 (453d2c/dword store @44aa61, arm3 twin)
+        t = assets.sprite_fn44a8aa_arm4_44aa61
+        r = t(0, 0xDEADBEEF, 0x9999)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_dword_esi"]),
+                         ("arm4_ret0", 0, 0xDEADBEEF))
+        r = t(0x41, 0xDEADBEEF, 0x12345678)
+        self.assertEqual((r["store_dword_esi"], r["ret_eax"]),
+                         (0x12345678, 0))
+        r = t(0x41, 0, 0xFFFFFFFF)
+        self.assertEqual(r["store_dword_esi"], 0xFFFFFFFF)
+
+    def test_sprite961(self):
+        # slice 961: fn44a8aa arm5 (strtod pair store @44aa86)
+        t = assets.sprite_fn44a8aa_arm5_44aa86
+        r = t(0, 0x11223344, 0x55667788, 0x99999999, 0x88888888)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_lo_esi"], r["store_hi_esi4"]),
+                         ("arm5_ret0", 0, 0x11223344, 0x55667788))
+        r = t(0x41, 0x11223344, 0x55667788, 0xAABBCCDD, 0xEEFF0011)
+        self.assertEqual((r["store_lo_esi"], r["store_hi_esi4"]),
+                         (0xAABBCCDD, 0xEEFF0011))
+
+    def test_sprite962(self):
+        # slice 962: fn44a8aa wrappers (modes 0-4 + mode7 @44aad8)
+        t = assets.sprite_wrappers_44aad8
+        r = t(0, 0x9000, 0x1111, 0x2222, 0x555)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["wrapper_mode_out"], r["ret_cleanup"]),
+                         ("simple_wrapper_ret", 0x555, 0, 4))
+        r = t(4, 0x9000, 0x1111, 0x2222, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["wrapper_mode_out"]),
+                         ("simple_wrapper_ret", 0, 4))
+        r = t(7, 0x3333, 0x1111, 0x2222, 0x777)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["wrapper_mode_out"], r["pushed_args"],
+                          r["ret_cleanup"]),
+                         ("wrapper7_ret", 0x777, 7,
+                          (0x2222, 0x1111, 0x3333), 8))
+        r = t(5, 0x9000, 0x1111, 0x2222, 0x555)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("invalid_wrapper", None))
+        r = t(6, 0x9000, 0x1111, 0x2222, 0x555)
+        self.assertEqual(r["branch"], "invalid_wrapper")
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

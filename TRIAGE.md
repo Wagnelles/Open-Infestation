@@ -23892,6 +23892,162 @@ integration phase only on owner
 resume. Fn44a728 loop @44a7e6
 pending (953+).
 
+## 5g782. Slice 953 results (new tooling)
+
+Fn44a728 LOOP @44a7e6: node walk;
+cx!=0 pathA (453cd7 vs esi str,
+match -> copy444b74 if buf/size
+signed>1, found-word ret0);
+cx==0 pathB (453cd7 vs frame str,
+match sets cx=1 continue as A);
+exhausted -> reporter code2
+(cx!=0) / code1 (cx==0) ret
+threaded (@44a7e6-44a885).
+Fn44a728 COMPLETE. Modelled:
+sprite_fn44a728_loop_44a7e6.
+Tests (NEW): targeted OK, assets
+1000/1000 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s953-max); 953 CLOSED.
+
+## 5g783. Slice 954 results (new tooling)
+
+Fn44a8aa HEAD @44a8aa: mode6
+special (44a728 seam exit);
+fmt 44a728 into frame buf
+(!=0 fail -> 44ad44 seam ret);
+ws-skip fmt buf; mode>7
+unsigned -> 44aac3 ret0/mode
+table @44a888 dispatch (data
+targets) (@44a8aa-44a932).
+Modelled: sprite_fn44a8aa_head_44a8aa.
+Tests (NEW): targeted OK, assets
+1001/1001 (8.1s). R1 pin-gap (mode6
+FULL cmp discriminator 0x10006)
+fixed test-only; delta VERIFIED
+(s954d-max); 954 CLOSED.
+
+## 5g784. Slice 955 results (new tooling)
+
+Fn44a8aa ARM7 @44a936: 4448a4
+seam disc; fmt[0]!=0 src=fmt /
+==0 src=edi if edi!=0 else
+45cf48 default; copy444b74 seam
+term0; ret [esp+19ch]=0
+(@44a936-44a983). Modelled:
+sprite_fn44a8aa_arm7_44a936.
+Tests (NEW): targeted OK, assets
+1002/1002 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s955-max); 955 CLOSED.
+
+## 5g785. Slice 956 results (new tooling)
+
+Fn44a8aa ARM0 @44a986: fmt[0]==0
+-> @44aa23 shared tail (word
+[edi] store); else 44ee30 chain
+(45cf28/4c/50 FULL gates) +
+'0' cmp -> word0 else word1;
+store word [esi]; ret0
+(@44a986-44a9e7+tail). Modelled:
+sprite_fn44a8aa_arm0_44a986.
+Tests (NEW): targeted OK, assets
+1003/1003 (8.1s). Falsifier VERIFIED
+(diff-falsifier-s956-max); 956 CLOSED.
+
+## 5g786. Slice 957 results (new tooling)
+
+Fn44a8aa ARM1 @44a9ea: fmt[0]==0
+-> movsx edx,word[edi]; else
+atoi4523db seam edx=eax; store
+word[esi]=dx; ret0
+(@44a9ea-44aa10). Modelled:
+sprite_fn44a8aa_arm1_44a9ea.
+Tests (NEW): targeted OK, assets
+1004/1004 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s957-max); 957 CLOSED.
+
+## 5g787. Slice 958 results (new tooling)
+
+Fn44a8aa ARM2 @44aa13: fmt[0]==0
+-> xor eax + shared tail mov
+ax,word[edi] (zero-extended);
+else atoi4523db seam; store
+word[esi]=ax; ret0
+(@44aa13-44aa39). Modelled:
+sprite_fn44a8aa_arm2_44aa13.
+Tests (NEW): targeted OK, assets
+1005/1005 (7.9s). Falsifier VERIFIED
+(diff-falsifier-s958-max); 958 CLOSED.
+
+## 5g788. Slice 959 results (new tooling)
+
+Fn44a8aa ARM3 @44aa3c: fmt[0]==0
+-> eax=dword[edi]; else call
+453d2c seam; store dword[esi];
+ret0 (@44aa3c-44aa5e).
+Modelled: sprite_fn44a8aa_arm3_44aa3c.
+Tests (NEW): targeted OK, assets
+1006/1006 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s959-max); 959 CLOSED.
+
+## 5g789. Slice 960 results (new tooling)
+
+Fn44a8aa ARM4 @44aa61: twin of
+arm3 (instruction-identical
+modulo addresses, lead diff-
+verified): fmt[0]==0 dword[edi]
+else 453d2c seam; store
+dword[esi]; ret0
+(@44aa61-44aa83). Modelled:
+sprite_fn44a8aa_arm4_44aa61.
+Tests (NEW): targeted OK, assets
+1007/1007 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s960-max); 960 CLOSED.
+
+## 5g790. Slice 961 results (new tooling)
+
+Fn44a8aa ARM5 @44aa86: fmt[0]==0
+copy [edi]/[edi+4] pair; else
+strtod453d99 seam fstp qword
+frame pair; store pair
+[esi]/[esi+4]; ret0
+(@44aa86-44aad3). Fn44a8aa
+COMPLETE. Modelled:
+sprite_fn44a8aa_arm5_44aa86.
+Tests (NEW): targeted OK, assets
+1008/1008 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s961-max); 961 CLOSED.
+
+## 5g791. Slice 962 results (new tooling)
+
+Fn44a8aa WRAPPERS @44aad8:
+modes 0-4 simple wrappers
+(buf/0/ecx pushes, ecx=mode,
+call 44a8a8 = push esi/edi
+bytes + fn, ret4 threaded);
+mode7 variant @44ab4c (arg2/
+arg1/ecx pushes, ret8); no
+mode5/6 wrappers
+(@44aad8-44ab65). Modelled:
+sprite_wrappers_44aad8. Tests
+(NEW): targeted OK, assets
+1009/1009 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s962-max); 962 CLOSED.
+
+## 5g792. Checkpoint 953-962 (parallel full-five)
+
+Slices 953-962 verified & committed:
+fn44a728 loop (COMPLETE),
+fn44a8aa head + arms 7/0/1/2/3/4/5
+(COMPLETE), fn44a8aa wrappers.
+Suites (parallel, 18.4s): assets
+1009, engine 66, sdl 19, viewer 6,
+blk0 17 (1117 total) OK.
+Integration pause remains owner-
+direction: draft plan in SEPARATE
+file at slicing completion, audit
+by owner before any integration.
+Next fn @44ab68 pending (963+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
