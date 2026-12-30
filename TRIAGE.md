@@ -22558,6 +22558,23 @@ identified, unexecuted.
 
 Tests: assets 930/930.
 
+## 5g704. Optimization item 5 results (SDL build-once)
+
+tools/test_sdl.py now builds engine_sdl once in
+setUpClass (class tempdir; tearDownClass cleanup);
+test_frame inline build removed, _build returns
+shared EXE/ENV. Original moved byte-identical to
+legacy/tools/test_sdl.py (git rename). Interleaved
+SDL A/B: orig median 15.61s, build-once 13.62s,
+ratio 1.146 — noise band (<25%), unproven-but-
+harmless per protocol. Falsifier VERIFIED: derivation
+exact (3 hunks), build-removed/early-delete/wrong-exe
+mutants all fail loudly, skipUnless skips setUpClass
+(host-probed), fresh-vs-shared PPM byte-identical.
+
+Tests: sdl 19/19 (13.3s). All optimization items
+0-5 landed; item 6 (wait-probing) long in practice.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

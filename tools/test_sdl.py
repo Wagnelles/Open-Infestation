@@ -29,19 +29,29 @@ def sdl3_available():
 @unittest.skipUnless(sdl3_available(), "gcc + sdl3 pkg-config unavailable")
 class TestSdlSkeleton(unittest.TestCase):
     """Slice 161: native SDL3 frame renders headless to PPM."""
+    @classmethod
+    def setUpClass(cls):
+        cls._td = tempfile.TemporaryDirectory()
+        cls.EXE = str(Path(cls._td.name) / "engine_sdl")
+        cls.ENV = dict(os.environ, SDL_VIDEODRIVER="dummy")
+        cflags = subprocess.run(["pkg-config", "--cflags", "sdl3"],
+                                capture_output=True, text=True, check=True).stdout.split()
+        libs = subprocess.run(["pkg-config", "--libs", "sdl3"],
+                              capture_output=True, text=True, check=True).stdout.split()
+        subprocess.run(["gcc", "-O1"] + cflags +
+                       [str(ROOT / "tools" / "engine_sdl.c"), "-o", cls.EXE] + libs,
+                       check=True, capture_output=True, text=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._td.cleanup()
+
 
     def test_frame(self):
         with tempfile.TemporaryDirectory() as td:
-            exe = str(Path(td) / "engine_sdl")
+            exe = self.EXE
             ppm = str(Path(td) / "frame.ppm")
-            cflags = subprocess.run(["pkg-config", "--cflags", "sdl3"],
-                                    capture_output=True, text=True, check=True).stdout.split()
-            libs = subprocess.run(["pkg-config", "--libs", "sdl3"],
-                                  capture_output=True, text=True, check=True).stdout.split()
-            subprocess.run(["gcc", "-O1"] + cflags +
-                           [str(ROOT / "tools" / "engine_sdl.c"), "-o", exe] + libs,
-                           check=True, capture_output=True, text=True)
-            env = dict(os.environ, SDL_VIDEODRIVER="dummy")
+            env = self.ENV
             r = subprocess.run([exe, ppm], env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("frame ok", r.stdout)
@@ -59,15 +69,7 @@ class TestSdlSkeleton(unittest.TestCase):
 
 
     def _build(self, td):
-        exe = str(Path(td) / "engine_sdl")
-        cflags = subprocess.run(["pkg-config", "--cflags", "sdl3"],
-                                capture_output=True, text=True, check=True).stdout.split()
-        libs = subprocess.run(["pkg-config", "--libs", "sdl3"],
-                              capture_output=True, text=True, check=True).stdout.split()
-        subprocess.run(["gcc", "-O1"] + cflags +
-                       [str(ROOT / "tools" / "engine_sdl.c"), "-o", exe] + libs,
-                       check=True, capture_output=True, text=True)
-        return exe, dict(os.environ, SDL_VIDEODRIVER="dummy")
+        return self.EXE, self.ENV
 
     def test_real_spec(self):
         """Slice 162: real Map1 dims + Scen01 spawns via engine.sdl_spec
