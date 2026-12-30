@@ -22532,6 +22532,32 @@ concurrent run counts exact; non-blocking console line
 order drift + SIGINT orphan note. Sequential runner
 remains the falsifier/mutant protocol.
 
+## 5g703. Optimization item 3 results (pins + definition)
+
+Appended test_opt_timer_pins (lock 0/19, suck 0/59,
+grow 9) + test_opt_writepng_ch4 (IHDR color_type 6 +
+IDAT roundtrip). Falsifier R1: timer pins VERIFIED
+(5 mutants killed, executed); found PRE-EXISTING
+zero-coverage seam write_png ch4 branch (viewer-
+consumed; else6->2 mutant passed full assets) —
+closed in-slice by ch4 pin (delta VERIFIED).
+Completeness: 29 transitive zero-ref symbols cleared
+by caller-pin reasoning only (per-symbol mutants
+UNVERIFIED beyond write_png) — hole class NOT claimed
+closed generally; narrower claim only.
+Standing workflow (hybrid cadence, owner-approved):
+per slice targeted + assets; full five at checkpoints
+and shared-code slices. Shared-code = any helper
+referenced by engine/viewer/SDL code (consumption
+graph), or any edit to an existing helper instead of
+appending. Falsifier cap (item 4) rides on same
+definition, effective from this slice (R1 was capped).
+Residual: classification stays human judgment (no
+mechanical checker); append-shadow slip paths
+identified, unexecuted.
+
+Tests: assets 930/930.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

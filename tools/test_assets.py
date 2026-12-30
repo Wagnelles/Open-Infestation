@@ -18824,6 +18824,31 @@ class TestPathfind410a08(unittest.TestCase):
         finally:
             assets._PNG_CACHE_CAP = old_cap
 
+    def test_opt_timer_pins(self):
+        # optimization item 3: engine-consumed timer boundary pins
+        self.assertEqual(assets.lock_init_timer(0), 0)
+        self.assertEqual(assets.lock_init_timer(19), 19)
+        self.assertEqual(assets.suck_init_timer(0), 0)
+        self.assertEqual(assets.suck_init_timer(59), 59)
+        self.assertEqual(assets.grow_rearm_timer(9), 9)
+
+    def test_opt_writepng_ch4(self):
+        # optimization item 3 follow-up: write_png RGBA branch pin
+        # (viewer-consumed; was zero-coverage, falsifier opt3)
+        import tempfile
+        rows = [bytes(range(8)), bytes(range(8, 16))]
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "x4.png"
+            assets.write_png(out, 2, 2, rows, 4)
+            data = out.read_bytes()
+            self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+            w, h = struct.unpack_from(">II", data, 16)
+            self.assertEqual((w, h), (2, 2))
+            self.assertEqual(data[25], 6)
+            idat = data[data.index(b"IDAT") + 4:data.index(b"IEND") - 4]
+            raw = b"".join(b"\x00" + r for r in rows)
+            self.assertEqual(zlib.decompress(idat), raw)
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
