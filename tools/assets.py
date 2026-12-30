@@ -30706,6 +30706,1312 @@ def dos_unpack_455e6c(date_word: int, time_word: int,
             "fields": fields, "ret_eax": mktime_result & 0xFFFFFFFF}
 
 
+def ldouble_round_458946(a_lo: int, a_hi: int) -> dict:
+    """Ldouble round @458946
+    (slice 701): esi=edx B,
+    ebp=eax A; load A pair,
+    xchg, store copy to B
+    (@45894b-5a). ecx=hi&
+    7ff00000h expbits:
+    ==0 -> zero [B] ret
+    (@45895f-65/71-79);
+    >=43300000h -> xchg back,
+    zero [A] ret (@458967-71);
+    bx=(ecx>>14h)-3ffh jb ->
+    zero [B] (@45897f-89/71).
+    Normal: mask build
+    edx=fff00000h sar e (>14h:
+    sar15h+rcr eax,1+sar e-15h;
+    else sar cl, eax=0); [B+4]&
+    =edx,[B]&=eax; ~masks &
+    [A] -> 458a21 u64->double
+    s626 SEAM (edi=expbits);
+    res_hi!=0 -> edx|=sign
+    (orig hi&80000000h popped);
+    store [A]=res pair
+    (@45898b-9cd)."""
+    def sar32(v, n):
+        v &= 0xFFFFFFFF
+        s = v - 0x100000000 if v & 0x80000000 else v
+        return (s >> n) & 0xFFFFFFFF
+    steps = ["copy_a_to_b"]
+    alo = a_lo & 0xFFFFFFFF
+    ahi = a_hi & 0xFFFFFFFF
+    ecx = ahi & 0x7FF00000
+    b_pair = (alo, ahi)
+    a_pair = (alo, ahi)
+    if ecx == 0:
+        steps.append("exp0_zero_b")
+        return {"steps": steps, "branch": "exp0_zero_b",
+                "a_pair": a_pair, "b_pair": (0, 0)}
+    if ecx >= 0x43300000:
+        steps.append("huge_zero_a")
+        return {"steps": steps, "branch": "huge_zero_a",
+                "a_pair": (0, 0), "b_pair": b_pair}
+    e = ((ecx >> 20) - 0x3FF) & 0xFFFF
+    if e & 0x8000 or ((ecx >> 20) - 0x3FF) < 0:
+        steps.append("underflow_zero_b")
+        return {"steps": steps, "branch": "underflow_zero_b",
+                "a_pair": a_pair, "b_pair": (0, 0)}
+    steps.append("mask_build")
+    if e > 0x14:
+        edx_m = sar32(0xFFF00000, 0x15)
+        eax_m = sar32(0x80000000, e - 0x15)
+    else:
+        edx_m = sar32(0xFFF00000, e)
+        eax_m = 0
+    b_pair = (alo & eax_m, ahi & edx_m)
+    steps.append("mask_b_and_convert_rem_seam")
+    rem = u64_double_458a21(alo & (~eax_m & 0xFFFFFFFF),
+                            ahi & (~edx_m & 0xFFFFFFFF), ecx)
+    res_hi = rem["edx"]
+    if res_hi != 0:
+        res_hi |= ahi & 0x80000000
+    a_pair = (rem["eax"], res_hi)
+    return {"steps": steps, "branch": "normal",
+            "a_pair": a_pair, "b_pair": b_pair}
+
+
+def hex_u64_double_4589d6(digits: bytes) -> dict:
+    """Hex to double @4589d6
+    (slice 702): esi=eax str,
+    pushes save dst edx; acc
+    edx:ecx:eax=0. Loop al=
+    [esi] je end (@4589e4-e8);
+    edi=edx ebx=ecx; ecx*=2
+    adc; ecx*=2 adc; ecx+=ebx
+    adc edi (*5); ecx*=2 adc
+    (*10); al&=0fh; ecx+=eax
+    adc edx,0; esi++ (@4589ea-
+    a06). End: eax=ecx, edi=
+    43300000h, call 458a21 s626
+    SEAM; [dst]=eax/edx pair
+    (@458a08-20). digit=byte&f
+    (0-9 exact, a-f -> 1-6)."""
+    steps = ["acc_loop_x10_add"]
+    acc = 0
+    for b in digits.split(b"\x00", 1)[0]:
+        acc = (acc * 10 + (b & 0xF)) & 0xFFFFFFFFFFFFFFFF
+    steps.append("convert_458a21_seam")
+    res = u64_double_458a21(acc & 0xFFFFFFFF,
+                            (acc >> 32) & 0xFFFFFFFF, 0x43300000)
+    return {"steps": steps, "branch": "done", "acc": acc,
+            "ret_pair": (res["eax"], res["edx"])}
+
+
+def pow_scale_head_458a72(exp_eax: int, exp_ecx: int,
+                           ebx_val: int, conv_result: int,
+                           count_result: int) -> dict:
+    """Pow-scale head @458a72
+    (slice 703): ebp frame,
+    ecx=[ebp+10h], ebx=
+    [ebp+14h]; cmp eax,ecx
+    je skip (@458a79-81);
+    else edx=ecx-eax push,
+    push [ebp+ch], push
+    [ebp+8], call 458ab3
+    pow10-scale s627 SEAM,
+    fstp [ebp+8] (@458a83-95).
+    Then lea eax,[ebp+8],
+    edx=ebx call 4597ea
+    double->u64 s636 SEAM;
+    edx=ebx eax=ecx call
+    4597b0 digit-count s637
+    SEAM; ret 10h (@458a98-
+    b0)."""
+    steps = ["exp_cmp"]
+    if exp_eax == exp_ecx:
+        steps.append("equal_skip_scale")
+        branch = "skip_scale"
+    else:
+        steps.append("scale_458ab3_seam_diff")
+        branch = "scaled"
+    steps.append("convert_4597ea_seam_count_4597b0_seam")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": count_result & 0xFFFFFFFF,
+            "conv_eax": conv_result & 0xFFFFFFFF,
+            "exp_diff": (exp_ecx - exp_eax) & 0xFFFFFFFF}
+
+
+def abnormal_term_458bd0() -> dict:
+    """Abnormal term @458bd0
+    (slice 704): call [46296c]
+    exp-thunk fnptr s618 SEAM
+    (result discarded);
+    push edx; edx=0ffh; eax=
+    45dcd8 "ABNORMAL
+    TERMINATION\\r\\n"; call
+    45a0cb exit-stub s588 SEAM;
+    pop edx; ret (@458bd0-e7)."""
+    return {"steps": ["call_exp_thunk_46296c_seam",
+                      "push_edx_save", "write_abnormal_45a0cb_seam",
+                      "pop_edx_ret"],
+            "branch": "abnormal_seam", "edx_arg": 0xFF,
+            "msg_va": 0x45DCD8}
+
+
+def heap_size_adjust_458be8(size_eax: int, largest_14: int) -> dict:
+    """Heap size adjust head
+    @458be8 (slice 705): push
+    esi,edi,ecx,ds; ds=edx.
+    eax==0 je zero-ret
+    (@458bee-f0); eax+=0bh jb
+    zero-ret overflow (@458bf2-
+    f5); al&=f8h align8;
+    edx=10h; eax-=edx; cmc;
+    sbb ecx,ecx mask=-CF;
+    eax&=ecx; eax+=edx ->
+    adj = max(a,10h) (a>=10h keeps
+    a-10h then +10h back = a)
+    (@458bf7-c05); cmp eax,
+    [ebx+14h] ja zero-ret
+    (@458c07-0a). Else walk
+    free list SEAM (@458c0c+)."""
+    steps = ["size_zero_test"]
+    size = size_eax & 0xFFFFFFFF
+    if size == 0:
+        steps.append("zero_ret0")
+        return {"steps": steps, "branch": "fail_zero",
+                "ret_eax": 0, "adjusted": None}
+    steps.append("align8_add11_test")
+    t = size + 0xB
+    if t > 0xFFFFFFFF:
+        steps.append("overflow_ret0")
+        return {"steps": steps, "branch": "fail_zero",
+                "ret_eax": 0, "adjusted": None}
+    a = t & 0xFFFFFFF8
+    adj = a if a >= 0x10 else 0x10
+    steps.append("adj_vs_largest_test")
+    if adj > (largest_14 & 0xFFFFFFFF):
+        steps.append("too_big_ret0")
+        return {"steps": steps, "branch": "fail_zero",
+                "ret_eax": 0, "adjusted": adj}
+    steps.append("walk_freelist_seam")
+    return {"steps": steps, "branch": "adjusted_ready",
+            "ret_eax": None, "adjusted": adj}
+
+
+def heap_walk_split_458c0c(adj: int, block_sizes: list) -> dict:
+    """Heap walk/split @458c0c
+    (slice 706): esi=[desc+ch]
+    first free, edi=[desc+10h]
+    largest-ptr override if
+    adj<=edi size (@458c0c-19).
+    Loop: edx=[esi] size;
+    adj<=edx unsigned jbe fit
+    (@458c1b-1f); else edi-=edx
+    (cmc mask), next=[esi+8]
+    cmp sentinel [desc+20h]
+    jne loop (@458c21-34);
+    exhausted: [desc+14h]=edi
+    recompute-largest, ret0
+    (@458c34-39). Fit: rem=
+    size-adj; [desc+10h]=edi;
+    inc [desc+18h] allocs;
+    rem<10h jb whole: unlink
+    block, dec [desc+1ch]
+    frees (@458c69-79); else
+    split: newblk=esi+adj,
+    head=newblk, [newblk]=rem,
+    [esi]=adj, prev/next links
+    (@458c4b-67). Common:
+    [esi]|=1 used, ret esi+4
+    (@458c7e-8a)."""
+    steps = ["walk_freelist_seam"]
+    a = adj & 0xFFFFFFFF
+    for i, sz in enumerate(block_sizes):
+        blk = sz & 0xFFFFFFFF
+        if a <= blk:
+            rem = blk - a
+            steps.append("fit_found")
+            if rem < 0x10:
+                steps.append("whole_unlink_seam")
+                return {"steps": steps, "branch": "whole_seam",
+                        "ret_offset": 4, "block_index": i,
+                        "remainder": rem}
+            steps.append("split_remainder_seam")
+            return {"steps": steps, "branch": "split_seam",
+                    "ret_offset": 4, "block_index": i,
+                    "remainder": rem}
+        steps.append("next_block_seam")
+    steps.append("exhausted_ret0_seam")
+    return {"steps": steps, "branch": "fail_zero",
+            "ret_offset": None, "block_index": None,
+            "remainder": None}
+
+
+def heap_bin_walk_458d15(attempts: int, size_words: list) -> dict:
+    """Heap bin walk @458d15
+    (slice 707): edi=esi+[esi]
+    next block; loop edx=[edi]:
+    test dl,1 je 458d4e insert
+    if free (@458d19-1e);
+    cmp edx,ffffffffh je recheck
+    (@458d20-23); dl&=feh;
+    edi+=edx skip used block;
+    dec eax attempts jne loop
+    (@458d25-2b); exhausted ->
+    recheck @458d2d. attempts=0
+    wraps to ffffffffh on first
+    dec (bin0 path walks on).
+    size_words = successive block
+    size words after the freed
+    block, address order."""
+    steps = ["setup_next_block"]
+    eax = attempts & 0xFFFFFFFF
+    for i, w in enumerate(size_words):
+        w &= 0xFFFFFFFF
+        if (w & 1) == 0:
+            steps.append("free_found_insert_seam")
+            return {"steps": steps, "branch": "free_found",
+                    "block_index": i, "attempts_left": eax}
+        if w == 0xFFFFFFFF:
+            steps.append("sentinel_recheck_seam")
+            return {"steps": steps, "branch": "recheck",
+                    "block_index": None, "attempts_left": eax}
+        eax = (eax - 1) & 0xFFFFFFFF
+        steps.append("skip_used_dec_attempts")
+        if eax == 0:
+            steps.append("exhausted_recheck_seam")
+            return {"steps": steps, "branch": "recheck",
+                    "block_index": None, "attempts_left": eax}
+    steps.append("list_end_recheck_seam")
+    return {"steps": steps, "branch": "recheck",
+            "block_index": None, "attempts_left": eax}
+
+
+def heap_recheck_walk_458d2d(esi: int, head_c: int, head28: int,
+                             walk_addrs: list) -> dict:
+    """Heap recheck walk @458d2d
+    (slice 708): edi=[ebx+ch]
+    head; cmp esi,edi jae skip
+    (@458d2d-32) else edi=
+    [ebx+28h] (@458d34). Loop
+    @458d37: cmp esi,edi jb
+    458d4e insert pred (@458d39);
+    edi=[edi+8] next, cmp jb
+    insert; 3-hop unroll then
+    jmp 458d37 (@458d3b-4c) --
+    behavior = plain loop.
+    walk_addrs = link-order
+    addrs from the start node;
+    pred = first addr > esi
+    unsigned; walk end ->
+    sentinel pred (desc+20h)."""
+    steps = ["start_head_test"]
+    e = esi & 0xFFFFFFFF
+    if e >= (head_c & 0xFFFFFFFF):
+        steps.append("start_head")
+        start = "head"
+    else:
+        steps.append("start_head28")
+        start = "head28"
+    for i, a in enumerate(walk_addrs):
+        av = a & 0xFFFFFFFF
+        if e < av:
+            steps.append("pred_found_insert_seam")
+            return {"steps": steps, "branch": "pred_found",
+                    "start": start, "pred_index": i,
+                    "pred_addr": av}
+        steps.append("next_link")
+    steps.append("sentinel_pred_seam")
+    return {"steps": steps, "branch": "pred_sentinel",
+            "start": start, "pred_index": None, "pred_addr": None}
+
+
+def stack_probe_459148(entry_edx: int, fs8_value: int,
+                       watermark: int, esp_entry: int) -> dict:
+    """Stack probe @459148
+    (slice 709): push edx save
+    (@459148); eax=fs:[8],
+    edx=eax=F (@459149-4f);
+    call [4626b4] getter SEAM
+    -> eax=P cell ptr; cmp
+    edx(F),[eax](W) jbe grow
+    (@459157-59). Fast: eax=
+    esp-edx (edx=F) pop ret
+    (@45915b-60). Grow: call
+    getter, [eax]=edx store
+    W=F (@459167), call getter,
+    eax=esp-[cell] (=esp-F)
+    pop ret (@459169-76).
+    entry_edx only saved/
+    restored. ret = esp_entry
+    -4-F (push counted)."""
+    steps = ["push_edx_save", "load_fs8_edx", "getter_call_seam"]
+    F = fs8_value & 0xFFFFFFFF
+    W = watermark & 0xFFFFFFFF
+    if F <= W:
+        steps.append("grow_store_watermark_seam")
+        steps.append("reread_watermark_seam")
+        branch = "grow"
+        wm_new = F
+    else:
+        steps.append("fast_ret")
+        branch = "fast"
+        wm_new = W
+    ret = (esp_entry - 4 - F) & 0xFFFFFFFF
+    return {"steps": steps, "branch": branch,
+            "ret_eax": ret, "watermark_new": wm_new,
+            "restored_edx": entry_edx & 0xFFFFFFFF}
+
+
+def mktime_head_4528f6(sec: int, minute: int, hour: int,
+                       mday: int, mon: int, year: int) -> dict:
+    """Mktime head @4528f6
+    (slice 710): ebp=tm eax.
+    mon=[ebp+10h] idiv 12
+    (sar31 sign trick): edi=
+    mon%12 trunc-rem, eax=
+    mon/12 trunc-quot
+    (@4528fe-916). year0=
+    [ebp+14h] signed cmp
+    f4fb7ea1h: year0< bound
+    -> eax=-1 ret (@452918-25).
+    year=year0+quot; while
+    edi<0: year-- edi+=12
+    (@45292a-43); year<0 jl ->
+    -1 (@452945-47/920). Leap
+    call 456493(year+76ch):
+    &3!=0 ->0; %100!=0 ->1;
+    %400==0 ->1 else 0; ebx =
+    leap?45dff2:45dfd8 tables.
+    days=365y+(y+3)/4 sar
+    (@45295d-76); += word
+    [ebx+edi*2] cumdays; +=mday;
+    dec; year!=0 dec (@45297d-89).
+    secs=(hour*60+min)*60+sec
+    (@45298a-a9); while secs<0:
+    days-- secs+=15180h
+    (@4529ab-b6). Tail seam
+    (4568da/456b6e tz/isdst)."""
+    def tdiv(a, b):
+        q = abs(a) // b
+        return -q if a < 0 else q
+    def s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    steps = ["mon_idiv12"]
+    mon_s = s32(mon)
+    year0 = s32(year)
+    q = tdiv(mon_s, 12)
+    edi = mon_s - q * 12
+    steps.append("raw_year_bound_test")
+    if year0 < -184607327:
+        steps.append("ret_neg1_rawbound")
+        return {"steps": steps, "branch": "ret_neg1_rawbound",
+                "ret_eax": 0xFFFFFFFF, "days": None, "secs": None}
+    y = year0 + q
+    steps.append("normalize_mon")
+    while edi < 0:
+        y -= 1
+        edi += 12
+    steps.append("neg_year_test")
+    if y < 0:
+        steps.append("ret_neg1_negyear")
+        return {"steps": steps, "branch": "ret_neg1_negyear",
+                "ret_eax": 0xFFFFFFFF, "days": None, "secs": None}
+    steps.append("leap_call_456493_seam")
+    yf = y + 1900
+    if yf & 3:
+        leap = 0
+    elif yf - tdiv(yf, 100) * 100 != 0:
+        leap = 1
+    elif yf - tdiv(yf, 400) * 400 == 0:
+        leap = 1
+    else:
+        leap = 0
+    cum = ([0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335]
+           if leap else
+           [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334])
+    days = 365 * y + tdiv(y + 3, 4) + cum[edi] + s32(mday)
+    steps.append("days_before_month_mday")
+    days -= 1
+    if y != 0:
+        days -= 1
+    secs = (s32(hour) * 60 + s32(minute)) * 60 + s32(sec)
+    steps.append("secs_accumulate")
+    steps.append("neg_secs_normalize")
+    while secs < 0:
+        days -= 1
+        secs += 86400
+    steps.append("tail_4568da_seam")
+    return {"steps": steps, "branch": "secs_ready",
+            "ret_eax": None, "days": days, "secs": secs,
+            "norm_mon": edi, "norm_year": y, "leap": leap}
+
+
+def mktime_tail_4529b8(days: int, secs: int, isdst: int,
+                       tz_bias: int, dst_bias: int,
+                       auto_isdst: int) -> dict:
+    """Mktime tail @4529b8
+    (slice 711): ecx=tm edx=secs
+    eax=days ebx=0 call 4568da
+    SEAM, call 456b6e SEAM
+    (@4529b8-c5). esi+= [462898]
+    tz (@4529ca-d3); isdst=
+    [ebp+20h] <0 signed jge-skip
+    else call 4565e7 SEAM
+    (@4529d5-db); isdst>0 signed
+    esi-=[46289c] dst (@4529e0-e6);
+    while esi<0 signed: days--
+    esi+=15180h (@4529ec-f7).
+    cmp days,63deh jl -> -1
+    (@4529f9-ff/920); ==: t=
+    esi-15180h; tz<=0 signed
+    -> -1; t>=0 -> ret t
+    (@452a05-1e); >: ret = esi+
+    (days-63dfh)*15180h via
+    shl/sub chain (@452a23-3f)
+    == secs+(days-25567)*86400.
+    All adds 32-bit wrapped;
+    compares signed."""
+    def s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    steps = ["call4568da_seam", "call456b6e_seam"]
+    d = s32(days)
+    s = s32(secs) & 0xFFFFFFFF
+    steps.append("add_tz_bias")
+    s = (s + (tz_bias & 0xFFFFFFFF)) & 0xFFFFFFFF
+    isdst_s = s32(isdst)
+    if isdst_s < 0:
+        steps.append("auto_isdst_4565e7_seam")
+        isdst_s = s32(auto_isdst)
+    if isdst_s > 0:
+        steps.append("sub_dst_bias")
+        s = (s - (dst_bias & 0xFFFFFFFF)) & 0xFFFFFFFF
+    if s32(s) < 0:
+        steps.append("neg_secs_rollover")
+    while s32(s) < 0:
+        d -= 1
+        s = (s + 86400) & 0xFFFFFFFF
+    steps.append("range_check_63de")
+    if d < 25566:
+        steps.append("ret_neg1_range")
+        return {"steps": steps, "branch": "ret_neg1_range",
+                "ret_eax": 0xFFFFFFFF, "days": d}
+    if d == 25566:
+        steps.append("edge_25566_check")
+        t = (s - 86400) & 0xFFFFFFFF
+        if s32(tz_bias) <= 0 or s32(t) < 0:
+            steps.append("ret_neg1_edge")
+            return {"steps": steps, "branch": "ret_neg1_edge",
+                    "ret_eax": 0xFFFFFFFF, "days": d}
+        steps.append("ret_edge_t")
+        return {"steps": steps, "branch": "ret_edge",
+                "ret_eax": t, "days": d}
+    steps.append("recompose_ret_seam")
+    ret = (s + ((d - 25567) & 0xFFFFFFFF) * 86400) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "ret_recomposed",
+            "ret_eax": ret, "days": d}
+
+
+def errno_map_453f97(input_eax: int) -> dict:
+    """Errno map @453f97
+    (slice 712): push edx;
+    edx=eax; call 455172
+    store-TLS(+8) SEAM
+    (@453f97-9a). cmp edx,
+    7bh(123) je eax=1
+    (@453f9f-a9); cmp ceh(206)
+    je eax=9 (@453fab-b8);
+    cmp b7h(183) je eax=7
+    (@453fba-c7); cmp edx,13h
+    jbe keep else edx=13h
+    clamp (@453fc9-d3); eax=
+    dword[edx+4627a5h] sar 18h
+    table top-byte signed
+    (@453fd3-d9); call 45514d
+    set-errno SEAM; eax=-1
+    pop ret (@453fdc-e7).
+    Table dwords read from
+    binary DGROUP bytes."""
+    table = [0, 11, 5, -1, 6, 36, 32, 103, 46, 32,
+             48, 57, 57, 32, 51, 52, 104, 112, 0, 0]
+    steps = ["store_tls_errno_455172_seam"]
+    v = input_eax & 0xFFFFFFFF
+    if v == 0x7B:
+        steps.append("map123_code1")
+        code = 1
+        branch = "map_7b"
+    elif v == 0xCE:
+        steps.append("map206_code9")
+        code = 9
+        branch = "map_ce"
+    elif v == 0xB7:
+        steps.append("map183_code7")
+        code = 7
+        branch = "map_b7"
+    else:
+        steps.append("table_lookup_clamp13")
+        idx = v if v <= 0x13 else 0x13
+        code = table[idx]
+        branch = "table"
+    steps.append("set_errno_45514d_seam")
+    return {"steps": steps, "branch": branch,
+            "errno_code": code, "errno_arg": code & 0xFFFFFFFF,
+            "ret_eax": 0xFFFFFFFF}
+
+
+def heap_alloc_44dc20(size_eax: int, ga1_ptr: int,
+                      commit1_result: int, ga2_ptr: int,
+                      ga3_ptr: int) -> dict:
+    """Heap alloc @44dc20
+    (slice 713): ebx=eax size;
+    push size,0 call [4731ec]
+    GlobalAlloc SEAM !=0 ->
+    ret ptr (@44dc66 shared).
+    Fail: eax=size call 443718
+    commit SEAM; cmp eax,ebx
+    jae retry (@44dc3a-44) else
+    xor eax ret0 (@44dc3e-43).
+    Retry: GlobalAlloc(0,size)
+    !=0 -> ret (@44dc47-66);
+    fail: eax=7fffffffh call
+    443718 SEAM; GlobalAlloc
+    (0,size) ret whatever
+    (@44dc52-66). unsigned
+    compares. commit2 result
+    discarded (no cmp)."""
+    steps = ["globalalloc1_seam"]
+    size = size_eax & 0xFFFFFFFF
+    if (ga1_ptr & 0xFFFFFFFF) != 0:
+        steps.append("ret_ga1")
+        return {"steps": steps, "branch": "tier1",
+                "tier": 1, "ret_eax": ga1_ptr & 0xFFFFFFFF}
+    steps.append("commit1_443718_seam")
+    if (commit1_result & 0xFFFFFFFF) < size:
+        steps.append("commit_short_ret0")
+        return {"steps": steps, "branch": "commit_short_ret0",
+                "tier": 0, "ret_eax": 0}
+    steps.append("globalalloc2_seam")
+    if (ga2_ptr & 0xFFFFFFFF) != 0:
+        steps.append("ret_ga2")
+        return {"steps": steps, "branch": "tier2",
+                "tier": 2, "ret_eax": ga2_ptr & 0xFFFFFFFF}
+    steps.append("commit2_443718_seam")
+    steps.append("globalalloc3_seam")
+    return {"steps": steps, "branch": "tier3",
+            "tier": 3, "ret_eax": ga3_ptr & 0xFFFFFFFF}
+
+
+def heap_calloc_44dc6c(count_eax: int, size_edx: int,
+                       ga1_ptr: int, commit1_result: int,
+                       ga2_ptr: int, ga3_ptr: int) -> dict:
+    """Heap calloc @44dc6c
+    (slice 714): ebx=edx;
+    imul ebx,eax total=
+    size*count 32-bit wrap
+    (@44dc6e-73); eax=total
+    call 44dc20 alloc s713
+    SEAM-composed (@44dc75);
+    ecx=eax; test eax je
+    ret0-ish exit (@44dc7a-7e);
+    xor edx,edx call 44fa50
+    memset-zero s630 SEAM
+    (eax=ptr ebx=total)
+    (@44dc80-82); eax=ecx
+    pops ret (@44dc87-8b)."""
+    steps = ["imul_total"]
+    total = ((count_eax & 0xFFFFFFFF) *
+             (size_edx & 0xFFFFFFFF)) & 0xFFFFFFFF
+    steps.append("alloc_44dc20_seam")
+    alloc = heap_alloc_44dc20(total, ga1_ptr, commit1_result,
+                              ga2_ptr, ga3_ptr)
+    ptr = alloc["ret_eax"]
+    if ptr == 0:
+        steps.append("null_skip_memset")
+        return {"steps": steps, "branch": "null_ret0",
+                "total": total, "ret_eax": 0}
+    steps.append("memset_zero_44fa50_seam")
+    return {"steps": steps, "branch": "zeroed",
+            "total": total, "ret_eax": ptr}
+
+
+def heap_strdup_44dc9c(data: bytes, ga1_ptr: int,
+                       commit1_result: int, ga2_ptr: int,
+                       ga3_ptr: int) -> dict:
+    """Heap strdup @44dc9c
+    (slice 715): esi=edi=eax;
+    ecx=ffffffffh eax=0 repnz
+    scasb to NUL (@44dc9f-a8);
+    not ecx dec ecx lea
+    eax,[ecx+1] size=len+1
+    (@44dcaa-ad); call 44dc20
+    s713 alloc; ecx=ptr test
+    je ret0 exit (@44dcb0-b9);
+    copy 2 bytes/iter incl NUL
+    (@44dcbe-d4); pop edi;
+    eax=ecx ret (@44dcd6-db).
+    Depiction end w/o NUL maps
+    to NUL (seam)."""
+    steps = ["strlen_scasb"]
+    nul = data.find(0)
+    content = data if nul < 0 else data[:nul]
+    length = len(content)
+    size = length + 1
+    steps.append("alloc_44dc20_seam")
+    alloc = heap_alloc_44dc20(size, ga1_ptr, commit1_result,
+                              ga2_ptr, ga3_ptr)
+    ptr = alloc["ret_eax"]
+    if ptr == 0:
+        steps.append("null_skip_copy")
+        return {"steps": steps, "branch": "null_ret0",
+                "alloc_size": size, "copied": 0, "ret_eax": 0}
+    steps.append("copy_loop_incl_nul")
+    return {"steps": steps, "branch": "copied",
+            "alloc_size": size, "copied": size, "ret_eax": ptr}
+
+
+def heap_free_44dc8c(ptr_eax: int, gf_result: int) -> dict:
+    """Heap free @44dc8c
+    (slice 716): push ecx;
+    push edx; push eax;
+    BYTE[eax]=55h poison
+    (@44dc8f, no null check);
+    call [4731f0] GlobalFree
+    SEAM (@44dc92); pop edx;
+    pop ecx; ret (@44dc99-9b).
+    eax after = GlobalFree
+    result (discarded by
+    callers as seam)."""
+    steps = ["push_saves", "poison_byte_55_store",
+             "globalfree_seam", "pop_ret"]
+    return {"steps": steps, "branch": "freed",
+            "poisoned_byte": 0x55,
+            "ret_eax": gf_result & 0xFFFFFFFF}
+
+
+def heap_realloc_44dce0(ptr_eax: int, newsize_edx: int,
+                        gr_result: int) -> dict:
+    """Heap realloc @44dce0
+    (slice 717): push ecx;
+    push 2; push edx;
+    push eax; call [473200]
+    GlobalReAlloc SEAM
+    (ptr,size,flags=2)
+    (@44dce0-ec); pop ecx;
+    ret (@44dcec-ed). eax =
+    GlobalReAlloc result."""
+    steps = ["push_ecx_save", "push_args_flags2",
+             "globalrealloc_seam", "pop_ret"]
+    return {"steps": steps, "branch": "realloced",
+            "flags_arg": 2,
+            "ret_eax": gr_result & 0xFFFFFFFF}
+
+
+def word_zero_store_44dcf0(out1_eax: int, out2_ebx: int,
+                           out3_edx: int, scratch_ecx: int) -> dict:
+    """Word zero store @44dcf0
+    (slice 718): push esi;
+    esi=eax(out1); WORD[ecx]
+    =0 (@44dcf3); ax=WORD[ecx];
+    eax&=ffffh zero-extend
+    (@44dcf8-fb) => value 0;
+    [ebx]=eax [edx]=eax
+    [esi]=eax (@44dd00-04);
+    pop esi ret (@44dd06-08).
+    All three outs store 0
+    regardless of prior bytes."""
+    steps = ["push_esi", "zero_word_ecx", "zero_extend_ax",
+             "store_three_outs_seam", "pop_ret"]
+    return {"steps": steps, "branch": "stored_zero",
+            "stored_value": 0,
+            "outs": [out1_eax & 0xFFFFFFFF, out2_ebx & 0xFFFFFFFF,
+                     out3_edx & 0xFFFFFFFF]}
+
+
+def stream_open_44dd09(arg_eax: int, mode_edx: int,
+                       open_result: int, mode_result: int) -> dict:
+    """Stream open @44dd09
+    (slice 719): push saves;
+    sub esp,140h buf; edi=edx
+    esi=ebx out-ptr (@44dd12-16);
+    edx=esp push, push eax
+    call 45b5a4 open SEAM ->
+    ecx=eax (@44dd16-1f);
+    cmp eax,-1 jne ok; fail:
+    [ebx]=eax(-1), call 453fe8
+    errno SEAM, epilogue ret-1
+    (@44dd21-2d/6f). Ok: edi==0
+    -> edi=ffffffe7h default
+    (@44dd2f-33); ebx=esp edx=
+    edi eax=ecx call 45453c
+    mode SEAM (@44dd38-3e);
+    eax==0 fail: [esi]=-1,
+    push ecx call 45b59e close
+    SEAM, eax=2 call 453f97
+    s712 errno-map SEAM, ret-1
+    (@44dd47-5d); else [esi]=
+    ecx(handle) [esi+4]=edi
+    eax=esi call 454501 reg
+    SEAM xor eax ret0
+    (@44dd5f-6d)."""
+    steps = ["alloc_buf_140", "open_45b5a4_seam"]
+    ecx = open_result & 0xFFFFFFFF
+    if ecx == 0xFFFFFFFF:
+        steps.append("store_neg1_out")
+        steps.append("errno_453fe8_seam")
+        return {"steps": steps, "branch": "open_fail",
+                "ret_eax": 0xFFFFFFFF, "out0": 0xFFFFFFFF,
+                "out1": None}
+    edi = mode_edx & 0xFFFFFFFF
+    steps.append("mode_test")
+    if edi == 0:
+        edi = 0xFFFFFFE7
+        steps.append("default_mode_e7")
+    steps.append("setmode_45453c_seam")
+    if (mode_result & 0xFFFFFFFF) == 0:
+        steps.append("store_neg1_out")
+        steps.append("close_45b59e_seam")
+        em = errno_map_453f97(2)
+        steps.append("errno_map_453f97_seam")
+        return {"steps": steps, "branch": "mode_fail",
+                "ret_eax": 0xFFFFFFFF, "out0": 0xFFFFFFFF,
+                "out1": None, "errno_code": em["errno_code"]}
+    steps.append("store_handle_mode")
+    steps.append("register_454501_seam")
+    return {"steps": steps, "branch": "opened",
+            "ret_eax": 0, "out0": ecx, "out1": edi}
+
+
+def stream_resume_44dd79(handle_in: int, mode_in: int,
+                         seek_result: int, mode_result: int) -> dict:
+    """Stream resume @44dd79
+    (slice 720): push saves;
+    sub esp,140h; esi=eax
+    stream struct (@44dd7d-83);
+    eax=esp push; edx=[esi]
+    handle push; call 45b598
+    seek SEAM (@44dd85-8b);
+    test eax jne ok; fail call
+    453fe8 errno SEAM -> ret-1
+    (@44dd90-99/b6). Ok: ebx=
+    esp edx=[esi+4] mode eax=
+    [esi] handle call 45453c
+    setmode SEAM (@44dd9b-a2);
+    eax==0 je errno-fail
+    (@44dda7-a9/94); else edx=
+    esp eax=esi call 454501
+    register SEAM xor eax ret0
+    (@44ddab-b4)."""
+    steps = ["alloc_buf_140", "seek_45b598_seam"]
+    if (seek_result & 0xFFFFFFFF) == 0:
+        steps.append("errno_453fe8_seam")
+        return {"steps": steps, "branch": "seek_fail",
+                "ret_eax": 0xFFFFFFFF}
+    steps.append("setmode_45453c_seam")
+    if (mode_result & 0xFFFFFFFF) == 0:
+        steps.append("errno_453fe8_seam")
+        return {"steps": steps, "branch": "mode_fail",
+                "ret_eax": 0xFFFFFFFF}
+    steps.append("register_454501_seam")
+    return {"steps": steps, "branch": "resumed", "ret_eax": 0}
+
+
+def segment_commit_443718(request_eax: int, flag_word: int,
+                          listA_vals: list, listB_vals: list,
+                          resA: list, resB: list,
+                          res0: list) -> dict:
+    """Segment commit @443718
+    (slice 721): ecx=eax req,
+    ebx=0 accum (@44371c-1e);
+    req==0 -> zero path
+    @443795. Else ax=(word
+    [461dd8]==0) sete, store
+    back ax (@443728-35):
+    toggle! ax!=0 -> list
+    [47150c] stride4 next
+    (@443740-63); ax==0 ->
+    list [471510] stride8
+    (@443767-8c). Walk: call
+    4437bc(node[0], edx=req)
+    SEAM, acc+=ret; next null
+    -> exit; acc>req unsigned
+    -> exit; else continue.
+    Zero path: walk listA
+    full (edx=0 to callee,
+    no acc check, flag
+    untouched) (@443795-b1).
+    Exit eax=accum (@4437b3).
+    resA/resB/res0 = depicted
+    per-node callee results."""
+    steps = ["accum_init"]
+    req = request_eax & 0xFFFFFFFF
+    if req == 0:
+        steps.append("zero_req_listA_walk")
+        acc = 0
+        n = 0
+        for r in res0:
+            acc = (acc + (r & 0xFFFFFFFF)) & 0xFFFFFFFF
+            n += 1
+        steps.append("exit_accum")
+        return {"steps": steps, "branch": "zero_req_walk",
+                "ret_eax": acc, "flag_out": flag_word & 0xFFFF,
+                "list_used": "A", "nodes_processed": n}
+    flag_out = 1 if (flag_word & 0xFFFF) == 0 else 0
+    steps.append("toggle_flag_word")
+    if flag_out == 1:
+        steps.append("walk_listA_47150c")
+        results = resA
+        vals = listA_vals
+        branch = "walk_listA"
+    else:
+        steps.append("walk_listB_471510")
+        results = resB
+        vals = listB_vals
+        branch = "walk_listB"
+    acc = 0
+    n = 0
+    for i, rv in enumerate(results):
+        acc = (acc + (rv & 0xFFFFFFFF)) & 0xFFFFFFFF
+        n += 1
+        steps.append("node_commit_4437bc_seam")
+        if i == len(results) - 1:
+            break
+        if acc > req:
+            steps.append("acc_over_req_exit")
+            break
+    steps.append("exit_accum")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": acc, "flag_out": flag_out,
+            "list_used": "A" if flag_out == 1 else "B",
+            "nodes_processed": n}
+
+
+def segment_node_4437bc(seg_present: bool, magic_ok: bool,
+                        request: int, blocks: list) -> dict:
+    """Segment node @4437bc
+    (slice 722): ebp=eax seg,
+    esi=edx req, ebx=0
+    (@4437c4-c8). Sig: eax!=0
+    && dword[eax+1ch]==
+    52474d52h 'RMGR' -> ax=1
+    else 0; ax==0 -> eax=0
+    exit (@4437ca-e7/8e4).
+    req==0 FREE path
+    @4437f0: eax=[ebp+ch]
+    chain; ==0 exit-0accum
+    (@4438e2). Loop @4437fe:
+    edx=[eax] blk ecx=[eax+4]
+    next; BYTE[edx+17h]&1==0
+    -> advance (@443803-23);
+    else eax=[edx+eh] ptr
+    edi=[edx+12h] size; call
+    44dc8c free s716 SEAM;
+    edx=[edx+ah]; edi+=4;
+    call 44e5a4 unlink SEAM;
+    ebx+=edi (@443809-21).
+    Advance eax=ecx; ecx!=0
+    loop. Ret accum ebx.
+    req!=0 COMMIT path
+    @44382e = next-slice seam.
+    blocks = (flag17, size12)
+    depicted chain order."""
+    steps = ["sig_gate"]
+    if (not seg_present) or (not magic_ok):
+        steps.append("bad_sig_ret0")
+        return {"steps": steps, "branch": "bad_sig",
+                "ret_eax": 0, "freed_total": 0}
+    if (request & 0xFFFFFFFF) != 0:
+        steps.append("commit_path_seam")
+        return {"steps": steps, "branch": "commit_seam",
+                "ret_eax": None, "freed_total": None}
+    steps.append("free_walk")
+    total = 0
+    freed = 0
+    for flag17, size12 in blocks:
+        if flag17 & 1:
+            steps.append("free_block_44dc8c_seam")
+            steps.append("unlink_44e5a4_seam")
+            total = (total + ((size12 & 0xFFFFFFFF) + 4)) & 0xFFFFFFFF
+            freed += 1
+    steps.append("exit_accum")
+    return {"steps": steps, "branch": "freed_walk",
+            "ret_eax": total, "freed_total": total,
+            "blocks_freed": freed}
+
+
+def segment_commit_path_44382e(request: int,
+                               blocks: list) -> dict:
+    """Segment commit path
+    @44382e (slice 723):
+    eax=[ebp+ch] chain ecx=0
+    best (@44382e-35). Search
+    loop @443839: edx=[eax];
+    BYTE[edx+17h]&1==0 -> next
+    (@44383b-53); edi=[edx+12h]
+    size; cmp esi(req),edi ja
+    -> next (req>size skip);
+    ecx==0 -> take best=edx
+    else cmp edi,[ecx+12h]
+    jae -> next (size>=best
+    skip); take. Next eax=
+    [eax+4] ==0 -> done; cmp
+    ebx,esi jb loop (ebx=0
+    here, always). @44385e:
+    [esp]=&seg+4; best!=0 ->
+    free best via 44dc8c s716
+    + unlink 44e5a4 SEAMS,
+    ret size+4 (@443868-81).
+    best==0 @44388c: chain==0
+    -> ret0; else edi=[esp]
+    ebp=req*8 target; free-all
+    loop @44389e: flagged ->
+    free+unlink accum+=size+4;
+    ecx(next)==0 -> ret accum;
+    accum>=target unsigned ->
+    ret accum (@4438de-e2).
+    blocks=(flag17,size12)."""
+    steps = ["best_search"]
+    req = request & 0xFFFFFFFF
+    best_idx = None
+    best_size = None
+    for i, (flag17, size12) in enumerate(blocks):
+        if not (flag17 & 1):
+            continue
+        sz = size12 & 0xFFFFFFFF
+        if req > sz:
+            continue
+        if best_idx is None or sz < best_size:
+            best_idx = i
+            best_size = sz
+            steps.append("take_best")
+    if best_idx is not None:
+        steps.append("free_best_44dc8c_seam")
+        steps.append("unlink_best_44e5a4_seam")
+        return {"steps": steps, "branch": "freed_best",
+                "ret_eax": (best_size + 4) & 0xFFFFFFFF,
+                "best_index": best_idx}
+    if not blocks:
+        steps.append("empty_chain_ret0")
+        return {"steps": steps, "branch": "empty_ret0",
+                "ret_eax": 0, "best_index": None}
+    steps.append("free_all_loop")
+    target = (req * 8) & 0xFFFFFFFF
+    acc = 0
+    freed = 0
+    hit_target = False
+    for flag17, size12 in blocks:
+        if acc >= target:
+            hit_target = True
+            break
+        if flag17 & 1:
+            steps.append("free_block_44dc8c_seam")
+            steps.append("unlink_44e5a4_seam")
+            acc = (acc + ((size12 & 0xFFFFFFFF) + 4)) & 0xFFFFFFFF
+            freed += 1
+    steps.append("target_reached_ret" if hit_target
+                 else "chain_end_ret")
+    return {"steps": steps, "branch": "free_all",
+            "ret_eax": acc, "best_index": None,
+            "blocks_freed": freed}
+
+
+def iat_findfirstfilea_45b5a4(ret_iat: int) -> dict:
+    """FindFirstFileA thunk
+    @45b5a4 (slice 724): single
+    jmp [4734d8] (@45b5a4).
+    PE import parse: KERNEL32
+    .FindFirstFileA at IAT slot
+    0x4734D8. Open call of
+    44dd09 stream-open. Ret
+    HANDLE passthrough (INVALID
+    HANDLE_VALUE=-1 on fail)."""
+    return {"steps": ["jmp_iat4734d8_findfirstfilea"],
+            "iat_slot": 0x4734D8,
+            "import": "KERNEL32.FindFirstFileA",
+            "ret": ret_iat & 0xFFFFFFFF}
+
+
+def iat_findclose_45b59e(ret_iat: int) -> dict:
+    """FindClose thunk @45b59e
+    (slice 724): single jmp
+    [4734d4] (@45b59e). PE
+    import parse: KERNEL32
+    .FindClose at IAT slot
+    0x4734D4. Close call of
+    44dd09 mode-fail path.
+    Ret BOOL passthrough."""
+    return {"steps": ["jmp_iat4734d4_findclose"],
+            "iat_slot": 0x4734D4,
+            "import": "KERNEL32.FindClose",
+            "ret": ret_iat & 0xFFFFFFFF}
+
+
+def frame_seq_4438f0(arg1: int, arg2: int, cx_word: int,
+                     r453898: int, ax43fa40: int, r453930a: int,
+                     r453930b: int, reporter_result: int) -> dict:
+    """Frame seq @4438f0
+    (slice 725): pushes+sub4;
+    ebp=arg1 [esp+14h] edi=
+    arg2 [esp+18h] esi=eax
+    (@4438f6-fe); ebx&=ffffh
+    (@443900); eax=[esi] call
+    453898 SEAM (@443906-08);
+    eax!=0 -> call 44ad44
+    reporter SEAM jmp epilogue
+    ret8 (@44390d-16/70).
+    Ok: ebx=edi edx=ebp
+    word[esp]=cx call 43fa40
+    SEAM ax=result; ebx=4
+    word[esp+2]=ax edx=esp
+    eax=[esi] call 453930
+    SEAM (@443918-33); eax!=0
+    -> reporter epilogue
+    (@443938-47). Again
+    ebx=edi edx=ebp eax=[esi]
+    call 453930 SEAM; !=0 ->
+    reporter (@44394a-64).
+    Else eax=[esi] call 4539a8
+    SEAM xor eax ret0
+    (@443967-6e)."""
+    steps = ["frame_args_load", "mask_bx_ffff_seam",
+             "call453898_seam"]
+    if (r453898 & 0xFFFFFFFF) != 0:
+        steps.append("reporter_44ad44_seam")
+        return {"steps": steps, "branch": "fail1_report",
+                "ret_eax": reporter_result & 0xFFFFFFFF}
+    steps.append("pack_buf_cx_ax")
+    steps.append("call43fa40_seam")
+    steps.append("call453930_first_seam")
+    if (r453930a & 0xFFFFFFFF) != 0:
+        steps.append("reporter_44ad44_seam")
+        return {"steps": steps, "branch": "fail2_report",
+                "ret_eax": reporter_result & 0xFFFFFFFF}
+    steps.append("call453930_second_seam")
+    if (r453930b & 0xFFFFFFFF) != 0:
+        steps.append("reporter_44ad44_seam")
+        return {"steps": steps, "branch": "fail3_report",
+                "ret_eax": reporter_result & 0xFFFFFFFF}
+    steps.append("call4539a8_seam")
+    return {"steps": steps, "branch": "ok_ret0", "ret_eax": 0,
+            "buf_cx": cx_word & 0xFFFF,
+            "buf_ax": ax43fa40 & 0xFFFF}
+
+
+def frame_fwd_44397c(ebx_in: int, callee_result: int) -> dict:
+    """Forwarder @44397c
+    (slice 726): and ebx,
+    ffffh (@44397c); eax=
+    [eax] deref (@443982);
+    jmp 453674 tail SEAM
+    (@443984). ebx masked
+    0xffff passthrough."""
+    return {"steps": ["mask_bx_ffff", "deref_eax",
+                      "tail_jmp_453674_seam"],
+            "branch": "forwarded",
+            "ebx_masked": ebx_in & 0xFFFF,
+            "ret_eax": callee_result & 0xFFFFFFFF}
+
+
+def get_word4_443989(ptr_eax: int, word4: int) -> dict:
+    """Word getter @443989
+    (slice 726): test eax,eax
+    je ret0 (@44398c-95);
+    ax=WORD[eax+4] (@443990)
+    -- upper eax bits KEPT
+    (mov ax preserves); ret."""
+    steps = ["test_eax"]
+    p = ptr_eax & 0xFFFFFFFF
+    if p == 0:
+        steps.append("null_ret0")
+        return {"steps": steps, "branch": "null_ret0",
+                "ret_eax": 0}
+    steps.append("load_word4_ax")
+    return {"steps": steps, "branch": "loaded",
+            "ret_eax": (p & 0xFFFF0000) | (word4 & 0xFFFF)}
+
+
+def list_find_443998(key_edx: int, bx_word: int,
+                     nodes: list) -> dict:
+    """List find @443998
+    (slice 726): push ecx;
+    ecx=edx key; eax=
+    [eax+10h] head je
+    edx=0 ret (@44399b-a0/b5);
+    loop edx=[eax] node;
+    cmp ecx,[edx] jne next;
+    cmp bx,[edx+4] word je
+    found ret edx (@4439a2-ac);
+    next eax=[eax+8] !=0 loop
+    (@4439ae-b3). eax=edx ret.
+    nodes=(dword0,word4,id)."""
+    steps = ["load_head_10"]
+    key = key_edx & 0xFFFFFFFF
+    bx = bx_word & 0xFFFF
+    for i, (d0, w4, nid) in enumerate(nodes):
+        steps.append("cmp_node")
+        if (d0 & 0xFFFFFFFF) == key and (w4 & 0xFFFF) == bx:
+            steps.append("found_ret_node")
+            return {"steps": steps, "branch": "found",
+                    "ret_eax": nid & 0xFFFFFFFF, "index": i}
+    steps.append("notfound_ret0")
+    return {"steps": steps, "branch": "not_found",
+            "ret_eax": 0, "index": None}
+
+
+def tag_printable_4439dc(eax_word: int) -> dict:
+    """Tag printable @4439dc
+    (slice 727): push edx;
+    per byte n=0..3 of eax:
+    edx=((eax>>8n)&ffh)+1
+    &ffh idx; test BYTE
+    [edx+45de98h],8h je
+    ret0 (@4439dd-443a44);
+    all pass eax=1 ret
+    (@443a3d-43). Table
+    @45de98 bit3 set for
+    idx 33..127 (read from
+    binary: 95 entries contiguous)
+    i.e. byte printable
+    20h..7eh. Steps per byte."""
+    steps = ["push_edx"]
+    eax = eax_word & 0xFFFFFFFF
+    for n in range(4):
+        b = (eax >> (8 * n)) & 0xFF
+        idx = (b + 1) & 0xFF
+        steps.append(f"byte{n}_check")
+        if not (33 <= idx <= 127):
+            steps.append("ret0_fail")
+            return {"steps": steps, "branch": f"byte{n}_fail",
+                    "ret_eax": 0}
+    steps.append("ret1_ok")
+    return {"steps": steps, "branch": "all_printable",
+            "ret_eax": 1}
+
+
+def segment_sig_ok_4439bc(ptr_present: bool,
+                          magic_ok: bool) -> dict:
+    """Sig predicate @4439bc
+    (slice 728): test eax,eax
+    je xor-ret0 (@4439bc-be/
+    cf); cmp [eax+1ch],
+    52474d52h jne ret0
+    (@4439c0-c7); eax=1 ret
+    (@4439c9-ce)."""
+    steps = ["test_eax"]
+    if not ptr_present:
+        steps.append("null_ret0")
+        return {"steps": steps, "branch": "bad_sig", "ret_eax": 0}
+    steps.append("cmp_magic_52474d52")
+    if not magic_ok:
+        steps.append("badmagic_ret0")
+        return {"steps": steps, "branch": "bad_sig", "ret_eax": 0}
+    steps.append("ret1")
+    return {"steps": steps, "branch": "sig_ok", "ret_eax": 1}
+
+
+def bool_norm_4439d4(eax_in: int) -> dict:
+    """Bool normalize @4439d4
+    (slice 728): test eax,eax
+    setne al (@4439d4-d6);
+    xor ah,ah (@4439d9) --
+    bits15:8 zeroed, bits
+    31:16 KEPT, al=flag.
+    ret=(in&ffff0000h)|
+    (in!=0)."""
+    v = eax_in & 0xFFFFFFFF
+    steps = ["test_setne_al", "xor_ah"]
+    return {"steps": steps, "branch": "normalized",
+            "ret_eax": (v & 0xFFFF0000) | (1 if v != 0 else 0)}
+
+
+def tag_to_buf_443a48(eax_word: int) -> dict:
+    """Tag store @443a48
+    (slice 729): push saves;
+    sub esp,4 [esp]=eax
+    (@443a4e); ebx=esp;
+    eax=471518h dst edx=4
+    loop dec edx / copy byte
+    [ebx]->[eax-1] inc both
+    (@443a53-6a) 4 bytes LE;
+    BYTE[eax]=0 terminator
+    (@443a6c); eax=471518h
+    ret (@443a6f-7a)."""
+    v = eax_word & 0xFFFFFFFF
+    steps = ["save_eax_local", "copy_4bytes_le",
+             "nul_terminate", "ret_buf_ptr"]
+    return {"steps": steps, "branch": "stored",
+            "buf_bytes": [v & 0xFF, (v >> 8) & 0xFF,
+                          (v >> 16) & 0xFF, (v >> 24) & 0xFF, 0],
+            "ret_eax": 0x471518}
+
+
+def segment_tail_walk_443a7c(lock_ax: int, lock_ret: int,
+                             segments: list) -> dict:
+    """Segment tail walk
+    @443a7c (slice 730):
+    push edx; eax=471504h;
+    call 44e70c lock SEAM;
+    test ax,ax jne exit
+    (@443a87-8a/aad eax=
+    lock-ret). Else edx=
+    [47150ch] listA; ==0 ->
+    exit eax=lock-ret
+    (@443a8c-94). Outer:
+    eax=[edx] seg eax=
+    [eax+ch] chain; ==0 ->
+    next seg (@443aa6); inner
+    eax=[eax+4] while !=0
+    (@443a9f-a4) -- ends
+    eax=0 fallthrough; next
+    seg edx=[edx+4] !=0 loop
+    (@443aa6-ab). Walked exit
+    eax=0. segments = list of
+    chains (node-id lists)."""
+    steps = ["push_edx", "lock_44e70c_seam"]
+    if (lock_ax & 0xFFFF) != 0:
+        steps.append("lock_busy_exit")
+        return {"steps": steps, "branch": "lock_busy",
+                "ret_eax": lock_ret & 0xFFFFFFFF}
+    steps.append("load_listA_47150c")
+    if not segments:
+        steps.append("empty_exit")
+        return {"steps": steps, "branch": "empty_list",
+                "ret_eax": lock_ret & 0xFFFFFFFF}
+    steps.append("walk_segments")
+    for chain in segments:
+        steps.append("walk_chain_inner")
+    steps.append("walked_exit0")
+    return {"steps": steps, "branch": "walked",
+            "ret_eax": 0}
+
+
+def segment_list_valid_443ab0(segments: list) -> dict:
+    """Segment list valid
+    @443ab0 (slice 730):
+    push edx; eax=471504h
+    call 44e9a8 SEAM;
+    eax=[47150ch] ==0 ->
+    edx=1 ret1 (@443ac0-c2/
+    ae8-aed). Loop edx=[eax]
+    seg; edx==0 or
+    [edx+1ch]!=52474d52h ->
+    edx=0 (@443ac4-d7/ada);
+    else edx=1; test dx,dx
+    je ret0 (@443adc-a8/aed);
+    eax=[eax+4] next !=0
+    loop else edx=1 ret1
+    (@443ae1-e8). segments =
+    (present, magic_ok)."""
+    steps = ["unlock_44e9a8_seam"]
+    if not segments:
+        steps.append("empty_ret1")
+        return {"steps": steps, "branch": "empty_ok",
+                "ret_eax": 1, "bad_index": None}
+    for i, (present, magic_ok) in enumerate(segments):
+        steps.append("check_seg_sig")
+        if (not present) or (not magic_ok):
+            return {"steps": steps, "branch": "bad_segment",
+                    "ret_eax": 0, "bad_index": i}
+        steps.append("next_seg")
+    steps.append("all_ok_ret1")
+    return {"steps": steps, "branch": "all_ok",
+            "ret_eax": 1, "bad_index": None}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

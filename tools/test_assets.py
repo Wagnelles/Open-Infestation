@@ -15081,6 +15081,519 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((f["year"], f["mon"], f["mday"], f["sec"]),
                          (80, -1, 0, 0))
 
+    def test_ldoubleround_458946(self):
+        # slice 701: ldouble round 458946 (copy, exp gates, mask+convert)
+        lr = assets.ldouble_round_458946
+        r = lr(0, 0x3FF00000)
+        self.assertEqual((r["branch"], r["a_pair"], r["b_pair"]),
+                         ("normal", (0, 0), (0, 0x3FF00000)))
+        self.assertEqual(lr(0x1234, 0)["branch"], "exp0_zero_b")
+        self.assertEqual(lr(0x1234, 0)["b_pair"], (0, 0))
+        self.assertEqual(lr(0x1234, 0x43300000)["branch"], "huge_zero_a")
+        self.assertEqual(lr(0x1234, 0x43300000)["a_pair"], (0, 0))
+        self.assertEqual(lr(0x1234, 0x3FE00000)["branch"],
+                         "underflow_zero_b")
+        r = lr(0xDEADBEEF, 0x41412345)
+        self.assertEqual(r["b_pair"], (0x80000000, 0x41412345))
+        self.assertEqual(r["a_pair"], (3149922304, 1072147311))
+        self.assertEqual(lr(0xDEADBEEF, 0xC1412345)["a_pair"],
+                         (3149922304, 3219630959))
+
+    def test_hexu64_4589d6(self):
+        # slice 702: hex-string u64 accumulate 4589d6 (digit=byte&15)
+        hx = assets.hex_u64_double_4589d6
+        r = hx(b"0")
+        self.assertEqual((r["acc"], r["ret_pair"]), (0, (0, 0)))
+        self.assertEqual(hx(b"123")["acc"], 123)
+        self.assertEqual(hx(b"ff")["acc"], 66)
+        self.assertEqual(hx(b"A")["acc"], 1)
+        self.assertEqual(hx(b"12\x0034")["acc"], 12)
+        self.assertEqual(hx(b"")["acc"], 0)
+
+    def test_powhead_458a72(self):
+        # slice 703: pow-scale head 458a72 (exp compare, scale/convert seams)
+        ps = assets.pow_scale_head_458a72
+        r = ps(5, 5, 0x1234, 777, 42)
+        self.assertEqual((r["branch"], r["ret_eax"], r["conv_eax"],
+                          r["exp_diff"]),
+                         ("skip_scale", 42, 777, 0))
+        r = ps(3, 10, 0x1234, 777, 42)
+        self.assertEqual((r["branch"], r["exp_diff"]), ("scaled", 7))
+        self.assertEqual(ps(10, 3, 0, 1, 2)["exp_diff"], 0xFFFFFFF9)
+
+    def test_abnormal_458bd0(self):
+        # slice 704: abnormal termination wrap 458bd0 (thunk + msg write)
+        r = assets.abnormal_term_458bd0()
+        self.assertEqual((r["branch"], r["edx_arg"], r["msg_va"]),
+                         ("abnormal_seam", 0xFF, 0x45DCD8))
+        self.assertEqual(r["steps"][0], "call_exp_thunk_46296c_seam")
+
+    def test_heapadj_458be8(self):
+        # slice 705: heap size-adjust head 458be8 (align8, min16, largest gate)
+        ha = assets.heap_size_adjust_458be8
+        self.assertEqual((ha(0, 100)["branch"], ha(0, 100)["ret_eax"]),
+                         ("fail_zero", 0))
+        r = ha(1, 16)
+        self.assertEqual((r["branch"], r["adjusted"]),
+                         ("adjusted_ready", 16))
+        r = ha(5, 16)
+        self.assertEqual((r["branch"], r["adjusted"]),
+                         ("adjusted_ready", 16))
+        self.assertEqual(ha(0xFFFFFFF6, 0xFFFFFFFF)["branch"], "fail_zero")
+        self.assertEqual(ha(100, 1000)["adjusted"], 104)
+
+    def test_heapwalk_458c0c(self):
+        # slice 706: heap walk/split 458c0c (first fit, split vs whole)
+        hw = assets.heap_walk_split_458c0c
+        r = hw(32, [16, 64])
+        self.assertEqual((r["branch"], r["block_index"], r["remainder"]),
+                         ("split_seam", 1, 32))
+        r = hw(32, [40])
+        self.assertEqual((r["branch"], r["block_index"], r["remainder"]),
+                         ("whole_seam", 0, 8))
+        r = hw(32, [16, 16])
+        self.assertEqual((r["branch"], r["block_index"], r["remainder"]),
+                         ("fail_zero", None, None))
+        r = hw(32, [48])
+        self.assertEqual((r["branch"], r["remainder"]),
+                         ("split_seam", 16))
+        r = hw(16, [16])
+        self.assertEqual((r["branch"], r["block_index"], r["remainder"]),
+                         ("whole_seam", 0, 0))
+
+    def test_heapbinwalk_458d15(self):
+        # slice 707: heap bin walk 458d15 (skip used, attempts dec, free/sentinel)
+        bw = assets.heap_bin_walk_458d15
+        r = bw(2, [0x11, 0x21, 0x10])
+        self.assertEqual((r["branch"], r["block_index"], r["attempts_left"]),
+                         ("recheck", None, 0))
+        r = bw(5, [0x11, 0xFFFFFFFF])
+        self.assertEqual((r["branch"], r["attempts_left"]), ("recheck", 4))
+        r = bw(1, [0x11, 0x10])
+        self.assertEqual((r["branch"], r["attempts_left"]), ("recheck", 0))
+        r = bw(0, [0x11, 0x10])
+        self.assertEqual((r["branch"], r["block_index"], r["attempts_left"]),
+                         ("free_found", 1, 0xFFFFFFFF))
+        r = bw(3, [0x10])
+        self.assertEqual((r["branch"], r["block_index"], r["attempts_left"]),
+                         ("free_found", 0, 3))
+
+    def test_heaprecheck_458d2d(self):
+        # slice 708: heap recheck walk 458d2d (head/head28 start, first addr > esi)
+        rw = assets.heap_recheck_walk_458d2d
+        r = rw(0x1100, 0x1000, 0x2000, [0x1000, 0x1200, 0x1800])
+        self.assertEqual((r["branch"], r["start"], r["pred_index"],
+                          r["pred_addr"]),
+                         ("pred_found", "head", 1, 0x1200))
+        r = rw(0x0900, 0x1000, 0x2000, [0x2000, 0x2200])
+        self.assertEqual((r["branch"], r["start"], r["pred_index"]),
+                         ("pred_found", "head28", 0))
+        r = rw(0x1300, 0x1000, 0x2000, [0x1000, 0x1200])
+        self.assertEqual((r["branch"], r["pred_index"], r["pred_addr"]),
+                         ("pred_sentinel", None, None))
+        r = rw(0x1000, 0x1000, 0x2000, [0x1000, 0x1400])
+        self.assertEqual((r["branch"], r["start"], r["pred_index"]),
+                         ("pred_found", "head", 1))
+
+    def test_stackprobe_459148(self):
+        # slice 709: stack probe 459148 (fs8 vs watermark, grow/fast)
+        sp = assets.stack_probe_459148
+        r = sp(0x1000, 0x800, 0x1000, 0x20000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["watermark_new"],
+                          r["restored_edx"]),
+                         ("grow", 0x1F7FC, 0x800, 0x1000))
+        r = sp(0x1000, 0x800, 0x7FF, 0x20000)
+        self.assertEqual((r["branch"], r["watermark_new"]),
+                         ("fast", 0x7FF))
+        self.assertEqual(sp(0x1000, 0x800, 0x800, 0x20000)["branch"],
+                         "grow")
+        self.assertEqual(sp(0x1000, 0x800, 0x801, 0x20000)["branch"],
+                         "grow")
+
+    def test_mktimehead_4528f6(self):
+        # slice 710: mktime head 4528f6 (mon idiv12, bounds, leap/days/secs)
+        mk = assets.mktime_head_4528f6
+        r = mk(30, 45, 13, 15, 5, 124)
+        self.assertEqual((r["branch"], r["days"], r["secs"], r["leap"],
+                          r["norm_mon"], r["norm_year"]),
+                         ("secs_ready", 45456, 49530, 1, 5, 124))
+        r = mk(0, 0, 0, 1, -1, 124)
+        self.assertEqual((r["days"], r["norm_mon"], r["norm_year"],
+                          r["leap"]),
+                         (45259, 11, 123, 0))
+        self.assertEqual(mk(0, 0, 0, 1, 0, -200000000)["ret_eax"],
+                         0xFFFFFFFF)
+        self.assertEqual(mk(0, 0, 0, 1, 0, -184607327)["branch"],
+                         "ret_neg1_negyear")
+        self.assertEqual(mk(0, 0, 0, 1, -13, 0)["branch"],
+                         "ret_neg1_negyear")
+        r = mk(-90, 0, 0, 1, 0, 124)
+        self.assertEqual((r["days"], r["secs"]), (45289, 86310))
+        r = mk(0, 0, 0, 1, 0, 0)
+        self.assertEqual((r["days"], r["secs"], r["leap"]), (0, 0, 0))
+        self.assertEqual(mk(0, 0, 0, 1, 0, 100)["leap"], 1)
+        self.assertEqual(mk(0, 0, 0, 1, 0, 125)["days"], 45656)
+
+    def test_mktimetail_4529b8(self):
+        # slice 711: mktime tail 4529b8 (tz/dst adjust, 63de range, recompose)
+        mt = assets.mktime_tail_4529b8
+        r = mt(45456, 49530, -1, 0, 0, 1)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("ret_recomposed", 1718459130))
+        self.assertIn("auto_isdst_4565e7_seam", r["steps"])
+        r = mt(45456, 49530, 0, 0, 0, 1)
+        self.assertEqual(r["ret_eax"], 1718459130)
+        self.assertNotIn("auto_isdst_4565e7_seam", r["steps"])
+        self.assertEqual(mt(45456, 49530, 1, 0, 3600, 0)["ret_eax"],
+                         1718455530)
+        self.assertEqual(mt(45456, 49530, 0, 3600, 0, 0)["ret_eax"],
+                         1718462730)
+        self.assertEqual(mt(25565, 49530, 0, 0, 0, 0)["branch"],
+                         "ret_neg1_range")
+        r = mt(25566, 90000, 0, 1, 0, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("ret_edge", 3601))
+        self.assertEqual(mt(25566, 90000, 0, 0, 0, 0)["branch"],
+                         "ret_neg1_edge")
+        self.assertEqual(mt(25566, 100, 0, 5, 0, 0)["branch"],
+                         "ret_neg1_edge")
+        r = mt(30000, -100, 0, 0, 0, 0)
+        self.assertEqual((r["ret_eax"], r["days"]), (383011100, 29999))
+
+    def test_errnomap_453f97(self):
+        # slice 712: errno map 453f97 (special codes + clamped table sar24)
+        em = assets.errno_map_453f97
+        r = em(123)
+        self.assertEqual((r["branch"], r["errno_code"], r["ret_eax"]),
+                         ("map_7b", 1, 0xFFFFFFFF))
+        self.assertEqual((em(206)["branch"], em(206)["errno_code"]),
+                         ("map_ce", 9))
+        self.assertEqual((em(183)["branch"], em(183)["errno_code"]),
+                         ("map_b7", 7))
+        self.assertEqual((em(0)["branch"], em(0)["errno_code"]),
+                         ("table", 0))
+        self.assertEqual(em(1)["errno_code"], 11)
+        self.assertEqual(em(3)["errno_code"], -1)
+        self.assertEqual(em(5)["errno_code"], 36)
+        self.assertEqual(em(0x13)["errno_code"], 0)
+        self.assertEqual(em(0x14)["errno_code"], 0)
+        self.assertEqual(em(0xFFFFFF7B)["branch"], "table")
+
+    def test_heapalloc_44dc20(self):
+        # slice 713: heap alloc tiers 44dc20 (GlobalAlloc/commit retry)
+        ha = assets.heap_alloc_44dc20
+        r = ha(0x100, 0xAAAA0000, 0, 0, 0)
+        self.assertEqual((r["branch"], r["tier"], r["ret_eax"]),
+                         ("tier1", 1, 0xAAAA0000))
+        r = ha(0x100, 0, 0x80, 0xBBBB0000, 0)
+        self.assertEqual((r["branch"], r["tier"], r["ret_eax"]),
+                         ("commit_short_ret0", 0, 0))
+        self.assertNotIn("globalalloc2_seam", r["steps"])
+        r = ha(0x100, 0, 0x100, 0xBBBB0000, 0)
+        self.assertEqual((r["branch"], r["tier"], r["ret_eax"]),
+                         ("tier2", 2, 0xBBBB0000))
+        r = ha(0x100, 0, 0x100, 0, 0xCCCC0000)
+        self.assertEqual((r["branch"], r["tier"], r["ret_eax"]),
+                         ("tier3", 3, 0xCCCC0000))
+
+    def test_heapcalloc_44dc6c(self):
+        # slice 714: heap calloc 44dc6c (imul total, alloc44dc20, zero-fill)
+        hc = assets.heap_calloc_44dc6c
+        r = hc(4, 0x40, 0xAAAA0000, 0, 0, 0)
+        self.assertEqual((r["branch"], r["total"], r["ret_eax"]),
+                         ("zeroed", 256, 0xAAAA0000))
+        r = hc(4, 0x40, 0, 0x80, 0xBBBB0000, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("null_ret0", 0))
+        self.assertNotIn("memset_zero_44fa50_seam", r["steps"])
+        r = hc(0x10000, 0x10000, 0xAAAA0000, 0, 0, 0)
+        self.assertEqual((r["branch"], r["total"]), ("zeroed", 0))
+        r = hc(3, 7, 0, 0x15, 0xBBBB0000, 0)
+        self.assertEqual((r["branch"], r["total"], r["ret_eax"]),
+                         ("zeroed", 21, 0xBBBB0000))
+
+    def test_heapstrdup_44dc9c(self):
+        # slice 715: heap strdup 44dc9c (scasb strlen, alloc len+1, copy incl NUL)
+        hs = assets.heap_strdup_44dc9c
+        r = hs(b"abc\x00junk", 0xAAAA0000, 0, 0, 0)
+        self.assertEqual((r["branch"], r["alloc_size"], r["copied"],
+                          r["ret_eax"]),
+                         ("copied", 4, 4, 0xAAAA0000))
+        r = hs(b"", 0xAAAA0000, 0, 0, 0)
+        self.assertEqual((r["branch"], r["alloc_size"], r["copied"]),
+                         ("copied", 1, 1))
+        r = hs(b"ab", 0, 0x1, 0xBBBB0000, 0)
+        self.assertEqual((r["branch"], r["alloc_size"], r["copied"],
+                          r["ret_eax"]),
+                         ("null_ret0", 3, 0, 0))
+        self.assertNotIn("copy_loop_incl_nul", r["steps"])
+        r = hs(b"abcd", 0, 0x3, 0xBBBB0000, 0)
+        self.assertEqual((r["branch"], r["alloc_size"], r["ret_eax"]),
+                         ("null_ret0", 5, 0))
+        r = hs(b"a\x00bc", 0, 0x2, 0xBBBB0000, 0)
+        self.assertEqual((r["branch"], r["alloc_size"], r["ret_eax"]),
+                         ("copied", 2, 0xBBBB0000))
+
+    def test_heapfree_44dc8c(self):
+        # slice 716: heap free 44dc8c (0x55 poison store + GlobalFree)
+        hf = assets.heap_free_44dc8c
+        r = hf(0xAAAA0000, 0)
+        self.assertEqual((r["branch"], r["poisoned_byte"], r["ret_eax"]),
+                         ("freed", 0x55, 0))
+        self.assertEqual(r["steps"],
+                         ["push_saves", "poison_byte_55_store",
+                          "globalfree_seam", "pop_ret"])
+        r = hf(0xBBBB0000, 0xBBBB0000)
+        self.assertEqual(r["ret_eax"], 0xBBBB0000)
+
+    def test_heaprealloc_44dce0(self):
+        # slice 717: heap realloc 44dce0 (GlobalReAlloc flags=2 wrapper)
+        hr = assets.heap_realloc_44dce0
+        r = hr(0xAAAA0000, 0x200, 0xBBBB0000)
+        self.assertEqual((r["branch"], r["flags_arg"], r["ret_eax"]),
+                         ("realloced", 2, 0xBBBB0000))
+        self.assertEqual(r["steps"],
+                         ["push_ecx_save", "push_args_flags2",
+                          "globalrealloc_seam", "pop_ret"])
+        r = hr(0, 0x200, 0)
+        self.assertEqual(r["ret_eax"], 0)
+
+    def test_wordzero_44dcf0(self):
+        # slice 718: word zero store 44dcf0 (zero [ecx] word, fan out to 3 outs)
+        wz = assets.word_zero_store_44dcf0
+        r = wz(0xAAAA0000, 0xBBBB0000, 0xCCCC0000, 0xDDDD0000)
+        self.assertEqual((r["branch"], r["stored_value"]),
+                         ("stored_zero", 0))
+        self.assertEqual(r["outs"],
+                         [0xAAAA0000, 0xBBBB0000, 0xCCCC0000])
+        self.assertEqual(r["steps"],
+                         ["push_esi", "zero_word_ecx", "zero_extend_ax",
+                          "store_three_outs_seam", "pop_ret"])
+        r = wz(0, 0, 0, 0xFFFF)
+        self.assertEqual((r["stored_value"], r["outs"]), (0, [0, 0, 0]))
+
+    def test_streamopen_44dd09(self):
+        # slice 719: stream open 44dd09 (open seam, mode default, errno map)
+        so = assets.stream_open_44dd09
+        r = so(0, 0x20, 7, 1)
+        self.assertEqual((r["branch"], r["ret_eax"], r["out0"], r["out1"]),
+                         ("opened", 0, 7, 0x20))
+        r = so(0, 0, 3, 9)
+        self.assertEqual((r["branch"], r["out1"]), ("opened", 0xFFFFFFE7))
+        r = so(0, 0x20, 0xFFFFFFFF, 1)
+        self.assertEqual((r["branch"], r["ret_eax"], r["out0"], r["out1"]),
+                         ("open_fail", 0xFFFFFFFF, 0xFFFFFFFF, None))
+        self.assertNotIn("setmode_45453c_seam", r["steps"])
+        r = so(0, 0x20, 5, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["errno_code"]),
+                         ("mode_fail", 0xFFFFFFFF, 5))
+
+    def test_streamresume_44dd79(self):
+        # slice 720: stream resume 44dd79 (seek seam, setmode, register)
+        sr = assets.stream_resume_44dd79
+        r = sr(7, 0x20, 1, 1)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("resumed", 0))
+        r = sr(7, 0x20, 0, 1)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("seek_fail", 0xFFFFFFFF))
+        self.assertNotIn("setmode_45453c_seam", r["steps"])
+        r = sr(7, 0x20, 1, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("mode_fail", 0xFFFFFFFF))
+        r = sr(7, 0x20, 0xFFFFFFFF, 5)
+        self.assertEqual(r["branch"], "resumed")
+
+    def test_segcommit_443718(self):
+        # slice 721: segment commit 443718 (toggle flag, A/B walks, zero path)
+        sc = assets.segment_commit_443718
+        r = sc(0x100, 0, [1, 2, 3], [9], [0x40, 0x40, 0x40], [0x200], [])
+        self.assertEqual((r["branch"], r["ret_eax"], r["flag_out"],
+                          r["nodes_processed"]),
+                         ("walk_listA", 0xC0, 1, 3))
+        r = sc(0x100, 1, [1], [1, 2, 3], [], [0x80, 0x80, 0x80], [])
+        self.assertEqual((r["branch"], r["ret_eax"], r["flag_out"],
+                          r["nodes_processed"]),
+                         ("walk_listB", 0x180, 0, 3))
+        r = sc(0x100, 1, [1], [1, 2], [], [0x150, 0x10], [])
+        self.assertEqual((r["ret_eax"], r["nodes_processed"]), (0x150, 1))
+        r = sc(0, 7, [1, 2, 3], [], [], [], [5, 5, 5])
+        self.assertEqual((r["branch"], r["ret_eax"], r["flag_out"],
+                          r["nodes_processed"]),
+                         ("zero_req_walk", 15, 7, 3))
+        r = sc(0x100, 0, [], [1], [], [0x10], [])
+        self.assertEqual((r["ret_eax"], r["nodes_processed"],
+                          r["flag_out"]), (0, 0, 1))
+        r = sc(0x100, 5, [1], [1], [], [0x10], [])
+        self.assertEqual((r["branch"], r["flag_out"]), ("walk_listB", 0))
+
+    def testsegnode_4437bc(self):
+        # slice 722: segment node 4437bc (RMGR sig gate, zero-req free walk)
+        sn = assets.segment_node_4437bc
+        r = sn(False, True, 0, [(1, 0x100)])
+        self.assertEqual((r["branch"], r["ret_eax"]), ("bad_sig", 0))
+        r = sn(True, False, 0, [(1, 0x100)])
+        self.assertEqual((r["branch"], r["ret_eax"]), ("bad_sig", 0))
+        r = sn(True, True, 0x500, [(1, 0x100)])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("commit_seam", None))
+        r = sn(True, True, 0, [(1, 0x100), (0, 0x200), (3, 0x40)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["blocks_freed"]),
+                         ("freed_walk", 328, 2))
+        r = sn(True, True, 0, [])
+        self.assertEqual((r["branch"], r["ret_eax"], r["blocks_freed"]),
+                         ("freed_walk", 0, 0))
+
+    def test_segcommitpath_44382e(self):
+        # slice 723: segment commit path 44382e (best-fit search, free-all)
+        cp = assets.segment_commit_path_44382e
+        r = cp(0x100, [(1, 0x80), (1, 0x120), (1, 0x100), (0, 0x60)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["best_index"]),
+                         ("freed_best", 0x104, 2))
+        r = cp(0x1000, [(1, 0x100), (1, 0x200)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["blocks_freed"]),
+                         ("free_all", 0x308, 2))
+        r = cp(0x100, [(1, 0xC0)] * 12)
+        self.assertEqual((r["branch"], r["ret_eax"], r["blocks_freed"]),
+                         ("free_all", 0x86C, 11))
+        r = cp(5, [])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("empty_ret0", 0))
+        r = cp(5, [(0, 0x100), (2, 0x100)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["blocks_freed"]),
+                         ("free_all", 0, 0))
+        r = cp(0x100, [(1, 0x100)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["best_index"]),
+                         ("freed_best", 0x104, 0))
+        r = cp(0x100, [(1, 0x100), (1, 0x100)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["best_index"]),
+                         ("freed_best", 0x104, 0))
+
+    def test_findthunks_45b5a4_45b59e(self):
+        # slice 724: FindFirstFileA/FindClose thunks 45b5a4/45b59e
+        ff = assets.iat_findfirstfilea_45b5a4
+        fc = assets.iat_findclose_45b59e
+        r = ff(0xFFFFFFFF)
+        self.assertEqual((r["iat_slot"], r["import"], r["ret"]),
+                         (0x4734D8, "KERNEL32.FindFirstFileA", 0xFFFFFFFF))
+        self.assertEqual(r["steps"], ["jmp_iat4734d8_findfirstfilea"])
+        r = fc(1)
+        self.assertEqual((r["iat_slot"], r["import"], r["ret"]),
+                         (0x4734D4, "KERNEL32.FindClose", 1))
+        self.assertEqual(r["steps"], ["jmp_iat4734d4_findclose"])
+        self.assertEqual(ff(0x1234)["ret"], 0x1234)
+        self.assertEqual(ff(0x100000001)["ret"], 1)
+        self.assertEqual(fc(0x100000001)["ret"], 1)
+
+    def test_frame4438f0(self):
+        # slice 725: frame sequence 4438f0 (453898 gate, buf pack, double 453930)
+        fs = assets.frame_seq_4438f0
+        r = fs(0x1111, 0x2222, 0xABCD, 0, 0x12345678, 0, 0, 0x9999)
+        self.assertEqual((r["branch"], r["ret_eax"], r["buf_cx"],
+                          r["buf_ax"]),
+                         ("ok_ret0", 0, 0xABCD, 0x5678))
+        self.assertEqual(fs(0, 0, 0, 5, 0, 0, 0, 0x7777)["branch"],
+                         "fail1_report")
+        self.assertEqual(fs(0, 0, 0, 5, 0, 0, 0, 0x7777)["ret_eax"],
+                         0x7777)
+        self.assertEqual(fs(0, 0, 0, 0, 0, 5, 0, 0x7777)["branch"],
+                         "fail2_report")
+        self.assertEqual(fs(0, 0, 0, 0, 0, 0, 5, 0x7777)["branch"],
+                         "fail3_report")
+        self.assertEqual(fs(0, 0, 0, 0, 0, 0, 0, 0)["branch"], "ok_ret0")
+
+    def test_microcluster_44397c(self):
+        # slice 726: micro-cluster 44397c (forwarder, word getter, list find)
+        fw = assets.frame_fwd_44397c
+        gw = assets.get_word4_443989
+        lf = assets.list_find_443998
+        r = fw(0x12345678, 0xCAFEBABE)
+        self.assertEqual((r["branch"], r["ebx_masked"], r["ret_eax"]),
+                         ("forwarded", 0x5678, 0xCAFEBABE))
+        r = gw(0, 0x1234)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("null_ret0", 0))
+        r = gw(0xAAAA0000, 0x1234)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("loaded", 0xAAAA1234))
+        r = lf(0x1111, 0x22, [(0x1111, 0x22, 0xAAAA0000),
+                              (0x1111, 0x33, 0xBBBB0000)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["index"]),
+                         ("found", 0xAAAA0000, 0))
+        r = lf(0x1111, 0x33, [(0x1111, 0x22, 0xAAAA0000),
+                              (0x1111, 0x33, 0xBBBB0000)])
+        self.assertEqual((r["branch"], r["index"]), ("found", 1))
+        r = lf(0x9999, 0x22, [(0x1111, 0x22, 0xAAAA0000)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["index"]),
+                         ("not_found", 0, None))
+        r = lf(0x1111, 0x22, [])
+        self.assertEqual(r["branch"], "not_found")
+
+    def test_tagprint_4439dc(self):
+        # slice 727: tag printable 4439dc (4 bytes vs table bit3 @45de98)
+        tp = assets.tag_printable_4439dc
+        r = tp(0x44434241)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("all_printable", 1))
+        r = tp(0x4443421F)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("byte0_fail", 0))
+        r = tp(0x7F434241)
+        self.assertEqual(r["branch"], "byte3_fail")
+        r = tp(0x00434241)
+        self.assertEqual(r["branch"], "byte3_fail")
+        r = tp(0x7E7E7E7E)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("all_printable", 1))
+        r = tp(0x20202020)
+        self.assertEqual(r["branch"], "all_printable")
+
+    def test_sigbool_4439bc_d4(self):
+        # slice 728: sig predicate 4439bc + bool normalize 4439d4
+        so = assets.segment_sig_ok_4439bc
+        bn = assets.bool_norm_4439d4
+        r = so(True, True)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("sig_ok", 1))
+        self.assertEqual(so(False, True)["ret_eax"], 0)
+        self.assertEqual(so(True, False)["ret_eax"], 0)
+        self.assertEqual(so(False, False)["branch"], "bad_sig")
+        self.assertEqual(bn(0)["ret_eax"], 0)
+        self.assertEqual(bn(1)["ret_eax"], 1)
+        self.assertEqual(bn(0x12345678)["ret_eax"], 0x12340001)
+        self.assertEqual(bn(0xFFFF0000)["ret_eax"], 0xFFFF0001)
+        self.assertEqual(bn(0x100)["ret_eax"], 1)
+
+    def test_tagstore_443a48(self):
+        # slice 729: tag store 443a48 (eax LE bytes + NUL to buf 471518h)
+        tb = assets.tag_to_buf_443a48
+        r = tb(0x44434241)
+        self.assertEqual((r["branch"], r["buf_bytes"], r["ret_eax"]),
+                         ("stored", [65, 66, 67, 68, 0], 0x471518))
+        r = tb(0x7F7E2100)
+        self.assertEqual(r["buf_bytes"], [0, 33, 126, 127, 0])
+        r = tb(0)
+        self.assertEqual(r["buf_bytes"], [0, 0, 0, 0, 0])
+
+    def test_segwalkers_443a7c_b0(self):
+        # slice 730: segment walkers 443a7c (tail walk) + 443ab0 (sig valid)
+        tw = assets.segment_tail_walk_443a7c
+        lv = assets.segment_list_valid_443ab0
+        r = tw(1, 0xAAAA0000, [[1, 2]])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("lock_busy", 0xAAAA0000))
+        r = tw(0, 0xAAAA0000, [])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("empty_list", 0xAAAA0000))
+        r = tw(0, 0xAAAA0000, [[1, 2], [3]])
+        self.assertEqual((r["branch"], r["ret_eax"]), ("walked", 0))
+        r = tw(0, 0xAAAA0000, [[]])
+        self.assertEqual((r["branch"], r["ret_eax"]), ("walked", 0))
+        r = lv([])
+        self.assertEqual((r["branch"], r["ret_eax"]), ("empty_ok", 1))
+        r = lv([(True, True), (True, True)])
+        self.assertEqual((r["branch"], r["ret_eax"]), ("all_ok", 1))
+        r = lv([(True, True), (True, False)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["bad_index"]),
+                         ("bad_segment", 0, 1))
+        r = lv([(False, True)])
+        self.assertEqual((r["branch"], r["bad_index"]),
+                         ("bad_segment", 0))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

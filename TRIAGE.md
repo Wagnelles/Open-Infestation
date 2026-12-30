@@ -18988,6 +18988,606 @@ zero words year80 mon-1),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g517. Slice 701 results (ldouble round helper)
+
+Round @458946: copy A pair to B;
+expbits=hi&7ff00000h: ==0 -> zero
+B; >=43300000h -> zero A (xchg
+back); e=exp-3ffh jb -> zero B.
+Normal: mask build (fff00000h sar
+e / rcr path e>14h), B&=masks,
+~masks&A -> 458a21 s626 SEAM,
+sign OR from orig hi, store A.
+Modelled: ldouble_round_458946.
+
+Tests: assets 745/745 (1.0 normal
+a(0,0) b(0,3ff00000), exp0 zero-b,
+huge zero-a, underflow zero-b,
+e21 masks b(80000000,41412345)),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g518. Slice 702 results (hex u64 accumulate)
+
+Hexparse @4589d6: esi=str;
+acc64 loop until NUL: acc=
+acc*2*2+old*... x10 via adds/
+adcs then acc+=(byte&0fh);
+end: u64->double 458a21 s626
+SEAM (edi=43300000h) store dst
+pair (push-saved edx pop ebp).
+digit=byte&15 (a-f -> 1-6).
+Modelled: hex_u64_double_4589d6.
+
+Tests: assets 746/746 (0 acc0
+pair0, 123 acc123, ff acc66,
+A acc1, NUL-stop 12, empty0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g519. Slice 703 results (pow-scale head)
+
+Head @458a72: ecx=[ebp+10h]
+ebx=[ebp+14h]; eax==ecx je
+skip-scale; else push ecx-eax,
+[ebp+ch], [ebp+8] call 458ab3
+pow10 s627 SEAM fstp [ebp+8].
+Then 4597ea double->u64 s636
+SEAM (edx=ebx), 4597b0 digit
+count s637 SEAM (eax=ecx);
+ret 10h eax=count result.
+Modelled: pow_scale_head_458a72.
+
+Tests: assets 747/747 (equal
+skip ret42 conv777 diff0,
+scaled diff7, negative diff
+wrap fffffff9), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g520. Slice 704 results (abnormal termination wrap)
+
+Wrap @458bd0: call [46296c]
+exp-thunk SEAM result discarded;
+push edx; edx=0ffh; eax=
+"ABNORMAL TERMINATION\r\n"
+@45dcd8; call 45a0cb exit-stub
+SEAM; pop edx ret.
+Modelled: abnormal_term_458bd0.
+
+Tests: assets 748/748 (branch
+abnormal_seam edx0xff msg45dcd8
+step0 thunk), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g521. Slice 705 results (heap size-adjust head)
+
+Adjust @458be8 head: ds=edx;
+size0 -> ret0; size+0bh overflow
+jb -> ret0; align8; adj=max(a,10h)
+via cmc/sbb mask (a>=10h keeps
+a then +10h back); adj >
+[desc+14h] largest ja ->
+ret0. Else free-list walk SEAM.
+Modelled: heap_size_adjust_458be8.
+
+Tests: assets 749/749 (zero fail,
+size1 adj16 ready ==largest16,
+size5 adj16 ready, overflow
+fail, size100 adj104 ready),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g522. Slice 706 results (heap walk/split)
+
+Walk @458c0c: esi=[desc+ch]
+first free, edi=[desc+10h];
+adj<=edi unsigned -> override
+esi=[desc+28h], edi=0. Loop:
+edx=[esi] size; adj<=edx jbe
+fit; else edi running max via
+cmc mask, next=[esi+8] until
+sentinel [desc+20h]; exhausted
+[desc+14h]=edi ret0. Fit:
+rem=size-adj; [desc+10h]=edi;
+inc [desc+18h]; rem<10h jb ->
+whole-block unlink + dec
+[desc+1ch]; else split newblk
+=esi+adj head=newblk [newblk]=
+rem [esi]=adj links. Common
+[esi]|=1 used, ret esi+4.
+Modelled: heap_walk_split_458c0c.
+
+Tests: assets 750/750 (32/[16,64]
+split idx1 rem32, 32/[40] whole
+idx0 rem8, 32/[16,16] fail_zero,
+32/[48] split rem16 boundary,
+16/[16] whole rem0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g523. Slice 707 results (heap bin walk)
+
+Bin walk @458d15 (free-insert
+search after s514 bin index):
+edi=esi+[esi] next block; loop:
+[edi] free (bit0=0) je -> insert
+@458d4e; ==ffffffffh sentinel je
+-> recheck @458d2d; else skip
+used block edi+=size&~1h,
+dec attempts eax jne loop;
+exhausted -> recheck. Attempts
+0 wraps to ffffffffh (bin0 path
+walks on). Modelled:
+heap_bin_walk_458d15.
+
+Tests: assets 751/751 (2 attempts
+2 used -> recheck0, sentinel ->
+recheck4, 1 attempt boundary ->
+recheck0, 0 attempts wrap ->
+free_found idx1 left ffffffffh,
+immediate free idx0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g524. Slice 708 results (heap recheck walk)
+
+Recheck @458d2d (after bin walk
+s707 exhausted/sentinel): edi=
+[ebx+ch] head; esi>=head jae ->
+start=head else edi=[ebx+28h];
+loop cmp esi,edi jb -> pred
+insert @458d4e; edi=[edi+8]
+next; 3-hop unroll jmp 458d37
+= plain loop. Pred = first addr
+> esi unsigned; walk end ->
+sentinel pred. Modelled:
+heap_recheck_walk_458d2d.
+
+Tests: assets 752/752 (head start
+pred idx1 1200h, head28 start
+pred idx0, beyond-end sentinel,
+esi==head equality start=head
+pred idx1), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g525. Slice 709 results (stack probe)
+
+Probe @459148: push edx save;
+eax=fs:[8] edx=eax=F; call
+[4626b4] getter SEAM -> cell;
+cmp F,[cell] W jbe -> grow:
+store W=F, reread cell, ret
+esp-F; else fast ret esp-F
+watermark untouched. entry edx
+saved/restored only; ret uses
+esp-4(push)-F. Modelled:
+stack_probe_459148.
+
+Tests: assets 753/753 (F800<=W1000
+grow wm800 ret1f7fch restored
+edx, F800>W7ff fast wm7ff,
+F==W grow boundary),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g526. Slice 710 results (mktime head)
+
+Head @4528f6: mon idiv 12
+(trunc quot/rem, sar31 trick);
+raw year signed < f4fb7ea1h
+(-184607327) -> ret -1; year+=
+quot, while rem<0 year-- rem+=12;
+year<0 -> ret -1. Leap 456493
+(year+1900: &3 / %100 / %400)
+picks cum-days table @45dfd8 /
+@45dff2 (values read from
+binary). days=365y+(y+3)/4 sar
++cum[mon]+mday-1-(y!=0);
+secs=(h*60+m)*60+s; while secs<0
+days-- secs+=86400. Tail
+4568da/456b6e/462898/46289c
+tz-isdst SEAM. Modelled:
+mktime_head_4528f6.
+
+Tests: assets 754/754 (2024-06-15
+13:45:30 days45456 secs49530 leap1,
+mon-1 normalize 11/123 leap0
+days45259, raw-bound -1 ret,
+bound== -184607327 -> negyear -1,
+mon-13 negyear, neg-secs
+45289/86310, epoch0 days0 leap0,
+year100 leap1), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g527. Slice 711 results (mktime tail)
+
+Tail @4529b8: call 4568da/456b6e
+SEAMS; esi+=[462898] tz; isdst<0
+signed -> call 4565e7 auto SEAM;
+isdst>0 -> esi-=[46289c] dst;
+while esi<0 days-- esi+=86400;
+days<63deh(25566) signed jl -> -1;
+==25566: secs-86400 t, tz<=0 -> -1,
+t<0 -> -1 else ret t; >25566:
+ret=esi+(days-25567)*86400 via
+shl/sub chain. Modelled:
+mktime_tail_4529b8.
+
+Tests: assets 755/755 (2024-06-15
+13:45:30 auto-dst ret1718459130,
+isdst0 no-auto same ret, isdst1
+dst3600 ret1718455530, tz3600
+ret1718462730, days25565 -1,
+edge25566 ret3601 / tz0 -1 /
+small-secs -1, neg-secs rollover
+days29999 ret383011100),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g528. Slice 712 results (errno mapper)
+
+Mapper @453f97: call 455172
+TLS-store(+8) SEAM; input==7bh
+-> code1; ==ceh -> 9; ==b7h ->
+7; else clamp idx>13h -> 13h,
+code = dword[idx+4627a5h] sar
+18h (top byte signed, table
+read from binary DGROUP);
+call 45514d set-errno SEAM;
+ret -1. Modelled: errno_map_453f97.
+
+Tests: assets 756/756 (123->1,
+206->9, 183->7, idx0->0, idx1->11,
+idx3->-1 sign byte, idx5->36,
+idx13h->0, 14h clamped->0,
+ffffff7bh 32-bit != 7bh table),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+Falsifier note: clamp mutant
+(v<=13h -> v<13h) survives but is
+output-equivalent for all inputs
+(v==13h gives idx13h in both
+arms; binary jbe-keep likewise) --
+waiver accepted per s685/s701
+equivalent-mutant precedent.
+
+## 5g529. Slice 713 results (heap alloc tiers)
+
+Alloc @44dc20: ebx=size; GlobalAlloc
+[4731ec](0,size) SEAM ok -> shared
+ret @44dc66. Fail: call 443718(size)
+commit SEAM; result < size unsigned
+-> ret0 NO retry (@44dc3e-43); >= ->
+GlobalAlloc retry ok -> ret; fail ->
+443718(7fffffffh) SEAM + GlobalAlloc
+ret whatever (@44dc52-66). 3 tiers.
+Modelled: heap_alloc_44dc20.
+
+Tests: assets 757/757 (tier1 ga1 ptr0
+ret, commit80<100 ret0 no ga2 step,
+commit==size tier2 ga2 ret boundary,
+ga2 fail tier3 ga3 ret),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g530. Slice 714 results (heap calloc)
+
+Calloc @44dc6c: ebx=edx imul
+ebx,eax total=size*count wrap;
+call 44dc20 s713 alloc; ptr!=0
+-> xor edx call 44fa50 s630
+memset-zero SEAM ret ptr; ptr==0
+-> ret 0 no memset. Modelled:
+heap_calloc_44dc6c (composes
+heap_alloc_44dc20).
+
+Tests: assets 758/758 (4x40=256
+zeroed ga1, commit-short null
+ret0 no-memset step, 10000h^2
+wrap total0 zeroed, 3x7=21
+tier2 zeroed), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g531. Slice 715 results (heap strdup)
+
+Strdup @44dc9c: repnz scasb
+strlen (ecx=ffffffffh..not/dec
++1 = len+1); call 44dc20 s713
+alloc SEAM; ptr==0 -> ret0 exit;
+else 2-byte/iter copy incl NUL
+(@44dcbe-d4), ret dst. Depiction
+end w/o NUL maps to NUL (seam).
+Modelled: heap_strdup_44dc9c.
+
+Tests: assets 759/759 (abc\0junk
+size4 copied4 ga1, empty size1,
+ab commit-short null ret0 no-copy,
+abcd commit3<5 null size5,
+a\0bc tier2 size2 copied),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g532. Slice 716 results (heap free wrapper)
+
+Free @44dc8c: push ecx/edx;
+push eax; BYTE[eax]=55h poison
+(no null check); call [4731f0]
+GlobalFree SEAM; pops ret eax=
+GlobalFree result. Modelled:
+heap_free_44dc8c.
+
+Tests: assets 760/760 (freed
+poison55 ret0 steps exact,
+gf-result passthrough ret),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g533. Slice 717 results (heap realloc wrapper)
+
+Realloc @44dce0: push ecx;
+push 2; push edx; push eax;
+call [473200] GlobalReAlloc
+SEAM (ptr,size,flags=2) pop
+ecx ret eax=result. Modelled:
+heap_realloc_44dce0.
+
+Tests: assets 761/761 (realloced
+flags2 ret passthrough steps
+exact, null-result ret0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g534. Slice 718 results (word zero store)
+
+Store @44dcf0: push esi;
+esi=eax(out1); WORD[ecx]=0;
+ax=WORD[ecx] eax&=ffffh
+(zero-extend => 0); [ebx]=eax
+[edx]=eax [esi]=eax; pop esi
+ret. All outs store 0. Modelled:
+word_zero_store_44dcf0.
+
+Tests: assets 762/762 (stored_zero
+value0 outs three ptrs steps
+exact, all-zero inputs),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g535. Slice 719 results (stream open)
+
+Open @44dd09: sub esp,140h buf;
+push buf/eax call 45b5a4 open
+SEAM -> handle ecx; ==-1 -> store
+-1 out, call 453fe8 errno SEAM
+ret -1. Else mode edi==0 ->
+ffffffe7h default; call 45453c
+SEAM; ==0 -> store -1, close
+45b59e SEAM, eax=2 -> 453f97
+s712 errno-map ret -1; else
+store handle+[out+4]=mode,
+call 454501 register SEAM
+ret 0. Modelled: stream_open_44dd09.
+
+Tests: assets 763/763 (opened
+handle7 mode20 ret0, mode0 ->
+out1 ffffffe7, open -1 fail no
+setmode step, mode-fail errno
+code5 via s712), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g536. Slice 720 results (stream resume)
+
+Resume @44dd79: sub esp,140h;
+esi=stream eax; push buf,
+[esi] handle, call 45b598 seek
+SEAM; eax==0 -> 453fe8 errno
+SEAM ret -1. Else edx=[esi+4]
+mode eax=[esi] call 45453c
+setmode SEAM; eax==0 -> errno
+ret -1; else call 454501
+register SEAM ret 0. Modelled:
+stream_resume_44dd79.
+
+Tests: assets 764/764 (resumed
+ret0, seek0 fail -1 no-setmode,
+mode0 fail -1, seek ffffffff
+nonzero resumed), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g537. Slice 721 results (segment commit walk)
+
+Commit @443718: req==0 -> zero
+path walk listA [47150c] full
+(edx=0, flag untouched). Else
+word [461dd8] sete-toggle store
+back: was0 -> listA stride4,
+was!=0 -> listB [471510] stride8.
+Walk: 4437bc(node,req) SEAM
+acc+=ret; next-null or acc>req
+unsigned exit; ret accum.
+Modelled: segment_commit_443718.
+
+Tests: assets 765/765 (flag0 A
+3x40 retc0 flag1, flag1 B acc==req
+continue ret180 flag0, acc>req
+early stop 1 node, req0 full walk
+ret15 flag7 kept, empty A ret0,
+flag5 -> B flag_out0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g538. Slice 722 results (segment node gate/free)
+
+Node @4437bc: seg eax==0 or
+dword[eax+1ch]!=52474d52h
+'RMGR' -> eax=0 exit. req!=0 ->
+commit path SEAM @44382e.
+req==0 free walk @4437f0:
+chain [ebp+ch]; flag byte
+[blk+17h]&1 -> 44dc8c free
+s716 SEAM + 44e5a4 unlink
+SEAM accum size+4 else skip.
+Ret accum. Modelled:
+segment_node_4437bc.
+
+Tests: assets 766/766 (null seg
+bad_sig 0, bad magic bad_sig 0,
+req500 commit_seam None, walk
+100/200skipped/40 -> 328 freed2,
+empty chain 0), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g539. Slice 723 results (segment commit path)
+
+Commit @44382e: best-fit search
+smallest flagged block with
+size>=req (unsigned; strictly
+smaller replaces); best found ->
+free it (44dc8c+44e5a4 SEAMS)
+ret size+4. No best: chain==0 ->
+ret0; else free-all loop frees
+flagged blocks (check-first
+accum<req*8 unsigned) ret accum.
+Modelled: segment_commit_path_44382e.
+
+Tests: assets 767/767 (best idx2
+ret104, free-all chain-end ret308,
+target req*8 ret86c freed11 of12,
+empty ret0, none-flagged ret0,
+size==req qualifies ret104),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g540. Slice 724 results (find thunks)
+
+Thunks @45b5a4/@45b59e: single
+jmp [4734d8]/[4734d4]. PE import
+parse: KERNEL32.FindFirstFileA /
+KERNEL32.FindClose. Open/close
+calls of 44dd09 stream functions.
+Pair with s590 FindNextFileA
+thunk model. Modelled:
+iat_findfirstfilea_45b5a4,
+iat_findclose_45b59e.
+
+Tests: assets 768/768 (slot+import
++ret passthrough both, steps
+exact, handle passthrough),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g541. Slice 725 results (frame sequence)
+
+Seq @4438f0 (ret8): arg1/arg2
+frame loads; ebx&=ffffh; call
+453898 SEAM gate!=0 -> 44ad44
+reporter SEAM ret. Else pack
+word buf [cx | ax<<16] via
+43fa40 SEAM; call 453930 SEAM
+twice (ebx=4/buf then ebx=arg2);
+either !=0 -> reporter ret.
+Else 4539a8 SEAM xor eax ret0.
+Modelled: frame_seq_4438f0.
+
+Tests: assets 769/769 (ok ret0
+buf cx abcd ax5678 masked,
+fail1/2/3 reporter branches
+distinct ret7777h), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g542. Slice 726 results (micro-cluster)
+
+Cluster @44397c-4439b7: forwarder
+ebx&=ffffh eax=[eax] tail-jmp
+453674 SEAM; word getter eax==0
+-> ret0 else ax=[eax+4] (upper
+bits kept); list find key edx vs
+[+10h] chain dword + bx word@+4,
+next +8, ret node/0. Modelled:
+frame_fwd_44397c, get_word4_443989,
+list_find_443998.
+
+Tests: assets 770/770 (fwd masked
+5678 ret passthrough, word null/head
+ret aaaa1234 upper-kept, find idx0
+dword+word match, idx1 word match,
+miss 0, empty not_found),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g543. Slice 727 results (tag printable validator)
+
+Validator @4439dc: per byte
+idx=(byte+1)&ffh test table
+[45de98h+idx] bit3 je ret0;
+all 4 pass ret1. Table bit3
+set idx33..127 (95 contiguous,
+read from binary) = byte in
+20h..7eh printable. Modelled:
+tag_printable_4439dc.
+
+Tests: assets 771/771 (ABCD ok,
+byte0 1fh fail, byte3 7fh fail,
+byte3 00 fail, 7eh edge ok,
+20h edge ok), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g544. Slice 728 results (sig predicate + bool norm)
+
+Sig @4439bc: eax==0 or
+[eax+1ch]!=52474d52h -> ret0
+else ret1. Bool @4439d4:
+test/setne al, xor ah,ah --
+ret=(in&ffff0000h)|(in!=0)
+(bits31:16 kept, 15:8 zeroed).
+Modelled: segment_sig_ok_4439bc,
+bool_norm_4439d4.
+
+Tests: assets 772/772 (sig ok1,
+null0, badmagic0, bn 0->0 1->1
+12345678->12340001 ffff0000->
+ffff0001 100h->1), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g545. Slice 729 results (tag store)
+
+Store @443a48: [esp]=eax local;
+copy 4 bytes LE to global buf
+471518h (count-down loop), NUL
+at +4, ret eax=471518h buf ptr.
+Pairs with s727 validator (same
+tag buffer family). Modelled:
+tag_to_buf_443a48.
+
+Tests: assets 773/773 (ABCD bytes
+65,66,67,68,0 ret471518h, mixed
+0,33,126,127,0, zero word),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g546. Slice 730 results (segment list walkers)
+
+Tail @443a7c: call 44e70c lock
+SEAM on desc 471504h; ax!=0 ->
+exit eax=lock-ret; listA null ->
+exit lock-ret; else walk each
+seg [+ch] chain via +4 (inner
+ends eax=0), next seg +4; walked
+exit ret0. Valid @443ab0: call
+44e9a8 SEAM; listA null -> ret1;
+per seg null or [seg+1ch] magic
+!= RMGR -> ret0; all pass ->
+ret1. Strides A: seg+4, chain+4.
+Modelled: segment_tail_walk_443a7c,
+segment_list_valid_443ab0.
+
+Tests: assets 774/774 (lock busy
+ret passthrough, empty lock-ret,
+walked ret0, empty-chain walked0,
+valid empty1/all-ok1/bad-idx1/
+null-idx0), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
