@@ -20582,6 +20582,216 @@ skip ret edx, freed ret5555h),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g596. Slice 780 results (sprite find head)
+
+Head @445760: [obj+40h]!=0 indirect
+call [40h] arg44 SEAM; w68==0 &&
+byte18&40==0 -> xor ret0; w48!=0 ->
+xor ret0; get word18&1010h direct
+[obj+7eh] else 440db8 SEAM; get==0
+-> cleanup 44ad44 SEAM ret; else
+body seam @4457ca. Modelled:
+sprite_find_head_445760.
+
+Tests: assets 824/824 (f40 called
+early-exit, w48 early-exit, direct
+body edi7777h, indirect-null cleanup
+ret aaaah edx5678h, byte40 gate1
+pass body), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g597. Slice 781 results (sprite find arith)
+
+Arith @4457ca: ebx byte0 gate
+[aa]/[ae]; call 443174 SEAM;
+idiv sar16[res+2]/sar16[obj+2]
+(div0 #DE seam); clamp ecx>=1;
+idiv ebx/clamped x2 rem*prod1
+qB*sar[obj+4] prod2. Next
+unaligned [esp+1ah] seam.
+Modelled: sprite_find_arith_4457ca.
+
+Tests: assets 825/825 (200/9/3
+q66 rem2 prod6/330, zero-ebx
+clamp1, divzero seam, byte7
+q2 rem1 prod3), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g598. Slice 782 results (sprite find mid)
+
+Mid @44583a: pack words via 44b0b0
+SEAM [sar16[esp+1ah] unaligned,
+movsx prod2, cx_sar, sar_f4];
+byte18&40h -> init 44b0c8 SEAM join;
+else call 44b2bc SEAM ax==0 -> xor
+ret0; else word stores [F+10h/12h]
+adds [F+14h/16h] copies. Join
+@4458b8 seam. Modelled:
+sprite_find_mid_44583a.
+
+Tests: assets 826/826 (pack
+9/5678/3/5 init-seam, b2bc ax0
+early-exit ret0 dcc310h, arith
+words 909/24086/ef01/5678, ax-upper
+early), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g599. Slice 783 results (sprite find flag20 block)
+
+Flag20 @4458b8: byte18&20h clear ->
+common seam @445923; else slot=
+esi+86h+14*[469094h] stored local,
+pack at slot+4 via 44b0b0 SEAM
+words sar locals, call 441208 SEAM
+(eax=[461cbch] edx=slot+4 ecx=0
+ebx=[slot]), word[slot+0ch]=1.
+Modelled: sprite_find_flag20_4458b8.
+
+Tests: assets 827/827 (taken slot
+b0h pack ffff/5/9/1234 call args
+wordc1, clear common-seam None,
+g0 slot86h), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g600. Slice 784 results (sprite find common tail)
+
+Common @445923: sar locals call
+44add0 SEAM; indirect [obj+34h]
+stack (esi+8,f10,f82) regs edi/
+[461cbch] ret12h-by-epilogue;
+[47168ch]++; [obj+38h]!=0 indirect
+[38h] arg3ch; word18&1010h==0 ->
+free 4411c4 edi SEAM; xor ret0.
+Find fn 445760 head-to-ret
+(s780-s784). Modelled:
+sprite_find_common_445923.
+
+Tests: assets 828/828 (sar5/-1
+ind34 args g11 called38 no-free,
+free-set, f38-null skip), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g601. Slice 785 results (sprite list update2)
+
+Fn @445994: [47168ch]=0; walk
+[471678h] chain: byte[obj+18h]
+&20h==0 skip; slot=node+86h+
+(([469094h]^edx)*0eh); word
+[slot+0ch]==0 skip; call 44b2bc
+SEAM ax==0 skip; else 44add0 +
+pack441208 SEAMs; exhausted xor
+ret0. Modelled: sprite_list_update2_445994.
+
+Tests: assets 829/829 (empty ret0
+store-zero, processed slot2cd50h
+pack 0/0/9/ffff call args, three
+skip kinds then processed),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+Note (s785 R1+delta): 441208 regs
+were swapped in model (eax=g461) —
+binary ebx=g461cbc eax=slot0;
+fields corrected, delta-verified.
+
+## 5g602. Slice 786 results (sprite field accessors)
+
+Accessors @445a58-6e: set34
+[obj+34h]=edx; set38/3c
+[obj+38h]=edx [obj+3ch]=ebx;
+get34 eax=[obj+34h]; set40/44
+[obj+40h]=edx [obj+44h]=ebx;
+eax preserved on setters.
+Modelled: sprite_set34_445a58,
+sprite_set38_3c_445a5c,
+sprite_get34_445a64,
+sprite_set40_44_445a68.
+
+Tests: assets 830/830 (stores
+1111/2222 ret aaaa kept, get34
+ret3333h), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g603. Slice 787 results (sprite attach2 head)
+
+Head @445a70: word[obj+0d0h]!=0 ->
+call 445c84 SEAM; find 'sess'
+71657373h via 44334c SEAM ebx&ffff;
+null -> cleanup 44ad44 SEAM ret;
+stack byte&2 clear -> call 445f94
+SEAM alt; else word0d0=1 + field
+copies ea/d2/d6/da/de/e2/e6/ee/f2
++ cancel be SEAM. Segment C seam.
+Modelled: sprite_attach2_head_445a70.
+
+Tests: assets 831/831 (find-fail
+ret7777h bx5678h magic, alt-seam,
+copies-seam word1 copies ea2222
+ee/f2 pinned cancelledbe), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g604. Slice 788 results (sprite attach2 tail)
+
+Tail @445b55: cancel be2 SEAM if
+set; stores a2/a6/aa/ba/ae+16/b6
+4a/4e/c2/4/6 words; ff-scan seam;
+calls 44668c+4451a0 SEAMs; byte18
+&10h -> get440 SEAM store7e zero->
+early epilogue; regseg ch&1 push
+local14 / ch&2 push esi-cb445c84h
+call 446054 SEAM; xor ret0. Fn
+445a70 head-to-ret (s787+s788).
+Modelled: sprite_attach2_tail_445b55.
+
+Tests: assets 832/832 (cancel+stores
+ae8016h sar9/movsx5 taken440 store
+7e reg-none, push-local14, push-esi
+cb, get440-zero early skip), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+Note (s788 R1+delta): regseg
+priority block-swap mutant survived
+(no ch=3 pin); pin added (ch3 ->
+push_local14), delta-verified.
+
+## 5g605. Slice 789 results (sprite restore copies+tail)
+
+Copies @445c84: call 445f94 SEAM;
+restore [a2/a6/aa/b6/ba/ae] from
+[d2/d6/da/de/e2/e6]; word0d0=0;
+byte18&10h get440 SEAM store7e
+zero->early ret0. Tail @445d0e:
+wf2!=0 register 443c9c SEAM cb
+4461c8h word6c=1 c6=0 storebe;
+[ea]!=0 indirect fee; word copies
+4/6; calls 44668c+4451a0 SEAMs.
+Modelled: sprite_restore_copies_445c84,
+sprite_restore_tail_445d0e.
+
+Tests: assets 833/833 (copies +
+get440 store7e/new-a2 arg, zero
+early, ah-clear tail, register+
+indirect+words ret upd, neither
+movsx-1), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g606. Slice 790 results (sprite link head)
+
+Head @445d98: edi=arg1 ebp=eax
+esi=edx; call 445f94 SEAM; ff-scan
+arg1 bytes until ffh (len depict);
+stores [7eh]=edx [4ah]=arg2 word
+[4eh]=arg3 len+1/len+23 locals;
+[0beh]!=0 cancel 443d84 SEAM.
+Modelled: sprite_link_head_445d98.
+
+Tests: assets 834/834 (len2
+cancel-next stores, ff-first len0
+next-seam, no-ff depiction len3),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
