@@ -20400,6 +20400,188 @@ zero alt-skip, both-bits main),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g587. Slice 771 results (sprite node main)
+
+Main @4453cb: word adds stores
+[obj+0ah]+=esi [obj+8]+=edi low16;
+call 446744 SEAM; edx=[obj+1ah]
++10h call 44b244 SEAM result word
+->[obj+68h]; byte18&4: [obj+14h]=
+w16-new_w0ah; gate2 w1eh!=0:
+[obj+20h]+=edi [obj+22h]+=esi.
+Modelled: sprite_node_main_4453cb.
+
+Tests: assets 815/815 (stores
+2322/1311 dcc310 store68ef01
+store14 ecde stores20/22, bit4-
+clear+w1e0 skips None, bit4-clear
+w1e-set store20 only), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g588. Slice 772 results (sprite list tail2)
+
+Tail2 @445446: edx=[471698h]
+chain; null -> done; loop eax=
+[edx] call 44671c SEAM edx=
+[edx+4] until null; done call
+44e670 SEAM eax=471690h ret
+result. Update fn 44539c
+head-to-ret (s770-s772).
+Modelled: sprite_list_tail2_445446.
+
+Tests: assets 816/816 (empty chain
+0 calls ret5555h, 3-chain 3 calls,
+1-chain ret0), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g589. Slice 773 results (sprite attach wrap + attach)
+
+Wrap @445470: push0 push0, ebx/ecx
+zeroed, call 445484 SEAM ret kept.
+Attach @445484: [obj+60h]!=0 cancel
+443d84 SEAM clear+word1e=1; call
+445638 SEAM; stores 58=ebx 50=arg1
+54=arg2 5c=ecx; call 443c9c SEAM
+eax=word[obj+4eh] ebx=obj edx=
+4454d8h cb ecx kept; [obj+60h]=
+result ret. Modelled:
+sprite_attach_wrap_445470,
+sprite_attach_head_445484.
+
+Tests: assets 817/817 (wrap ret
+pushed00 regs0, attach cancel
+stores+callregs ret7777h, no-cancel
+path), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g590. Slice 774 results (sprite callback arith)
+
+Arith @4454d8: [obj+24h]+=f2c
+[obj+28h]+=f30 full32; word8=
+sar9(new24)+w20 word22 sar9^;
+call 446744 SEAM; byte18&4:
+[obj+14h]=w16-new_word0ah +
+call 44671c SEAM. Modelled:
+sprite_callback_arith_4454d8.
+
+Tests: assets 818/818 (24/28
+3000/6000 store8=124 storeA=98
+store14=902 flag-set, flag-clear
+None, negative sar9 store8=ffff),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+Note (s774 R1): sar9->shr9 mutant
+survived but is output-equivalent
+for ALL inputs (low16 = bits 9-24
+either way; every sar9 consumer is
+word-masked, store24/28 unaffected)
+— waived with exhaustive proof
+(s685/s701/s712 precedent).
+
+## 5g591. Slice 775 results (sprite callback tail)
+
+Tail @44553e: edx=[obj+1ah]+10h
+call 44b244 SEAM store68 word;
+[58h]!=0 indirect call [58h] arg
+5ch; si=word[1eh] dec16 store:
+!=0 done ret cur-eax; ==0 cancel
+443d84 SEAM [60h]=0, [50h]==0 done
+ret cancel else indirect [50h]
+arg54 ret. Callback fn 4454d8
+head-to-ret (s774+s775).
+Modelled: sprite_callback_tail_44553e.
+
+Tests: assets 819/819 (nonzero
+ret indirect58 aaaah store68cccc,
+zero-redo ret cccch, zero-done ret
+cancel5555h, dec0 wrap ffff ret
+44b244 full), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g592. Slice 776 results (sprite cancels + reregister)
+
+Cancels @44558c: [obj+60h]!=0 cancel
+443d84 SEAM clear60 (no word1e);
+[obj+0beh]!=0 cancel clearbe +
+word[obj+c6h]=0; ret last eax.
+Reregister @4455d0: w1eh!=0 &&
+f60==0 -> 443c9c SEAM cb4454d8h
+store60; w6ch!=0 && fbeh==0 ->
+443c9c SEAM cb4461c8h arg word
+[aa+4] wordc6=0 storebe.
+Modelled: sprite_cancels_44558c,
+sprite_reregister_4455d0.
+
+Tests: assets 820/820 (both cancels
+ret4444h, be-only, neither ret
+entry, gateA store60 ret7777h,
+gateB-only storebe ret8888h c6
+zeroed, neither ret entry),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g593. Slice 777 results (sprite dist-scale)
+
+Fn @445638: dx=movsx w[src]-
+sar16[obj+6] dy=sar16[src]-
+sar16[obj+8]; sumsq wrap; FPU
+sqrt*10.0/div f4a call 451dfa
+SEAM fistp depiction scaled;
+ax==0 -> ecx=1 divisor=cx&ffff;
+idiv9 stores q1[obj+2ch] q2[obj+
+30h]; [28h/24h]=0 word1eh=cx words
+20/22 copies. Modelled:
+sprite_dist_scale_445638.
+
+Tests: assets 821/821 (dx95 dy8
+sumsq9089 div1234 q1=10 q2=0,
+div5678 q1=2, ax0 ecx1 q1=48640,
+movsx-32768 idiv -512, trunc -10,
+sar dy -1, ret-fix pin), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+Note (s777 R1+delta): ret_eax was
+(q2-hi|fa) — binary reloads eax=0
+from [28h] store before word22, so
+ret=fa&ffff only; fixed + pin
+q2=fffe00 ret1111h, delta-verified.
+
+## 5g594. Slice 778 results (sprite chain find)
+
+Fn @4456f0: [47168ch]=0; walk chain
+[47167ch] stride8 next [node+8h]:
+find call 445760 SEAM per node;
+nonzero -> cleanup call 44ad44
+SEAM ret result; exhausted xor
+ret0. Modelled: sprite_chain_find_4456f0.
+
+Tests: assets 822/822 (empty
+exhausted 0 calls store-zero,
+second-node found cleanup ret7777h
+2 calls, zero-find exhausted,
+first-node found 1 call), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g595. Slice 779 results (sprite field get/free)
+
+Get @445720: word[obj+18h]&1010h
+!=0 -> ret [obj+7eh] direct; else
+call 440db8 SEAM edx=word[[obj+
+0aah]]&ffff eax=[obj+0a2h]. Free
+@44574c: eax=edx; word&1010h!=0 ->
+skip ret edx; else call 4411c4
+SEAM. Modelled: sprite_field_get_445720,
+sprite_field_free_44574c.
+
+Tests: assets 823/823 (direct
+1000h/0010h ret7777h, indirect
+edx5678h eax9999h ret5555h, free
+skip ret edx, freed ret5555h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
