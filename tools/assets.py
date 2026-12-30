@@ -29387,6 +29387,391 @@ def heap_bestfit_44eb8c(request_ecx: int, block_sizes: list,
             "req_stored": req, "alloc_null": False}
 
 
+def pool_check_44ec30(header_first: int, header_last: int,
+                      header_count: int, links: dict) -> dict:
+    """List check @44ec30
+    (slice 671): ecx=eax desc;
+    eax=[desc+8] first, edx=prev
+    0, ebx=count 0. Empty je
+    44ec64. Loop: ebx++; prev==0
+    skip to prev-cmp; cmp cur,
+    [prev+4] jne ret0; cmp prev,
+    [cur+8] jne ret0; prev=cur,
+    cur=[cur+4] test jne loop
+    (@44ec40-62). End: cmp prev,
+    [desc+c] last je else ret0;
+    cmp ebx,[desc+10h] count je
+    eax=1 else ret0 (@44ec64-7a).
+    links maps node-id ->
+    (prev_id, next_id), 0=None."""
+    steps = ["walk_links"]
+    walked = 0
+    prev = 0
+    cur = header_first & 0xFFFFFFFF
+    while cur != 0:
+        if cur not in links:
+            steps.append("missing_node_seam")
+            return {"steps": steps, "branch": "missing_node_seam",
+                    "ret_eax": 0, "walked": walked}
+        pv, nx = links[cur]
+        pv &= 0xFFFFFFFF
+        nx &= 0xFFFFFFFF
+        walked += 1
+        if prev != 0:
+            if (links.get(prev, (0, 0xFFFFFFFF))[1] & 0xFFFFFFFF) != cur:
+                steps.append("prev_next_mismatch")
+                return {"steps": steps, "branch": "prev_next_mismatch",
+                        "ret_eax": 0, "walked": walked}
+        if pv != prev:
+            steps.append("cur_prev_mismatch")
+            return {"steps": steps, "branch": "cur_prev_mismatch",
+                    "ret_eax": 0, "walked": walked}
+        prev = cur
+        cur = nx
+    steps.append("last_cmp")
+    if prev != (header_last & 0xFFFFFFFF):
+        steps.append("last_mismatch")
+        return {"steps": steps, "branch": "last_mismatch",
+                "ret_eax": 0, "walked": walked}
+    steps.append("count_cmp")
+    if walked != (header_count & 0xFFFFFFFF):
+        steps.append("count_mismatch")
+        return {"steps": steps, "branch": "count_mismatch",
+                "ret_eax": 0, "walked": walked}
+    steps.append("ok_ret1")
+    return {"steps": steps, "branch": "ok_ret1", "ret_eax": 1,
+            "walked": walked}
+
+
+def pool_first_44ec88(first_id: int) -> dict:
+    """First getter @44ec88
+    (slice 672): eax=[eax+8]
+    ret (@44ec88-8b)."""
+    return {"steps": ["load_first"], "ret_eax": first_id & 0xFFFFFFFF}
+
+
+def pool_next_44ec8c(next_id: int) -> dict:
+    """Next getter @44ec8c
+    (slice 672): eax=[eax+4]
+    ret (@44ec8c-8f)."""
+    return {"steps": ["load_next"], "ret_eax": next_id & 0xFFFFFFFF}
+
+
+def hexchar_44ece4(value_eax: int) -> dict:
+    """Hex-char builder @44ece4
+    (slice 672): eax+=30h;
+    cmp eax,39h jle ret
+    (SIGNED); else eax+=27h
+    ret (@44ece4-ef). Digit
+    values 0-9 -> '0'-'9';
+    10+ -> +57h total ('a'+)."""
+    r = (value_eax + 0x30) & 0xFFFFFFFF
+    signed = r - 0x100000000 if r & 0x80000000 else r
+    if signed <= 0x39:
+        return {"steps": ["add30_ret"], "ret_eax": r}
+    return {"steps": ["add30_add27_ret"],
+            "ret_eax": (r + 0x27) & 0xFFFFFFFF}
+
+
+def thread_find_44ec90(tid_eax: int, chain_ids: list) -> dict:
+    """Thread find @44ec90
+    (slice 673): ebx=eax tid;
+    call [4626c8] lock SEAM;
+    eax=[4728f0] head chain
+    (next@+0 id@+4). test je
+    unlock [4626cc] SEAM
+    eax=ffffffffh ret
+    (@44ec94-a1/a3-b0). Loop
+    cmp ebx,[node+4] je found;
+    eax=[node] next jmp test
+    (@44ecb1-b8). Found: unlock
+    SEAM, edx=1, eax=ebx call
+    44eccf helper SEAM (calls
+    44ed55 then 455413, returns
+    44ed55 result) ret
+    (@44ecba-c7)."""
+    steps = ["lock_4626c8_seam"]
+    tid = tid_eax & 0xFFFFFFFF
+    if len(chain_ids) == 0:
+        steps.append("empty_unlock_ret_minus1_seam")
+        return {"steps": steps, "branch": "empty_ret_minus1",
+                "ret_eax": 0xFFFFFFFF, "found_index": None}
+    steps.append("walk_ids")
+    for i, cid in enumerate(chain_ids):
+        if (cid & 0xFFFFFFFF) == tid:
+            steps.append("found_unlock_helper_seams")
+            return {"steps": steps, "branch": "found_helper_seam",
+                    "ret_eax": None, "found_index": i}
+    steps.append("exhausted_unlock_ret_minus1_seam")
+    return {"steps": steps, "branch": "not_found_ret_minus1",
+            "ret_eax": 0xFFFFFFFF, "found_index": None}
+
+
+def tmpname_44ecf0(rand_eax: int, seed_edx: int) -> dict:
+    """Tmpname build @44ecf0
+    (slice 674): ecx=eax buf,
+    edi=edx seed; call 455c02
+    SEAM (rand source) -> ebx
+    (@44ecf4-fd). [buf]='t';
+    loop edx=buf+4 downto buf:
+    eax=ebx&0fh hexchar 44ece4
+    s672 -> [edx]; edx--; ebx>>=4
+    logical (@44ecff-19). Then
+    eax=seed sar4 &0fh -> '_'
+    at buf+5, hexchar->buf+6;
+    eax=seed&0fh hexchar; buf+8
+    '.', buf+9 't', +a 'm',
+    +b 'p', +c 0, buf+7=al
+    (@44ed1b-4d). Output:
+    tHHHH_SS.tmp NUL (12ch+NUL)."""
+    steps = ["rand_455c02_seam", "write_t_hex4"]
+    buf = bytearray(13)
+    buf[0] = 0x74
+    v = rand_eax & 0xFFFFFFFF
+    for pos in (4, 3, 2, 1):
+        buf[pos] = hexchar_44ece4(v & 0xF)["ret_eax"] & 0xFF
+        v >>= 4
+    seed = seed_edx & 0xFFFFFFFF
+    sseed = seed - 0x100000000 if seed & 0x80000000 else seed
+    hi = (sseed >> 4) & 0xF
+    lo = seed & 0xF
+    buf[5] = 0x5F
+    buf[6] = hexchar_44ece4(hi)["ret_eax"] & 0xFF
+    buf[7] = hexchar_44ece4(lo)["ret_eax"] & 0xFF
+    buf[8] = 0x2E
+    buf[9] = 0x74
+    buf[10] = 0x6D
+    buf[11] = 0x70
+    buf[12] = 0
+    steps.append("write_seed_suffix")
+    return {"steps": steps, "branch": "built",
+            "bytes": bytes(buf), "name": bytes(buf[:12])}
+
+
+def stream_close_44ed55(field_c_zero: bool, byte_d: int,
+                        edx_nonzero: bool, tell_minus1: bool,
+                        byte_c8: bool, byte_d8: bool,
+                        flush_val: int, trunc_val: int) -> dict:
+    """Stream close @44ed55
+    (slice 675): ecx=eax stream,
+    ebp=edx flag arg. [eax+c]==0
+    -> eax=ffffffffh ret
+    (@44ed61-6c). ah=[eax+d]
+    byte; esi=0; test ah,10h je
+    skip; else esi=455c0c flush
+    s582 SEAM (@44ed71-82).
+    [4626b8] lock SEAM eax=
+    [ecx+10h]; eax=455cf6 tell
+    s580 SEAM; eax!=-1: edx=tell,
+    455d47 seekback SEAM
+    (@44ed84-a2). ebp!=0:
+    eax=[ecx+10h] 455d81 SEAM;
+    esi|=eax (@44eda7-b3).
+    BYTE[ecx+c]&8: 4543e4 free-
+    insert s573 SEAM [ecx+8],
+    [ecx+8]=0 (@44edb5-c3).
+    BYTE[ecx+d]&8: tmpname
+    44ecf0 s674 SEAM (dl=
+    [ecx+19h]), 455df0 SEAM
+    (@44edca-de). Unlocks
+    [4626bc]/[4626c4] SEAMS;
+    eax=esi ret (@44ede3-f5)."""
+    steps = ["field_c_gate"]
+    if field_c_zero:
+        steps.append("gate_ret_minus1")
+        return {"steps": steps, "branch": "gate_ret_minus1",
+                "ret_eax": 0xFFFFFFFF, "result_or": 0}
+    esi = 0
+    steps.append("byte_d_test")
+    if (byte_d & 0xFF) & 0x10:
+        steps.append("flush_455c0c_seam")
+        esi = flush_val & 0xFFFFFFFF
+    steps.append("lock_4626b8_seam_tell_seam")
+    if not tell_minus1:
+        steps.append("seekback_455d47_seam")
+    if edx_nonzero:
+        steps.append("trunc_455d81_seam_or")
+        esi |= trunc_val & 0xFFFFFFFF
+    if byte_c8:
+        steps.append("freeinsert_buf_seam")
+    if byte_d8:
+        steps.append("tmpname_rename_seams")
+    steps.append("unlock_seams_ret_result")
+    return {"steps": steps, "branch": "closed", "ret_eax": esi,
+            "result_or": esi}
+
+
+def str_lower_inplace_44ee00(data: bytes) -> dict:
+    """Lowercase in-place
+    @44ee00 (slice 676):
+    ecx=edx=eax buf; loop
+    al=[edx]; test al je end
+    eax=ecx ret (@44ee07-1f);
+    al-=41h; ebx=0 bl=al;
+    cmp ebx,19h jg skip store
+    (SIGNED, ebx zero-extended
+    wrapped byte); al+=61h
+    [edx]=al; edx++ loop
+    (@44ee0d-1d). Stops at
+    first NUL; bytes after
+    untouched. A-Z -> a-z."""
+    steps = ["walk_bytes"]
+    out = bytearray(data)
+    i = 0
+    while i < len(out):
+        b = out[i]
+        if b == 0:
+            steps.append("nul_stop")
+            break
+        w = (b - 0x41) & 0xFF
+        if w <= 0x19:
+            out[i] = (w + 0x61) & 0xFF
+            steps.append("converted")
+        i += 1
+    else:
+        steps.append("end_of_data_stop")
+    return {"steps": steps, "branch": "lowered",
+            "out": bytes(out)}
+
+
+
+def stream_flags_44eed1(arg_byte: int, name: bytes,
+                        open_ok: bool, filetype: int) -> dict:
+    """Stream flags @44eed1
+    (slice 678): ebp-4 arg byte,
+    esi=edx name, ebx=0. arg&
+    20h: strcmpi 453cd7 s249
+    name vs "con"@45d99c ==0 ->
+    open-name "conin$"@45d9a0
+    else name; open 45b592 SEAM;
+    handle!=-1: GetFileType
+    45b58c SEAM type 2/3 ->
+    bx=2000h; close 45b586 SEAM
+    (@44eedb-f2a). arg&10h:
+    bx|=4049h jmp common
+    (@44ef30-3b). elif bh&20h
+    (bx2000h) skip ext; else
+    bh|=80h, strrchr 455df5
+    SEAM '.'; ext strcmp 44ee30
+    s677 vs "EXE"@45d9a7 ==0 ->
+    bl|=49h (@44ef3d-64).
+    Common: bx|=124h; arg&1==0
+    -> bl|=92h (@44ef67-72);
+    eax=ebx ret."""
+    steps = ["bx_zero"]
+    ab = arg_byte & 0xFF
+    bx = 0
+    if ab & 0x20:
+        steps.append("open_seam")
+        if strcmpi_453cd7(name, b"con") == 0:
+            steps.append("con_name_conin")
+        if open_ok:
+            steps.append("getfiletype_seam")
+            if filetype in (2, 3):
+                bx |= 0x2000
+                steps.append("type23_bx2000")
+            steps.append("close_seam")
+        else:
+            steps.append("open_fail_skip")
+    if ab & 0x10:
+        bx |= 0x4049
+        steps.append("arg10_bx4049")
+    elif bx & 0x2000:
+        steps.append("bh20_skip_ext")
+    else:
+        bx |= 0x8000
+        steps.append("strrchr_dot_seam")
+        cname = name.split(b"\x00", 1)[0]
+        dot = cname.rfind(b".")
+        if dot >= 0 and strcmp_44ee30(cname[dot + 1:], b"EXE") == 0:
+            bx |= 0x49
+            steps.append("ext_exe_bl49")
+    bx |= 0x124
+    steps.append("common_bx124")
+    if not (ab & 0x1):
+        bx |= 0x92
+        steps.append("arg0_bl92")
+    return {"steps": steps, "branch": "built",
+            "ret_eax": bx & 0xFFFF, "bx": bx & 0xFFFF}
+
+
+def path_gate_head_44ef7d(name_empty: bool,
+                           wildcard_seam_hit: bool) -> dict:
+    """Path head gate @44ef7d
+    (slice 679, head only):
+    edi=eax name, esi=edx;
+    enter 254h. cmp BYTE
+    [eax],0 je 44ef9c
+    (@44ef89-8c); edx=45d9ab
+    "*?" call 455e09 SEAM
+    (wildcard scan); test eax
+    je 44efad continue
+    (@44ef8e-9a). Gate
+    @44ef9c: eax=1 call
+    45514d errno-set s566
+    SEAM; eax=ffffffffh jmp
+    shared epilogue 44ef77
+    (@44ef9c-ab). Continue
+    body past 44efad is
+    full-path/mkdir chain
+    SEAM here."""
+    steps = ["name_first_byte_test"]
+    if name_empty:
+        steps.append("empty_errno_seam_ret_minus1")
+        return {"steps": steps, "branch": "gate_ret_minus1",
+                "ret_eax": 0xFFFFFFFF}
+    steps.append("wildcard_scan_455e09_seam")
+    if wildcard_seam_hit:
+        steps.append("hit_errno_seam_ret_minus1")
+        return {"steps": steps, "branch": "gate_ret_minus1",
+                "ret_eax": 0xFFFFFFFF}
+    steps.append("continue_body_seam")
+    return {"steps": steps, "branch": "continue_seam",
+            "ret_eax": None}
+
+
+def path_drive_segment_44efad(name: bytes, root_seam_ok: bool,
+                              stat_seam_ok: bool) -> dict:
+    """Path drive/root segment
+    @44efad (slice 680): fullpath
+    4526b0 SEAM buf ebp-114
+    (@44efad-b8). dx=[edi+1]
+    byte; eax=edi; dx==3ah ':'
+    -> eax=edi+2 (@44efbd-c8).
+    [eax]=='\\' or '/' && [eax+1]
+    ==0 root: 455e53(name) SEAM
+    eax!=0 -> gate eax=-1;
+    455e53(buf) SEAM; zero
+    ebp-254 44fa50 SEAM
+    [buf]=10h jmp drive-char
+    (@44efcb-f010). Else stat:
+    45b5a4(buf254,name) SEAM
+    eax==-1 -> 453fe8 SEAM ret
+    shared epilogue; else
+    45b59e SEAM fallthrough
+    (@44f012-34)."""
+    steps = ["fullpath_4526b0_seam"]
+    is_drive = len(name) > 1 and name[1:2] == b":"
+    rest = name[2:] if is_drive else name
+    if rest in (b"\\", b"/"):
+        steps.append("root_detected")
+        if not root_seam_ok:
+            steps.append("root_check_455e53_seam_fail_gate")
+            return {"steps": steps, "branch": "gate_ret_minus1",
+                    "ret_eax": 0xFFFFFFFF, "is_root": True}
+        steps.append("root_buf_zero_seam")
+        return {"steps": steps, "branch": "root_seam",
+                "ret_eax": None, "is_root": True}
+    steps.append("stat_45b5a4_seam")
+    if not stat_seam_ok:
+        steps.append("stat_fail_453fe8_seam")
+        return {"steps": steps, "branch": "gate_seam",
+                "ret_eax": None, "is_root": False}
+    steps.append("stat_ok_45b59e_seam")
+    return {"steps": steps, "branch": "continue_seam",
+            "ret_eax": None, "is_root": False}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

@@ -14643,6 +14643,139 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["best_index"], r["best_size"]), (1, 5))
         self.assertEqual(bf(0, [0, 0], True)["best_index"], 1)
 
+    def test_poolcheck_44ec30(self):
+        # slice 671: pool list integrity check 44ec30
+        pc = assets.pool_check_44ec30
+        good = {1: (0, 2), 2: (1, 3), 3: (2, 0)}
+        r = pc(1, 3, 3, good)
+        self.assertEqual((r["branch"], r["ret_eax"], r["walked"]),
+                         ("ok_ret1", 1, 3))
+        r = pc(0, 0, 0, {})
+        self.assertEqual((r["branch"], r["ret_eax"], r["walked"]),
+                         ("ok_ret1", 1, 0))
+        self.assertEqual(pc(0, 0, 2, {})["branch"], "count_mismatch")
+        self.assertEqual(pc(1, 3, 3, {1: (0, 2), 2: (0, 3),
+                                      3: (2, 0)})["branch"],
+                         "cur_prev_mismatch")
+        self.assertEqual(pc(1, 2, 3, good)["branch"], "last_mismatch")
+        self.assertEqual(pc(1, 3, 2, good)["branch"], "count_mismatch")
+        self.assertEqual(pc(1, 3, 3, {1: (0, 2), 2: (1, 3),
+                                      3: (1, 0)})["branch"],
+                         "cur_prev_mismatch")
+
+    def test_tinygetters_44ec88(self):
+        # slice 672: pool first/next getters + hexchar builder
+        self.assertEqual(assets.pool_first_44ec88(0x500)["ret_eax"], 0x500)
+        self.assertEqual(assets.pool_next_44ec8c(0x600)["ret_eax"], 0x600)
+        hx = assets.hexchar_44ece4
+        self.assertEqual([hx(v)["ret_eax"] for v in (0, 9, 10, 35, 36)],
+                         [0x30, 0x39, 0x61, 0x7A, 0x7B])
+        self.assertEqual(hx(0xFFFFFFFF)["ret_eax"], 0x2F)
+        self.assertEqual(hx(0x7FFFFFFF)["ret_eax"], 0x8000002F)
+        self.assertEqual(hx(0xFFFFFFF0)["steps"], ["add30_ret"])
+
+    def test_threadfind_44ec90(self):
+        # slice 673: thread find 44ec90 (lock walk, helper on found)
+        tf = assets.thread_find_44ec90
+        r = tf(8, [7, 8])
+        self.assertEqual((r["branch"], r["ret_eax"], r["found_index"]),
+                         ("found_helper_seam", None, 1))
+        self.assertEqual(tf(7, [7, 8])["found_index"], 0)
+        r = tf(9, [7, 8])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("not_found_ret_minus1", 0xFFFFFFFF))
+        r = tf(1, [])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("empty_ret_minus1", 0xFFFFFFFF))
+
+    def test_tmpname_44ecf0(self):
+        # slice 674: tmpname builder 44ecf0 (t + hex4 + _ + hex2 + .tmp)
+        tn = assets.tmpname_44ecf0
+        r = tn(0x1234, 0xAB)
+        self.assertEqual(r["name"], b"t1234_ab.tmp")
+        self.assertEqual((len(r["bytes"]), r["bytes"][12]), (13, 0))
+        self.assertEqual(tn(0, 0)["name"], b"t0000_00.tmp")
+        self.assertEqual(tn(0xFFFF, -1)["name"], b"tffff_ff.tmp")
+        self.assertEqual(tn(0xABCD, 0x5)["name"], b"tabcd_05.tmp")
+
+    def test_streamclose_44ed55(self):
+        # slice 675: stream close 44ed55 (field gate, flush/trunc OR)
+        sc = assets.stream_close_44ed55
+        r = sc(True, 0x10, True, False, True, True, 0x2A, 5)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("gate_ret_minus1", 0xFFFFFFFF))
+        r = sc(False, 0x10, False, True, False, False, 0x2A, 5)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("closed", 0x2A))
+        r = sc(False, 0, True, False, True, True, 0x2A, 5)
+        self.assertEqual(r["ret_eax"], 5)
+        self.assertEqual(sc(False, 0x10, True, False, False, False,
+                            0x2A, 5)["ret_eax"], 0x2F)
+        self.assertEqual(sc(False, 0x110, False, True, False, False,
+                            7, 0)["ret_eax"], 7)
+
+    def test_strlower_44ee00(self):
+        # slice 676: lowercase-in-place 44ee00 (A-Z only, NUL stop)
+        lo = assets.str_lower_inplace_44ee00
+        self.assertEqual(lo(b"AbC\x00ZZ")["out"], b"abc\x00ZZ")
+        self.assertEqual(lo(b"HELLO")["out"], b"hello")
+        self.assertEqual(lo(b"@`{")["out"], b"@`{")
+        self.assertEqual(lo(b"Z[\\")["out"], b"z[\\")
+        self.assertEqual(lo(b"\xc1Z")["out"], b"\xc1z")
+        self.assertEqual(lo(b"")["out"], b"")
+
+    def test_strcmpchunk_44ee30(self):
+        # slice 677: strcmp 44ee30 chunk-boundary pins (s233 re-verified)
+        sc = assets.strcmp_44ee30
+        self.assertEqual(sc(b"x" * 32, b"x" * 32), 0)
+        self.assertEqual(sc(b"x" * 20 + b"a", b"x" * 20 + b"b"), -1)
+        self.assertEqual(sc(b"x" * 16, b"x" * 16 + b"y"), -1)
+        self.assertEqual(sc(b"x" * 16 + b"y", b"x" * 16), 1)
+        self.assertEqual(sc(b"a" * 17 + b"\x00zz", b"a" * 17), 0)
+
+    def test_streamflags_44eed1(self):
+        # slice 678: stream flags builder 44eed1 (open/ext/common bits)
+        sf = assets.stream_flags_44eed1
+        self.assertEqual(sf(0, b"file", False, 0)["ret_eax"], 0x81B6)
+        self.assertEqual(sf(0, b"file.EXE", False, 0)["ret_eax"], 0x81FF)
+        self.assertEqual(sf(0, b"file.exe", False, 0)["ret_eax"], 0x81B6)
+        self.assertEqual(sf(0x20, b"file.EXE", True, 2)["ret_eax"], 0x21B6)
+        self.assertEqual(sf(0x10, b"file", False, 0)["ret_eax"], 0x41FF)
+        r = sf(0x21, b"con", True, 3)
+        self.assertEqual((r["ret_eax"], "con_name_conin" in r["steps"]),
+                         (0x2124, True))
+        self.assertEqual(sf(0x20, b"x", False, 2)["ret_eax"], 0x81B6)
+        self.assertEqual(sf(0, b"f\x00.EXE", False, 0)["ret_eax"], 0x81B6)
+
+    def test_pathgate_44ef7d(self):
+        # slice 679: path head gate 44ef7d (empty/wildcard -> errno -1)
+        pg = assets.path_gate_head_44ef7d
+        r = pg(True, False)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("gate_ret_minus1", 0xFFFFFFFF))
+        self.assertEqual(pg(False, True)["branch"], "gate_ret_minus1")
+        r = pg(False, False)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("continue_seam", None))
+
+    def test_pathdrive_44efad(self):
+        # slice 680: path drive/root segment 44efad (root vs stat seams)
+        pd = assets.path_drive_segment_44efad
+        bs = bytes([92])
+        r = pd(b"C:" + bs, True, True)
+        self.assertEqual((r["branch"], r["is_root"]),
+                         ("root_seam", True))
+        r = pd(b"C:" + bs, False, True)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("gate_ret_minus1", 0xFFFFFFFF))
+        self.assertEqual(pd(b"dir" + bs + b"file", True, True)["branch"],
+                         "continue_seam")
+        self.assertEqual(pd(b"dir" + bs + b"file", True, False)["branch"],
+                         "gate_seam")
+        self.assertEqual(pd(b"/", True, True)["branch"], "root_seam")
+        r = pd(b"C:", True, True)
+        self.assertEqual((r["branch"], r["is_root"]),
+                         ("continue_seam", False))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

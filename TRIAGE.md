@@ -18412,6 +18412,202 @@ size0 idx0, zero-sentinel
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g487. Slice 671 results (pool list check)
+
+Check @44ec30: ecx=eax desc; walk
+first via next, count ebx++ per
+node; prev!=0: cmp cur vs
+[prev+4] ret0 mismatch (walk
+tautology), cmp prev vs [cur+8]
+ret0 mismatch; end cmp prev vs
+[desc+c] last, cmp count vs
+[desc+10h], eax1 else eax0.
+Empty: prev0/count0 vs header.
+Modelled: pool_check_44ec30.
+
+Tests: assets 715/715 (good chain
+ok1 walked3, empty ok1 walked0,
+empty count2 mismatch, node2
+prev0 cur-prev mismatch, last2
+last mismatch, count2 count
+mismatch, node3 prev1 mismatch),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g488. Slice 672 results (tiny getters + hexchar)
+
+Getters @44ec88 eax=[eax+8] ret;
+@44ec8c eax=[eax+4] ret. Hexchar
+@44ece4: eax+=30h; signed cmp
+39h jle ret else eax+=27h ret.
+Digits 0-9 -> '0'..'9', 10+ ->
++57h total ('a'..). Signed jle
+keeps huge wrapped values on
+add30-only path.
+Modelled: pool_first_44ec88,
+pool_next_44ec8c, hexchar_44ece4.
+
+Tests: assets 716/716 (getters
+500/600, hex 0/9/10/35/36 ->
+30/39/61/7a/7b, ffffffff ->2f,
+7fffffff ->8000002f signed,
+fffffff0 add30-only steps),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g489. Slice 673 results (thread find)
+
+Find @44ec90: ebx=eax tid; lock
+[4626c8] SEAM; walk [4728f0]
+chain (next@0 id@+4): empty ->
+unlock [4626cc] SEAM eax=-1 ret;
+cmp ebx,[node+4] je found ->
+unlock, helper 44eccf SEAM
+(44ed55 then 455413) ret; exhaust
+unlock eax=-1 ret.
+Modelled: thread_find_44ec90.
+
+Tests: assets 717/717 (found idx1
+helper retNone, found idx0, miss
+retffffffff, empty retffffffff),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g490. Slice 674 results (tmpname builder)
+
+Builder @44ecf0: ecx=buf edi=seed;
+rand 455c02 SEAM -> ebx; buf='t';
+nibble loop buf[4..1] hexchar
+44ece4 s672 of ebx&f, ebx>>=4;
+seed sar4&f -> '_' buf5 hex buf6;
+seed&f hex -> buf7; suffix
+'.tmp' buf8-b, NUL buf12.
+Output tHHHH_SS.tmp (12ch+NUL).
+Modelled: tmpname_44ecf0.
+
+Tests: assets 718/718 (1234/ab
+name, len13 NUL store, zero name,
+ffff/-1 seed -> tffff_ff.tmp,
+abcd/05), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g491. Slice 675 results (stream close)
+
+Close @44ed55: ecx=stream ebp=
+edx arg; [stream+c]==0 -> eax-1
+ret. byte[d]&10h -> esi=flush
+455c0c SEAM; lock [4626b8] SEAM,
+tell 455cf6 !=-1 -> seekback
+455d47 SEAM; edx!=0 -> esi|=
+455d81 SEAM; byte[c]&8 ->
+4543e4 free-insert SEAM buf=0;
+byte[d]&8 -> tmpname 44ecf0
+s674 + rename 455df0 SEAMS;
+unlocks SEAMS, eax=esi ret.
+Modelled: stream_close_44ed55.
+
+Tests: assets 719/719 (gate -1,
+flush-only ret2a, trunc-only
+ret5 seekback steps, both or
+2f, byte-trunc 0x110 flush ret7),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g492. Slice 676 results (lowercase in-place)
+
+Lower @44ee00: walk buf bytes;
+NUL -> ret buf; al-=41h buf-byte
+in bl (zero-extended); signed
+cmp >19h skip store; else
+al+=61h store a-z; next. Stops
+first NUL, tail untouched.
+Modelled: str_lower_inplace_44ee00.
+
+Tests: assets 720/720 (AbC-NUL
+tail kept, HELLO->hello, @`{
+unchanged wrap/skip, Z[\ -> z[\,
+c1 skip Z conv, empty), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g493. Slice 677 results (strcmp chunk pins)
+
+Strcmp @44ee30 already modelled
+slice 233 (dword16 walk, haszero
+fefefeff tricks, byte tail sbb/or
+normalized -1/+1 @44eeca). Probe
+re-verified entry/tail; lead's
+duplicate draft removed (name
+collision caught pre-test). New
+chunk-boundary pins only, no
+production change.
+
+Tests: assets 721/721 (32B equal
+0, differ@20 -1, boundary@16
+-1/+1, embedded-NUL@17 equal0;
+s233 pins still pass), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g494. Slice 678 results (stream flags builder)
+
+Flags @44eed1: arg byte [ebp-4],
+ebx=0. arg&20h: name "con" ->
+open-name "conin$" (strcmpi s249)
+open 45b592 SEAM; type25..3 via
+GetFileType 45b58c SEAM -> bx2000h;
+close SEAM. arg&10h -> bx|=4049h.
+elif bh&20h skip ext. else
+bh|=80h, last-dot ext strcmp
+44ee30 s677 vs "EXE" -> bl|=49h.
+Common bx|=124h; arg&1==0 ->
+bl|=92h; eax=ebx ret.
+Modelled: stream_flags_44eed1.
+
+Tests: assets 722/722 (plain
+81b6, EXE ext 81ff, lower exe
+81b6 case-sens strcmp, open-type2
+21b6, arg10 41ff, con-arg21
+2124 no-bl92, open-fail 81b6),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g495. Slice 679 results (path head gate)
+
+Gate @44ef7d head: edi=name;
+[name]==0 je gate; wildcard scan
+455e09("*?"@45d9ab) SEAM eax!=0
+-> gate: eax=1 errno 45514d SEAM
+eax=-1 shared epilogue ret.
+Continue body (fullpath chain)
+SEAM. Head only this slice.
+Modelled: path_gate_head_44ef7d.
+
+Tests: assets 723/723 (empty -1,
+wildcard-hit -1, clean continue
+retNone), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g496. Slice 680 results (path drive/root)
+
+Drive/root @44efad: fullpath
+4526b0 SEAM; [name+1]==':' ->
+skip drive; rest == '\\' or '/'
+(root) -> 455e53 SEAMs + zero
+buf 44fa50 SEAM [buf]=10h jmp
+drive-char; fail -> eax-1 gate.
+Else stat 45b5a4 SEAM -1 ->
+453fe8 SEAM epilogue; ok ->
+45b59e SEAM fallthrough.
+Modelled: path_drive_segment_44efad.
+
+Tests: assets 724/724 (C-root
+seam, root-fail gate -1, stat-ok
+continue, stat-fail gate seam,
+bare-slash root, C: non-root),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
