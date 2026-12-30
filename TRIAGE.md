@@ -22591,6 +22591,224 @@ sprite_fn448444_448444.
 Tests (hybrid cadence): targeted OK, assets
 931/931; full five at s890 checkpoint.
 
+## 5g706. Slice 885 results (fn4484b4/448500/448520)
+
+Fn4484b4 @4484b4: pack44b0c8 x2 seams
+(obj+8, obj+18h), upd447030 seam, child
+loop [obj+2ch] call448500 discarded,
+tail 447de8 (edx=3, eax=[obj+2], ebx=1)
+ret threaded. Fn448500 @448500 rec:
+447030 seam, children all walked, ret
+LAST (leaf ret = 447030 threaded).
+Fn448520 @448520: pack seam ret threaded.
+Modelled: sprite_fn4484b4_4484b4,
+sprite_fn448500_448500,
+sprite_fn448520_448520.
+A/B tooling run (owner-ordered): same model
++tests in old tree (daad1e4 worktree) under
+OLD protocol and current tree under NEW;
+parity + timing in 5g707.
+
+Tests (new tree, hybrid): targeted OK,
+assets 932/932.
+
+## 5g707. Slice 885 A/B tooling run (parity + timing)
+
+Same model+tests in old tree (daad1e4 worktree
+/tmp/old885, OLD protocol) and current tree (NEW).
+Parity battery: 34 output comparisons old-vs-new
+modules identical (fails=0). Falsifiers: old-tree
+VERIFIED (full protocol), new-tree VERIFIED
+(capped) — all 5 mutants killed both sides.
+Timing (lead suite-checking): OLD targeted +
+full-five sequential = 74.3s wall (engine 35.4s
+uncached); NEW targeted+assets = 7.8s.
+Decomposition: cadence alone (new-tree full-
+sequential median 42.4s vs 7.8s) ~34.6s; cache
+engine 2.005x interleaved (item 1); parallel
+checkpoint 2.262x (item 2). Falsifier suites
+~8s both sides (spot-assets was already
+practice; cap formalized it). Headline per-
+slice lead suite time: ~75s -> ~8s. Modelling
+time excluded (second run reuses probe
+knowledge — not comparable). Old worktree
+removed after parity; new-tree 885 lands
+in the s890 checkpoint.
+
+## 5g708. Slice 886 results, NEW first (batch 885-894)
+
+Fn448530 @448530: edx0->target
+[461ef8h]; sar16 [obj+ch] pushed,
+[obj+ah] sar16 ecx; diffs movsx
+word12/word10 minus target+12h/10h;
+call44b0b0 seam ret threaded.
+Micros: getc/geta sar16 @448574/
+44857c, setb6/getb6 @448584/44858c
+(set ret=eax threaded), add54
+@448594, getac @448598.
+Modelled: sprite_fn448530_448530,
+sprite_getc_sar16_448574,
+sprite_geta_sar16_44857c,
+sprite_setb6_448584,
+sprite_getb6_44858c,
+sprite_add54_448594,
+sprite_getac_448598.
+
+Tests (NEW hybrid): targeted OK,
+assets 933/933. OLD run pending.
+
+## 5g709. Slice 887 results, OLD first (batch 885-894)
+
+Fn4485a0 @4485a0: ac0 or byte21&4 ->
+skip store; else 4411c4 seam release;
+store [obj+ach]=edx, edx!=0 -> byte21|=4;
+ret seam if release else eax threaded.
+Get2 @4485d0 micro. Fn4485d4 @4485d4:
+climb +2 while byte20&1 and word2!=0,
+ret 1 iff final flag1 (setne chain).
+Set20w @4485fc (ret=store=dx&FFFF),
+get20w @44860c (upper preserved).
+Modelled: sprite_fn4485a0_4485a0,
+sprite_get2_4485d0, sprite_fn4485d4_4485d4,
+sprite_set20w_4485fc, sprite_get20w_44860c.
+
+Tests: OLD full-five OK 74.0s (assets 930);
+NEW targeted+assets OK 7.7s (assets 934).
+
+## 5g710. Slice 888 results, NEW first (batch 885-894)
+
+Fn448614 @448614 complete: head sar
+diffs vs [471740h] (ebx!=0 path) or
+740-fields (ebx==0), pack1 44add0,
+pack2 44b0b0 (sar c pushed), esi==0
+-> 443174 seam select, pack3 44b0b0,
+44b2bc ax-WORD gate (0 -> xor ret0),
+tail diffs movsx pack4 44b0b0,
+44add0, 441974 ret threaded.
+Modelled: sprite_fn448614_448614.
+
+Tests (NEW hybrid): targeted OK,
+assets 935/935. OLD run pending.
+
+## 5g711. Slice 889 results, OLD first (batch 885-894)
+
+Fn448754 @448754 complete (twin of
+448614, shifted locals): head sar diffs,
+pack1 44add0, pack2 44b0b0 (buf locals+0),
+esi0->443174 (edx=&local+8), pack3
+44b0b0 (buf locals+20h), 44b2bc ax gate,
+tail diffs (subtrahend = stored bx at
+buf+2 = sar(pack1 dword28)), pack5
+44add0 (ecx=stack arg1), final 4414c8
+ret threaded, ret 4. Modelled:
+sprite_fn448754_448754.
+Slice 888 closed both trees (new delta
+VERIFIED, old VERIFIED; diff_a fix
+propagated). Tests: OLD full-five OK
+78.2s (assets 932); NEW targeted+assets
+OK ~8s (assets 936). Falsifiers pending.
+
+## 5g712. Slice 890 results, NEW first (batch 885-894)
+
+Fn4488a4 @4488a4 complete: pack0
+44b0b0 diffs (s16 w2+g740w12,
+s16 w0+g740w10), 44b420 ax-WORD
+gate -> 44284c ret threaded;
+path B packs P1-P4 44add0 +
+448aa4 seams, word[esi+6] cmp2
+signed jle -> ret aa4#2, else
+P5-P8 + aa4 ret aa4#4
+(@4488a4-448a2a). Modelled:
+sprite_fn4488a4_4488a4.
+Slice 889 closed both trees
+(VERIFIED x2, parity clean).
+Tests (NEW hybrid): targeted OK,
+assets 937/937. OLD run pending;
+890 checkpoint timed runs next.
+
+## 5g713. Slice 891 results, OLD first (batch 885-894)
+
+Fn448aa4 segA @448aa4-448b8b: word2-eq
+gate (neg/big exits ret objA-hi|w2),
+minword pick + s16 other, belowgate
+sar([esp-2]) vs sar(g740+12h)-1,
+clamps, tail word adds, sum<=0 exit
+(ret sar_e), else 442a74 seam ret.
+Modelled: sprite_fn448aa4_segA_448aa4.
+Slice 890 closed both trees (VERIFIED
+x2, parity clean; checkpoint SEQ
+41.33s vs PAR 18.82s ratio 2.195).
+Tests: OLD full-five OK 75.3s (assets
+934); NEW targeted+assets OK 8.3s
+(assets 938). Falsifiers pending.
+
+## 5g714. Slice 892 results, NEW first (batch 885-894)
+
+Fn448aa4 segB @448b8c-448c6d: word0-eq
+gate (neg/big exits ret objA-hi|w0a),
+minword2 pick + sar other dword0,
+gate14 sar([esp+4]dword incl pick|
+low16) vs sar(g740+14h)-1 jg exit,
+clamps, tail stores [esp+4]/[esp+6]
+words, esi+=sar(g740+10h)-
+sar(final [esp+4]dword); +1 jle exit
+(ret sar final), else 442b18 ret.
+Modelled: sprite_fn448aa4_segB_448aa4.
+Slice 891 closed both trees (new R1
+tail defects fixed, delta VERIFIED x2;
+parity clean). Tests (NEW hybrid):
+targeted OK, assets 939/939. OLD pending.
+
+## 5g715. Slice 893 results, OLD first (batch 885-894)
+
+Fn448aa4 segC @448c6e-448cf4: 44ae08
+x2 seams, 44fc18 ax-WORD gate (0 ->
+common epilogue ret gate threaded),
+word adds w10/w12 into stack slots
+[esp+ch]/[esp+8]/[esp+eh]/[esp+ah],
+442cdc seam ret threaded. Modelled:
+sprite_fn448aa4_segC_448aa4.
+Slice 892 closed both trees (VERIFIED
+x2, parity clean). Tests: OLD full-five
+OK 75.0s (assets 936); NEW targeted+
+assets OK 8.1s (assets 940). 893
+falsifiers pending.
+
+## 5g716. Slice 894 results, NEW first (batch 885-894)
+
+Fn448cfc @448cfc complete: diffs
+sar([eax])+sar(g740+10h), sar(g740+
+eh)+movsx word[eax], pack44add0
+discarded, 44b1f8 ax-WORD gate
+0 -> ret gate threaded; else
+442c20 seam (ebx=zero-ext cl)
+ret threaded (@448cfc-448d59).
+Modelled: sprite_fn448cfc_448cfc.
+Slice 893 closed both trees
+(VERIFIED x2, parity clean).
+Tests (NEW hybrid): targeted OK,
+assets 941/941. OLD run pending.
+
+## 5g717. Benchmark batch 885-894 close-out (NO commit)
+
+All 10 slices implemented in BOTH trees (old
+worktree daad1e4 vs current), each side falsifier
+VERIFIED (888 diff_a model fix + 891 tail fixes
+propagated both trees, delta VERIFIED x2 each).
+Parity batteries per slice: 104 output comparisons,
+0 fails. Lead suite time/slice: OLD full-five
+sequential 71.8-78.2s (sum ~747s/10); NEW
+targeted+assets 7.7-8.3s (sum ~80s/10) = ~9.3x.
+890 checkpoint (new tree): SEQ median 41.33s vs
+PAR 18.82s = 2.195x; vs old-tree checkpoint
+~75s = ~4x wall. Falsifier suites ~8-15s/side/
+audit both sides (spot-assets practice both;
+cap formalized). Modelling time excluded
+(learning effect; alternation spreads it).
+Batch left UNCOMMITTED per owner order: new
+tree carries 885-894 (§5g705-§5g717) in working
+copy; old worktree removed after parity.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
