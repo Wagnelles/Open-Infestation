@@ -20203,6 +20203,203 @@ ret0 sar 4660/-25924 handle777h),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g577. Slice 761 results (sprite obj body)
+
+Body @445040 (esp=F; stdcall cleans
+ret0ch/ret0ch/ret18h verified):
+v1=(arg6&ffff)|1000h, create stack
+(entry_ecx,arg5,v1) ecx=arg2word
+call 4450ac SEAM; null -> ret0;
+link stack (arg1,arg3,arg4) regs
+ecx=entry_ebx edx=ebp ebx=entry_edx
+call 445d98 SEAM; null -> ret
+create; else call 4452fc SEAM
+ret ecx-after. Sprite-obj fn
+444fd8 modelled head-to-ret
+(s760+s761). Modelled:
+sprite_obj_body_445040.
+
+Tests: assets 805/805 (create-null
+v1 5678h/ecxword ef01h stack args,
+link-null ret create stack+regs,
+done ret ecx777h/0), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g578. Slice 762 results (sprite create head)
+
+Head @4450ac: alloc 44e3b0 SEAM
+size f8h desc 471670h; null ->
+reporter1 SEAM ret0; else obj=
+[alloc], backlink [obj+64h], init
+44b0c8 SEAM; [obj+1ah]=arg2|null
+call 448114 SEAM; flag arg3&4:
+[obj+16h]=cx & [obj+14h]=cx-
+word[src+2] else 0/cx; [obj+18h]
+=arg3word; [obj+34h]=arg1|445234h
+default; magic [obj+f4h]=78aeh;
+[obj+48h]word=bool(arg3&2).
+Modelled: sprite_create_head_4450ac.
+
+Tests: assets 806/806 (alloc-fail
+reporter ret0, full stores flag4
+sub path store14=a, defaults path
+store34=445234h store48=0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g579. Slice 763 results (sprite create tail)
+
+Tail @445156: ebp!=0 -> link call
+445a70 SEAM (ebx&ffffh, edx=ebp,
+eax=obj, ecx=0, push0 push0);
+result!=0 -> xor ret0; else/common
+tail: ebx=sar16[src], edx=movsx
+word[src], call 44668c SEAM;
+arg3&4 -> ret obj else call
+44671c SEAM ret obj. Create fn
+4450ac head-to-ret (s762+s763).
+Modelled: sprite_create_tail_445156.
+
+Tests: assets 807/807 (link-fail
+ret0 ebxmask5678h, done-flag4 ret
+obj sar-25924 movsx-32767 no 2nd
+call, done-noflag ebp0 2nd call),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g580. Slice 764 results (sprite obj update head)
+
+Head @4451a0: byte [obj+18h]&20h
+==0 -> ret obj epilogue; else
+sar16 pair [obj+4]/[obj+2]
+unaligned, pack call 44b0b0 SEAM
+words [0,0,sar2,sar4]; first slot
+[obj+86h]==0 -> init-seam else
+compare-seam @445206/@4451dc.
+Loop body = s765. Modelled:
+sprite_obj_update_head_4451a0.
+
+Tests: assets 808/808 (flag-clear
+ret obj pack None, pack ffff/2
+init-branch, pack compare-branch,
+pack 1234/9abc sar words), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g581. Slice 765 results (sprite obj update loop)
+
+Loop @4451d6: 2 slots stride0eh
+at obj+86h; slot0 -> initpath
+440bb0 SEAM store; else compare
+443174 SEAM words signed16 vs
+[obj+4]/[obj+6]: either less ->
+clear 4411c4 SEAM slot=0 then
+initpath; both >= -> keep slot.
+Update fn 4451a0 modelled
+head-to-ret (s764+s765).
+Modelled: sprite_obj_update_loop_4451d6.
+
+Tests: assets 809/809 (init then
+clear-init finals/zeroed/ret,
+keep-keep ret cmp-res, signed
+ffff<0 clear, w1<obj6 clear),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g582. Slice 766 results (node-defaults wrap + sprite find head)
+
+Wrap @445234: push1, ebx=[461cbch],
+call 441974 SEAM s259, ret0ch
+result kept. Find head @445244:
+saved regs, bx=entry_edx word,
+edx='sprt' 74727073h, call 44334c
+SEAM ret4; null -> store+ret0;
+edi!=0 pack sar/movsx [edi] else
+pack buf8-deref words [movsx,sar,
+1,1] via 44b0b0 SEAM. Modelled:
+sprite_node_defaults_445234,
+sprite_find_head_445244.
+
+Tests: assets 810/810 (wrap ret
+kept push1/global, find-null ret0
+bx5678h magic, pack-edi 8001/9abc,
+pack-buf8 7fff/1234 ebp kept),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g583. Slice 767 results (sprite find tail)
+
+Tail @4452aa (esp=F): v=word
+[buf8ptr+8]&ffff push arg3; edx=
+caller arg1 push arg2; ecx ptr
+push ebp arg1; ecx=word[ptr+4]
+&ffff; ebx=word[ptr+6]&ffff;
+eax=packbuf edx=entry_eax call
+4450ac SEAM; edx=create eax=
+find-stored call 443540 SEAM;
+ret create. Find fn 445244
+head-to-ret (s766+s767).
+Modelled: sprite_find_tail_4452aa.
+
+Tests: assets 811/811 (create
+stack ecx/a1/1234 regs 5678/9abc/
+ed packbuf flag cleanup find9999
+ret8000, zero-create word masks),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g584. Slice 768 results (sprite callback head)
+
+Head @4452fc: [obj+60h]!=0 -> cancel
+443d84 SEAM, clear60, word[obj+1eh]
+=1; call 445f94 SEAM; byte[obj+19h]
+&20h && [obj+7eh]!=0 -> free4411c4
+SEAM clear7e; [obj+86h]/[obj+94h]
+!=0 -> free4411c4 SEAM each (no
+store); poolfind 44e804 SEAM ret.
+Modelled: sprite_callback_head_4452fc.
+
+Tests: assets 812/812 (all-zero
+plain ret poolfind, cancel+word1e+
+clear7e frees2, byte19-clear skips
+7e frees1, 7e-zero frees2),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g585. Slice 769 results (sprite init wrappers)
+
+Swap wrap @445374: ebx save,
+eax<->edx swap via ebx, call
+44b0c8 SEAM, ret result. Fieldaa
+wrap @445384: ebx=eax obj,
+eax=edx, edx=[obj+aah]+0eh, call
+44b0c8 SEAM, ret result.
+Modelled: sprite_init_swap_445374,
+sprite_init_fieldaa_445384.
+
+Tests: assets 813/813 (swap
+1111/2222 -> call 2222/1111 ret
+3333, fieldaa 100h -> call_edx
+10eh obj kept, wrap f5+0e=3),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g586. Slice 770 results (sprite list update head)
+
+Head @44539c: call 44e1a0 SEAM
+desc 471690h size4; head [471678h]
+null -> tail2 seam @445446; node
+byte[obj+18h] bit1 set -> main-seam;
+clear -> alt gate bit4: set call
+44e2d8 SEAM else loopnext seam.
+Modelled: sprite_list_update_head_44539c.
+
+Tests: assets 814/814 (head-null
+tail2, bit1 main, bit4-only alt-call,
+zero alt-skip, both-bits main),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

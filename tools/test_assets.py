@@ -16212,6 +16212,212 @@ class TestPathfind410a08(unittest.TestCase):
                           r["reporter_handle"]),
                          ("null_reporter", 0, 0x5555, 4660, -25924, 0x777))
 
+    def test_spritebody761(self):
+        # slice 761: sprite obj body 445040 (create/link calls, stack args)
+        sb = assets.sprite_obj_body_445040
+        kw = dict(arg1=0xA1, arg2=0xABCDEF01, arg3=0xA3, arg4=0xA4,
+                  arg5=0xA5, arg6=0x12345678, entry_ebx=0xEB,
+                  entry_ecx=0xEC, entry_edx=0xED, ebp_val=0xEE)
+        r = sb(**kw, create_result=0, link_result=0x5555,
+               cb_ecx_after=0x777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["v1"],
+                          r["ecx_word_arg2"],
+                          r["create_stack_arg1_entry_ecx"],
+                          r["create_stack_arg2_arg5"],
+                          r["create_stack_arg3_v1"],
+                          r["create_reg_eax_entry_edx"]),
+                         ("create_null", 0, 0x5678, 0xEF01,
+                          0xEC, 0xA5, 0x5678, 0xED))
+        r = sb(**kw, create_result=0xAAAA0001, link_result=0,
+               cb_ecx_after=0x777)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["link_stack_arg1_arg1"],
+                          r["link_stack_arg2_arg3"],
+                          r["link_stack_arg3_arg4"],
+                          r["link_reg_ecx_entry_ebx"],
+                          r["link_reg_edx_ebp"],
+                          r["link_reg_ebx_entry_edx"]),
+                         ("link_null", 0xAAAA0001, 0xA1, 0xA3, 0xA4,
+                          0xEB, 0xEE, 0xED))
+        r = sb(**kw, create_result=0xAAAA0001, link_result=0x5555,
+               cb_ecx_after=0x777)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("done_cb", 0x777))
+        r = sb(**kw, create_result=0xAAAA0001, link_result=0x5555,
+               cb_ecx_after=0)
+        self.assertEqual(r["ret_eax"], 0)
+
+    def test_spritecreate762(self):
+        # slice 762: sprite create head 4450ac (alloc gate, stores)
+        ch = assets.sprite_create_head_4450ac
+        r = ch(0, 0x8000, 0x1111, 0x2222, 6, 0x20010, 6, 0x3333, 0x777)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["reporter_handle"], r["obj_ptr"]),
+                         ("alloc_fail", 0, 0x777, None))
+        r = ch(0x9000, 0x8000, 0x1111, 0x2222, 6, 0x20010, 6,
+               0x3333, 0x777)
+        self.assertEqual((r["branch"], r["backlink64"], r["store1a"],
+                          r["store16"], r["store14"], r["store18"],
+                          r["store34"], r["magic_f4"], r["store48"]),
+                         ("body_seam", 0x9000, 0x2222, 0x10, 0xA, 6,
+                          0x1111, 0x78AE, 1))
+        r = ch(0x9000, 0x8000, 0, 0, 0, 0xABCD1234, 0x99,
+               0x3333, 0x777)
+        self.assertEqual((r["store1a"], r["store16"], r["store14"],
+                          r["store18"], r["store34"], r["store48"]),
+                         (0x3333, 0, 0x1234, 0, 0x445234, 0))
+
+    def test_spritecreatetail763(self):
+        # slice 763: sprite create tail 445156 (link gate, tail calls)
+        ct = assets.sprite_create_tail_445156
+        r = ct(0xEE, 0x12345678, 0x8000, 0x9ABCDEF0, 0x8001, 4, 0x5555)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["ebx_arg_masked"], r["sar_ebx"]),
+                         ("link_fail", 0, 0x5678, None))
+        r = ct(0xEE, 0x12345678, 0x8000, 0x9ABCDEF0, 0x8001, 4, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["sar_ebx"], r["movsx_edx"],
+                          r["second_call_taken"]),
+                         ("done_flag4", 0x8000, -25924, -32767, False))
+        r = ct(0, 0x12345678, 0x8000, 0x9ABCDEF0, 0x8001, 0, 0x5555)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["ebx_arg_masked"], r["second_call_taken"]),
+                         ("done_noflag", 0x8000, None, True))
+
+    def test_spriteupd764(self):
+        # slice 764: sprite obj update head 4451a0 (flag20 gate, pack words)
+        uh = assets.sprite_obj_update_head_4451a0
+        r = uh(0x8000, 0x10, 0x00020000, 0xFFFF0000, 0x5555)
+        self.assertEqual((r["branch"], r["ret_eax"], r["pack_words"]),
+                         ("flag_clear", 0x8000, None))
+        r = uh(0x8000, 0x20, 0x00020000, 0xFFFF0000, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["pack_words"]),
+                         ("loop_first_init", None, [0, 0, 0xFFFF, 2]))
+        r = uh(0x8000, 0x20, 0x00020000, 0xFFFF0000, 0x5555)
+        self.assertEqual((r["branch"], r["pack_words"]),
+                         ("loop_first_compare", [0, 0, 0xFFFF, 2]))
+        r = uh(0x8000, 0xFF, 0x9ABCDEF0, 0x12345678, 0)
+        self.assertEqual(r["pack_words"], [0, 0, 0x1234, 0x9ABC])
+
+    def test_spriteupdloop765(self):
+        # slice 765: sprite obj update loop 4451d6 (2 slots, cmp clear/init)
+        ul = assets.sprite_obj_update_loop_4451d6
+        r = ul([(0, 0, 0, 0x1111, 0x9999),
+                (0x2222, 5, 9, 0x3333, 0x4444)], 10, 20)
+        self.assertEqual((r["actions"], r["final_slots"],
+                          r["word_c_zeroed"], r["ret_eax"]),
+                         (["init", "clear_init"], [0x1111, 0x3333],
+                          [True, True], 0x3333))
+        r = ul([(0x2222, 15, 25, 0x3333, 0x4444),
+                (0x5555, 30, 30, 0x6666, 0x7777)], 10, 20)
+        self.assertEqual((r["actions"], r["final_slots"],
+                          r["word_c_zeroed"], r["ret_eax"]),
+                         (["keep", "keep"], [0x2222, 0x5555],
+                          [False, False], 0x7777))
+        r = ul([(0x2222, 0xFFFF, 0, 0x3333, 0x4444)], 0, 0)
+        self.assertEqual((r["actions"], r["ret_eax"]),
+                         (["clear_init"], 0x3333))
+        r = ul([(0x2222, 15, 19, 0x3333, 0x4444)], 10, 20)
+        self.assertEqual(r["actions"], ["clear_init"])
+
+    def test_spritefind766(self):
+        # slice 766: node-defaults wrap 445234 + sprite find head 445244
+        nd = assets.sprite_node_defaults_445234
+        fh = assets.sprite_find_head_445244
+        r = nd(0x5555, 0x777)
+        self.assertEqual((r["ret_eax"], r["pushed_stack_arg"],
+                          r["ebx_loaded_global"], r["branch"]),
+                         (0x5555, 1, 0x777, "done"))
+        r = fh(0xAAAA, 0xBBBB, 0xCCCC, 0x12345678, 0,
+               0x9ABCDEF0, 0x8001, 0x12345678, 0x7FFF)
+        self.assertEqual((r["branch"], r["ret_eax"], r["bx_key"],
+                          r["edx_magic"], r["pack_words"]),
+                         ("find_null", 0, 0x5678, 0x74727073, None))
+        r = fh(0xAAAA, 0xBBBB, 0xCCCC, 0x12345678, 0x9999,
+               0x9ABCDEF0, 0x8001, 0x12345678, 0x7FFF)
+        self.assertEqual((r["branch"], r["pack_words"]),
+                         ("pack_edi", [0x8001, 0x9ABC, 1, 1]))
+        r = fh(0xAAAA, 0, 0xCCCC, 0x12345678, 0x9999,
+               0x9ABCDEF0, 0x8001, 0x12345678, 0x7FFF)
+        self.assertEqual((r["branch"], r["pack_words"],
+                          r["stored_ebp_entry_ecx"]),
+                         ("pack_buf8", [0x7FFF, 0x1234, 1, 1], 0xCCCC))
+
+    def test_spritefindtail767(self):
+        # slice 767: sprite find tail 4452aa (create call args, cleanup)
+        ft = assets.sprite_find_tail_4452aa
+        r = ft(0x00AB1234, 0xA1, 0x5678, 0xEC, 0x9ABC, 0xED,
+               0x8000, 0x9999)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["create_stack_arg1_entry_ecx"],
+                          r["create_stack_arg2_caller_arg1"],
+                          r["create_stack_arg3_word8"],
+                          r["create_reg_ecx_word4"],
+                          r["create_reg_ebx_word6"],
+                          r["create_reg_edx_entry_eax"],
+                          r["create_reg_eax_is_packbuf"],
+                          r["cleanup_arg_eax_find_stored"],
+                          r["cleanup_arg_edx_create"]),
+                         ("done", 0x8000, 0xEC, 0xA1, 0x1234,
+                          0x5678, 0x9ABC, 0xED, True, 0x9999, 0x8000))
+        r = ft(0xFFFF, 0, 0xFFFF0000, 0, 0x8001, 0, 0, 0x777)
+        self.assertEqual((r["ret_eax"], r["create_stack_arg3_word8"],
+                          r["create_reg_ecx_word4"],
+                          r["create_reg_ebx_word6"]),
+                         (0, 0xFFFF, 0, 0x8001))
+
+    def test_spritecb768(self):
+        # slice 768: sprite callback head 4452fc (cancel/free gates)
+        cb = assets.sprite_callback_head_4452fc
+        r = cb(0, 0, 0, 0, 0, 0x7777)
+        self.assertEqual((r["ret_eax"], r["cancelled60"],
+                          r["word1e_set"], r["cleared7e"],
+                          r["free4411c4_calls"]),
+                         (0x7777, False, False, False, 0))
+        r = cb(0x1111, 0x20, 0x2222, 0x3333, 0, 0x7777)
+        self.assertEqual((r["cancelled60"], r["word1e_set"],
+                          r["cleared7e"], r["free4411c4_calls"]),
+                         (True, True, True, 2))
+        r = cb(0, 0, 0x2222, 0, 0x4444, 0x7777)
+        self.assertEqual((r["cleared7e"], r["free4411c4_calls"]),
+                         (False, 1))
+        r = cb(0, 0x20, 0, 0x3333, 0x4444, 0x7777)
+        self.assertEqual((r["cleared7e"], r["free4411c4_calls"]),
+                         (False, 2))
+
+    def test_spriteinitwrap769(self):
+        # slice 769: sprite init wrappers 445374 (swap) + 445384 (fieldaa+0e)
+        sw = assets.sprite_init_swap_445374
+        fa = assets.sprite_init_fieldaa_445384
+        r = sw(0x1111, 0x2222, 0x3333)
+        self.assertEqual((r["ret_eax"], r["call_eax"], r["call_edx"]),
+                         (0x3333, 0x2222, 0x1111))
+        r = fa(0xAAAA, 0xBBBB, 0x100, 0x3333)
+        self.assertEqual((r["ret_eax"], r["call_eax"], r["call_edx"],
+                          r["obj_ebx"]),
+                         (0x3333, 0xBBBB, 0x10E, 0xAAAA))
+        r = fa(0xAAAA, 0xBBBB, 0xFFFFFFF5, 0x3333)
+        self.assertEqual(r["call_edx"], 3)
+
+    def test_spriteupdhead770(self):
+        # slice 770: sprite list update head 44539c (head gate, node18 bits)
+        lh = assets.sprite_list_update_head_44539c
+        r = lh(0x1111, 0x2222, 0, 0x9000, 0x05)
+        self.assertEqual((r["branch"], r["ret_eax"], r["node_ptr"]),
+                         ("tail2_seam", None, None))
+        r = lh(0x1111, 0x2222, 0x8000, 0x9000, 0x01)
+        self.assertEqual((r["branch"], r["node_ptr"],
+                          r["alt_call_taken"]),
+                         ("main_seam", 0x9000, False))
+        r = lh(0x1111, 0x2222, 0x8000, 0x9000, 0x04)
+        self.assertEqual((r["branch"], r["alt_call_taken"]),
+                         ("alt_seam", True))
+        r = lh(0x1111, 0x2222, 0x8000, 0x9000, 0x00)
+        self.assertEqual((r["branch"], r["alt_call_taken"]),
+                         ("alt_seam", False))
+        r = lh(0x1111, 0x2222, 0x8000, 0x9000, 0x05)
+        self.assertEqual(r["branch"], "main_seam")
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
