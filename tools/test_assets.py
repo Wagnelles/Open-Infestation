@@ -20928,6 +20928,163 @@ class TestPathfind410a08(unittest.TestCase):
         r = t(0, 0)
         self.assertEqual((r["ret_eax"], r["copy_size"]), (0, 4))
 
+    def test_sprite973(self):
+        # slice 973: fn44ae30 (null seams + word-pair compare)
+        t = assets.sprite_fn44ae30
+        r = t(0x9000, 0xA000, 5, 7, 5, 7, 0x9999, 0x8888)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["called_453ff7_1"], r["called_453ff7_2"],
+                          r["equal"]),
+                         ("paircmp_ret", 1, False, False, True))
+        r = t(0x9000, 0xA000, 5, 7, 6, 7, 0x9999, 0x8888)
+        self.assertEqual((r["ret_eax"], r["equal"]), (0, False))
+        r = t(0x9000, 0xA000, 5, 7, 5, 8, 0x9999, 0x8888)
+        self.assertEqual((r["ret_eax"], r["equal"]), (0, False))
+        r = t(0, 0, 1, 2, 1, 2, 0x9999, 0x8888)
+        self.assertEqual((r["ret_eax"], r["called_453ff7_1"],
+                          r["called_453ff7_2"]),
+                         (1, True, True))
+        r = t(0x9000, 0xA000, 0x10005, 7, 5, 7, 0x9999, 0x8888)
+        self.assertEqual((r["ret_eax"], r["equal"]), (1, True))
+
+    def test_sprite974(self):
+        # slice 974: fn44ae90 rect union (signed16 edges @44ae90)
+        t = assets.sprite_fn44ae90
+        r = t(0x9000, 0, 0, 10, 20, 30, 40)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_a_x"], r["store_a_y"]),
+                         ("rectunion_ret", 0x9000, 10, 20))
+        r = t(0x9000, 50, 60, 10, 20, 30, 40)
+        self.assertEqual((r["store_a_x"], r["store_a_y"]), (40, 60))
+        r = t(0x9000, 0xFFFB, 0, 5, 0, 10, 10)
+        self.assertEqual((r["store_a_x"], r["store_a_y"]), (5, 0))
+        r = t(0x9000, 0, 50, 0, 10, 10, 20)
+        self.assertEqual((r["store_a_x"], r["store_a_y"]), (0, 30))
+        r = t(0x9000, 0, 0, 5, 5, 0xFFFE, 10)
+        self.assertEqual((r["store_a_x"], r["store_a_y"]), (3, 5))
+
+    def test_sprite975(self):
+        # slice 975: fn44aefc (boundary checks + dist2 @44aefc)
+        t = assets.sprite_fn44aefc
+        r = t(0, 0, 3, 4, 0x777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["dist2"],
+                          r["called_61"], r["called_62"],
+                          r["called_63"], r["called_64"]),
+                         ("dist_ret", 0x777, 25,
+                          False, False, False, False))
+        r = t(0x8000, 0, 0, 0, 0x777)
+        self.assertEqual((r["called_61"], r["dist2"]),
+                         (True, 0x8000 * 0x8000 & 0xFFFFFFFF))
+        r = t(32767, 0, 0, 0, 0x777)
+        self.assertEqual(r["called_61"], True)
+        r = t(32766, 0, 0, 0, 0x777)
+        self.assertEqual(r["called_61"], False)
+        r = t(0, 32767, 0, 0, 0x777)
+        self.assertEqual(r["called_62"], True)
+        r = t(0, 0, 0x8000, 0, 0x777)
+        self.assertEqual(r["called_63"], True)
+        r = t(0, 0, 0, 32767, 0x777)
+        self.assertEqual(r["called_64"], True)
+        r = t(32767, 32767, 0x8000, 0x8000, 0x777)
+        self.assertEqual((r["dist2"], r["called_61"]),
+                         (4294705154, True))
+
+    def test_sprite976(self):
+        # slice 976: fn44afe4 translate-add (@44afe4)
+        t = assets.sprite_fn44afe4
+        r = t(0x9000, 10, 20, 5, 7)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_word0"], r["store_word2"]),
+                         ("translate_ret", 0x9000, 15, 27))
+        r = t(0x9000, 0xFFFE, 0xFFFF, 5, 2)
+        self.assertEqual((r["store_word0"], r["store_word2"]), (3, 1))
+        r = t(0x9000, 10, 20, 0xFFFFFFFB, 0xFFFFFFFE)
+        self.assertEqual((r["store_word0"], r["store_word2"]), (5, 18))
+
+    def test_sprite977(self):
+        # slice 977: fn44affc overlap test (@44affc)
+        t = assets.sprite_fn44affc
+        r = t(0x9000, 0xA000, 15, 15, 10, 10, 20, 20, 0x9999, 0x8888)
+        self.assertEqual((r["branch"], r["ret_eax"], r["inside"],
+                          r["called_7c"], r["called_7d"]),
+                         ("overlap_ret", 1, True, False, False))
+        r = t(0x9000, 0xA000, 9, 15, 10, 10, 20, 20, 0x9999, 0x8888)
+        self.assertEqual(r["ret_eax"], 0)
+        r = t(0x9000, 0xA000, 30, 15, 10, 10, 20, 20, 0x9999, 0x8888)
+        self.assertEqual(r["ret_eax"], 0)
+        r = t(0x9000, 0xA000, 10, 15, 10, 10, 20, 20, 0x9999, 0x8888)
+        self.assertEqual(r["ret_eax"], 1)
+        r = t(0x9000, 0xA000, 15, 9, 10, 10, 20, 20, 0x9999, 0x8888)
+        self.assertEqual(r["ret_eax"], 0)
+        r = t(0x9000, 0xA000, 15, 30, 10, 10, 20, 20, 0x9999, 0x8888)
+        self.assertEqual(r["ret_eax"], 0)
+        r = t(0, 0, 15, 15, 10, 10, 20, 20, 0x9999, 0x8888)
+        self.assertEqual((r["ret_eax"], r["called_7c"],
+                          r["called_7d"]), (1, True, True))
+        r = t(0, 0xA000, 15, 15, 10, 10, 20, 20, 0x9999, 0x8888)
+        self.assertEqual((r["ret_eax"], r["called_7c"],
+                          r["called_7d"]), (1, False, True))
+
+    def test_sprite978(self):
+        # slice 978: dist2 raw (@44b084, no sqrt)
+        t = assets.sprite_dist2_44b084
+        r = t(0, 0, 3, 4)
+        self.assertEqual((r["branch"], r["ret_eax"], r["dist2"]),
+                         ("dist2_ret", 25, 25))
+        r = t(0xFFFB, 0, 0, 0)
+        self.assertEqual(r["dist2"], 25)
+        r = t(32767, 32767, 0x8000, 0x8000)
+        self.assertEqual(r["dist2"], 4294705154)
+
+    def test_sprite979(self):
+        # slice 979: rect setter (@44b0b0, zero pad before)
+        t = assets.sprite_rectset44b0b0
+        r = t(0x9000, 0x11112222, 0x33334444, 0x55556666, 0x77778888)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store_word0"],
+                          r["store_word2"], r["store_word4"],
+                          r["store_word6"]),
+                         ("rectset_ret", 0x9000, 0x2222, 0x4444,
+                          0x6666, 0x8888))
+
+    def test_sprite980(self):
+        # slice 980: fn44b0c8 (fixed 8-byte copy @44b0c8, fn44ae08 twin)
+        t = assets.sprite_fn44b0c8
+        r = t(0x9000, 0xA000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["copy_size"],
+                          r["copy_dst"], r["copy_src"]),
+                         ("copy8_ret", 0x9000, 8, 0x9000, 0xA000))
+        r = t(0, 0)
+        self.assertEqual((r["ret_eax"], r["copy_size"]), (0, 8))
+
+    def test_sprite981(self):
+        # slice 981: fn44b0f0 translate-add twin (@44b0f0)
+        t = assets.sprite_fn44b0f0
+        r = t(0x9000, 10, 20, 5, 7)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_word0"], r["store_word2"]),
+                         ("translate_ret", 0x9000, 15, 27))
+        r = t(0x9000, 0xFFFE, 0xFFFF, 5, 2)
+        self.assertEqual((r["store_word0"], r["store_word2"]), (3, 1))
+        r = t(0x9000, 10, 20, 0xFFFFFFFB, 0xFFFFFFFE)
+        self.assertEqual((r["store_word0"], r["store_word2"]), (5, 18))
+
+    def test_sprite982(self):
+        # slice 982: fn44b108 rect scale/translate (@44b108)
+        t = assets.sprite_fn44b108
+        r = t(0x9000, 10, 20, 100, 200, 5, 7)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store_word0"],
+                          r["store_word2"], r["store_word4"],
+                          r["store_word6"]),
+                         ("scale_ret", 0x9000, 15, 27, 90, 186))
+        r = t(0x9000, 0xFFFE, 0xFFFF, 5, 2, 3, 4)
+        self.assertEqual((r["store_word0"], r["store_word2"],
+                          r["store_word4"], r["store_word6"]),
+                         (1, 3, 0xFFFF, 0xFFFA))
+        r = t(0x9000, 10, 20, 100, 200, 0xFFFFFFFB, 0xFFFFFFFE)
+        self.assertEqual((r["store_word0"], r["store_word2"],
+                          r["store_word4"], r["store_word6"]),
+                         (5, 18, 110, 204))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

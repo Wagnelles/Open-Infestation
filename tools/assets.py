@@ -45209,6 +45209,303 @@ def sprite_fn44ae08(eax_dst: int, edx_src: int) -> dict:
             "copy_src": edx_src & 0xFFFFFFFF}
 
 
+def sprite_fn44ae30(eax_a: int, edx_b: int,
+                    a_word0: int, a_word2: int,
+                    b_word0: int, b_word2: int,
+                    seam453ff7_r1: int,
+                    seam453ff7_r2: int) -> dict:
+    """Sprite fn44ae30 @44ae30
+    (slice 973; entry eax=A
+    edx=B): push regs edi=
+    eax esi=edx; test eax
+    FULL jne cmp; ==0 ecx=
+    43h ebx=45d0a4h edx=
+    45d0b0h call 453ff7 disc;
+    test esi FULL jne cmp;
+    ==0 ecx=44h ebx=45d0a4h
+    edx=45d0b4h eax=0 call
+    disc; cmp ax,[edi] vs
+    [esi] WORD jne ret0;
+    cmp ax,[edi+2] vs
+    [esi+2] jne ret0; eax=1
+    ret (@44ae30-44ae8c)."""
+    steps = []
+    called1 = False
+    called2 = False
+    if (eax_a & 0xFFFFFFFF) == 0:
+        steps.append("nullA_call453ff7_seam1")
+        called1 = True
+    if (edx_b & 0xFFFFFFFF) == 0:
+        steps.append("nullB_call453ff7_seam2")
+        called2 = True
+    steps.append("cmp_words")
+    equal = (a_word0 & 0xFFFF) == (b_word0 & 0xFFFF) and \
+        (a_word2 & 0xFFFF) == (b_word2 & 0xFFFF)
+    ret = 1 if equal else 0
+    return {"steps": steps, "branch": "paircmp_ret",
+            "ret_eax": ret, "called_453ff7_1": called1,
+            "called_453ff7_2": called2, "equal": equal}
+
+
+def sprite_fn44ae90(eax_a: int, a_x: int, a_y: int,
+                    b_x: int, b_y: int, b_w: int, b_h: int) -> dict:
+    """Sprite fn44ae90 @44ae90
+    (slice 974; entry eax=A
+    rect edx=B rect, words
+    +0 x +2 y +4 w +6 h):
+    bx=[eax] cx=[edx] cmp
+    signed16 jge keep else
+    [eax]=cx (A.x=max);
+    ebx=sar([edx+2],16)+
+    movsx[edx] (B.x+B.w);
+    ecx=movsx[eax] cmp jle
+    keep else [eax]=bx word
+    (B.x+B.w lo); bx=[eax+2]
+    di=[edx+2] jge keep else
+    [eax+2]=di (A.y=max);
+    ebx=sar([edx+4],16)+
+    sar([edx],16) (B.y+B.h);
+    ecx=sar([eax],16) cmp
+    jle keep else [eax+2]=
+    bx word (B.y+B.h lo);
+    ret eax=A (@44ae90-
+    44aef9)."""
+    steps = []
+    ax_x = a_x & 0xFFFF
+    ax_y = a_y & 0xFFFF
+    if _s16(ax_x) < _s16(b_x):
+        steps.append("store_ax_bx")
+        ax_x = b_x & 0xFFFF
+    right_b = _s16(b_w) + _s16(b_x)
+    if _s16(ax_x) > right_b:
+        steps.append("store_ax_bx_plus_bw")
+        ax_x = (b_x + b_w) & 0xFFFF
+    if _s16(ax_y) < _s16(b_y):
+        steps.append("store_ay_by")
+        ax_y = b_y & 0xFFFF
+    bottom_b = _s16(b_h) + _s16(b_y)
+    if _s16(ax_y) > bottom_b:
+        steps.append("store_ay_by_plus_bh")
+        ax_y = (b_y + b_h) & 0xFFFF
+    return {"steps": steps, "branch": "rectunion_ret",
+            "ret_eax": eax_a & 0xFFFFFFFF,
+            "store_a_x": ax_x, "store_a_y": ax_y}
+
+
+def sprite_fn44aefc(a_x: int, a_y: int, b_x: int, b_y: int,
+                    seam_sqrt_result: int) -> dict:
+    """Sprite fn44aefc @44aefc
+    (slice 975; entry eax=A
+    edx=B rects): checks
+    A.x/A.y/B.x/B.y vs
+    0xffff8000/-32768 and
+    7fff/32767 signed bounds
+    (movsx/sar word values;
+    seam453ff7 ecx=61h/62h/
+    63h/64h disc on extreme
+    -32768 or 32767 only);
+    dist2: dx=movsx A.x-
+    movsx B.x imul sq; dy=
+    sar A.y-sar B.y imul sq;
+    sum fild/fsqrt call
+    451dfa SEAM fistp;
+    ret eax=[esp] sqrt lo
+    (@44aefc-44afe3)."""
+    steps = []
+    def _chk(v):
+        s = _s16(v)
+        return s == -32768 or s == 32767
+    called61 = _chk(a_x)
+    if called61:
+        steps.append("chk_ax_call453ff7_61")
+    called62 = _chk(a_y)
+    if called62:
+        steps.append("chk_ay_call453ff7_62")
+    called63 = _chk(b_x)
+    if called63:
+        steps.append("chk_bx_call453ff7_63")
+    called64 = _chk(b_y)
+    if called64:
+        steps.append("chk_by_call453ff7_64")
+    steps.append("dist2_fsqrt_seam")
+    dx = _s16(a_x) - _s16(b_x)
+    dy = _s16(a_y) - _s16(b_y)
+    dist2 = (dx * dx + dy * dy) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "dist_ret",
+            "ret_eax": seam_sqrt_result & 0xFFFFFFFF,
+            "called_61": called61, "called_62": called62,
+            "called_63": called63, "called_64": called64,
+            "dist2": dist2}
+
+
+def sprite_fn44afe4(eax_obj: int, word0: int, word2: int,
+                    edx_in: int, ebx_in: int) -> dict:
+    """Sprite fn44afe4 @44afe4
+    (slice 976; entry eax=
+    rect edx=dx ebx=dy):
+    push ecx/esi; cx=word
+    [eax] si=word[eax+2];
+    ecx+=edx esi+=ebx
+    (full32 adds, upper reg
+    bits irrelevant mod 2^16);
+    word[eax]=cx word[eax+2]
+    =si; pops ret eax kept
+    (@44afe4-44affa)."""
+    steps = ["add_xy_store_words"]
+    return {"steps": steps, "branch": "translate_ret",
+            "ret_eax": eax_obj & 0xFFFFFFFF,
+            "store_word0": (word0 + edx_in) & 0xFFFF,
+            "store_word2": (word2 + ebx_in) & 0xFFFF}
+
+
+def sprite_fn44affc(eax_a: int, edx_b: int,
+                    a_x: int, a_y: int,
+                    b_x: int, b_y: int, b_w: int, b_h: int,
+                    seam453ff7_r7c: int,
+                    seam453ff7_r7d: int) -> dict:
+    """Sprite fn44affc @44affc
+    (slice 977; entry eax=A
+    edx=B rects): push regs;
+    test edx FULL jne skip7c;
+    ==0 ecx=7ch ebx=45d0a4h
+    edx=45d168h eax=0 call
+    453ff7 disc; test edi(A)
+    jne cmp; ==0 ecx=7dh
+    ebx=45d0a4h edx=45d0ach
+    call disc; cmp ax,[edi]
+    vs [esi] WORD jl ret0;
+    eax=movsx B.x+sar B.w;
+    edx=movsx A.x cmp jge
+    ret0; ax=[edi+2] cmp
+    [esi+2] jl ret0; eax=
+    sar B.y+sar B.h edx=
+    sar A.y cmp jge ret0;
+    eax=1 ret (@44affc-
+    44b082)."""
+    steps = []
+    called7c = False
+    called7d = False
+    if (edx_b & 0xFFFFFFFF) == 0:
+        steps.append("nullB_call453ff7_7c")
+        called7c = True
+    if (eax_a & 0xFFFFFFFF) == 0:
+        steps.append("nullA_call453ff7_7d")
+        called7d = True
+    steps.append("overlap_cmps")
+    inside = _s16(a_x) >= _s16(b_x) and \
+        _s16(a_x) < _s16(b_x) + _s16(b_w) and \
+        _s16(a_y) >= _s16(b_y) and \
+        _s16(a_y) < _s16(b_y) + _s16(b_h)
+    ret = 1 if inside else 0
+    return {"steps": steps, "branch": "overlap_ret",
+            "ret_eax": ret, "called_7c": called7c,
+            "called_7d": called7d, "inside": inside}
+
+
+def sprite_dist2_44b084(a_x: int, a_y: int,
+                        b_x: int, b_y: int) -> dict:
+    """Sprite dist2 @44b084
+    (slice 978; entry eax=A
+    edx=B rects): push ebx/
+    ecx; ebx=movsx word[eax]
+    -movsx word[edx] imul
+    ebx,ebx (dx^2); ecx=
+    sar dword[eax],16 -
+    sar dword[edx],16 imul
+    eax,ecx (dy^2); eax+=ebx;
+    pops ret eax=dist2
+    (@44b084-44b0a6)."""
+    steps = ["dist2_sq_add"]
+    dx = _s16(a_x) - _s16(b_x)
+    dy = _s16(a_y) - _s16(b_y)
+    dist2 = (dx * dx + dy * dy) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "dist2_ret",
+            "ret_eax": dist2, "dist2": dist2}
+
+
+def sprite_rectset44b0b0(eax_obj: int, edx_in: int, ebx_in: int,
+                         ecx_in: int, stack_arg4: int) -> dict:
+    """Sprite rect setter
+    @44b0b0 (slice 979; entry
+    after zero pad @44b0a7-
+    af, eax=rect): word[eax]
+    =dx word[eax+2]=bx
+    word[eax+4]=cx edx=
+    [esp+4] stack arg word
+    [eax+6]=dx ret4 (eax
+    kept) (@44b0b0-44b0c3)."""
+    steps = ["store_rect_words"]
+    return {"steps": steps, "branch": "rectset_ret",
+            "ret_eax": eax_obj & 0xFFFFFFFF,
+            "store_word0": edx_in & 0xFFFF,
+            "store_word2": ebx_in & 0xFFFF,
+            "store_word4": ecx_in & 0xFFFF,
+            "store_word6": stack_arg4 & 0xFFFF}
+
+
+def sprite_fn44b0c8(eax_dst: int, edx_src: int) -> dict:
+    """Sprite fn44b0c8 @44b0c8
+    (slice 980; entry eax=
+    dst edx=src; twin of
+    fn44ae08 @44ae08 diff-
+    verified identical modulo
+    ecx imm 8 vs 4): ecx=8
+    shr2 repnz movsd x2;
+    cl=al&3 movsb x0; ret
+    eax=dst (@44b0c8-44b0ed)."""
+    steps = ["copy8_movsd_movsb0"]
+    return {"steps": steps, "branch": "copy8_ret",
+            "ret_eax": eax_dst & 0xFFFFFFFF, "copy_size": 8,
+            "copy_dst": eax_dst & 0xFFFFFFFF,
+            "copy_src": edx_src & 0xFFFFFFFF}
+
+
+def sprite_fn44b0f0(eax_obj: int, word0: int, word2: int,
+                    edx_in: int, ebx_in: int) -> dict:
+    """Sprite fn44b0f0 @44b0f0
+    (slice 981; entry eax=
+    rect edx=dx ebx=dy; twin
+    of fn44afe4 @44afe4 diff-
+    verified identical):
+    push ecx/esi; cx=word
+    [eax] si=word[eax+2];
+    ecx+=edx esi+=ebx;
+    word[eax]=cx word[eax+2]
+    =si; pops ret eax kept
+    (@44b0f0-44b106)."""
+    steps = ["add_xy_store_words"]
+    return {"steps": steps, "branch": "translate_ret",
+            "ret_eax": eax_obj & 0xFFFFFFFF,
+            "store_word0": (word0 + edx_in) & 0xFFFF,
+            "store_word2": (word2 + ebx_in) & 0xFFFF}
+
+
+def sprite_fn44b108(eax_obj: int, x: int, y: int, w: int, h: int,
+                    edx_in: int, ebx_in: int) -> dict:
+    """Sprite fn44b108 @44b108
+    (slice 982; entry eax=
+    rect edx=dx ebx=dy):
+    push ecx/esi/edi; cx=
+    word[eax] si=word[eax+2]
+    di=word[eax+4]; ecx+=edx
+    esi+=ebx edx+=edx;
+    word[eax]=cx; ebx+=ebx;
+    word[eax+2]=si; edi-=
+    edx (w-2dx); dx=word
+    [eax+6]; word[eax+4]=di;
+    edx-=ebx (h-2dy);
+    word[eax+6]=dx; pops ret
+    eax kept (@44b108-
+    44b138)."""
+    steps = ["translate_scale_words"]
+    return {"steps": steps, "branch": "scale_ret",
+            "ret_eax": eax_obj & 0xFFFFFFFF,
+            "store_word0": (x + edx_in) & 0xFFFF,
+            "store_word2": (y + ebx_in) & 0xFFFF,
+            "store_word4": (w - 2 * edx_in) & 0xFFFF,
+            "store_word6": (h - 2 * ebx_in) & 0xFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
