@@ -24495,6 +24495,171 @@ file at slicing completion, audit
 by owner before any integration.
 Next fn @44b508 pending (993+).
 
+## 5g826. Slice 993 results (new tooling)
+
+Fn44b508 @44b508 register:
+signed jl 100h/jle 1ffh else
+reporter code1 ret; scan
+slots offsets 4..20h (off0
+never checked) cmp 44ba8ch:
+found byte[id+471960h]=counter,
+slot=fnptr, indirect call
+eax=edx=0: !=0 xor ret0;
+==0 restore slot default,
+flag 0, reporter code2 ret;
+none free reporter code3 ret
+(@44b508-44b5c3). Modelled:
+sprite_fn44b508. Tests
+(NEW): targeted OK, assets
+1040/1040 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s993-max); 993 CLOSED.
+
+## 5g827. Slice 994 results (new tooling)
+
+Fn44b5c4 @44b5c4 unregister:
+signed range gate else
+reporter code1 ret; flag
+byte[id+471960h]!=0 ->
+indirect call slot flag*4
+(eax=1 edx=0), slot=44ba8ch,
+flag=0, xor ret0; flag==0
+reporter code4 ret
+(@44b5c4-44b633). Modelled:
+sprite_fn44b5c4. Tests
+(NEW): targeted OK, assets
+1041/1041 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s994-max); 994 CLOSED.
+
+## 5g828. Slice 995 results (new tooling)
+
+Fn44b634 @44b634 reset loop:
+ebx=4 loop call indirect
+[ecx+472060h] (eax=1 edx=0)
+disc + store 44ba8ch x8
+offsets 4..20h; 44fa50
+fills x2 disc; xor ret0
+(@44b634-44b684). Modelled:
+sprite_fn44b634. Tests
+(NEW): targeted OK, assets
+1042/1042 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s995-max); 995 CLOSED.
+
+## 5g829. Slice 996 results (new tooling)
+
+Fn44b688 @44b688: signed
+range gate on edx else
+reporter code1 ret; flag
+byte[id+471960h]!=0 store
+id-low byte ->[eax+471f60h]
+xor ret0; ==0 reporter
+code4 ret (@44b688-44b6cb).
+Modelled: sprite_fn44b688.
+Tests (NEW): targeted OK, assets
+1043/1043 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s996-max); 996 CLOSED.
+
+## 5g830. Slice 997 results (new tooling)
+
+Fn44b6cc @44b6cc mode2 loop:
+ebx=4 loop eax=2 call
+indirect [ecx+472060h] x8
+offsets 4..20h; ret last
+result (@44b6cc-44b6ee).
+Modelled: sprite_fn44b6cc.
+Tests (NEW): targeted OK, assets
+1044/1044 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s997-max); 997 CLOSED.
+
+## 5g831. Slice 998 results (new tooling)
+
+Fn44b6f0 @44b6f0 IAT guards:
+call [4732c8h] FULL test
+je exit ret0; call
+[4732b0h] test je exit
+ret0; call [47329ch]
+ret last (@44b6f0-44b732).
+Modelled: sprite_fn44b6f0.
+Tests (NEW): targeted OK, assets
+1045/1045 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s998-max); 998 CLOSED.
+
+## 5g832. Slice 999 results (new tooling)
+
+Fn44b734 @44b734 mode5:
+scan offsets 0..20h all,
+skip default 44ba8ch slots,
+call indirect eax=5 disc
+order; ret last called else
+entry eax (@44b734-44b75f).
+Modelled: sprite_fn44b734.
+Tests (NEW): targeted OK, assets
+1046/1046 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s999-max); 999 CLOSED.
+
+## 5g833. Slice 1000 results (new tooling)
+
+Fn44b760 HEAD @44b760: save
+args; len resolve (override
+stack arg else strlen seam);
+signed >0ffh reporter code5
+ret; pathB if edx_in==0 or
+word[462220h]!=0 seam @875;
+pathA buf build + indirect
+eax=3 disc xor ret0
+(@44b760-44b875). Modelled:
+sprite_fn44b760_head. Tests
+(NEW): targeted OK, assets
+1047/1047 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1000-max); 1000 CLOSED.
+
+## 5g834. Slice 1001 results (new tooling)
+
+Fn44b760 PATHB @44b875:
+need=len+5 signed cmp vs
+[46221ch] remain: over ->
+reporter code5 ret; else
+remain-=need, ring stores
+5 hdr bytes + len string
+bytes (wrap >=471f60h ->
+471b60h), xor ret0
+(@44b875-44b95d). Fn44b760
+COMPLETE. Modelled:
+sprite_fn44b760_pathb.
+Tests (NEW): targeted OK, assets
+1048/1048 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1001-max); 1001 CLOSED.
+
+## 5g835. Slice 1002 results (new tooling)
+
+Fn44b960 @44b960 wrapper:
+word[462220h]=1; stack arg
+push; edi=0; call fn44b760
+seam; word[462220h]=0;
+ret4 eax kept
+(@44b960-44b980). Modelled:
+sprite_fn44b960. Tests
+(NEW): targeted OK, assets
+1049/1049 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s1002-max); 1002 CLOSED.
+
+## 5g836. Checkpoint 993-1002 (parallel full-five)
+
+Slices 993-1002 verified & committed:
+fn44b508 register, fn44b5c4
+unregister, fn44b634 reset,
+fn44b688, fn44b6cc mode2,
+fn44b6f0 IAT guards, fn44b734
+mode5, fn44b760 head+pathB
+(COMPLETE), fn44b960 wrapper.
+Suites (parallel, 18.3s): assets
+1049, engine 66, sdl 19, viewer 6,
+blk0 17 (1157 total) OK.
+Integration pause remains owner-
+direction: draft plan in SEPARATE
+file at slicing completion, audit
+by owner before any integration.
+Next fn @44b984 pending (1003+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

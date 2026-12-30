@@ -45828,6 +45828,425 @@ def sprite_fn44b4d8(seam_results) -> dict:
             "call_count": len(offsets), "seam_results": results}
 
 
+def sprite_fn44b508(fn_id: int, fn_ptr: int, slot_values,
+                    seam_rep_range: int, seam_indirect: int,
+                    seam_rep_zero: int, seam_rep_full: int) -> dict:
+    """Sprite register fn
+    @44b508 (slice 993; entry
+    eax=id edx=fn ptr): signed
+    jl 100h / jle 1ffh else
+    reporter code1 ret kept;
+    in-range eax=1 ebx=4
+    scan slots [472060h+ebx]
+    offsets 4..20h cmp
+    44ba8ch default: found ->
+    byte[ecx+471960h]=al,
+    slot=edx, eax=edx=0 call
+    indirect; eax!=0 xor-ret0;
+    eax==0 restore slot
+    default flag=0 reporter
+    code2 ret kept; scan end
+    ebx>=24h reporter code3
+    ret kept (@44b508-44b5c3).
+    slot_values index=off/4."""
+    def _s32v(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    steps = ["range_gate_signed"]
+    if _s32v(fn_id) < 0x100 or _s32v(fn_id) > 0x1FF:
+        steps.append("reporter_code1_ret")
+        return {"steps": steps, "branch": "range_reporter1",
+                "ret_eax": seam_rep_range & 0xFFFFFFFF,
+                "reporter_code": 1, "scan_counter": None,
+                "register_offset": None, "flag_byte": None,
+                "slot_store": None}
+    steps.append("scan_free_slots")
+    counter = 1
+    offset = 4
+    vals = [v & 0xFFFFFFFF for v in slot_values]
+    while True:
+        if vals[offset // 4] == 0x44BA8C:
+            break
+        offset += 4
+        counter += 1
+        if offset >= 0x24:
+            steps.append("reporter_code3_ret")
+            return {"steps": steps, "branch": "no_free_reporter3",
+                    "ret_eax": seam_rep_full & 0xFFFFFFFF,
+                    "reporter_code": 3, "scan_counter": counter,
+                    "register_offset": None, "flag_byte": None,
+                    "slot_store": None}
+    steps.append("register_and_indirect_call")
+    if (seam_indirect & 0xFFFFFFFF) != 0:
+        steps.append("indirect_nonzero_ret0")
+        return {"steps": steps, "branch": "register_nonzero_ret0",
+                "ret_eax": 0, "reporter_code": None,
+                "scan_counter": counter, "register_offset": offset,
+                "flag_byte": counter & 0xFF,
+                "slot_store": fn_ptr & 0xFFFFFFFF}
+    steps.append("restore_default_reporter_code2")
+    return {"steps": steps, "branch": "register_zero_reporter2",
+            "ret_eax": seam_rep_zero & 0xFFFFFFFF, "reporter_code": 2,
+            "scan_counter": counter, "register_offset": offset,
+            "flag_byte": 0, "slot_store": 0x44BA8C}
+
+
+def sprite_fn44b5c4(fn_id: int, flag_byte: int,
+                    seam_indirect: int, seam_rep_range: int,
+                    seam_rep_flagzero: int) -> dict:
+    """Sprite unregister fn
+    @44b5c4 (slice 994; entry
+    eax=id): signed jl 100h /
+    jle 1ffh else reporter
+    code1 ret kept (jmp tail
+    @44b626); in-range eax=0
+    al=byte[id+471960h] FULL
+    test: !=0 ecx=eax*4
+    eax=1 edx=0 call indirect
+    seam [ecx+472060h]; slot=
+    44ba8ch flag byte=0;
+    xor eax ret0; ==0 reporter
+    code4 ret kept
+    (@44b5c4-44b633)."""
+    def _s32v(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    steps = ["range_gate_signed"]
+    if _s32v(fn_id) < 0x100 or _s32v(fn_id) > 0x1FF:
+        steps.append("reporter_code1_ret")
+        return {"steps": steps, "branch": "range_reporter1",
+                "ret_eax": seam_rep_range & 0xFFFFFFFF,
+                "reporter_code": 1, "flag_byte": flag_byte & 0xFF,
+                "slot_offset": None, "slot_store": None}
+    steps.append("flag_byte_test")
+    flag = flag_byte & 0xFF
+    if flag != 0:
+        steps.append("indirect_unregister_ret0")
+        return {"steps": steps, "branch": "unregister_ret0",
+                "ret_eax": 0, "reporter_code": None,
+                "flag_byte": 0, "slot_offset": flag * 4,
+                "slot_store": 0x44BA8C}
+    steps.append("reporter_code4_ret")
+    return {"steps": steps, "branch": "flagzero_reporter4",
+            "ret_eax": seam_rep_flagzero & 0xFFFFFFFF,
+            "reporter_code": 4, "flag_byte": 0,
+            "slot_offset": None, "slot_store": None}
+
+
+def sprite_fn44b634(seam_results) -> dict:
+    """Sprite reset fn
+    @44b634 (slice 995):
+    push ebx/ecx/edx; ebx=4;
+    loop eax=1 ecx=ebx edx=0
+    ebx+=4 call dword
+    [ecx+472060h] SEAM
+    indirect disc; dword
+    [ebx+47205ch]=44ba8ch
+    (ebx pre-incr: stores
+    offsets 4..20h); cmp
+    ebx,24h jne loop (8x);
+    44fa50 fills x2 disc
+    (471a60h/471f60h 100h);
+    xor eax pops ret0
+    (@44b634-44b684)."""
+    steps = ["reset_loop_call_restore_x8",
+             "fill44fa50_x2_disc"]
+    offsets = tuple(range(4, 0x24, 4))
+    results = tuple(r & 0xFFFFFFFF for r in seam_results)
+    return {"steps": steps, "branch": "reset_ret0",
+            "ret_eax": 0, "call_offsets": offsets,
+            "store_offsets": offsets, "call_count": len(offsets),
+            "store_value": 0x44BA8C, "seam_results": results}
+
+
+def sprite_fn44b688(fn_id: int, flag_byte: int,
+                    seam_rep_range: int,
+                    seam_rep_flagzero: int) -> dict:
+    """Sprite fn44b688
+    @44b688 (slice 996;
+    entry edx=id eax=dest):
+    signed jl 100h / jle
+    1ffh else reporter
+    code1 ret kept; in-range
+    cmp byte[id+471960h],0
+    jne: sub dl,0 (id low
+    byte kept); byte
+    [eax+471f60h]=dl;
+    xor eax ret0; flag==0
+    reporter code4 ret kept
+    (@44b688-44b6cb)."""
+    def _s32v(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    steps = ["range_gate_signed"]
+    if _s32v(fn_id) < 0x100 or _s32v(fn_id) > 0x1FF:
+        steps.append("reporter_code1_ret")
+        return {"steps": steps, "branch": "range_reporter1",
+                "ret_eax": seam_rep_range & 0xFFFFFFFF,
+                "reporter_code": 1, "store_byte": None}
+    steps.append("flag_byte_cmp")
+    if (flag_byte & 0xFF) != 0:
+        steps.append("store_idlow_ret0")
+        return {"steps": steps, "branch": "store_idlow_ret0",
+                "ret_eax": 0, "reporter_code": None,
+                "store_byte": fn_id & 0xFF}
+    steps.append("reporter_code4_ret")
+    return {"steps": steps, "branch": "flagzero_reporter4",
+            "ret_eax": seam_rep_flagzero & 0xFFFFFFFF,
+            "reporter_code": 4, "store_byte": None}
+
+
+def sprite_fn44b6cc(seam_results) -> dict:
+    """Sprite mode-2 loop fn
+    @44b6cc (slice 997):
+    push ebx/ecx/edx; ebx=4;
+    loop eax=2 ecx=ebx
+    edx=0 ebx+=4 call dword
+    [ecx+472060h] SEAM
+    indirect; cmp ebx,24h
+    jne loop (eax reset 2
+    each iter); pops ret
+    eax=last indirect kept
+    (@44b6cc-44b6ee)."""
+    steps = ["mode2_loop_call_x8"]
+    offsets = tuple(range(4, 0x24, 4))
+    results = tuple(r & 0xFFFFFFFF for r in seam_results)
+    ret = results[-1] if results else 2
+    return {"steps": steps, "branch": "mode2_ret",
+            "ret_eax": ret, "call_offsets": offsets,
+            "call_count": len(offsets), "seam_results": results}
+
+
+def sprite_fn44b6f0(seam_call1: int, seam_call2: int,
+                    seam_call3: int) -> dict:
+    """Sprite IAT-guard fn
+    @44b6f0 (slice 998):
+    push ecx/edx sub esp,1ch
+    local buf base; call
+    dword[4732c8h] SEAM
+    (args 0,0,0,0,buf)
+    FULL test je exit eax=0;
+    call dword[4732b0h]
+    SEAM (0,0,0,buf) test
+    je exit eax=0; mov
+    eax,esp push call
+    dword[47329ch] SEAM
+    (buf); exit add/pops
+    ret last result kept
+    (@44b6f0-44b732)."""
+    steps = ["iat_call1_4732c8"]
+    if (seam_call1 & 0xFFFFFFFF) == 0:
+        steps.append("call1_zero_exit")
+        return {"steps": steps, "branch": "call1_fail_ret0",
+                "ret_eax": 0}
+    steps.append("iat_call2_4732b0")
+    if (seam_call2 & 0xFFFFFFFF) == 0:
+        steps.append("call2_zero_exit")
+        return {"steps": steps, "branch": "call2_fail_ret0",
+                "ret_eax": 0}
+    steps.append("iat_call3_47329c")
+    return {"steps": steps, "branch": "all_ok_ret_last",
+            "ret_eax": seam_call3 & 0xFFFFFFFF}
+
+
+def sprite_fn44b734(entry_eax: int, slot_values,
+                    seam_results) -> dict:
+    """Sprite mode5 selective
+    dispatch @44b734 (slice
+    999): push ebx/ecx/edx;
+    ebx=0 loop: cmp dword
+    [ebx+472060h],44ba8ch
+    je skip; ecx=ebx eax=5
+    edx=0 call indirect SEAM;
+    skip: ebx+=4 cmp 24h jne
+    loop (offsets 0..20h ALL
+    checked incl 0); pops
+    ret eax=last called
+    result else entry eax
+    kept (@44b734-44b75f).
+    seam_results in call
+    order."""
+    steps = ["scan_slots_skip_default"]
+    vals = [v & 0xFFFFFFFF for v in slot_values]
+    results = [r & 0xFFFFFFFF for r in seam_results]
+    called = []
+    ret = entry_eax & 0xFFFFFFFF
+    idx = 0
+    for off in range(0, 0x24, 4):
+        if vals[off // 4] == 0x44BA8C:
+            continue
+        steps.append("call_indirect_mode5")
+        called.append(off)
+        if idx < len(results):
+            ret = results[idx]
+        idx += 1
+    return {"steps": steps, "branch": "mode5_ret",
+            "ret_eax": ret, "call_offsets": tuple(called),
+            "call_count": len(called),
+            "seam_results": tuple(results)}
+
+
+def sprite_fn44b760_head(eax_in: int, ebx_in: int, edx_in: int,
+                         len_override: int, seam_len_computed: int,
+                         word462220: int, flag_byte471f60: int,
+                         table_byte471a60: int, seam_rep_len: int,
+                         seam_next_result: int) -> dict:
+    """Sprite fn44b760 HEAD
+    @44b760 (slice 1000;
+    entry eax/ebx/ecx=str,
+    edx, stack arg len):
+    saves; edx=len_override
+    ([esp+124h]) if 0 strlen
+    seam (edx=strlen+1);
+    signed cmp edx,0ffh jle
+    ok else reporter code5
+    jmp shared exit ret4
+    eax=reporter kept; pathB
+    if saved edx==0 or word
+    [462220h]!=0 -> @875
+    seam; else pathA @7d6:
+    eax=edx_in -=100h if
+    >=100h; buf0=al, buf1=
+    eax_in low, buf2-3=
+    ebx_in low2, buf4=
+    lenlow-1, strcopy seam;
+    index: edx_in<100h ->
+    byte flag[471f60h] else
+    edx_in-100h; slotidx=
+    byte[471a60h+idx]; call
+    indirect eax=3 disc;
+    xor eax exit ret0
+    (@44b760-44b875)."""
+    def _s32v(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    steps = ["save_args_len_resolve"]
+    edx_len = len_override if (len_override & 0xFFFFFFFF) != 0 \
+        else seam_len_computed
+    if _s32v(edx_len) > 0xFF:
+        steps.append("reporter_code5_ret")
+        return {"steps": steps, "branch": "len_reporter5",
+                "ret_eax": seam_rep_len & 0xFFFFFFFF,
+                "reporter_code": 5, "edx_len": edx_len & 0xFFFFFFFF,
+                "buf_byte0": None, "buf_byte4": None,
+                "index_param": None, "slot_index": None}
+    steps.append("path_select")
+    if (edx_in & 0xFFFFFFFF) == 0 or (word462220 & 0xFFFF) != 0:
+        steps.append("pathB_next_seam")
+        return {"steps": steps, "branch": "pathB_next",
+                "ret_eax": seam_next_result & 0xFFFFFFFF,
+                "reporter_code": None,
+                "edx_len": edx_len & 0xFFFFFFFF,
+                "buf_byte0": None, "buf_byte4": None,
+                "index_param": None, "slot_index": None}
+    steps.append("pathA_build_buf_indirect")
+    eax_tmp = edx_in & 0xFFFFFFFF
+    if _s32v(eax_tmp) >= 0x100:
+        eax_tmp = (eax_tmp - 0x100) & 0xFFFFFFFF
+    buf0 = eax_tmp & 0xFF
+    buf1 = eax_in & 0xFF
+    buf2 = ebx_in & 0xFF
+    buf3 = (ebx_in >> 8) & 0xFF
+    buf4 = ((edx_len & 0xFF) - 1) & 0xFF
+    if _s32v(edx_in) < 0x100:
+        index_param = flag_byte471f60 & 0xFF
+    else:
+        index_param = (edx_in - 0x100) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "pathA_ret0",
+            "ret_eax": 0, "reporter_code": None,
+            "edx_len": edx_len & 0xFFFFFFFF, "buf_byte0": buf0,
+            "buf_byte1": buf1, "buf_byte2": buf2, "buf_byte3": buf3,
+            "buf_byte4": buf4, "index_param": index_param,
+            "slot_index": table_byte471a60 & 0xFF}
+
+
+def sprite_fn44b760_pathb(eax_in: int, ebx_in: int, edx_in: int,
+                           edx_len: int, cursor_remain: int,
+                           cursor_ptr: int,
+                           seam_rep_full: int) -> dict:
+    """Sprite fn44b760 PATHB
+    @44b875 (slice 1001;
+    entry from head pathB,
+    ebp=str): esi=[46221ch]
+    remain; eax=edx+5 cmp
+    signed jle ok else
+    reporter code5 ret kept
+    ret4; edi=remain-need
+    store [46221ch]; ring
+    stores 5 hdr bytes
+    (edx_in,eax_in,ebx_in
+    low2,len low) at cursor
+    [462214h]+1 each inc/
+    wrap >=471f60h ->
+    471b60h; store cursor;
+    loop dec edx until -1
+    copy len str bytes same
+    ring; xor eax ret0
+    (@44b875-44b95d)."""
+    def _s32v(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    steps = ["capacity_check_len_plus5"]
+    need = (edx_len + 5) & 0xFFFFFFFF
+    remain = cursor_remain & 0xFFFFFFFF
+    if _s32v(need) > _s32v(remain):
+        steps.append("reporter_code5_ret")
+        return {"steps": steps, "branch": "remain_reporter5",
+                "ret_eax": seam_rep_full & 0xFFFFFFFF,
+                "reporter_code": 5,
+                "remain_after": None, "header_bytes": None,
+                "header_addrs": None, "final_cursor": None,
+                "string_byte_count": None}
+    steps.append("ring_header_stores")
+    remain_after = (remain - need) & 0xFFFFFFFF
+    header = (edx_in & 0xFF, eax_in & 0xFF, ebx_in & 0xFF,
+              (ebx_in >> 8) & 0xFF, edx_len & 0xFF)
+    pos = cursor_ptr & 0xFFFFFFFF
+    addrs = []
+
+    def _advance():
+        nonlocal pos
+        pos = (pos + 1) & 0xFFFFFFFF
+        addrs.append(pos - 1)
+        if pos >= 0x471F60:
+            pos = 0x471B60
+
+    for _b in header:
+        _advance()
+    steps.append("ring_string_copy_loop")
+    count = edx_len & 0xFFFFFFFF
+    for _i in range(count):
+        _advance()
+    return {"steps": steps, "branch": "pathB_ret0",
+            "ret_eax": 0, "reporter_code": None,
+            "remain_after": remain_after, "header_bytes": header,
+            "header_addrs": tuple(addrs[:5]),
+            "final_cursor": pos, "string_byte_count": count}
+
+
+def sprite_fn44b960(stack_arg: int,
+                    seam_fn760_result: int) -> dict:
+    """Sprite wrapper fn
+    @44b960 (slice 1002):
+    push esi/edi; word
+    [462220h]=1; esi=stack
+    arg [esp+0ch]; push esi;
+    edi=0; call 44b760
+    SEAM (entry eax/ebx/
+    ecx/edx pass-through,
+    stack arg=esi); word
+    [462220h]=di (0);
+    pops ret4 eax=seam kept
+    (@44b960-44b980)."""
+    steps = ["set_word462220_1",
+             "call_fn44b760_seam",
+             "clear_word462220_0"]
+    return {"steps": steps, "branch": "wrapper_ret",
+            "ret_eax": seam_fn760_result & 0xFFFFFFFF,
+            "word462220_during": 1, "word462220_after": 0,
+            "stack_arg_passed": stack_arg & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
