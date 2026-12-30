@@ -18608,6 +18608,207 @@ bare-slash root, C: non-root),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g497. Slice 681 results (path drive-char segment)
+
+Drive-char @44f034: [name+1]==':' ->
+drive char = [name] else fullpath
+buf[0]; 452448 SEAM result -61h
+-1 stored out+0/out+12h (drive
+index); [out+16h]=[ebp-234h];
+flags 44eed1 s678 SEAM -> [out+8]
+word. Time-split tail next slice.
+Modelled: path_drivechar_segment_44f034.
+
+Tests: assets 725/725 (C: drive67
+index1 x2 field1234 flags81b6,
+rel fullpath-drive67 fn61 index
+ffffffff fieldffffffff flags masked
+ffff, 1-char name fn62 index0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g498. Slice 682 results (path time segment)
+
+Time @44f07e: convert 4544b7 +
+mktime 455e6c SEAMS -> out+1eh
+m1. Two blocks: WORD compares
+new pair vs cached -> reuse m1
+else recompute seam; stores
+out+22h/out+1ah. Zero stores
+out+10h/36h words, cwde(0) ->
+out+4/out+ch, out+2eh/32h, byte
+38h=0; out+2ah=buf254 ptr; copy
+444b74 SEAM; eax0 shared ret.
+Modelled: path_time_segment_44f07e.
+
+Tests: assets 726/726 (m1 store,
+word-mask reuse 111, miss2
+recompute333, both-miss 222/333,
+zero fields word_a1 store2a5000
+ret0), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g499. Slice 683 results (codec lazy-init)
+
+Init @44f1e0: [4623a4]!=0 -> eax0
+ret; lookup 44ab90("codec"@
+45d9b0, desc 46239c) SEAM handle
+->[4726a0]; init 44dc20([4623a8])
+SEAM -> [4623a4] cached; result0
+-> reporter 44abe0(2710h,handle)
+SEAM; else eax0 ret. Dispatch
+@44f230: eax=[4623a4], edx=0,
+call 44dc8c SEAM, [4623a4]=edx.
+Modelled: codec_lazy_init_44f1e0,
+codec_dispatch_44f230.
+
+Tests: assets 727/727 (cached ret0
+storeNone, init0 reporter2710
+store0, init500 ok ret0 store500,
+dispatch edx0 desc4623a4), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g500. Slice 684 results (codec surface dispatch)
+
+Surface @44f25a: prod=sar16
+[desc+2]*sar16[desc+4] imul.
+mode[desc+14h]!=0 && prod>
+[4623a8] unsigned -> reinit:
+44dc8c SEAM, store area, 44dc20
+SEAM ->[4623a4]; null reporter
+2710h ret0. Dispatch mode cmp3
+ja -> reporter 2711h ret0; JT
+[44f248]=2c8/2d2/2e4/2f6: mode0
+ret [desc+20h]; modes1-3 calls
+44f9c4/44f7cc/44f6c4 SEAMS ret
+[4623a4].
+Modelled: codec_surface_44f25a.
+
+Tests: assets 728/728 (prod200
+reinit mode1 retcafe, mode0
+retf20 no-reinit, mode4 reporter
+2711, small-prod mode2 seam,
+reinit-null reporter2710, mode3
+retbeef), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g501. Slice 685 results (LZSS decompress)
+
+Decompress @44f9c4: edi=dst
+esi=src [esp]=src-end. Token:
+efh -> literal src[si+1] si+=2;
+<efh unsigned literal si+=1;
+else dword token: len=(b0&fh)
+|((tok>>4)&f0h), off=(tok>>12)
+&fffh, copy len bytes from
+dst-base+off overlap bytewise,
+si+=3 (len0 -> 0 copies via dec
+ffffffffh). Produced>=1000h ->
+base+=1000h slide; si<end loop.
+Modelled: lzss_decompress_44f9c4.
+
+Tests: assets 729/729 (ABC
+literals, match3 off0 ABCABC,
+escape ef literal, len0 match
+0 copies A, overlap AAAA, empty),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g502. Slice 686 results (RLE decompress)
+
+RLE @44f7cc: esi=src edi=dst
+end=src+ebx. ax=WORD[esi] per
+token: al<c0h unsigned literal
+[edi]=al si/edi++; else count=
+al-c0h, fill=ah byte, si+=2,
+rep stosb count fill bytes.
+Modelled: rle_decompress_44f7cc.
+
+Tests: assets 730/730 (AB literals,
+c3 run xxx, c0 run 0 copies,
+mixed AyyB, ff run 63 z's, empty),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g503. Slice 687 results (LZSS compress)
+
+Compress @44f820: entry counter
+[4726a4] idiv4 table+printf SEAM.
+Per pos: limit=min(dist,remaining,
+ffh), early-out best>=limit,
+longest match >best wins. Emit:
+len>2 or len==2 both-bytes>=efh
+-> match token (len&fh)|f0h,
+((off&fh)<<4)|((len&f0h)>>4),
+off>>4; else literal (efh escape
+if >=efh). Slide base+1000h when
+consumed>=1000h. Inverse s685.
+Modelled: lzss_compress_44f820.
+
+Tests: assets 731/731 (ABCABC ->
+match f30000, AAAA literals,
+efef escapes x2, hello tokens
+f6/f5, empty, roundtrip s685),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g504. Slice 688 results (mode3 blocked decompress)
+
+Blocked @44f6c4: memset dst
+zero ecx SEAM; while remaining
+edx!=0: tag=[ebp], len=tag sar1,
+accum+=len, remaining--; accum>
+limit unsigned -> reporter 271eh
+SEAM end. tag&1: memcpy len from
+src+1, remaining-=len, src+=1+len;
+even: dst seek len (zero holes),
+src+=1. 
+Modelled: mode3_block_decompress_44f6c4.
+
+Tests: assets 732/732 (odd copy
+AB dstoff2 len16, even seek zeros
+dstoff2, over-limit reporter
+branch, total0 immediate done
+zeros8), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g505. Slice 689 results (rect stage-A gate)
+
+Stage-A @44fc18 head: point-eq
+44ae30 SEAM ax!=0 -> contains
+44b1f8 s201 SEAM jmp tail 450094.
+Else right=x+w-1 bot=y+h-1;
+signed16 stages ret0 @44fcb5 iff
+x0 beyond both p.x, both p.x>
+right, both p.y<y0, both p.y>bot.
+Pass -> fcbf second series SEAM.
+Modelled: rect_stagea_44fc18.
+
+Tests: assets 733/733 (eq-path
+contains ret1, x0-beyond ret0,
+right-beyond ret0, below ret0,
+above ret0, inside continue
+right/bot29), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g506. Slice 690 results (rect stage-B gate)
+
+Stage-B @44fcbf: signed16 series
+any-fail -> clip 44fd0a SEAM;
+all-pass -> success tail 45008f
+SEAM. Order: p1x<rectx, rectx>
+p2x, p1y<recty, recty>p2y,
+p1x/p2x>right, p1y/p2y>bot.
+Modelled: rect_stageb_44fcbf.
+
+Tests: assets 734/734 (inside
+success 29/29, p1x-lt clip,
+rectx-gt clip, p2x-right clip,
+p1y-bot clip, p1y-lt clip),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

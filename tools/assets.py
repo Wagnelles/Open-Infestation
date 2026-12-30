@@ -29772,6 +29772,509 @@ def path_drive_segment_44efad(name: bytes, root_seam_ok: bool,
             "ret_eax": None, "is_root": False}
 
 
+def path_drivechar_segment_44f034(name: bytes,
+                                  fullpath_first: int,
+                                  drive_fn_result: int,
+                                  field_234: int,
+                                  flags_word: int) -> dict:
+    """Path drive-char segment
+    @44f034 (slice 681): eax=
+    [name+1] byte; ==3ah ':' ->
+    eax=[name] byte else eax=
+    [fullpath-buf] first byte
+    (@44f034-42). call 452448
+    SEAM tick/hash; eax-=61h;
+    [out]=eax; dec [out];
+    [out+12h]=eax (@44f049-57)
+    -> drive index-1 stored x2.
+    [out+16h]=[ebp-234h] field
+    copy (@44f05a-60). Flags
+    44eed1 s678 SEAM (eax=
+    [ebp-254], edx=buf-228);
+    [out+8] word=ax (@44f063-7a).
+    Time-split calls past
+    44f07e are next segment."""
+    steps = ["drive_char_select"]
+    if len(name) > 1 and name[1] == 0x3A:
+        steps.append("drive_from_name")
+        drive_char = name[0]
+    else:
+        steps.append("drive_from_fullpath")
+        drive_char = fullpath_first & 0xFF
+    idx = (drive_fn_result - 0x61 - 1) & 0xFFFFFFFF
+    steps.append("drive_index_store_x2_seam")
+    steps.append("field16_copy_seam")
+    steps.append("flags_44eed1_seam_store_word")
+    return {"steps": steps, "branch": "built",
+            "drive_char": drive_char, "drive_index": idx,
+            "store0": idx, "store12": idx,
+            "store16": field_234 & 0xFFFFFFFF,
+            "flags_word": flags_word & 0xFFFF}
+
+
+def path_time_segment_44f07e(cached_c: int, cached_4: int,
+                             new1_10: int, new1_8: int,
+                             new2_10: int, new2_8: int,
+                             m1: int, m2: int, m3: int,
+                             buf254_val: int) -> dict:
+    """Path time segment @44f07e
+    (slice 682): 4544b7 local->DOS
+    SEAM + 455e6c mktime-ish SEAM
+    -> [esi+1eh]=m1 (@44f07e-9c).
+    Block1: 4544b7 SEAM; WORD
+    compares [new1-10]==[cached-c]
+    && [new1-8]==[cached-4] ->
+    reuse eax=[esi+1eh] else
+    455e6c SEAM; [esi+22h]=eax
+    (@44f09f-ce). Block2 twin ->
+    [esi+1ah] (@44f0d1-106).
+    Zero stores: [esi+10h]w=0,
+    [esi+0ah]w=1, cwde0 ->
+    [esi+0ch]=[esi+4]=0,
+    [esi+2eh]=[esi+32h]=0,
+    [esi+36h]w=0, [esi+2ah]=
+    [ebp-254h] ptr copy,
+    [esi+38h]b=0 (@44f109-4b),
+    bounded-copy 444b74 SEAM
+    (dst out+39h) eax=0 ret
+    shared epilogue."""
+    steps = ["convert_m1_seam"]
+    def w(v):
+        return v & 0xFFFF
+    store1e = m1 & 0xFFFFFFFF
+    hit1 = (w(new1_10) == w(cached_c)) and (w(new1_8) == w(cached_4))
+    if hit1:
+        steps.append("block1_reuse_m1")
+        store22 = store1e
+    else:
+        steps.append("block1_recompute_m2_seam")
+        store22 = m2 & 0xFFFFFFFF
+    hit2 = (w(new2_10) == w(cached_c)) and (w(new2_8) == w(cached_4))
+    if hit2:
+        steps.append("block2_reuse_m1")
+        store1a = store1e
+    else:
+        steps.append("block2_recompute_m3_seam")
+        store1a = m3 & 0xFFFFFFFF
+    steps.append("zero_stores_copy_seam")
+    return {"steps": steps, "branch": "built",
+            "store1e": store1e, "store22": store22,
+            "store1a": store1a, "reuse1": hit1, "reuse2": hit2,
+            "word10": 0, "word_a": 1, "dword_c": 0, "dword_4": 0,
+            "dword_2e": 0, "dword_32": 0, "word_36": 0,
+            "store2a": buf254_val & 0xFFFFFFFF, "byte_38": 0,
+            "ret_eax": 0}
+
+
+def codec_lazy_init_44f1e0(cached_nonzero: bool,
+                           init_result: int) -> dict:
+    """Codec lazy-init @44f1e0
+    (slice 683): push ebx,edx;
+    cmp [4623a4],0 jne 44f229
+    eax=0 ret (@44f1e2-e9/229);
+    edx=45d9b0 "codec", eax=
+    46239c desc, call 44ab90
+    SEAM -> [4726a0]=eax handle
+    (@44f1eb-fa); eax=[4623a8]
+    call 44dc20 SEAM; [4623a4]=
+    eax cached (@44f1ff-209);
+    eax==0: reporter 44abe0
+    (2710h,[4726a0]) SEAM ret
+    (@44f20e-28); else eax=0
+    ret (@44f229)."""
+    steps = ["cached_test"]
+    if cached_nonzero:
+        steps.append("cached_ret0")
+        return {"steps": steps, "branch": "cached_ret0",
+                "ret_eax": 0, "cached_store": None}
+    steps.append("lookup_44ab90_seam_store_handle")
+    steps.append("init_44dc20_seam_store_cached")
+    if (init_result & 0xFFFFFFFF) == 0:
+        steps.append("init_null_reporter_seam")
+        return {"steps": steps, "branch": "init_fail_reporter_seam",
+                "ret_eax": None, "cached_store": 0,
+                "reporter_arg": 0x2710}
+    steps.append("init_ok_ret0")
+    return {"steps": steps, "branch": "init_ok_ret0", "ret_eax": 0,
+            "cached_store": init_result & 0xFFFFFFFF}
+
+
+def codec_dispatch_44f230() -> dict:
+    """Codec dispatch @44f230
+    (slice 683): push edx;
+    eax=[4623a4] cached codec;
+    edx=0; call 44dc8c SEAM;
+    [4623a4]=edx post-call
+    store; pop edx; ret
+    (@44f230-44)."""
+    return {"steps": ["push_edx_save", "load_cached_4623a4",
+                     "call_44dc8c_seam"],
+            "branch": "dispatch_seam", "edx_arg": 0,
+            "desc": 0x4623A4}
+
+
+def codec_surface_44f25a(w_dword: int, h_dword: int,
+                         mode14: int, cached_area: int,
+                         f20_field: int, reinit_result: int,
+                         codec_cached_after: int) -> dict:
+    """Codec surface @44f25a
+    (slice 684): edx=eax desc;
+    eax=sar([desc+2],10h)
+    ebx=sar([desc+4],10h)
+    ebx*=eax imul (@44f260-6c).
+    [desc+14h]==0 je dispatch;
+    prod<=[4623a8] unsigned jbe
+    je dispatch (@44f26f-7b).
+    Else reinit: eax=[4623a4]
+    44dc8c SEAM; eax=ebx prod;
+    [4623a8]=ebx; 44dc20 SEAM;
+    [4623a4]=eax; ==0 reporter
+    44abe0(2710h,[4726a0]) SEAM
+    eax=0 epilogue (@44f27d-b3).
+    Dispatch: mode=[desc+14h]
+    cmp 3 ja reporter 2711h eax0
+    (@44f2b8-be/319-35); jmp
+    [mode*4+44f248] JT (0 ->
+    44f2c8 eax=[desc+20h] ret;
+    1 -> 44f9c4 SEAM; 2 ->
+    44f7cc SEAM; 3 -> 44f6c4
+    SEAM; all -> eax=[4623a4]
+    ret @44f336)."""
+    def sar16(v):
+        v &= 0xFFFFFFFF
+        return (v >> 16) - 0x10000 if v & 0x80000000 else v >> 16
+    steps = ["prod_sar16_imul"]
+    prod = (sar16(w_dword) * sar16(h_dword)) & 0xFFFFFFFF
+    mode = mode14 & 0xFFFFFFFF
+    area = cached_area & 0xFFFFFFFF
+    if mode != 0 and prod > area:
+        steps.append("reinit_dispatch_seam")
+        steps.append("reinit_init_store_seam")
+        if (reinit_result & 0xFFFFFFFF) == 0:
+            steps.append("reinit_null_reporter2710_seam")
+            return {"steps": steps, "branch": "reinit_fail_reporter",
+                    "ret_eax": 0, "prod": prod, "reporter_arg": 0x2710,
+                    "cached_after": codec_cached_after & 0xFFFFFFFF}
+        steps.append("reinit_ok_dispatch")
+    if mode > 3:
+        steps.append("bad_mode_reporter2711_seam")
+        return {"steps": steps, "branch": "bad_mode_reporter",
+                "ret_eax": 0, "prod": prod, "reporter_arg": 0x2711,
+                "cached_after": codec_cached_after & 0xFFFFFFFF}
+    if mode == 0:
+        steps.append("mode0_ret_f20")
+        return {"steps": steps, "branch": "mode0_ret_f20",
+                "ret_eax": f20_field & 0xFFFFFFFF, "prod": prod,
+                "reporter_arg": None,
+                "cached_after": codec_cached_after & 0xFFFFFFFF}
+    steps.append(f"mode{mode}_call_seam")
+    return {"steps": steps, "branch": f"mode{mode}_seam",
+            "ret_eax": codec_cached_after & 0xFFFFFFFF,
+            "prod": prod, "reporter_arg": None,
+            "cached_after": codec_cached_after & 0xFFFFFFFF}
+
+
+def lzss_decompress_44f9c4(src: bytes) -> dict:
+    """LZSS decompress @44f9c4
+    (slice 685): edi=eax dst,
+    esi=edx src, [esp]=edx+ebx
+    src-end. Token dl=[esi]:
+    dl==efh: out+=src[si+1],
+    si+=2 (@44f9d3-e4); dl<efh
+    unsigned: literal out+=dl,
+    si+=1 (@44f9e6-ed); else:
+    dword token: len=(dl&0fh)
+    |((tok>>4)&f0h), off=(tok>>
+    12)&fffh, srcpos=edi+off;
+    dec len==ffffffffh -> si+=3
+    zero copies; else copy len
+    bytes byte-by-byte from
+    out[srcpos++] overlap-ok,
+    si+=3 (@44f9ef-fa21).
+    Post-token: produced>=1000h
+    -> edi+=1000h window slide;
+    si<srcend loop (@44fa24-39)."""
+    steps = ["token_loop"]
+    out = bytearray()
+    si = 0
+    base = 0
+    while si < len(src):
+        tok = src[si]
+        if tok == 0xEF:
+            steps.append("escape_literal")
+            out.append(src[si + 1])
+            si += 2
+        elif tok < 0xEF:
+            steps.append("literal")
+            out.append(tok)
+            si += 1
+        else:
+            dword = int.from_bytes(
+                src[si:si + 4].ljust(4, b"\x00"), "little")
+            length = (tok & 0xF) | ((dword >> 4) & 0xF0)
+            off = (dword >> 12) & 0xFFF
+            pos = base + off
+            steps.append("match_copy")
+            for _ in range(length):
+                out.append(out[pos])
+                pos += 1
+            si += 3
+        if len(out) - base >= 0x1000:
+            base += 0x1000
+            steps.append("window_slide")
+    return {"steps": steps, "branch": "done", "out": bytes(out)}
+
+
+def rle_decompress_44f7cc(src: bytes) -> dict:
+    """RLE decompress @44f7cc
+    (slice 686): esi=edx src,
+    edi=eax dst, end=edx+ebx.
+    Loop esi<end: ax=WORD[esi];
+    al<0xc0 unsigned (jae run):
+    [edi]=al edi++ esi++ literal
+    (@44f7e2-f802); else al-=c0h
+    count=al&ffh, al=ah fill
+    byte, esi+=2, rep stosb
+    count fill bytes (@44f804-
+    15). End esp=ebp pops ret."""
+    steps = ["token_loop"]
+    out = bytearray()
+    si = 0
+    while si < len(src):
+        b = src[si]
+        if b < 0xC0:
+            steps.append("literal")
+            out.append(b)
+            si += 1
+        else:
+            steps.append("run_fill")
+            count = b - 0xC0
+            fill = src[si + 1]
+            out += bytes([fill]) * count
+            si += 2
+    return {"steps": steps, "branch": "done", "out": bytes(out)}
+
+
+def lzss_compress_44f820(src: bytes) -> dict:
+    """LZSS compress @44f820
+    (slice 687): entry counter
+    [4726a4] idiv4 table byte
+    45d9b8 + printf 451bc9 SEAM
+    (@44f84f-87d). Search per pos
+    (base=[ebp-10h] slide +1000h,
+    cur=[ebp-18h]): limit=min(
+    cur-cand, end-cur, ffh);
+    ebx>=limit early-out; match
+    len>ebx -> best=[ebp-4]
+    (@44f88c-f8fa). Emit: len<=1
+    literal; len==2 only if both
+    matched bytes>=efh; else
+    match token: b0=(len&fh)
+    |f0h, b1=((off&fh)<<4)|
+    ((len&f0h)>>4), b2=off>>4
+    (@44f8fa-57). Literal>=efh:
+    efh+byte; else byte
+    (@44f959-8e). Post-token
+    consumed>=1000h -> base+=
+    1000h (@44f991-a9+)."""
+    steps = ["counter_seam"]
+    out = bytearray()
+    n = len(src)
+    base = 0
+    pos = 0
+    while pos < n:
+        best = 0
+        bestpos = 0
+        cand = base
+        while cand < pos:
+            limit = min(pos - cand, n - pos, 0xFF)
+            if best >= limit:
+                break
+            ln = 0
+            while ln < limit and src[cand + ln] == src[pos + ln]:
+                ln += 1
+            if ln > best:
+                best = ln
+                bestpos = cand
+            cand += 1
+        use_match = best > 2 or (
+            best == 2 and src[bestpos] >= 0xEF
+            and src[bestpos + 1] >= 0xEF)
+        if use_match:
+            off = bestpos - base
+            out.append((best & 0xF) | 0xF0)
+            out.append(((off & 0xF) << 4) | ((best & 0xF0) >> 4))
+            out.append((off >> 4) & 0xFF)
+            steps.append("match_token")
+            pos += best
+        else:
+            steps.append("literal_token")
+            b = src[pos]
+            if b >= 0xEF:
+                out.append(0xEF)
+            out.append(b)
+            pos += 1
+        if pos - base >= 0x1000:
+            base += 0x1000
+            steps.append("window_slide")
+    return {"steps": steps, "branch": "done", "out": bytes(out)}
+
+
+def mode3_block_decompress_44f6c4(src: bytes, limit_ecx: int,
+                                  total_edx: int) -> dict:
+    """Mode3 blocked decompress
+    @44f6c4 (slice 688): ebp=eax
+    stream, edi=ebx dst, [esp]=
+    ecx limit, [esp+8]=edx
+    remaining. memset 44fa50
+    SEAM dst zero ecx bytes
+    (@44f6ca-df). remaining==0
+    je end (@44f6e4-e9). Loop:
+    al=[ebp] tag; edx=eax sar1
+    len; ecx(accum)+=len; ebx--
+    remaining-1 store; accum>
+    limit unsigned jbe else
+    reporter 44abe0(271eh,
+    [4726a0]) SEAM end
+    (@44f6ef-727). ebx=dst+len;
+    al&1 odd: memcpy len bytes
+    src[ebp+1..] -> dst, dst+=len
+    remaining-=len, ebp+=1+len
+    (@44f72c-52); even: dst+=len
+    seek (zeros stay), ebp+=1
+    (@44f754). remaining!=0 loop
+    (@44f756-5b)."""
+    steps = ["memset_zero_seam"]
+    out = bytearray(limit_ecx & 0xFFFFFFFF)
+    si = 0
+    dstoff = 0
+    accum = 0
+    remaining = total_edx
+    branch = "done"
+    while remaining != 0 and si < len(src):
+        tag = src[si]
+        ln = tag >> 1
+        accum += ln
+        remaining -= 1
+        if accum > (limit_ecx & 0xFFFFFFFF):
+            steps.append("over_limit_reporter271e_seam")
+            branch = "over_limit_reporter"
+            break
+        if tag & 1:
+            steps.append("block_copy")
+            chunk = src[si + 1:si + 1 + ln]
+            out[dstoff:dstoff + ln] = chunk
+            dstoff += ln
+            remaining -= ln
+            si += 1 + ln
+        else:
+            steps.append("block_seek_zero")
+            dstoff += ln
+            si += 1
+    return {"steps": steps, "branch": branch, "out": bytes(out),
+            "dstoff": dstoff, "remaining": remaining}
+
+
+def rect_stagea_44fc18(p1: tuple, p2: tuple, rect: tuple,
+                       points_eq_nonzero: bool,
+                       contains_ax: int) -> dict:
+    """Rect stage-A @44fc18
+    (slice 689, head): ecx=eax p1,
+    esi=edx p2, ebx=rect (x,y,w,h
+    words). 44ae30 point-eq SEAM;
+    ax!=0 -> 44b1f8 contains SEAM
+    (edx=p1 eax=rect) jmp 450094
+    tail SEAM (@44fc1f-36). Else
+    right=x1+x0-1 ([esp+5c]),
+    bot=y1+y0-1 edi (@44fc51-6e).
+    Signed16 stages -> ret0
+    @44fcb5: x0>p1x&&x0>p2x;
+    p1x/p2x>right; p1y/p2y<y0;
+    p1y/p2y>bot (@44fc71-fb3).
+    Else continue fcbf seam."""
+    steps = ["pointeq_44ae30_seam"]
+    if points_eq_nonzero:
+        steps.append("contains_44b1f8_ret_tail_seam")
+        return {"steps": steps, "branch": "contains_tail_seam",
+                "ret_eax": contains_ax & 0xFFFFFFFF}
+    def sxw(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v & 0x8000 else v
+    x0, y0, w, h = (sxw(rect[0]), sxw(rect[1]),
+                    sxw(rect[2]), sxw(rect[3]))
+    right = x0 + w - 1
+    bot = y0 + h - 1
+    p1x, p1y = sxw(p1[0]), sxw(p1[1])
+    p2x, p2y = sxw(p2[0]), sxw(p2[1])
+    steps.append("stagea_signed_cmps")
+    if x0 > p1x and x0 > p2x:
+        steps.append("x0_beyond_both_ret0")
+        return {"steps": steps, "branch": "ret0_stagea",
+                "ret_eax": 0, "right_m1": right, "bot_m1": bot}
+    if p1x > right and p2x > right:
+        steps.append("right_beyond_both_ret0")
+        return {"steps": steps, "branch": "ret0_stagea",
+                "ret_eax": 0, "right_m1": right, "bot_m1": bot}
+    if p1y < y0 and p2y < y0:
+        steps.append("below_both_ret0")
+        return {"steps": steps, "branch": "ret0_stagea",
+                "ret_eax": 0, "right_m1": right, "bot_m1": bot}
+    if p1y > bot and p2y > bot:
+        steps.append("above_both_ret0")
+        return {"steps": steps, "branch": "ret0_stagea",
+                "ret_eax": 0, "right_m1": right, "bot_m1": bot}
+    steps.append("continue_fcbf_seam")
+    return {"steps": steps, "branch": "continue_fcbf_seam",
+            "ret_eax": None, "right_m1": right, "bot_m1": bot}
+
+
+def rect_stageb_44fcbf(p1: tuple, p2: tuple, rect: tuple) -> dict:
+    """Rect stage-B gate @44fcbf
+    (slice 690): series of signed
+    compares, any fail -> clip
+    44fd0a SEAM; all pass ->
+    success tail 45008f SEAM.
+    Order: p1x<rectx clip; rectx>
+    p2x clip; p1y<recty clip;
+    recty>p2y clip; p1x/p2x>
+    right clip; p1y/p2y>bot clip
+    (@44fcbf-fd04). right/bot as
+    s689 stage-A."""
+    def sxw(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v & 0x8000 else v
+    x0, y0, w, h = (sxw(rect[0]), sxw(rect[1]),
+                    sxw(rect[2]), sxw(rect[3]))
+    right = x0 + w - 1
+    bot = y0 + h - 1
+    p1x, p1y = sxw(p1[0]), sxw(p1[1])
+    p2x, p2y = sxw(p2[0]), sxw(p2[1])
+    steps = ["stageb_signed_cmps"]
+    def clip(why):
+        steps.append(why)
+        return {"steps": steps, "branch": "clip_fd0a_seam",
+                "ret_eax": None, "right_m1": right, "bot_m1": bot}
+    if p1x < x0:
+        return clip("p1x_lt_rectx_clip")
+    if x0 > p2x:
+        return clip("rectx_gt_p2x_clip")
+    if p1y < y0:
+        return clip("p1y_lt_recty_clip")
+    if y0 > p2y:
+        return clip("recty_gt_p2y_clip")
+    if p1x > right:
+        return clip("p1x_gt_right_clip")
+    if p2x > right:
+        return clip("p2x_gt_right_clip")
+    if p1y > bot:
+        return clip("p1y_gt_bot_clip")
+    if p2y > bot:
+        return clip("p2y_gt_bot_clip")
+    steps.append("all_pass_success_tail_seam")
+    return {"steps": steps, "branch": "success_tail_seam",
+            "ret_eax": None, "right_m1": right, "bot_m1": bot}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

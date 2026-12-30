@@ -14776,6 +14776,183 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["branch"], r["is_root"]),
                          ("continue_seam", False))
 
+    def test_pathdrivechar_44f034(self):
+        # slice 681: path drive-char segment 44f034 (index x2, field, flags)
+        pd = assets.path_drivechar_segment_44f034
+        bs = bytes([92])
+        r = pd(b"C:" + bs + b"x", 0x44, 0x63, 0x1234, 0x81B6)
+        self.assertEqual((r["drive_char"], r["drive_index"],
+                          r["store0"], r["store12"], r["store16"],
+                          r["flags_word"]),
+                         (67, 1, 1, 1, 0x1234, 0x81B6))
+        r = pd(b"rel", 0x43, 0x61, -1, 0x1FFFF)
+        self.assertEqual((r["drive_char"], r["drive_index"],
+                          r["store16"], r["flags_word"]),
+                         (67, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFF))
+        self.assertEqual(pd(b"C", 0x44, 0x62, 0, 0)["drive_index"], 0)
+
+    def test_pathtime_44f07e(self):
+        # slice 682: path time segment 44f07e (word-compare reuse blocks)
+        pt = assets.path_time_segment_44f07e
+        r = pt(0x1000A, 20, 10, 20, 10, 21, 111, 222, 333, 0x5000)
+        self.assertEqual((r["store1e"], r["store22"], r["store1a"],
+                          r["reuse1"], r["reuse2"]),
+                         (111, 111, 333, True, False))
+        self.assertEqual((r["word10"], r["word_a"], r["dword_c"],
+                          r["store2a"], r["byte_38"], r["ret_eax"]),
+                         (0, 1, 0, 0x5000, 0, 0))
+        r = pt(1, 2, 3, 4, 5, 6, 111, 222, 333, 0x5000)
+        self.assertEqual((r["store22"], r["store1a"],
+                          r["reuse1"], r["reuse2"]),
+                         (222, 333, False, False))
+
+    def test_codeclazy_44f1e0(self):
+        # slice 683: codec lazy-init 44f1e0 + dispatch 44f230
+        li = assets.codec_lazy_init_44f1e0
+        cd = assets.codec_dispatch_44f230
+        r = li(True, 5)
+        self.assertEqual((r["branch"], r["ret_eax"], r["cached_store"]),
+                         ("cached_ret0", 0, None))
+        r = li(False, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["cached_store"],
+                          r["reporter_arg"]),
+                         ("init_fail_reporter_seam", None, 0, 0x2710))
+        r = li(False, 0x500)
+        self.assertEqual((r["branch"], r["ret_eax"], r["cached_store"]),
+                         ("init_ok_ret0", 0, 0x500))
+        r = cd()
+        self.assertEqual((r["branch"], r["edx_arg"], r["desc"]),
+                         ("dispatch_seam", 0, 0x4623A4))
+
+    def test_codecsurface_44f25a(self):
+        # slice 684: codec surface 44f25a (prod reinit gate, JT dispatch)
+        cs = assets.codec_surface_44f25a
+        W, H = 0x000A0000, 0x00140000
+        r = cs(W, H, 1, 100, 0xF20, 0xABC, 0xCAFE)
+        self.assertEqual((r["branch"], r["ret_eax"], r["prod"]),
+                         ("mode1_seam", 0xCAFE, 200))
+        self.assertEqual(cs(W, H, 0, 100, 0xF20, 0, 0xCAFE)["ret_eax"],
+                         0xF20)
+        r = cs(W, H, 4, 100, 0xF20, 0xABC, 0xCAFE)
+        self.assertEqual((r["branch"], r["reporter_arg"], r["ret_eax"]),
+                         ("bad_mode_reporter", 0x2711, 0))
+        self.assertEqual(cs(W, H, 2, 9999, 0xF20, 0, 0xCAFE)["branch"],
+                         "mode2_seam")
+        r = cs(W, H, 1, 100, 0xF20, 0, 0xCAFE)
+        self.assertEqual((r["branch"], r["reporter_arg"]),
+                         ("reinit_fail_reporter", 0x2710))
+        self.assertEqual(cs(W, H, 3, 9999, 0xF20, 0, 0xBEEF)["ret_eax"],
+                         0xBEEF)
+
+    def test_lzss_44f9c4(self):
+        # slice 685: LZSS decompress 44f9c4 (literal/escape/match tokens)
+        lz = assets.lzss_decompress_44f9c4
+        self.assertEqual(lz(b"ABC")["out"], b"ABC")
+        self.assertEqual(lz(b"ABC" + bytes([0xF3, 0, 0]))["out"],
+                         b"ABCABC")
+        self.assertEqual(lz(bytes([0xEF, 0xEF]))["out"], b"\xef")
+        self.assertEqual(lz(b"A" + bytes([0xF0, 0, 0]))["out"], b"A")
+        self.assertEqual(lz(b"A" + bytes([0xF3, 0, 0]))["out"], b"AAAA")
+        self.assertEqual(lz(b"")["out"], b"")
+
+    def test_rle_44f7cc(self):
+        # slice 686: RLE decompress 44f7cc (literal <c0, run >=c0)
+        rle = assets.rle_decompress_44f7cc
+        self.assertEqual(rle(b"AB")["out"], b"AB")
+        self.assertEqual(rle(bytes([0xC3]) + b"x")["out"], b"xxx")
+        self.assertEqual(rle(bytes([0xC0]) + b"x")["out"], b"")
+        self.assertEqual(rle(b"A" + bytes([0xC2]) + b"yB")["out"],
+                         b"AyyB")
+        self.assertEqual(rle(bytes([0xFF]) + b"z")["out"], b"z" * 63)
+        self.assertEqual(rle(b"")["out"], b"")
+
+    def test_lzsscomp_44f820(self):
+        # slice 687: LZSS compress 44f820 (greedy match emit, s685 inverse)
+        lz = assets.lzss_compress_44f820
+        dec = assets.lzss_decompress_44f9c4
+        self.assertEqual(lz(b"ABCABC")["out"], b"ABC\xf3\x00\x00")
+        self.assertEqual(lz(b"AAAA")["out"], b"AAAA")
+        self.assertEqual(lz(bytes([0xEF, 0xEF]))["out"],
+                         bytes([0xEF, 0xEF, 0xEF, 0xEF]))
+        self.assertEqual(lz(b"hello hello hello")["out"],
+                         b"hello \xf6\x00\x00\xf5\x00\x00")
+        self.assertEqual(lz(b"")["out"], b"")
+        for s in (b"ABCABC", b"hello hello hello", bytes([0xEF, 0xEF])):
+            self.assertEqual(dec(lz(s)["out"])["out"], s)
+
+    def test_mode3block_44f6c4(self):
+        # slice 688: mode3 blocked decompress 44f6c4 (tag len/flag blocks)
+        m3 = assets.mode3_block_decompress_44f6c4
+        r = m3(bytes([5]) + b"AB", 16, 2)
+        self.assertEqual((r["out"][:2], r["dstoff"], len(r["out"])),
+                         (b"AB", 2, 16))
+        r = m3(bytes([4, 1]), 16, 5)
+        self.assertEqual((r["out"], r["dstoff"]),
+                         (bytes(16), 2))
+        self.assertEqual(m3(bytes([5]) + b"AB", 1, 2)["branch"],
+                         "over_limit_reporter")
+        r = m3(bytes([3]) + b"Z", 8, 0)
+        self.assertEqual((r["branch"], r["out"]), ("done", bytes(8)))
+        r = m3(bytes([5]) + b"AB", 2, 2)
+        self.assertEqual((r["branch"], r["out"][:2], r["dstoff"]),
+                         ("done", b"AB", 2))
+
+    def test_rectstagea_44fc18(self):
+        # slice 689: rect stage-A gate 44fc18 (signed beyond-both ret0)
+        rs = assets.rect_stagea_44fc18
+        R = (10, 10, 20, 20)
+        r = rs((15, 15), (25, 25), R, True, 1)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("contains_tail_seam", 1))
+        self.assertEqual(rs((0, 15), (5, 15), R, False, 0)["branch"],
+                         "ret0_stagea")
+        self.assertEqual(rs((35, 15), (40, 15), R, False, 0)["branch"],
+                         "ret0_stagea")
+        self.assertEqual(rs((15, 0), (20, 5), R, False, 0)["branch"],
+                         "ret0_stagea")
+        self.assertEqual(rs((15, 35), (20, 40), R, False, 0)["branch"],
+                         "ret0_stagea")
+        r = rs((15, 15), (25, 25), R, False, 0)
+        self.assertEqual((r["branch"], r["right_m1"], r["bot_m1"]),
+                         ("continue_fcbf_seam", 29, 29))
+        self.assertEqual(rs((5, 15), (15, 15), R, False, 0)["branch"],
+                         "continue_fcbf_seam")
+        self.assertEqual(rs((35, 15), (15, 15), R, False, 0)["branch"],
+                         "continue_fcbf_seam")
+        self.assertEqual(rs((15, 0), (20, 15), R, False, 0)["branch"],
+                         "continue_fcbf_seam")
+        self.assertEqual(rs((15, 35), (20, 15), R, False, 0)["branch"],
+                         "continue_fcbf_seam")
+
+    def test_rectstageb_44fcbf(self):
+        # slice 690: rect stage-B gate 44fcbf (any fail -> clip seam)
+        rb = assets.rect_stageb_44fcbf
+        R = (10, 10, 20, 20)
+        r = rb((15, 15), (25, 25), R)
+        self.assertEqual((r["branch"], r["right_m1"], r["bot_m1"]),
+                         ("success_tail_seam", 29, 29))
+        r = rb((5, 15), (25, 25), R)
+        self.assertEqual((r["branch"], r["steps"][-1]),
+                         ("clip_fd0a_seam", "p1x_lt_rectx_clip"))
+        self.assertEqual(rb((15, 15), (5, 15), R)["steps"][-1],
+                         "rectx_gt_p2x_clip")
+        self.assertEqual(rb((15, 15), (35, 15), R)["steps"][-1],
+                         "p2x_gt_right_clip")
+        self.assertEqual(rb((15, 35), (20, 15), R)["steps"][-1],
+                         "p1y_gt_bot_clip")
+        self.assertEqual(rb((15, 0), (20, 15), R)["steps"][-1],
+                         "p1y_lt_recty_clip")
+        self.assertEqual(rb((10, 15), (25, 25), R)["branch"],
+                         "success_tail_seam")
+        self.assertEqual(rb((15, 15), (29, 15), R)["branch"],
+                         "success_tail_seam")
+        self.assertEqual(rb((15, 15), (15, 5), R)["steps"][-1],
+                         "recty_gt_p2y_clip")
+        self.assertEqual(rb((35, 15), (35, 15), R)["steps"][-1],
+                         "p1x_gt_right_clip")
+        self.assertEqual(rb((15, 15), (25, 35), R)["steps"][-1],
+                         "p2y_gt_bot_clip")
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
