@@ -22518,6 +22518,20 @@ killed; candidate code clean (29-case parity).
 Tests: assets 928/928, engine 66/66 (19.3s), sdl
 19/19 (15.6s), viewer 6/6, blk0 17/17.
 
+## 5g702. Optimization item 2 results (parallel runner)
+
+New tools/run_suites_parallel.sh (built from copy;
+tools/run_suites.sh byte-identical, diff empty):
+mktemp log per invocation, suites concurrent, per-pid
+rc collection, duplicate args deduped, trap cleanup.
+Interleaved OLD vs NEW full runs: OLD median 42.39s
+(42.25/42.39/44.0), NEW 18.74s (18.68/19.14/18.74),
+ratio 2.262x (proven band). Falsifier VERIFIED: stub
+fail-injection/dup/bogus-TMPDIR/SIGINT scenarios + real
+concurrent run counts exact; non-blocking console line
+order drift + SIGINT orphan note. Sequential runner
+remains the falsifier/mutant protocol.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
