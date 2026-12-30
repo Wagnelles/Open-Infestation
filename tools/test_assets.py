@@ -19138,6 +19138,42 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["diff_bx"], r["diff_dx"], r["bl_arg"]),
                          (-32769, 10, 0))
 
+    def test_sprite895(self):
+        # slice 895: fn448d5c pair-store, fn448d88 find, fn448db4 child-tail, micro table-index
+        t = assets.sprite_fn448d5c_448d5c
+        r = t(0xAAAA, 0x1234, 0x1111, 0x2222)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store0"],
+                          r["store4"]),
+                         ("done44e310", 0x2222, 0x1111, 0xAAAA))
+        t = assets.sprite_fn448d88_448d88
+        r = t(0xAAAA, [], 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["nodes_checked"]),
+                         ("empty_ret_eax", 0xAAAA, 0))
+        r = t(0xAAAA, [(0x1000, 0xBBBB), (0x2000, 0xAAAA),
+                       (0x3000, 0xCCCC)], 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["nodes_checked"]),
+                         ("found_ret", 0x7777, 2))
+        r = t(0xAAAA, [(0x1000, 0xAAAA)], 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("found_ret", 0x7777))
+        r = t(0xAAAA, [(0x1000, 0xBBBB), (0x2000, 0xCCCC)], 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["nodes_checked"]),
+                         ("exhaust_ret_last", 0x2000, 2))
+        t = assets.sprite_fn448db4_448db4
+        r = t(0xAAAA, [])
+        self.assertEqual((r["branch"], r["ret_eax"], r["child_calls"]),
+                         ("leaf_ret_eax", 0xAAAA, 0))
+        r = t(0xAAAA, [(0x1000, 0x1111), (0x2000, 0), (0x3000, 0x3333)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["child_calls"]),
+                         ("children_ret_last", 0x3333, 3))
+        r = t(0xAAAA, [(0x1000, 0x1111), (0x2000, 0)])
+        self.assertEqual((r["branch"], r["ret_eax"], r["child_calls"]),
+                         ("children_ret_last", 0, 2))
+        t = assets.sprite_table461f20_448ddc
+        r = t(7, 0xDEADBEEF)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("table_load", 0xDEADBEEF))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

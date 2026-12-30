@@ -22809,6 +22809,33 @@ Batch left UNCOMMITTED per owner order: new
 tree carries 885-894 (§5g705-§5g717) in working
 copy; old worktree removed after parity.
 
+## 5g718. Slice 895 + tooling decision (owner order)
+
+OWNER DECISION: new tooling fully adopted as
+the DEFAULT (hybrid cadence: targeted+assets
+per slice; full five via parallel runner at
+checkpoints and shared-code slices). Old
+full-sequential per-slice protocol is used
+ONLY when things go completely wrong /
+strictly necessary. Subagents MUST be
+instructed likewise (no old tooling).
+
+Fn448d5c @448d5c: 452448 seam result ->
+store0, obj -> store4, 44e310 seam ret
+threaded. Fn448d88 @448d88: find key in
+[471730] list (node f4): empty -> ret eax
+obj; found -> 44e5a4 seam ret threaded;
+exhaust -> ret LAST node obj loaded.
+Fn448db4 @448db4: recursive child-tail
+(first walk unused): leaf -> ret eax obj;
+else ret LAST child rec ret. Micro
+@448ddc: eax=[eax*4+461f20] table load.
+Modelled: sprite_fn448d5c_448d5c,
+sprite_fn448d88_448d88, sprite_fn448db4_448db4,
+sprite_table461f20_448ddc. Tests (NEW
+tooling): targeted OK, assets 942/942
+(7.2s). Falsifier pending.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

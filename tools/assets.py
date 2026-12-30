@@ -40936,6 +40936,104 @@ def sprite_fn448cfc_448cfc(eax_obj: int, edx_arg: int,
             "bl_arg": bl_byte}
 
 
+def sprite_fn448d5c_448d5c(eax_obj: int, edx_arg: int,
+                           seam452448_result: int,
+                           seam44e310_result: int) -> dict:
+    """Sprite fn448d5c @448d5c
+    (slice 895): push ebx; sub
+    esp,8; ebx=eax; eax=edx; call
+    452448 SEAM; [esp]=eax result;
+    [esp+4]=ebx (obj); ebx=8;
+    eax=0x471728; call 44e310
+    SEAM; add esp,8; pop ebx; ret
+    = 44e310 result threaded
+    (@448d5c-448d85)."""
+    steps = ["call452448_seam", "store_pair_locals",
+             "call44e310_seam_ret"]
+    return {"steps": steps, "branch": "done44e310",
+            "ret_eax": seam44e310_result & 0xFFFFFFFF,
+            "store0": seam452448_result & 0xFFFFFFFF,
+            "store4": eax_obj & 0xFFFFFFFF}
+
+
+def sprite_fn448d88_448d88(eax_obj: int, nodes: list,
+                           seam44e5a4_result: int) -> dict:
+    """Sprite fn448d88 @448d88
+    (slice 895): push ebx/edx;
+    ebx=eax (key); edx=[0x471730]
+    list head; null -> pops ret=
+    eax_obj threaded (empty);
+    loop: eax=[edx] node obj;
+    cmp ebx,[eax+4] jne advance
+    edx=[edx+4] test jne loop;
+    equal -> eax=0x471728 call
+    44e5a4 SEAM pops ret=seam
+    threaded (found); exhaust
+    (edx null after advance) ->
+    ret=eax=LAST node obj loaded
+    (exhaust). nodes=[(obj,f4)...]
+    (@448d88-448db3)."""
+    steps = ["load_head_471730"]
+    if not nodes:
+        steps.append("empty_ret_eax_obj")
+        return {"steps": steps, "branch": "empty_ret_eax",
+                "ret_eax": eax_obj & 0xFFFFFFFF,
+                "nodes_checked": 0}
+    steps.append("find_loop")
+    checked = 0
+    last_obj = None
+    for node_obj, node_f4 in nodes:
+        checked += 1
+        last_obj = node_obj
+        if (node_f4 & 0xFFFFFFFF) == (eax_obj & 0xFFFFFFFF):
+            steps.append("found_call44e5a4_seam_ret")
+            return {"steps": steps, "branch": "found_ret",
+                    "ret_eax": seam44e5a4_result & 0xFFFFFFFF,
+                    "nodes_checked": checked}
+    steps.append("exhaust_ret_last_node")
+    return {"steps": steps, "branch": "exhaust_ret_last",
+            "ret_eax": last_obj & 0xFFFFFFFF,
+            "nodes_checked": checked}
+
+
+def sprite_fn448db4_448db4(eax_obj: int, children: list) -> dict:
+    """Sprite fn448db4 @448db4
+    (slice 895): push edx;
+    edx=[eax+0x2c]; walk
+    [edx+4] to last (result
+    unused, overwritten by
+    reload); edx=[eax+0x2c];
+    null -> pop ret=eax_obj
+    threaded (leaf); loop:
+    eax=[edx] call 448db4 rec;
+    edx=[edx+4] jne loop; pop
+    ret=eax=LAST recursive ret.
+    children=[(obj,rec_ret)...]
+    (@448db4-448dd9)."""
+    steps = ["child_tail_walk_unused", "reload_child_head"]
+    if not children:
+        steps.append("leaf_ret_eax_obj")
+        return {"steps": steps, "branch": "leaf_ret_eax",
+                "ret_eax": eax_obj & 0xFFFFFFFF,
+                "child_calls": 0}
+    steps.append("recurse_children_ret_last")
+    return {"steps": steps, "branch": "children_ret_last",
+            "ret_eax": children[-1][1] & 0xFFFFFFFF,
+            "child_calls": len(children)}
+
+
+def sprite_table461f20_448ddc(eax_in: int, table_val: int) -> dict:
+    """Sprite micro @448ddc
+    (slice 895): nop; eax=
+    [eax*4+0x461f20]; ret
+    (table-index dword load).
+    table_val = dword loaded
+    for the caller's index
+    (@448ddc-448de3)."""
+    return {"steps": ["table_index_load"], "branch": "table_load",
+            "ret_eax": table_val & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
