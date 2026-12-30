@@ -17834,6 +17834,153 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["branch"], r["store_ac"]),
                          ("fail_epilogue_seam", 0))
 
+    def test_spritect841(self):
+        # slice 841: sprite ctor seg4 446f20 (copy20, bx-word gate, 447030 fail gate)
+        t = assets.sprite_ctorseg4_446f20
+        src60 = bytes(range(20))
+        r = t(0xA000, 0x9000, 0x8000, src60, 0x12340000, 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["copied20"],
+                          r["call1_eax_arg"], r["call1_edx_arg"],
+                          r["call2_eax_arg"], r["call2_edx_arg"]),
+                         ("early_ret0", 0, src60, 0xA008, 0x90C4,
+                          0xA018, 0x90C4))
+        r = t(0xA000, 0x9000, 0x8000, src60, 0x12345678, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["call1_edx_arg"]),
+                         ("ok_seam", None, 0x8008))
+
+    def test_spritect842(self):
+        # slice 842: sprite ctor seg5+6 446f8c (weiv store, d2 reg gate, seg6 find loop)
+        t = assets.sprite_ctorseg56_446f8c
+        r = t(0xA000, 0, 0x1111, 0x7777, 0x2222, [(0, 0)], [0x9999])
+        self.assertEqual((r["branch"], r["ret_eax"], r["store_c2_weiv"],
+                          r["reg452448_eax_arg_a8"], r["find_calls"]),
+                         ("done_obj", 0xA000, 0x76696577, None, 0))
+        r = t(0xA000, 0x1234, 0x1111, 0x7777, 0x2222,
+              [(5, 1), (7, 0)], [0x1111, 0x2222])
+        self.assertEqual((r["branch"], r["ret_eax"], r["find_calls"],
+                          r["reg452448_eax_arg_a8"]),
+                         ("done_obj", 0xA000, 2, 0x1111))
+        r = t(0xA000, 0x1234, 0x1111, 0x7777, 0x2222,
+              [(5, 1), (7, 0)], [0x1111, 0])
+        self.assertEqual((r["branch"], r["ret_eax"], r["find_calls"]),
+                         ("fail_epilogue_ret0", 0, 2))
+
+    def test_spritefn843(self):
+        # slice 843: sprite setb2 447008 + fn447030 head 447030 (pack args, dispatch table)
+        sb = assets.sprite_setb2_447008
+        h = assets.sprite_fn447030_head_447030
+        r = sb(0x8000, 0x1111)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store_b2"]),
+                         ("done", 0x8000, 0x1111))
+        r = h(0x00050000, 0x0001, 0x8000, 0x0020, 0x0010, 0x00090000, 1)
+        self.assertEqual((r["branch"], r["push_arg_sar1c"],
+                          r["pack_ebx_movsx"], r["pack_edx_movsx"],
+                          r["pack_ecx_sar"], r["dispatch_idx"],
+                          r["arm_addr"]),
+                         ("arm_seam", 5, -32767, 48, 9, 0, 0x4470FA))
+        r = h(0x00050000, 0x0001, 0x8000, 0x0020, 0x0010, 0x00090000, 8)
+        self.assertEqual((r["branch"], r["dispatch_idx"], r["arm_addr"]),
+                         ("arm_seam", 7, 0x447093))
+        r = h(0x00050000, 0x0001, 0x8000, 0x0020, 0x0010, 0x00090000, 0)
+        self.assertEqual((r["branch"], r["dispatch_idx"], r["arm_addr"]),
+                         ("default_seam", 65535, 0x447214))
+        r = h(0x00050000, 0x0001, 0x8000, 0x0020, 0x0010, 0x00090000, 9)
+        self.assertEqual(r["branch"], "default_seam")
+
+    def test_spritefn844(self):
+        # slice 844: sprite fn447030 arm7 447093 (adj diffs, word10/12 stores)
+        t = assets.sprite_fn447030_arm7_447093
+        r = t(0x00060000, 0x00040000, 0x000A0000, 0x00080000, 0x00020000,
+              0x00050000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["adj_a"],
+                          r["adj_12"], r["store10_word"], r["adj_c"],
+                          r["adj_14"], r["store12_word"]),
+                         ("default_epilogue_seam", None, 3, 2, 11, 4, 1, 8))
+        r = t(0xFFFD0000, 0x00040000, 0x000A0000, 0x00080000, 0x00020000,
+              0x00050000)
+        self.assertEqual((r["adj_a"], r["store10_word"]), (-1, 7))
+
+    def test_spritefn845(self):
+        # slice 845: sprite fn447030 arm0 4470fa (word10 += base_c word)
+        t = assets.sprite_fn447030_arm0_4470fa
+        r = t(5, 7)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store10_word"]),
+                         ("default_epilogue_seam", None, 12))
+        r = t(0xFFF0, 0x0020)
+        self.assertEqual(r["store10_word"], 0x0010)
+
+    def test_spritefn846(self):
+        # slice 846: sprite fn447030 arm1 447110 (adj_a + sar_e -> word10)
+        t = assets.sprite_fn447030_arm1_447110
+        r = t(0x00060000, 0x000A0000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["adj_a"],
+                          r["store10_word"]),
+                         ("default_epilogue_seam", None, 3, 13))
+        r = t(0xFFFD0000, 0x000A0000)
+        self.assertEqual((r["adj_a"], r["store10_word"]), (-1, 9))
+
+    def test_spritefn847(self):
+        # slice 847: sprite fn447030 arm2 447135 (adj diff + sar_e -> word10)
+        t = assets.sprite_fn447030_arm2_447135
+        r = t(0x00060000, 0x00040000, 0x000A0000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["adj_a"],
+                          r["adj_12"], r["store10_word"]),
+                         ("default_epilogue_seam", None, 3, 2, 11))
+        r = t(0xFFFD0000, 0x00040000, 0x000A0000)
+        self.assertEqual((r["adj_a"], r["store10_word"]), (-1, 7))
+
+    def test_spritefn848(self):
+        # slice 848: sprite fn447030 arm3 44716b (word10+=base_c, word12+=base_e)
+        t = assets.sprite_fn447030_arm3_44716b
+        r = t(5, 7, 0xFFF0, 0x20)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store10_word"],
+                          r["store12_word"]),
+                         ("default_epilogue_seam", None, 12, 0x10))
+
+    def test_spritefn849(self):
+        # slice 849: sprite fn447030 arms 4/5 447192/4471a5 (word12 add; adj+word12 add)
+        a4 = assets.sprite_fn447030_arm4_447192
+        a5 = assets.sprite_fn447030_arm5_4471a5
+        r = a4(0xFFF0, 0x20)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store12_word"]),
+                         ("default_epilogue_seam", None, 0x10))
+        r = a5(0x00060000, 0x000A0000, 5, 7)
+        self.assertEqual((r["branch"], r["ret_eax"], r["adj_a"],
+                          r["store10_word"], r["store12_word"]),
+                         ("default_epilogue_seam", None, 3, 13, 12))
+        r = a5(0xFFFD0000, 0x000A0000, 5, 7)
+        self.assertEqual((r["adj_a"], r["store10_word"]), (-1, 9))
+
+    def test_spritefn850(self):
+        # slice 850: sprite fn447030 arm6 + tail 4471d8/447214 (fn complete)
+        a6 = assets.sprite_fn447030_arm6_4471d8
+        tl = assets.sprite_fn447030_tail_447214
+        pack = bytes([20, 0, 30, 0, 40, 0, 50, 0])
+        r = a6(0x00060000, 0x00040000, 0x000A0000, 5, 7)
+        self.assertEqual((r["branch"], r["ret_eax"], r["adj_a"],
+                          r["adj_12"], r["store10_word"],
+                          r["store12_word"]),
+                         ("tail_seam", None, 3, 2, 11, 12))
+        r = a6(0xFFFD0000, 0x00040000, 0x000A0000, 5, 7)
+        self.assertEqual((r["adj_a"], r["store10_word"]), (-1, 7))
+        r = tl(0, 0x7777, 0x1111, 0x9999, pack, 1, 2, 3, 4, 5, 6, 7, 8)
+        self.assertEqual((r["branch"], r["ret_eax"], r["reporter_pushes"]),
+                         ("reporter_ret", 0x7777, [0x1111, 1]))
+        r = tl(0x12340000, 0x7777, 0x1111, 0x9999, pack,
+               1, 2, 3, 4, 5, 6, 7, 8)
+        self.assertEqual(r["branch"], "reporter_ret")
+        r = tl(0x1234, 0x7777, 0x1111, 0x5678, pack,
+               1, 2, 3, 4, 5, 6, 7, 8)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store8_word"]),
+                         ("packcheck_ret0", 0, None))
+        r = tl(0x1234, 0x7777, 0x1111, 0, pack,
+               1, 2, 3, 4, 5, 6, 7, 8)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store8_word"],
+                          r["store_a_word"], r["store_c_word"],
+                          r["store_e_word"]),
+                         ("pack_body_ret0", 0, 16, 26, 36, 46))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

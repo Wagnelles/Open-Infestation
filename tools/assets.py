@@ -37798,6 +37798,450 @@ def sprite_ctorseg3_446ece(dup_len: int, src_d0_dword: int,
     return out
 
 
+def sprite_ctorseg4_446f20(alloc_obj: int, src_ptr: int,
+                            base: int, src60_bytes: bytes,
+                            b2a4_result: int,
+                            reg447030_result: int) -> dict:
+    """Sprite ctor seg4 @446f20
+    (slice 841): esi=src+60h ecx=14h
+    edx=src+c4h edi=obj+3ch push edi;
+    eax=ecx shr ecx,2 repnz movsd
+    (20 bytes src+60 -> obj+3c);
+    cl=al&3 repnz movsb (0); pop edi;
+    eax=edx call 44b2a4 SEAM ebx=eax;
+    eax=obj+8 test bx,bx (WORD) je
+    skip; edx=base+8; call 44b0c8
+    SEAM1; edx=src+c4h eax=obj+18h
+    call 44b0c8 SEAM2; eax=obj call
+    447030 SEAM te st je ok-seam
+    @446f8c else xor eax epilogue
+    ret0 (@446f20-446f8c)."""
+    steps = ["copy20_movsd_call44b2a4_seam"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "copied20": bytes(src60_bytes[:20]),
+           "call1_eax_arg": (alloc_obj + 8) & 0xFFFFFFFF,
+           "call1_edx_arg": None,
+           "call2_eax_arg": (alloc_obj + 0x18) & 0xFFFFFFFF,
+           "call2_edx_arg": (src_ptr + 0xC4) & 0xFFFFFFFF}
+    if (b2a4_result & 0xFFFF) != 0:
+        steps.append("bx_nonzero_edx_base_plus8")
+        out["call1_edx_arg"] = (base + 8) & 0xFFFFFFFF
+    else:
+        steps.append("bx_zero_edx_src_c4_unchanged")
+        out["call1_edx_arg"] = (src_ptr + 0xC4) & 0xFFFFFFFF
+    steps.append("call44b0c8_seam1_call44b0c8_seam2_call447030_seam")
+    if (reg447030_result & 0xFFFFFFFF) != 0:
+        steps.append("reg447030_nonzero_xor_epilogue_ret0")
+        out["branch"] = "early_ret0"
+        out["ret_eax"] = 0
+        return out
+    steps.append("ok_seam_446f8c")
+    out["branch"] = "ok_seam"
+    return out
+
+
+def sprite_ctorseg56_446f8c(alloc_obj: int, word_d2: int,
+                            a8_value: int, reg452448_result: int,
+                            saved_ebx: int, pairs: list,
+                            find_results: list) -> dict:
+    """Sprite ctor seg5+6+epi @446f8c
+    (slice 842): [obj+c2h]=76696577h;
+    word[src+d2h]==0 skipreg else
+    ebx=8 eax=[obj+a8h] edx=esp call
+    452448 SEAM [esp]=eax eax=471728h
+    [esp+4]=obj call 44e310 SEAM;
+    seg6 loop: ecx=src cmp word
+    [ecx+d8h],0 je success eax=obj;
+    loopbody: edx=savedebx ebx=0
+    eax=obj bx=word[ecx+d8h] call
+    4472b0 SEAM test je epilogue
+    ret=eax(0); di=word[ecx+dam]
+    ecx+=2 test di jne loopbody;
+    success: eax=obj epilogue ret
+    (@446f8c-447004). Ctor fn
+    446d8c head-to-ret s837-s842.
+    pairs=[(wd8,wda)] from src;
+    find_results align calls."""
+    steps = ["store_c2_weiv_d2_gate"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "store_c2_weiv": 0x76696577,
+           "reg452448_eax_arg_a8": None,
+           "find_calls": 0}
+    if (word_d2 & 0xFFFF) != 0:
+        steps.append("reg452448_seam_call44e310_seam")
+        out["reg452448_eax_arg_a8"] = a8_value & 0xFFFFFFFF
+    else:
+        steps.append("d2_zero_skipreg")
+    steps.append("seg6_loop_entry_cmp")
+    obj = alloc_obj & 0xFFFFFFFF
+    if not pairs or (pairs[0][0] & 0xFFFF) == 0:
+        steps.append("entry_d8_zero_success_ret_obj")
+        out["branch"] = "done_obj"
+        out["ret_eax"] = obj
+        return out
+    steps.append("loopbody_find4472b0_seam")
+    calls = 0
+    for i, (wd8, wda) in enumerate(pairs):
+        res = find_results[i] if i < len(find_results) else 0
+        calls += 1
+        if (res & 0xFFFFFFFF) == 0:
+            out["branch"] = "fail_epilogue_ret0"
+            out["ret_eax"] = 0
+            out["find_calls"] = calls
+            return out
+        if (wda & 0xFFFF) == 0:
+            steps.append("da_zero_success_ret_obj")
+            out["branch"] = "done_obj"
+            out["ret_eax"] = obj
+            out["find_calls"] = calls
+            return out
+    steps.append("pairs_exhausted_success_ret_obj")
+    out["branch"] = "done_obj"
+    out["ret_eax"] = obj
+    out["find_calls"] = calls
+    return out
+
+
+def sprite_setb2_447008(eax_in: int, edx_in: int) -> dict:
+    """Sprite setb2 @447008
+    (slice 843): [eax+0b2h]=edx;
+    ret (@447008-44700e). eax
+    untouched, ret=eax_in."""
+    return {"steps": ["store_b2_ret"], "branch": "done",
+            "ret_eax": eax_in & 0xFFFFFFFF,
+            "store_b2": edx_in & 0xFFFFFFFF}
+
+
+def sprite_fn447030_head_447030(obj1c_dword: int,
+                                base12_word: int, word1a: int,
+                                base10_word: int, word18: int,
+                                obj1a_dword: int,
+                                word6: int) -> dict:
+    """Sprite fn447030 head @447030
+    (slice 843): pushes ebx/ecx/edx/
+    esi/edi sub esp,8; esi=eax obj;
+    eax=sar16[obj+1ch]; edx=[obj+2]
+    base; bx=word[base+12h]; push eax
+    (sar stack arg); ax=word[obj+1a]
+    eax+=ebx; di=word[base+10h];
+    ebx=movsx ax; ax=word[obj+18h];
+    ecx=sar16[obj+1ah dword]; eax+=edi;
+    edx=movsx ax; eax=obj+10h call
+    44b0b0 SEAM pack; edx=obj+18h
+    eax=obj+8 call 44b0c8 SEAM init;
+    ax=word[obj+6] dec eax cmp ax,7
+    ja default @447214; and eax,ffffh
+    jmp table[eax*4+447010h] (@447030-
+    44708b). Table word6 1..8 ->
+    4470fa,447110,447135,44716b,
+    447192,4471a5,4471d8,447093.
+    movsx results depend only on low16
+    sums (upper-preservation immaterial)."""
+    def sar16(v):
+        s = v & 0xFFFFFFFF
+        signed = s - 0x100000000 if s >= 0x80000000 else s
+        return signed >> 16
+    def movsx16(v):
+        w = v & 0xFFFF
+        return w - 0x10000 if w >= 0x8000 else w
+    steps = ["sar_push_packargs_calls_seam_dispatch"]
+    idx = ((word6 & 0xFFFF) - 1) & 0xFFFF
+    table = [0x4470FA, 0x447110, 0x447135, 0x44716B,
+             0x447192, 0x4471A5, 0x4471D8, 0x447093]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "push_arg_sar1c": sar16(obj1c_dword),
+           "pack_ebx_movsx": movsx16((word1a + base12_word) & 0xFFFF),
+           "pack_edx_movsx": movsx16((word18 + base10_word) & 0xFFFF),
+           "pack_ecx_sar": sar16(obj1a_dword),
+           "dispatch_idx": idx, "arm_addr": None}
+    if idx > 7:
+        steps.append("ja_default_447214_seam")
+        out["branch"] = "default_seam"
+        out["arm_addr"] = 0x447214
+        return out
+    steps.append("jmp_table_arm_seam")
+    out["branch"] = "arm_seam"
+    out["arm_addr"] = table[idx]
+    return out
+
+
+def sprite_fn447030_arm7_447093(base_a_dword: int,
+                                obj12_dword: int,
+                                obj_e_dword: int,
+                                base_c_dword: int,
+                                obj14_dword: int,
+                                obj10_dword_old: int) -> dict:
+    """Sprite fn447030 arm7 @447093
+    (slice 844, word6=8 idx7):
+    edx=sar16[[base]+0ah] eax=adj
+    adj=(v-(v>>31))>>1 arith;
+    edx=sar16[obj+12h] ecx=adj_a
+    eax=adj_12; edx=sar16[obj+0eh]
+    ecx-=eax edx+=ecx word[obj+10h]
+    =dx; edx=sar16[[base]+0ch]
+    eax=adj_c; edx=sar16[obj+14h]
+    ecx=eax(adj_c) eax=adj_14;
+    ecx-=eax; eax=sar16[obj+10h]
+    (dword re-read incl just-stored
+    low word); eax+=ecx word[obj
+    +12h]=ax; jmp default-epilogue
+    @447214 seam (@447093-4470f5)."""
+    def sar16(v):
+        s = v & 0xFFFFFFFF
+        signed = s - 0x100000000 if s >= 0x80000000 else s
+        return signed >> 16
+    def adj(v):
+        mask = -1 if v < 0 else 0
+        return (v - mask) >> 1
+    adj_a = adj(sar16(base_a_dword))
+    adj_12 = adj(sar16(obj12_dword))
+    store10 = (sar16(obj_e_dword) + (adj_a - adj_12)) & 0xFFFF
+    adj_c = adj(sar16(base_c_dword))
+    adj_14 = adj(sar16(obj14_dword))
+    obj10_now = (obj10_dword_old & 0xFFFF0000) | store10
+    store12 = (sar16(obj10_now) + (adj_c - adj_14)) & 0xFFFF
+    return {"steps": ["adj_diffs_word10_word12_jmp_default_seam"],
+            "branch": "default_epilogue_seam",
+            "ret_eax": None,
+            "store10_word": store10, "store12_word": store12,
+            "adj_a": adj_a, "adj_12": adj_12,
+            "adj_c": adj_c, "adj_14": adj_14}
+
+
+def sprite_fn447030_arm0_4470fa(obj10_word: int,
+                                base_c_word: int) -> dict:
+    """Sprite fn447030 arm0 @4470fa
+    (slice 845, word6=1 idx0):
+    eax=[obj+2] base; bx=word[obj
+    +10h]; ax=word[base+0ch];
+    ebx+=eax (low16 sum only
+    observable); word[obj+10h]=bx;
+    jmp default-epilogue @447214
+    seam (@4470fa-44710b)."""
+    store10 = (obj10_word + base_c_word) & 0xFFFF
+    return {"steps": ["word10_add_base_c_word_store_jmp_default_seam"],
+            "branch": "default_epilogue_seam",
+            "ret_eax": None,
+            "store10_word": store10}
+
+
+def sprite_fn447030_arm1_447110(base_a_dword: int,
+                                obj_e_dword: int) -> dict:
+    """Sprite fn447030 arm1 @447110
+    (slice 846, word6=2 idx1):
+    edx=sar16[[base]+0ah] eax=adj
+    adj=(v-(v>>31))>>1 arith;
+    edx=eax; eax=sar16[obj+0eh];
+    eax+=edx; word[obj+10h]=ax;
+    jmp default-epilogue @447214
+    seam (@447110-447130)."""
+    def sar16(v):
+        s = v & 0xFFFFFFFF
+        signed = s - 0x100000000 if s >= 0x80000000 else s
+        return signed >> 16
+    def adj(v):
+        mask = -1 if v < 0 else 0
+        return (v - mask) >> 1
+    adj_a = adj(sar16(base_a_dword))
+    store10 = (sar16(obj_e_dword) + adj_a) & 0xFFFF
+    return {"steps": ["adj_a_add_sar_e_word10_jmp_default_seam"],
+            "branch": "default_epilogue_seam",
+            "ret_eax": None,
+            "store10_word": store10, "adj_a": adj_a}
+
+
+def sprite_fn447030_arm2_447135(base_a_dword: int,
+                                obj12_dword: int,
+                                obj_e_dword: int) -> dict:
+    """Sprite fn447030 arm2 @447135
+    (slice 847, word6=3 idx2):
+    edx=sar16[[base]+0ah] eax=adj
+    adj=(v-(v>>31))>>1 arith (adj_a);
+    edx=sar16[obj+12h] ecx=adj_a
+    eax=adj_12; edx=sar16[obj+0eh]
+    ecx-=eax edx+=ecx word[obj+10h]
+    =dx; jmp default-epilogue
+    @447214 seam (@447135-447166)."""
+    def sar16(v):
+        s = v & 0xFFFFFFFF
+        signed = s - 0x100000000 if s >= 0x80000000 else s
+        return signed >> 16
+    def adj(v):
+        mask = -1 if v < 0 else 0
+        return (v - mask) >> 1
+    adj_a = adj(sar16(base_a_dword))
+    adj_12 = adj(sar16(obj12_dword))
+    store10 = (sar16(obj_e_dword) + (adj_a - adj_12)) & 0xFFFF
+    return {"steps": ["adj_diff_add_sar_e_word10_jmp_default_seam"],
+            "branch": "default_epilogue_seam",
+            "ret_eax": None,
+            "store10_word": store10,
+            "adj_a": adj_a, "adj_12": adj_12}
+
+
+def sprite_fn447030_arm3_44716b(obj10_word: int, base_c_word: int,
+                                obj12_word: int,
+                                base_e_word: int) -> dict:
+    """Sprite fn447030 arm3 @44716b
+    (slice 848, word6=4 idx3):
+    eax=[obj+2]; di=word[obj+10h];
+    ax=word[base+0ch]; edi+=eax;
+    word[obj+10h]=di; eax=[obj+2];
+    dx=word[obj+12h]; ax=word[base
+    +0eh]; edx+=eax; word[obj+12h]
+    =dx; jmp default-epilogue
+    @447214 seam (@44716b-44718d).
+    Low16 sums only observable."""
+    store10 = (obj10_word + base_c_word) & 0xFFFF
+    store12 = (obj12_word + base_e_word) & 0xFFFF
+    return {"steps": ["word10_add_base_c_word12_add_base_e_jmp_default_seam"],
+            "branch": "default_epilogue_seam",
+            "ret_eax": None,
+            "store10_word": store10, "store12_word": store12}
+
+
+def sprite_fn447030_arm4_447192(obj12_word: int,
+                                base_e_word: int) -> dict:
+    """Sprite fn447030 arm4 @447192
+    (slice 849, word6=5 idx4):
+    eax=[obj+2]; cx=word[obj+12h];
+    ax=word[base+0eh]; ecx+=eax;
+    word[obj+12h]=cx; jmp default-
+    epilogue @447214 seam
+    (@447192-4471a3)."""
+    store12 = (obj12_word + base_e_word) & 0xFFFF
+    return {"steps": ["word12_add_base_e_jmp_default_seam"],
+            "branch": "default_epilogue_seam",
+            "ret_eax": None,
+            "store12_word": store12}
+
+
+def sprite_fn447030_arm5_4471a5(base_a_dword: int,
+                                obj_e_dword: int,
+                                obj12_word: int,
+                                base_e_word: int) -> dict:
+    """Sprite fn447030 arm5 @4471a5
+    (slice 849, word6=6 idx5):
+    edx=sar16[[base]+0ah] eax=adj
+    adj=(v-(v>>31))>>1 arith;
+    edx=eax; eax=sar16[obj+0eh];
+    eax+=edx; word[obj+10h]=ax;
+    eax=[obj+2]; bx=word[obj+12h];
+    ax=word[base+0eh]; ebx+=eax;
+    word[obj+12h]=bx; jmp default-
+    epilogue @447214 seam
+    (@4471a5-4471d6)."""
+    def sar16(v):
+        s = v & 0xFFFFFFFF
+        signed = s - 0x100000000 if s >= 0x80000000 else s
+        return signed >> 16
+    def adj(v):
+        mask = -1 if v < 0 else 0
+        return (v - mask) >> 1
+    adj_a = adj(sar16(base_a_dword))
+    store10 = (sar16(obj_e_dword) + adj_a) & 0xFFFF
+    store12 = (obj12_word + base_e_word) & 0xFFFF
+    return {"steps": ["adj_a_add_sar_e_word10_word12_add_base_e_jmp_default_seam"],
+            "branch": "default_epilogue_seam",
+            "ret_eax": None,
+            "store10_word": store10, "store12_word": store12,
+            "adj_a": adj_a}
+
+
+def sprite_fn447030_arm6_4471d8(base_a_dword: int,
+                                obj12_dword: int,
+                                obj_e_dword: int,
+                                obj12_word: int,
+                                base_e_word: int) -> dict:
+    """Sprite fn447030 arm6 @4471d8
+    (slice 850, word6=7 idx6):
+    edx=sar16[[base]+0ah] eax=adj
+    adj=(v-(v>>31))>>1 arith (adj_a);
+    edx=sar16[obj+12h] ecx=adj_a
+    eax=adj_12; edx=sar16[obj+0eh]
+    ecx-=eax edx+=ecx; word[obj+10h]
+    =dx; eax=[obj+2]; ax=word[base
+    +0eh]; add word[obj+12h],ax
+    (memory RMW); fallthrough to
+    tail @447214 (@4471d8-447210)."""
+    def sar16(v):
+        s = v & 0xFFFFFFFF
+        signed = s - 0x100000000 if s >= 0x80000000 else s
+        return signed >> 16
+    def adj(v):
+        mask = -1 if v < 0 else 0
+        return (v - mask) >> 1
+    adj_a = adj(sar16(base_a_dword))
+    adj_12 = adj(sar16(obj12_dword))
+    store10 = (sar16(obj_e_dword) + (adj_a - adj_12)) & 0xFFFF
+    store12 = (obj12_word + base_e_word) & 0xFFFF
+    return {"steps": ["adj_diff_add_sar_e_word10_memadd_word12_fallthrough_tail_seam"],
+            "branch": "tail_seam",
+            "ret_eax": None,
+            "store10_word": store10, "store12_word": store12,
+            "adj_a": adj_a, "adj_12": adj_12}
+
+
+def sprite_fn447030_tail_447214(b2bc_result: int,
+                                reporter_result: int,
+                                g47173c: int,
+                                b3ec_result: int,
+                                pack_bytes: bytes,
+                                word8: int, word_a: int,
+                                word_c: int, word_e: int,
+                                word10: int, word12: int,
+                                word14: int, word16: int) -> dict:
+    """Sprite fn447030 tail @447214
+    (slice 850): ebx=esp edx=[base]
+    +10h ecx=obj+10h eax=ecx call
+    44b2bc SEAM test ax,ax (WORD)
+    jne packcheck @44723e; ax==0 ->
+    push1 push[47173ch] call44abe0
+    SEAM add esp,8 jmp epilogue
+    @4472a6 ret=eax reporter-threaded;
+    packcheck: edx=esp eax=ecx call
+    44b3ec SEAM test ax jne xor
+    @4472a4 ret0; ax==0 body: pack
+    words w0/w2/w4/w6 = dword[esp]/
+    [esp+2]/[esp+4]/[esp+6] low16:
+    store8=word8+(w0-word10);
+    store_a=word_a+(w2-word12);
+    store_c=word_c-(word14-w4);
+    store_e=word_e-(word16-w6)
+    (all low16; upper-preservation
+    immaterial); eax=ecx edx=esp
+    call44b0c8 SEAM xor ret0
+    (@447214-4472ae). fn447030
+    head-to-ret s843-s850."""
+    def pword(off):
+        return pack_bytes[off] | (pack_bytes[off + 1] << 8)
+    out = {"steps": ["call44b2bc_seam_test_ax_word"],
+           "branch": None, "ret_eax": None,
+           "reporter_pushes": None,
+           "store8_word": None, "store_a_word": None,
+           "store_c_word": None, "store_e_word": None}
+    if (b2bc_result & 0xFFFF) == 0:
+        out["steps"].append("ax_zero_reporter_seam_ret_threaded")
+        out["branch"] = "reporter_ret"
+        out["ret_eax"] = reporter_result & 0xFFFFFFFF
+        out["reporter_pushes"] = [g47173c & 0xFFFFFFFF, 1]
+        return out
+    out["steps"].append("call44b3ec_seam_test_ax_word")
+    if (b3ec_result & 0xFFFF) != 0:
+        out["steps"].append("packcheck_nonzero_xor_ret0")
+        out["branch"] = "packcheck_ret0"
+        out["ret_eax"] = 0
+        return out
+    out["steps"].append("pack_body_stores_call44b0c8_seam_xor_ret0")
+    out["store8_word"] = (word8 + (pword(0) - word10)) & 0xFFFF
+    out["store_a_word"] = (word_a + (pword(2) - word12)) & 0xFFFF
+    out["store_c_word"] = (word_c - (word14 - pword(4))) & 0xFFFF
+    out["store_e_word"] = (word_e - (word16 - pword(6))) & 0xFFFF
+    out["branch"] = "pack_body_ret0"
+    out["ret_eax"] = 0
+    return out
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

@@ -21689,6 +21689,172 @@ copy-seam a4=8 a8=9, get440 ac
 fail-epilogue-seam), engine 66/66,
 sdl 19/19, viewer 6/6, blk0 17/17.
 
+## 5g657. Slice 841 results (sprite ctor seg4)
+
+Seg4 @446f20: copy20 src[60]->obj
+[3c]; call44b2a4 SEAM bx-word!=0 ->
+44b0c8#1 edx=base+8 else edx=src+c4;
+44b0c8#2 obj+18/src+c4; call447030
+SEAM nonzero -> xor epilogue ret0.
+Modelled: sprite_ctorseg4_446f20.
+
+Tests: assets 885/885 (bx-word-zero
+edx90C4h reg-fail ret0, bx-nonzero
+edx8008h ok-seam), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g658. Slice 842 results (sprite ctor seg5+6 complete)
+
+Seg5 @446f8c: [obj+c2]=76696577h
+weiv; word[src+d2]!=0 -> reg452448
+SEAM eax=[a8] + call44e310 SEAM.
+Seg6 loop: entry word[d8]==0 ->
+success ret-obj; else find4472b0
+SEAMs per pair (bx=word[d8]) zero
+-> epilogue ret0; word[da]==0 ->
+success ret-obj. Ctor 446d8c
+head-to-ret (s837+s840+s841+s842;
+seg3-head s840). Modelled:
+sprite_ctorseg56_446f8c.
+
+Tests: assets 886/886 (d2-zero skip
+entry-d8-zero success retA000h calls
+0, two-pair success calls2, second
+find-zero fail ret0 calls2), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g659. Slice 843 results (sprite setb2 + fn447030 head)
+
+Setb2 @447008 [b2]=edx ret-entry.
+Head @447030: push sar16[obj+1ch];
+pack ebx=movsx(word1a+base12) edx=
+movsx(word18+base10) ecx=sar16
+[obj+1ah] call44b0b0 SEAM pack +
+44b0c8 SEAM init; ax=word[6]-1
+cmp7 ja default447214h else jmp
+table@447010h (1..8 -> 4470fa/110/
+135/16b/192/1a5/1d8/093). Modelled:
+sprite_setb2_447008,
+sprite_fn447030_head_447030.
+
+Tests: assets 887/887 (setb2 store,
+sar5/movsx-32767/48/sar9 idx0 arm
+4470fah, idx7 arm447093h, word6 0/9
+default), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g660. Slice 844 results (sprite fn447030 arm7)
+
+Arm7 @447093 (word6=8): adj-diff
+pair1 -> word[obj+10h]; pair2 ->
+word[obj+12h] (sar re-read of
+just-stored dword); jmp default-
+epilogue447214h seam. Modelled:
+sprite_fn447030_arm7_447093.
+
+Tests: assets 888/888 (adj3/2
+store10=11 adj4/1 store12=8,
+negative adj-1 store10=7), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17. Audit waiver: mutant
+(b) old-dword sar is provably
+equivalent (sar16 discards the
+just-stored low word); model
+faithfully re-reads then sars.
+
+## 5g661. Slice 845 results (sprite fn447030 arm0)
+
+Arm0 @4470fa (word6=1): bx=word
+[obj+10h] + word[[base]+0ch] ->
+word[obj+10h]; jmp default-
+epilogue447214h seam. Modelled:
+sprite_fn447030_arm0_4470fa.
+
+Tests: assets 889/889 (5+7=12,
+FFF0h+20h wrap 0010h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g662. Slice 846 results (sprite fn447030 arm1)
+
+Arm1 @447110 (word6=2): adj([[base]
++0ah] sar16) + sar16[obj+0eh] ->
+word[obj+10h]; jmp default-
+epilogue447214h seam. Modelled:
+sprite_fn447030_arm1_447110.
+
+Tests: assets 890/890 (adj3+10=13,
+negative adj-1 store10=9), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g663. Slice 847 results (sprite fn447030 arm2)
+
+Arm2 @447135 (word6=3): (adj_a-
+adj_12) + sar16[obj+0eh] ->
+word[obj+10h]; jmp default-
+epilogue447214h seam. Modelled:
+sprite_fn447030_arm2_447135.
+
+Tests: assets 891/891 (adj3/2
+store10=11, negative adj-1
+store10=7), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g664. Slice 848 results (sprite fn447030 arm3)
+
+Arm3 @44716b (word6=4): word10+=
+word[[base]+0ch]; word12+=word
+[[base]+0eh]; jmp default-
+epilogue447214h seam. Modelled:
+sprite_fn447030_arm3_44716b.
+
+Tests: assets 892/892 (10:5+7=12,
+12:FFF0h+20h wrap 0010h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g665. Slice 849 results (sprite fn447030 arms 4+5)
+
+Arm4 @447192 (word6=5): word12+=
+word[[base]+0eh]. Arm5 @4471a5
+(word6=6): adj_a+sar_e -> word10;
+word12+=word[[base]+0eh]. Both
+jmp default-epilogue seam.
+Modelled: sprite_fn447030_arm4_
+447192, sprite_fn447030_arm5_
+4471a5.
+
+Tests: assets 893/893 (arm4 wrap
+0010h; arm5 adj3 store10=13
+store12=12, negative adj-1
+store10=9), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g666. Slice 850 results (sprite fn447030 arm6 + tail complete)
+
+Arm6 @4471d8 (word6=7): adj-diff+
+sar_e -> word10; mem-add word12
++= base_e word; fallthrough tail.
+Tail @447214: test ax word 44b2bc
+SEAM zero -> reporter44abe0 SEAM
+ret=reporter-eax threaded; else
+44b3ec SEAM ax!=0 xor ret0; else
+pack-body 4 word stores + 44b0c8
+SEAM xor ret0. Fn447030 head-to-
+ret (s843-s850). Modelled:
+sprite_fn447030_arm6_4471d8,
+sprite_fn447030_tail_447214.
+
+Tests: assets 894/894 (arm6 adj3/2
+stores11/12 neg adj-1 store7;
+reporter ret7777h pushes1111h/1,
+ax-word gate, packcheck ret0,
+body stores16/26/36/46), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
