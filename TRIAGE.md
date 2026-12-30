@@ -23330,6 +23330,198 @@ OK, 17.8s wall. Splice-recovery
 since 912. This checkpoint commits
 911-920.
 
+## 5g747. Slice 921 results (new tooling)
+
+s920 checkpoint committed d8be2ae
+(parallel full-five ALL OK 17.8s).
+Fn44986c @44986c: register-arg walk
+(ebx=buf, edx->esi threaded,
+ecx walks): buf[0]==0/empty ->
+ret eax_in threaded zero calls;
+else per char call 4497b4 (real
+919), dh=next-char test loop;
+exit ret last result
+(@44986c-44988d). Modelled:
+sprite_fn44986c_44986c. Tests
+(NEW): targeted OK, assets 968/968
+(7.6s). Falsifier VERIFIED
+(diff-falsifier-s921-max); 921 CLOSED.
+
+## 5g748. Slice 922 results (new tooling)
+
+Fn449890 @449890: instruction-
+identical TWIN of fn449810
+(slice 920; diff-verified modulo
+addresses): stack-arg string walk
+over 4497b4, esi threaded, empty
+ret arg1 (@449890-4498eb).
+Modelled: sprite_fn449890_449890.
+Tests (NEW): targeted OK, assets
+969/969 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s922-max); 922 CLOSED.
+
+## 5g749. Slice 923 results (new tooling)
+
+Fn4498ec @4498ec: [471740]==0 ->
+reporter1 ret threaded; else search
+[471960] (FULL cmp, first match):
+FOUND -> [g740+0bah]=inner, RET0;
+NOTFOUND -> 44de30 seam dead +
+reporter271ah ret threaded
+(@4498ec-449975). Modelled:
+sprite_fn4498ec_4498ec. Tests
+(NEW): targeted OK, assets 970/970
+(7.2s). Falsifier VERIFIED
+(diff-falsifier-s923-max); 923 CLOSED.
+
+## 5g750. Slice 924 results (new tooling)
+
+Fn449978 @449978: [471740]==0 ->
+reporter ret; else ba=[g740+0bah]:
+ba==0 -> xor-self RET0; else RET
+[ba] threaded. Micro @4499b8:
+and eax,ffh argprep, call 4496c8,
+bool ret 1/0 (@449978-4499cc).
+Modelled: sprite_fn449978_449978,
+sprite_fn4499b8_4499b8. Tests
+(NEW): targeted OK, assets 971/971
+(7.5s). Falsifier VERIFIED
+(diff-falsifier-s924-max); 924 CLOSED.
+
+## 5g751. Slice 925 results (new tooling)
+
+Fn4499d0: and-arg, 449744 lookup,
+miss ret0 / hit ret sar16(entry+6).
+Fn4499e8: lookup, miss ret0 / hit
+ret zero-ext byte[entry+1].
+Fn449a00: string walk sum of
+hit entry byte1s via 449744 per
+char (miss=0 contrib), ret sum
+(@4499d0-449a33). Modelled:
+sprite_fn4499d0_4499d0,
+sprite_fn4499e8_4499e8,
+sprite_fn449a00_449a00. Tests
+(NEW): targeted OK, assets 972/972
+(7.5s). Falsifier VERIFIED
+(diff-falsifier-s925-max); 925 CLOSED.
+
+## 5g752. Slice 926 results (new tooling)
+
+Micro @449a40: 44e1a0 seam dead,
+xor RET0. Fn449a54 @449a54:
+teardown walk [471988] list:
+per node 443d84 seam iff inner
+d0!=0 (dead), 44e5a4 seam per
+node; empty ret eax_in threaded,
+else ret LAST 44e5a4 threaded
+(@449a40-449a86). Modelled:
+sprite_micro449a40_449a40,
+sprite_fn449a54_449a54. Tests
+(NEW): targeted OK, assets 973/973
+(7.0s). Falsifier VERIFIED
+(diff-falsifier-s926-max); 926 CLOSED.
+
+## 5g753. Slice 927 results (new tooling)
+
+Fn449a88 HEAD @449a88: 440590
+seam buf; 3 interp comps (byte
+diffs b18-b15/b19-b16/b1a-b17 x
+[ecx+1ch] idiv [ecx+20h] TRUNC,
+stores [esi]/[esi+1]/[esi+2]
+bytes, esi+=3*b14 first); 440614
+seam ret threaded (@449a88-
+449b1d). Wrap logic = slice 928.
+Modelled: sprite_fn449a88_head_449a88.
+Tests (NEW): targeted OK, assets
+974/974 (7.0s). Falsifier VERIFIED
+(diff-falsifier-s927-max); 927 CLOSED.
+
+## 5g754. Slice 928 results (new tooling)
+
+Fn449a88 WRAP @449b1d: flag[0ch]==0
+INC path (counter++ vs limit:
+no-wrap ret440614 threaded; wrap
+mode0 ret0/[0]=1, mode1 ret1/
+[0]=0/[1c]=0, modeX ret mode/
+[10]=0/[0]=1); flag!=0 DEC path
+(no-wrap ret threaded; wrap
+mode0 ret0/[0]=0, mode2 ret=limit/
+[0]=1/[1c]=limit, modeX ret mode/
+[10]=0/[0]=0) (@449b1d-449bc1).
+Fn449a88 COMPLETE. Modelled:
+sprite_fn449a88_wrap_449b1d. Tests
+(NEW): targeted OK, assets 975/975
+(7.1s). R1 defect (dec_mode2 ret=
+limit via eax reload @449b9a, not
+hardcoded 2) fixed model+pin+doc;
+delta VERIFIED (s928d-max); 928 CLOSED.
+
+## 5g755. Slice 929 results (new tooling)
+
+Fn449bc4 FWD @449bc4-449ca9:
+440590 seam buf; flag[0ch]!=0
+forward copy-shift (3B records:
+copy0 esp-local <- buf+3*b18,
+loop copies buf+3*(b18+k) ->
+buf+3*(b18+k+1) SIGNED jl bound
+k<limit-1, final copy esp ->
+buf+3*(limit+b18-1)); 440614
+seam ret threaded. Flag==0
+reverse = slice 930 seam.
+Modelled: sprite_fn449bc4_fwd_449bc4.
+Tests (NEW): targeted OK, assets
+976/976 (7.0s). Falsifier VERIFIED
+(diff-falsifier-s929-max); 929 CLOSED.
+
+## 5g756. Slice 930 results (new tooling)
+
+Fn449bc4 REV @449bdf (flag==0):
+copy0 esp+4 <- buf+3*(limit+b18-1);
+reverse loop (SIGNED cmp edx,1):
+dst buf+3*(b18+edx) <- src
+buf+3*(b18+edx-1) descending;
+converge final esp+4 -> buf+3*b18;
+440614 seam ret threaded
+(@449bdf-449ca9). Modelled:
+sprite_fn449bc4_rev_449bc4. Tests
+(NEW): targeted OK, assets 977/977
+(7.0s). Falsifier VERIFIED
+(diff-falsifier-s930-max); 930 CLOSED.
+
+## 5g757. Slice 931 results (new tooling)
+
+Fn449bc4 WRAP @449ca9: flag==0
+path A (counter[14h]++: no-wrap
+ret NEW counter; wrap mode0
+ret0/[0c]=1, mode1 ret1 (no [0c]
+store), modeX ret mode/[10]=0/
+[0c]=1, all [14h]=0); flag!=0
+path B2 (no-wrap ret440614
+threaded; wrap mode0 ret0/
+[0c]=0, mode2 ret2 (no [0c]
+store), modeX ret mode/[10]=0/
+[0c]=0, all [14h]=0)
+(@449ca9-449d2f). Fn449bc4
+COMPLETE. Modelled:
+sprite_fn449bc4_wrap_449ca9. Tests
+(NEW): targeted OK, assets 978/978
+(7.6s). Falsifier VERIFIED
+(diff-falsifier-s931-max); 931 CLOSED.
+
+## 5g758. Checkpoint close (921-931)
+
+Slices 921-931 all CLOSED VERIFIED
+(falsifiers s921-max..s931-max;
+912/914/918/928 deltas in prior
+windows). Fn449bc4 COMPLETE (fwd
+929, rev 930, wrap 931). Checkpoint:
+full five via PARALLEL runner ALL
+OK, 18.5s wall. Window labelled
+921-931 (931 closed before commit;
+cadence every-10-verified kept in
+spirit). This checkpoint commits
+921-931.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
