@@ -21525,6 +21525,170 @@ was modelled as last-node — binary
 ret is loaded-null eax=0; fixed,
 delta-verified.
 
+## 5g647. Slice 831 results (sprite init head)
+
+Head @446b62: call44ab90 SEAM
+eax461efch edx45ce4ch ebx31h
+[47173ch]=result; [471766h]=0;
+44b0c8 SEAM x3 (469010h/447570h/
+47176ch/471774h/esi45ce54h/
+47177ch); [471784h]=ebx31h
+call44e1a0 SEAM [47179ch]=ecx-out
+[4717b4h]=esi. Next scas seam.
+Modelled: sprite_inithead_446b62.
+
+Tests: assets 875/875 (call args,
+stores 7777h/0/31h/1234h/45ce54h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g648. Slice 832 results (sprite init tail)
+
+Tail @446bdd: repnz scasb strlen
+idiom (ecx=-1, not/dec/inc ->
+len+1 incl NUL) [471808h]=len+1
+[471816h]=[461cbch] [471826h]=
+76696577h weiv [471760h]=[471740h]
+=[461ef8h] xor ret0. Init fn
+head-to-ret (s831+s832). Modelled:
+sprite_inittail_446bdd.
+
+Tests: assets 876/876 (len7->8,
+len0->1, stores g461cbc/g461ef8/
+weiv, ret0), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g649. Slice 833 results (sprite fn446c1c drain loop)
+
+Fn @446c1c: edx=[461ef8h] base;
+loop eax=[[base+2ch]] test-null
+exit, eax=[eax] call447380 SEAM
+discarded (reload head each pass,
+callee side-effect seam); exit
+eax=471744h call44e670 SEAM ret.
+Modelled: sprite_fn446c1c_446c1c.
+
+Tests: assets 877/877 (empty 0
+iterations ret7777h, three derefs
+1111/2222/3333h ret7777h final-arg
+471744h), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g650. Slice 834 results (sprite fn446c40)
+
+Fn @446c40: ecx&=ffffh find446d8c
+SEAM ecx=result null -> epilogue
+ret0; else buf14 init44fa50 SEAM
+word4 + call447ca0 SEAM ebxFFFFh,
+buf0 init word3 + call447ca0 ebx1,
+ret=find result (ecx preserved).
+Modelled: sprite_fn446c40_446c40.
+
+Tests: assets 878/878 (find-null
+ret0 ecx5678h, body ret9000h words
+4/3 ebx args FFFFh/1), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g651. Slice 835 results (sprite fn446cac)
+
+Fn @446cac: buf128 init44fa50 SEAM
+[esp+ceh]=1 call445374 SEAM
+(esp+c4h), call446c40 SEAM ecx&
+ffffh null -> ret0; else
+get7e4468a4 SEAM [find+b2h]=ret,
+ret=find (edi preserved). Modelled:
+sprite_fn446cac_446cac.
+
+Tests: assets 879/879 (find-null
+ret0 ecx5678h store-ce1, found
+ret9000h store-b2 7777h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g652. Slice 836 results (sprite fn446d18)
+
+Fn @446d18: ebx&=ffffh find4472b0
+SEAM ecx=esi=result null ->
+epilogue ret0; else dual-buffer
+build word4/word3 + 447ca0 x2
+SEAMs, ret=find (esi preserved).
+Twin of fn446c40. Modelled:
+sprite_fn446d18_446d18.
+
+Tests: assets 880/880 (find-null
+ret0 ebx5678h, body ret9000h words
+4/3 ebx FFFFh/1), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g653. Slice 837 results (sprite ctor head)
+
+Head @446d8c: locals save eax/edx/
+ebx; eax==0 -> base=[461ef8h];
+alloc44e3b0 SEAM eax=base+24h
+edx=c6h; null -> reporter44abe0
+SEAM code2710h esi[47173ch] xor
+epilogue-seam ret0; else body
+seam. Modelled: sprite_ctorhead_446d8c.
+
+Tests: assets 881/881 (default-base
+alloc-fail ret0 alloc9024h/edxC6h
+reporter2710h/1111h, entry-base
+body-seam alloc8024h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g654. Slice 838 results (sprite ctor body1)
+
+Body1 @446ddb: [obj+2]=base word
+[obj]=cx word[b0]=src[d6] [b2]=
+[base+b2] [20]=src[ce] word[6]=
+src[cc]; pair-copy src[74] ->
+obj[54] until NUL incl; call
+44e1a0 SEAM eax=obj+24h ebx=src.
+Next seam @446e58. Modelled:
+sprite_ctorbody1_446ddb.
+
+Tests: assets 882/882 (stores
+8000h/5678h/1111h/2222h/3333h/
+4444h, copy AB+NUL, empty-first
+NUL copy, call-arg A024h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g655. Slice 839 results (sprite ctor seg2)
+
+Seg2 @446e58: ebx=src+40h wrap-zero
+/ byte40==0 / byte40=='-' ->
+[obj+38h]=447570h default; else
+reg447fbc SEAM [38]=result nonzero
+-> strdup44dc9c SEAM [50]=result;
+reg0 -> reporter SEAM pushes
+(src40,2,[47173ch]) xor ret0.
+Modelled: sprite_ctorseg2_446e58.
+
+Tests: assets 883/883 (wrap/zero/
+dash default38 447570h, reg38
+7777h strdup2222h, regfail ret0
+pushes9040h/2/1111h), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g656. Slice 840 results (sprite ctor seg3 head)
+
+Seg3 @446ece: scasb strlen dup ->
+[obj+a4h]=len+1; [obj+a8h]=sar16
+[src+d0h]; word[src+d4h]==0 ->
+copy-seam else get440 SEAM (edx=
+word, eax=saved-ebx) [obj+ach]=
+result zero -> epilogue-seam.
+Modelled: sprite_ctorseg3_446ece.
+
+Tests: assets 884/884 (d4-zero
+copy-seam a4=8 a8=9, get440 ac
+7777h copy-seam, get440-zero
+fail-epilogue-seam), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

@@ -17689,6 +17689,151 @@ class TestPathfind410a08(unittest.TestCase):
         r = w([0x1000, 0x2000, 0x3000])
         self.assertEqual((r["ret_eax"], r["steps_count"]), (0, 3))
 
+    def test_spriteinit831(self):
+        # slice 831: sprite init head 446b62 (call44ab90, 44b0c8 x3, 44e1a0, stores)
+        t = assets.sprite_inithead_446b62
+        r = t(0x7777, 0x1234)
+        self.assertEqual((r["branch"], r["ret_eax"], r["call1_eax_arg"],
+                          r["call1_edx_arg"], r["call1_ebx_arg"],
+                          r["store173c"], r["store1766"],
+                          r["call2_eax_arg"], r["call2_ecx_arg"],
+                          r["call3_eax_arg"], r["esi_const"],
+                          r["call4_eax_arg"], r["call5_eax_arg"],
+                          r["store1784_ebx31"], r["store179c_ecx_out"],
+                          r["store17b4_esi"]),
+                         ("next_seam", None, 0x461EFC, 0x45CE4C, 0x31,
+                          0x7777, 0, 0x47176C, 0x447570, 0x471774,
+                          0x45CE54, 0x47177C, 0x471788, 0x31, 0x1234,
+                          0x45CE54))
+
+    def test_spriteinit832(self):
+        # slice 832: sprite init tail 446bdd (scas strlen+1, global stores, xor ret0)
+        t = assets.sprite_inittail_446bdd
+        r = t(7, 0xAAAA0000, 0x12345678)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store1808_len_plus1"],
+                          r["store1816_g461cbc"], r["store1826_weiv"],
+                          r["store1760_g461ef8"], r["store1740_g461ef8"]),
+                         ("done", 0, 8, 0xAAAA0000, 0x76696577,
+                          0x12345678, 0x12345678))
+        self.assertEqual(t(0, 0, 0)["store1808_len_plus1"], 1)
+
+    def test_spritefn833(self):
+        # slice 833: sprite fn446c1c 446c1c (drain loop 447380, final 44e670)
+        t = assets.sprite_fn446c1c_446c1c
+        r = t([], 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["iterations"],
+                          r["call447380_args_deref"],
+                          r["final_call_eax_arg"]),
+                         ("done", 0x7777, 0, [], 0x471744))
+        r = t([0x1111, 0x2222, 0x3333], 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["iterations"],
+                          r["call447380_args_deref"]),
+                         ("done", 0x7777, 3, [0x1111, 0x2222, 0x3333]))
+
+    def test_spritefn834(self):
+        # slice 834: sprite fn446c40 446c40 (find446d8c gate, dual buffer build)
+        t = assets.sprite_fn446c40_446c40
+        r = t(0x8000, 0x12345678, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["find_ecx_arg"]),
+                         ("find_null_ret0", 0, 0x5678))
+        r = t(0x8000, 0x12345678, 0x9000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["buf14_word4"],
+                          r["buf0_word3"], r["call447ca0_1_ebx_arg"],
+                          r["call447ca0_2_ebx_arg"]),
+                         ("body_done", 0x9000, 4, 3, 0xFFFF, 1))
+
+    def test_spritefn835(self):
+        # slice 835: sprite fn446cac 446cac (buf128, 445374, 446c40 call, get7e store)
+        t = assets.sprite_fn446cac_446cac
+        r = t(0x8000, 0x1111, 0x12345678, 0, 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["buf128_size_arg"], r["store_ce"],
+                          r["call446c40_ecx_arg"], r["store_b2_get7e"]),
+                         ("find_null_ret0", 0, 0x128, 1, 0x5678, None))
+        r = t(0x8000, 0x1111, 0x12345678, 0x9000, 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store_b2_get7e"]),
+                         ("found_done", 0x9000, 0x7777))
+
+    def test_spritefn836(self):
+        # slice 836: sprite fn446d18 446d18 (find4472b0 gate, dual buffer build)
+        t = assets.sprite_fn446d18_446d18
+        r = t(0x8000, 0x12345678, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["find_ebx_arg"]),
+                         ("find_null_ret0", 0, 0x5678))
+        r = t(0x8000, 0x12345678, 0x9000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["buf14_word4"],
+                          r["buf0_word3"], r["call447ca0_1_ebx_arg"],
+                          r["call447ca0_2_ebx_arg"]),
+                         ("body_done", 0x9000, 4, 3, 0xFFFF, 1))
+
+    def test_spritect837(self):
+        # slice 837: sprite ctor head 446d8c (base default, alloc gate, reporter fail)
+        t = assets.sprite_ctorhead_446d8c
+        r = t(0, 0x9000, 0x1111, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["base_used"],
+                          r["alloc_eax_arg"], r["alloc_edx_arg"],
+                          r["reporter_code"], r["reporter_esi_arg"]),
+                         ("alloc_fail_ret0", 0, 0x9000, 0x9024, 0xC6,
+                          0x2710, 0x1111))
+        r = t(0x8000, 0x9000, 0x1111, 0xA000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["base_used"],
+                          r["alloc_eax_arg"]),
+                         ("body_seam", None, 0x8000, 0x8024))
+
+    def test_spritect838(self):
+        # slice 838: sprite ctor body1 446ddb (field copies, strcpy74 pair loop)
+        t = assets.sprite_ctorbody1_446ddb
+        r = t(0xA000, 0x8000, 0x12345678, 0x1111, 0x2222, 0x3333, 0x4444,
+              bytes([65, 66, 0, 88]))
+        self.assertEqual((r["branch"], r["ret_eax"], r["store2_base"],
+                          r["word0_cx"], r["wordb0_src_d6"],
+                          r["storeb2_base_b2"], r["store20_src_ce"],
+                          r["word6_src_cc"], r["copied_bytes"],
+                          r["call44e1a0_eax_arg_obj24"]),
+                         ("next_seam", None, 0x8000, 0x5678, 0x1111,
+                          0x2222, 0x3333, 0x4444, bytes([65, 66, 0]),
+                          0xA024))
+        r = t(0xA000, 0x8000, 0x12345678, 0x1111, 0x2222, 0x3333, 0x4444,
+              bytes([0, 65]))
+        self.assertEqual(r["copied_bytes"], bytes([0]))
+
+    def test_spritect839(self):
+        # slice 839: sprite ctor seg2 446e58 (src+40 gates, default38, regfail, strdup)
+        t = assets.sprite_ctorseg2_446e58
+        r = t(0xFFFFFFC0, 0x78, 0x7777, 0x1111, 0x2222)
+        self.assertEqual((r["branch"], r["store38"]),
+                         ("default38_strdup_seam", 0x447570))
+        r = t(0x9000, 0x00, 0x7777, 0x1111, 0x2222)
+        self.assertEqual((r["branch"], r["store38"]),
+                         ("default38_strdup_seam", 0x447570))
+        r = t(0x9000, 0x2D, 0x7777, 0x1111, 0x2222)
+        self.assertEqual((r["branch"], r["store38"]),
+                         ("default38_strdup_seam", 0x447570))
+        r = t(0x9000, 0x78, 0x7777, 0x1111, 0x2222)
+        self.assertEqual((r["branch"], r["store38"], r["store50_strdup"],
+                          r["ret_eax"]),
+                         ("reg38_strdup_seam", 0x7777, 0x2222, None))
+        r = t(0x9000, 0x78, 0, 0x1111, 0x2222)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["reporter_pushes"]),
+                         ("regfail_ret0", 0, [0x9040, 2, 0x1111]))
+
+    def test_spritect840(self):
+        # slice 840: sprite ctor seg3 head 446ece (strlen a4, sar a8, d4 gate get440)
+        t = assets.sprite_ctorseg3_446ece
+        r = t(7, 0x00090000, 0, 0x1111, 0x7777)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store_a4_len1"],
+                          r["store_a8_sar_d0"], r["store_ac"]),
+                         ("copy_seam", None, 8, 9, None))
+        r = t(7, 0x00090000, 0x1234, 0x1111, 0x7777)
+        self.assertEqual((r["branch"], r["get440_edx_arg"],
+                          r["get440_eax_arg_saved_ebx"], r["store_ac"]),
+                         ("copy_seam", 0x1234, 0x1111, 0x7777))
+        r = t(7, 0x00090000, 0x1234, 0x1111, 0)
+        self.assertEqual((r["branch"], r["store_ac"]),
+                         ("fail_epilogue_seam", 0))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
