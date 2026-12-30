@@ -13894,6 +13894,209 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual(ep(0xFFFFFFFF, 5)["branch"], "tail_call")
         self.assertEqual(ep(0x80000000, 0x7FFFFFFF)["branch"], "tail_call")
 
+    def test_infnan_45aa1b(self):
+        # slice 631: inf/nan classify 45aa1b (exp 7ff0 gate, dword stores)
+        import struct as _st
+        ic = assets.infnan_classify_45aa1b
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        self.assertEqual((ic(B(1.5))["branch"], ic(B(1.5))["status"]),
+                         ("finite", 0))
+        self.assertEqual(ic(0x7FEFFFFFFFFFFFFF)["branch"], "finite")
+        r = ic(0x7FF0000000000000)
+        self.assertEqual((r["branch"], r["status"], r["stored_bytes"],
+                          r["store_offset"]),
+                         ("inf", 1, b"inf\x00", 0))
+        r = ic(0xFFF0000000000000)
+        self.assertEqual((r["branch"], r["neg_prefix"], r["stored_bytes"],
+                          r["store_offset"]),
+                         ("inf", True, b"-inf\x00", 1))
+        r = ic(0x7FF8000000000000)
+        self.assertEqual((r["branch"], r["stored_bytes"]), ("nan", b"nan\x00"))
+        r = ic(0xFFF8000000000000)
+        self.assertEqual((r["branch"], r["stored_bytes"]),
+                         ("nan", b"-nan\x00"))
+        self.assertEqual(ic(0x7FF0000000000001)["branch"], "nan")
+
+    def test_floatemit_45ab59(self):
+        # slice 632: float emit head 45ab59 (infnan/zero/sign/exp adjust)
+        import struct as _st
+        fe = assets.float_emit_head_45ab59
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = fe(B(-2.5), 6, 0x45, -1)
+        self.assertEqual((r["branch"], r["neg_out"], r["exp_out"],
+                          r["prec_work"]),
+                         ("emit_continue_seam", -1, 0, 6))
+        r = fe(B(1.5), 6, 0x45, 4)
+        self.assertEqual((r["neg_out"], r["exp_out"], r["prec_work"]),
+                         (0, 1, 6))
+        self.assertEqual(fe(B(0.0), 6, 0x45, 0)["branch"], "zero_seam")
+        self.assertEqual(fe(B(-0.0), 6, 0x46, 3)["branch"], "zero_seam")
+        self.assertEqual(fe(0x7FF0000000000000, 6, 0x45, 0)["branch"],
+                         "infnan_early")
+        r = fe(B(1.5), 6, 0x46, 4)
+        self.assertEqual(r["prec_work"], 7)
+        r = fe(B(1.5), 6, 0x45, -25)
+        self.assertEqual(r["exp_out"], -8)
+        r = fe(B(1.5), 2, 0x46, -25)
+        self.assertEqual((r["branch"], r["prec_work"]),
+                         ("prec_negative_seam", -6))
+
+    def test_emitclamp_45ac23(self):
+        # slice 633: emit clamps 45ac23/45ace7 + word copy 45ad0e
+        pc = assets.emit_prec_clamp_45ac23
+        zc = assets.emit_zero_clamp_45ace7
+        wc = assets.emit_word_copy_45ad0e
+        self.assertEqual(pc(20)["ebx_out"], 16)
+        self.assertEqual(pc(16)["ebx_out"], 16)
+        self.assertEqual(pc(5)["ebx_out"], 5)
+        r = pc(-3)
+        self.assertEqual((r["branch"], r["ebx_out"]), ("negprec_skip", -3))
+        self.assertEqual(zc(0)["ebx_out"], 1)
+        self.assertEqual(zc(-6)["ebx_out"], 1)
+        self.assertEqual(zc(20)["ebx_out"], 17)
+        self.assertEqual(zc(17)["ebx_out"], 17)
+        self.assertEqual(zc(5)["ebx_out"], 5)
+        self.assertEqual(wc(list(b"12\x00"))["copied_bytes"], b"12\x00")
+        self.assertEqual(wc(list(bytes([0x31, 0, 0x32, 0, 0, 0])))
+                         ["copied_bytes"], b"1\x00")
+        self.assertEqual(wc([0, 0])["copied_bytes"], b"\x00")
+
+    def test_u64dec_459855(self):
+        # slice 634: u64->dec 459855 (backward fill, zero-pad, truncation)
+        ud = assets.u64_to_dec_459855
+        self.assertEqual(ud(0, 1)["out_bytes"], b"0\x00")
+        self.assertEqual(ud(0, 5)["out_bytes"], b"00000\x00")
+        self.assertEqual(ud(12345, 5)["out_bytes"], b"12345\x00")
+        self.assertEqual(ud(1234567, 5)["out_bytes"], b"34567\x00")
+        self.assertEqual(ud(99999999999999999, 17)["out_bytes"],
+                         b"99999999999999999\x00")
+        self.assertEqual(ud(42, 4)["out_bytes"], b"0042\x00")
+        self.assertEqual(ud(7, 17)["out_bytes"],
+                         b"00000000000000007\x00")
+        self.assertEqual(ud(2**64 - 1, 17)["out_bytes"],
+                         b"46744073709551615\x00")
+
+    def test_digitextract_458a72(self):
+        # slice 635: digit extract 458a72 (exp==prec skip, pow10 compose)
+        import struct as _st
+        de = assets.digit_extract_458a72
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        U = lambda b: _st.unpack("<d", _st.pack("<Q", b))[0]
+        r = de(6, 6, B(1.5), False)
+        self.assertEqual((r["branch"], r["scale_exp"],
+                          r["scaled_bits"]), ("skip_scale", 0, B(1.5)))
+        self.assertEqual(r["steps"][-2:],
+                         ["call4597ea_int_seam", "call4597b0_count_seam"])
+        r = de(2, 6, B(1.5), False)
+        self.assertEqual((r["branch"], r["scale_exp"],
+                          U(r["scaled_bits"])), ("scaled", 4, 15000.0))
+        r = de(10, 6, B(1.5), False)
+        self.assertEqual((r["scale_exp"], U(r["scaled_bits"])),
+                         (-4, 0.00015))
+        r = de(0, 6, B(0.0), False)
+        self.assertEqual((r["scale_exp"], r["scaled_bits"]), (6, 0))
+        r = de(-3, 2, B(2.5), True)
+        self.assertEqual((r["scale_exp"], U(r["scaled_bits"])),
+                         (5, 250000.0))
+
+    def test_dblu64_4597ea(self):
+        # slice 636: double->u64 4597ea (half-even, implicit-bit quirk)
+        import struct as _st
+        cv = assets.double_to_u64_4597ea
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        def val(v):
+            r = cv(B(v))
+            return (r["hi"] << 32) | r["lo"]
+        self.assertEqual(val(0.0), 0)
+        self.assertEqual(val(1.0), 1)
+        self.assertEqual(val(1.5), 2)
+        self.assertEqual(val(2.5), 2)
+        self.assertEqual(val(3.5), 4)
+        self.assertEqual(val(12345.678), 12346)
+        self.assertEqual(val(1e17), 100000000000000000)
+        self.assertEqual(val(2.0**63), 9223372036854775808)
+        self.assertEqual(val(5e-324), 0)
+        self.assertEqual(val(-1.5), 0)
+
+    def test_digitcount_4597b0(self):
+        # slice 637: digit count 4597b0 (table walk from prec+1 hint)
+        dc = assets.digit_count_4597b0
+        # binary zeroes eax @4597c0: return is displacement from prec+1
+        self.assertEqual(dc(0, 6)["ret_count"], -6)
+        self.assertEqual(dc(10, 6)["ret_count"], -6)
+        self.assertEqual(dc(2**32 - 1, 6)["ret_count"], -6)
+        self.assertEqual(dc(2**32, 6)["ret_count"], -5)
+        self.assertEqual(dc(12345, 2)["ret_count"], -2)
+        self.assertEqual(dc(12345, 16)["ret_count"], -16)
+        self.assertEqual(dc(10**10, 6)["ret_count"], -5)
+        self.assertEqual(dc(10**17 - 1, 16)["ret_count"], -8)
+        self.assertEqual(dc(10**17, 16)["ret_count"], -8)
+
+    def test_memsetcore_452730(self):
+        # slice 638: memset core 452730 (align head, dword loop, rem, tail)
+        mc = assets.memset_core_452730
+        def run(dst, count, fill):
+            mem = bytearray(1024)
+            r = mc(mem, 0x9000, dst, count, fill)
+            seg = bytes(mem[dst - 0x9000:dst - 0x9000 + count])
+            pat = bytes((fill >> (8 * (i % 4))) & 0xFF
+                        for i in range(count))
+            return seg == pat, r
+        self.assertTrue(run(0x9000, 0, 0x2A2A2A2A)[0])
+        self.assertTrue(run(0x9000, 1, 0x2A2A2A2A)[0])
+        self.assertTrue(run(0x9000, 5, 0x2A2A2A2A)[0])
+        self.assertTrue(run(0x9001, 7, 0x2A2A2A2A)[0])
+        self.assertTrue(run(0x9000, 200, 0x2A2A2A2A)[0])
+        self.assertTrue(run(0x9003, 333, 0xABABABAB)[0])
+        self.assertTrue(run(0x9000, 64, 0x11223344)[0])
+        self.assertTrue(run(0x901F, 130, 0x2A2A2A2A)[0])
+        self.assertTrue(run(0x9002, 3, 0x11223344)[0])
+        self.assertTrue(run(0x9000, 17, 0x11223344)[0])
+        # tail==3 explicit: third byte is dl AGAIN (44 33 44, not cyclic)
+        mem = bytearray(16)
+        mc(mem, 0x9000, 0x9000, 3, 0x11223344)
+        self.assertEqual(bytes(mem[0:3]), bytes([0x44, 0x33, 0x44]))
+
+    def test_fracsplit_45afd4(self):
+        # slice 639: frac split 45afd4 (floor store, frac left in st0)
+        import struct as _st
+        fs = assets.frac_split_45afd4
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        U = lambda b: _st.unpack("<d", _st.pack("<Q", b))[0]
+        r = fs(B(1.5))
+        self.assertEqual((U(r["floor_bits"]), U(r["frac_bits"]),
+                          r["frac_is_zero"]), (1.0, 0.5, False))
+        r = fs(B(-1.5))
+        self.assertEqual((U(r["floor_bits"]), U(r["frac_bits"])),
+                         (-2.0, 0.5))
+        r = fs(B(2.0))
+        self.assertEqual((r["floor_bits"], r["frac_is_zero"]),
+                         (B(2.0), True))
+        r = fs(B(0.25))
+        self.assertEqual((U(r["floor_bits"]), U(r["frac_bits"])),
+                         (0.0, 0.25))
+        r = fs(B(-0.0))
+        self.assertEqual((r["floor_bits"], r["frac_is_zero"]),
+                         (0x8000000000000000, True))
+        r = fs(B(1e17))
+        self.assertEqual(r["frac_is_zero"], True)
+
+    def test_exp10est_45afed(self):
+        # slice 640: exp10 estimate 45afed (expbits-3fe, zero case)
+        import struct as _st
+        e10 = assets.exp10_estimate_45afed
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        self.assertEqual(e10(B(1.0))["exp_out"], 1)
+        self.assertEqual(e10(B(0.0))["exp_out"], 0)
+        self.assertEqual(e10(B(-0.0))["exp_out"], 0)
+        self.assertEqual(e10(B(1.5))["exp_out"], 1)
+        self.assertEqual(e10(B(2.0))["exp_out"], 2)
+        self.assertEqual(e10(B(0.5))["exp_out"], 0)
+        self.assertEqual(e10(B(0.25))["exp_out"], -1)
+        self.assertEqual(e10(B(-2.5))["exp_out"], 2)
+        self.assertEqual(e10(B(5e-324))["exp_out"], -1022)
+        self.assertEqual(e10(B(1e17))["exp_out"], 57)
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

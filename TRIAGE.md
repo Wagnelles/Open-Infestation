@@ -17393,6 +17393,287 @@ UNVERIFIED: 452730 memset core,
 45aa1b dec-convert, 45ab59 emit,
 45a3d7 tail, session paths.
 
+## 5g447. Slice 631 results (inf/nan classify)
+
+Classify @45aa1b (ret 12): locals
+lo/hi, ebx=scratch; exp word&7ff0
+!=7ff0 finite -> eax=0 ret (no
+scratch write). Else sign dh&80:
+neg stores '-' scratch[0], dword
+at +1. Mantissa OR-test (lo words,
+hi&fffff incl topword&f): zero ->
+[45dd84] 'inf\0'; nonzero ->
+[45dd88] 'nan\0' (bytes read);
+eax=1 status (-> s628 copy path).
+Finite digit conversion lives in
+45ab59 emit, not here.
+Modelled: infnan_classify_45aa1b.
+
+Tests: assets 675/675 (1.5 finite0,
+maxfin finite, +inf inf\0 off0,
+-inf -inf\0 off1, nan, -nan, snan
+lo-bit nan), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.7 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 452730 memset core,
+45ab59 emit body, 45a3d7 tail,
+session paths.
+
+## 5g448. Slice 632 results (float emit head)
+
+Emit @45ab59: ebx=prec[ebp+10],
+ecx=&prec-out, esi=&neg-out zeroed;
+re-call 45aa1b inf/nan -> early ret.
+Zero value -> 45ace7 SEAM (checked
+before sign). Neg: fldz fcomp jbe
+skip, else fchs fabs neg-out=-1.
+Call 45afed SEAM exp10->[ecx];
+|exp| digits=(3|exp|+5)/10 idiv10;
+exp<0 negate; exp-out store; conv
+'F' prec+=exp-out; prec<0 jl seam.
+Closes s629 emit seam head.
+Modelled: float_emit_head_45ab59.
+
+Tests: assets 676/676 (-2.5 neg-1
+exp0, 1.5 exp4->1, 0.0/-0.0 zero
+seam, inf early, F prec7, exp-25
+->-8, F prec-6 negative seam),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.8 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45afed exp10 body,
+45ace7 zero body, emit tail,
+452730 memset core, session paths.
+
+## 5g449. Slice 633 results (emit clamps + word copy)
+
+Continuation @45ac1b: prec<0 jl
+45acb5 pack-skip; prec>16 clamp16.
+Flag [ebp-18]=0; 45afd4 SEAM +
+fcompp zero-adjust (ebx=exp-out
+if greater, flag=1); 458a72 SEAM
+x2 digit calls reclamp [1,16];
+pack @45acb5 word-or test SEAMs.
+Zero-emit @45ace7: clamp [1,17]
+(<1->1, >17->17); 459855 SEAM
+build; word-copy @45ad0e: 2-byte
+stride store until NUL byte in
+either position (wide stop; narrow
+NUL copied as pair-low). Epilogue
+ret 1ch (s632 next).
+Modelled: emit_prec_clamp_45ac23,
+emit_zero_clamp_45ace7,
+emit_word_copy_45ad0e.
+
+Tests: assets 677/677 (clamp20->16,
+16, 5, -3 negprec_skip; zclamp
+0->1, -6->1, 20->17, 17, 5; wcopy
+narrow 12\0 full, wide stop 1\0,
+empty [0,0]->\0), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 10.8 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45afd4 body, 458a72
+digit body, 459855 build body,
+452730 memset core, session paths.
+
+## 5g450. Slice 634 results (u64->dec build)
+
+Build @459855: ecx=[src] lo eax=
+[src+4] hi; end=edx+ebx, NUL stored
+there first. Loop: 64/32 div 10000
+then div 100 + aam x2 -> ax/dx
+digits +0x3030; stores al,ah,dl,dh
+at end-1..end-4 region descending,
+dec ebx after EACH digit, je done;
+zero value emits '0's. Fills exactly
+count digits backward: zero-padded
+left; wider value truncates HIGH
+digits (low count digits kept).
+Closes s633 build seam.
+Modelled: u64_to_dec_459855.
+
+Tests: assets 678/678 (0/1, 0/5,
+12345/5, 1234567/5 ->34567 trunc,
+17x9/17, 42/4 pad, 7/17 pad,
+2^64-1/17 -> low17), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.7 GiB avail ·
+after: 10.8 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45afd4 body, 458a72
+digit body, 452730 memset core,
+session paths.
+
+## 5g451. Slice 635 results (digit extract)
+
+Extract @458a72 (ret 10h): ecx=
+prec[ebp+10], ebx=buf[ebp+14];
+cmp eax exp,ecx je skip-scale.
+Else delta=prec-exp; push delta,
+hi, lo call 458ab3 (s627 model
+composed, ext flag internal) fstp
+value. Then 4597ea SEAM (value->
+buf words) + 4597b0 SEAM (count
+ret eax). Closes s633 digit seam
+decision (4597ea/b0 bodies SEAM).
+Modelled: digit_extract_458a72.
+
+Tests: assets 679/679 (exp==prec
+skip bits kept, 1.5 exp2->15000,
+exp10->0.00015, 0.0 scale6 zero,
+2.5 exp-3 prec2 ext ->250000),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+RAM before engine: 10.7 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 4597ea int-extract,
+4597b0 count, 45afd4 body, 452730
+memset core, session paths.
+
+## 5g452. Slice 636 results (double->u64)
+
+Extract @4597ea: ecx=[src] lo ebx=
+hi; ebp=hi&fff00000; ebx^=ebp xor
+100000 implicit ALWAYS (subnormal
+quirk); ebp=(expbits)-433h. ==0 no
+shift; unsigned>0 left shl/rcl loop;
+<433 right shr/rcr/rcr-eax sticky
+esi loop, then ROUND-HALF-EVEN:
+discarded<half trunc, >half up,
+==half: sticky!=0 up else lsb-even.
+Stores lo/hi words to buf. Prev
+verified vs Fraction half-even.
+Closes s635 int seam.
+Modelled: double_to_u64_4597ea.
+
+Tests: assets 680/680 (0,1,1.5->2,
+2.5->2, 3.5->4, 12345.678->12346,
+1e17, 2^63, subnormal->0, -1.5->0
+huge-left quirk), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.3 GiB avail ·
+after: 10.7 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 4597b0 count body,
+45afd4 body, 452730 memset core,
+session paths.
+
+## 5g453. Slice 637 results (digit count)
+
+Count @4597b0: call 4598bf ->
+459974 pop edi/ret trick puts
+return-addr 4598c4 (table base in
+.text) into edi; inc eax lea
+edi,[edi+eax*8] start idx=prec+1.
+Value hi/lo compares (cs:) loop1
+advance while value>=T[idx]
+(edi+=8 eax++), loop2 edi-=8 cmp
+jae return eax else edi-=8 eax--.
+Table u64s read from binary bytes
+@4598c4: idx0=0, idx1..10 =
+10^(i-1)<<32, idx11..20 wrapped
+values, idx21=ffffffffffffffff
+sentinel. Net return = eax
+DISPLACEMENT from prec+1 start
+(sub eax,eax @4597c0 after lea
+zeros eax; lead missed it, R1
+falsifier observation caught,
+fixed+delta): disp = first-idx
+with value<T[idx] minus (prec+1).
+Closes s635 count seam.
+Modelled: digit_count_4597b0.
+
+Tests: assets 681/681 (disp pins:
+0->-6, 10->-6, 2^32-1->-6, 2^32->-5,
+12345 prec2->-2 prec16->-16, 1e10->-5,
+1e17-1->-8, 1e17->-8), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 10.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45afd4 body, 452730
+memset core, 459855 caller buf
+fill, session paths.
+
+## 5g454. Slice 638 results (memset core)
+
+Core @452730 sim on bytearray:
+ecx0 ret; align4 head byte stores
+with ror edx,8 rotation; dword
+phase 452767: align32 singles,
+blocks>>2 unrolled loop (lookahead
+cmp BYTE[eax+20h] flags CLOBBERED
+by dec — dead, NO early-out; exits
+only on blocks==0), rem n&3 single
+dwords (lead preview caught missing
+rem tail on blocks>=1 paths, fixed
+pre-audit), caller tail bytes
+[dl,dh,dl]. Closes s630 fill seam.
+Modelled: memset_core_452730.
+
+Tests: assets 682/682 (cnt0/1/5,
+unaligned7, 200 rem-tail, 333,
+nonreplicated64, 130@1f, cnt3
+ror-head, 17 pattern), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.4 GiB avail ·
+after: 10.6 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45afd4 body, 459fb0
+ext divide, session paths.
+
+## 5g455. Slice 639 results (frac split)
+
+Split @45afd4 (ret 0ch): fld value,
+fld st0 dup, call 451dfa floor
+(fstcw save; CW hi-byte 1fh RC=11
+round-to--inf; frndint; restore),
+fsub st1,st0 -> frac in st1, fstp
+[out]=FLOOR double; frac LEFT in
+st0 for caller fldz/fcompp test.
+-0.0 floor sign preserved (frndint).
+Closes s633 45afd4 seam.
+Modelled: frac_split_45afd4.
+
+Tests: assets 683/683 (1.5->1/0.5,
+-1.5->-2/0.5, 2.0 frac0, 0.25,
+-0.0 sign floor + frac0, 1e17
+frac0), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+RAM before engine: 10.6 GiB avail ·
+after: 10.5 GiB avail ✓ (run_suites.sh)
+UNVERIFIED: 45afed exp10 body,
+459fb0 ext divide, session paths.
+
+## 5g456. Slice 640 results (exp10 estimate)
+
+Exp10 @45afed (ret 0ch): locals
+lo/hi copies; edx=0; hi&7fffffff
+==0 && lo==0 -> store 0 (@45b009-
+12). Else edx=word&7ff0 sar4 =
+expbits (sign masked); local exp
+rewritten 3fe0|sign|low-nibble;
+edx-=3feh; fld scaled local
+(caller fstp-discards); [out]=edx.
+Out = expbits-1022 (BINARY exponent;
+emit converts (3|e|+5)//10 s632).
+Subnormal -> -1022. Closes s632
+45afed seam.
+Modelled: exp10_estimate_45afed.
+
+Tests: assets 684/684 (1.0->1, 0/-0
+->0, 1.5->1, 2.0->2, 0.5->0, 0.25
+->-1, -2.5->2 sign masked, sub-
+normal->-1022, 1e17->57), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+RAM before engine: 10.2 GiB avail ·
+after: 10.3 GiB avail ✓ (run_suites.sh)
+CHECKPOINT: slices 631-640
+committed+pushed.
+UNVERIFIED: 459fb0 ext divide,
+session paths.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
