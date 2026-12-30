@@ -21337,6 +21337,194 @@ as ret — binary falls through into
 446744 (no ret byte); corrected to
 fallthrough-seam depiction, delta.
 
+## 5g637. Slice 821 results (sprite fn44671c walk2+tail)
+
+Walk2 @446803: first=[[obj+64]+8]
+esi=0; loop cmp objword<nodeword
+jb advance (ebx=[+8] esi=1);
+exit si==0 epilogue ret=eax
+(arrival, or mov-ax objword if
+loop entered); else desc471670h
+shared tail edx=[obj+64] value
+call44ea14 SEAM ret result. Fn
+44671c head-to-ret (s820+s821).
+Modelled: sprite_fn44671c_walk2_446803.
+
+Tests: assets 865/865 (empty ret
+arrival AAAA0000h, equal5 epilogue
+ret AAAA0005h mov-ax, advance-stop
+call ebx2000h ret7777h, advance-null
+call ebx0), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g638. Slice 822 results (sprite word48 refcount micros)
+
+Inc48 @446844 word++ ret-entry.
+Dec48 @44684c word-- sete-al ret
+upper16 kept ah cleared. Flag48ne
+@44685e setne/and/setne ret 0/1
+zero-extended. Flag48eq @446874
+sete ret upper-kept. Both-gate
+@446880 ret1 iff w48==0 && w68!=0.
+Modelled: sprite_inc48_446844,
+sprite_dec48_44684c,
+sprite_flag48ne_44685e,
+sprite_flag48eq_446874,
+sprite_flag48eq68ne_446880.
+
+Tests: assets 866/866 (inc wrap0,
+dec-to-zero sete1/2 sete0, ne1/0
+full-zero ret, eq AAAA0001h,
+both-gate 1/0/0 combos), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g639. Slice 823 results (sprite getaa00w/get7e/set60cancel/get18w)
+
+Getaa00w @446898 ax=word[[aa]]
+upper-kept. Get7e @4468a4 ret[7e].
+Set60 @4468a8: [60]!=0 cancel443d84
+SEAM+clear word[1e]=1 (cancel-path
+only) ret threaded. Get18w @4468cc
+ax=word[18] upper-kept. Modelled:
+sprite_getaa00w_446898,
+sprite_get7e_4468a4,
+sprite_set60cancel_4468a8,
+sprite_get18w_4468cc.
+
+Tests: assets 867/867 (ABCD1234h,
+7777h passthrough, cancel ret7777h
+word1e1 / nocancel ret8000h word1e
+none, get18w AAAA1234h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g640. Slice 824 results (sprite fn4468d4)
+
+Fn @4468d4: word[18]&1010h!=0 ->
+ebx=[7e] else get440 SEAM ebx=
+result (edx=word[[aa]] eax=[a2]);
+ebx==0 xor-al ret (join-eax&~ff);
+else call442bc0 SEAM dl=al, flag
+clear -> free4411c4 SEAM, ret with
+al=dl either way. Modelled:
+sprite_fn4468d4_4468d4.
+
+Tests: assets 868/868 (get440-zero
+ret0, flag-set zero retABCD1200h,
+done-call442 ret12345678h no-free,
+done-free retAABBCC78h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g641. Slice 825 results (sprite fn446934)
+
+Fn @446934: [esp+4]=ebx fnptr local;
+word[68]==0 or word[48]!=0 or
+call44b1f8 ax-word==0 -> xor ret0;
+else pack sar/movsx diffs via
+44add0 SEAM, call4468d4 SEAM (edx=
+esp pack), eax&=0ffh, call saved
+fnptr ret. Modelled:
+sprite_fn446934_446934.
+
+Tests: assets 869/869 (three fail
+gates ret0 incl ax10000h word-zero,
+body pack7/2 masked78h ret7777h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g642. Slice 826 results (sprite fn446994)
+
+Fn @446994: same fail gates -> ret
+-1; body pack1 sar/movsx[ebx] via
+44add0 @esp+4, pack2 ebx=sar[ecx]+
+div3(sar[ecx+4]) edx=movsx[ecx]+
+div3(sar[ecx+2]) via 44add0 @esp,
+call44aefc SEAM ret. Modelled:
+sprite_fn446994_446994.
+
+Tests: assets 870/870 (three fail
+gates retFFFFFFFFh, body pack1 9/5
+pack2 4/2 esp/esp+4 args ret7777h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g643. Slice 827 results (sprite make471670/get82/set82 micros)
+
+Make @446a1c: call44e708 SEAM
+eax=471670h desc edx=out [out]=
+result [out+4]=[47168ch] xor ret0.
+Get82 @446a38/set82 @446a40 dword
+passthroughs. Modelled:
+sprite_make471670_446a1c,
+sprite_get82_446a38,
+sprite_set82_446a40.
+
+Tests: assets 871/871 (pair stores
+7777h/1234h desc471670h ret0,
+get82 passthrough, set82 store),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g644. Slice 828 results (sprite fn446a48)
+
+Fn @446a48: find445244 SEAM edx-mask
+null -> cleanup44ad44 SEAM ret;
+else escape = [7e] if word18&
+1010h else get440 SEAM; escape0 ->
+cleanup+cb4452fc SEAM ret cleanup;
+else tail flag-clear free4411c4
+SEAM + cb + xor ret0. Modelled:
+sprite_fn446a48_446a48.
+
+Tests: assets 872/872 (find-null ret
+7777h edx5678h, flag-set escape1111h
+no-free ret0, get440-zero cleanup
+ret8888h, get440 main freed ret0),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g645. Slice 829 results (sprite fn446ac0)
+
+Fn @446ac0: find44334c SEAM magic
+sess71657373h bx=dx-word out-slot;
+null -> cleanup44ad44 SEAM ret;
+else get440 SEAM edx=word[out]
+null -> cleanup ret; else
+free4411c4 SEAM + call443540 SEAM
+eax=find-result xor ret0. Modelled:
+sprite_fn446ac0_446ac0.
+
+Tests: assets 873/873 (find-null
+ret7777h magic/ebx5678h, get440-null
+ret8888h edx4444h, main freed ret0
+443540-arg9000h), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g646. Slice 830 results (sprite ismagic + chaintail)
+
+Ismagic @446b24: eax==0 -> 0;
+DWORD[obj+0f4h]==78aeh -> 1 else 0
+(full dword compare). Chaintail
+@446b40: walk [471678h] via +4h
+loads (eax overwritten by next);
+loop exits on loaded null so ret
+is ALWAYS 0. Modelled:
+sprite_ismagic_446b24,
+sprite_chaintail_446b40.
+
+Tests: assets 874/874 (null0,
+magic1, wrong0, high-bits0 dword
+strict, empty/single/three-node
+all ret0 with load counts), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+Note (s830 R1+delta): chaintail ret
+was modelled as last-node — binary
+ret is loaded-null eax=0; fixed,
+delta-verified.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
