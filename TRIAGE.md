@@ -21153,6 +21153,190 @@ ae9017h, si0 ret9000h, negative
 rem-3 ->FFFFF448h), engine 66/66,
 sdl 19/19, viewer 6/6, blk0 17/17.
 
+## 5g627. Slice 811 results (sprite op446300 arm-f6)
+
+Arm-f6 @44657f (byte f6h): si-word0
+join-inc only; else ebx=byte[ae+1]
+edx=edi(obj+8) eax=ebx call[471684h]
+SEAM [7ah]=eax [76h]=ebx [ae]inc;
+join inc again; local-word0
+redispatch else ret threaded.
+Modelled: sprite_op446300_armf6_44657f.
+
+Tests: assets 855/855 (indirect ret
+7777h 76=5 7a=7777h ae9018h edi-arg,
+local0 redispatch, si0 ae9017h ret
+9000h), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g628. Slice 812 results (sprite op446300 arm-f7)
+
+Arm-f7 @4465c0 (byte f7h): si-word0
+join-inc only; else ebx=byte[ae+1]
+[6e]==0 or byte>=[72h]SIGNED skip
+adjust else ebx=word[[6e]+2*byte];
+edx=edi call[471684h] SEAM [76]=ebx
+[7a]=eax [ae]inc; join inc; local0
+redispatch else ret. Modelled:
+sprite_op446300_armf7_4465c0.
+
+Tests: assets 856/856 (adjust taken
+argBEEFh ae9018h, f6e0 arg3, equal10
+skip arg10, f72=-1 signed skip arg3,
+si0 ae9017h ret9000h), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g629. Slice 813 results (sprite op446300 arm-f5+gate+setter)
+
+Arm-f5 @446616 (byte f5h): si-word0
+-> gate446648h seam; else edx=[7a]
+eax=[76] call[471688h] SEAM inc[ae]
+local0 redispatch else ret result.
+Gate @446648: WORD local0 ->
+redispatch446319h else epilogue;
+default @446641 stores local=1 then
+gate. Setter @44665c: [6e]=edx
+[72]=ebx ret. Fn 446300 dispatch
+complete (s803-s813). Modelled:
+sprite_op446300_armf5_446616,
+sprite_op446300_gate_446648,
+sprite_set6e72_44665c.
+
+Tests: assets 857/857 (f5 ret7777h
+args1111/2222h ae9017h, local0
+redispatch, si-word gate; default
+local1 epilogue ret9000h, direct
+gates; setter stores1111/2222h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g630. Slice 814 results (sprite set1a/get1a/wrap44668c)
+
+Set1a @446664: [1ah]=edx edx+=10h
+call44b244 SEAM word[68]=ax ret
+result. Get1a @446678: ret[1ah].
+Wrap @44667c: ebx=sar16[edx]
+edx=movsx word call44668c SEAM
+ret result. Modelled:
+sprite_set1a_446664,
+sprite_get1a_446678,
+sprite_wrap44668c_44667c.
+
+Tests: assets 858/858 (word68=5678h
+call-edx9010h ret12345678h, get
+passthrough, wrap sar9/movsx5 and
+negatives -1/-32768), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g631. Slice 815 results (sprite set44668c head)
+
+Head @44668c: ecx=obj word[8]=dx
+word[0a]=bx; call446744 SEAM
+discarded; edx=[1a]+10h eax=obj
+call44b244 SEAM word[68]=ax.
+Modelled: sprite_set44668c_head_44668c.
+
+Tests: assets 859/859 (word8=5678h
+word10=DEF0h call-edx9010h word68
+5678h eax-tail passthrough), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g632. Slice 816 results (sprite set44668c tail)
+
+Tail @4466ad: byte[18]&4==0 ret
+call44-result; else word[14]=
+word[16]-word[0a] (low16 diff)
+call44671c SEAM ret result. Fn
+44668c head-to-ret (s815+s816).
+Modelled: sprite_set44668c_tail_4466ad.
+
+Tests: assets 860/860 (flag4 store
+1134h ret7777h, clear ret12345678h,
+borrow FFFFh), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g633. Slice 817 results (sprite fn446744 gates+tail)
+
+Gates @446744: byte[18]&8==0 or
+[aa]==0 -> shared tail @4466dd:
+word[0]=word[8] word[2]=word[a]
+word[2]-=word[c] pops ret (ax last
+word[c], upper16 entry). Else body
+seam. Modelled:
+sprite_fn446744_gates_446744.
+
+Tests: assets 861/861 (flag8-clear
+tail word0=1111h word2=1EEFh ret
+AAAA0333h, aa-zero tail, both-set
+body-seam), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g634. Slice 818 results (sprite fn446744 body)
+
+Body @446759: sar16 diffs of obj6/
+[aa]+c and obj8/[aa]+e cells, adj
+halving ((v-(v>>31))>>1 arith) of
+sar16[aa]+10/[aa]+12 subtracted;
+word[0]/word[2] stores, word[2]-=
+word[c]; ret=adj2. Fn 446744
+head-to-ret (s817+s818). Modelled:
+sprite_fn446744_body_446759.
+
+Tests: assets 862/862 (positive
+w0=1 w2=3 adj2=3 ret3, negative
+adj1=-1 w0=4 adj2=-2 w2=8 ret
+FFFFFFFEh), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g635. Slice 819 results (sprite getc/set10/get10/flag40 micros)
+
+Getc @4467b0/set10 @4467b4/get10
+@4467b8: dword field passthroughs.
+Flag40 @4467bc: bl=sete(bit40
+clear) ebx-ret keeps upper16;
+dx-word==0 set bit40 else clear
+bit40 (and 0bfh). Modelled:
+sprite_getc_4467b0,
+sprite_set10_4467b4,
+sprite_get10_4467b8,
+sprite_flag40_4467bc.
+
+Tests: assets 863/863 (passthroughs,
+flag40 A retAAAA0001h set40h, B
+clear retAAAA0000h, C set-on-set,
+dx10000h word-zero set), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g636. Slice 820 results (sprite get14/setc + fn44671c walk1)
+
+Get14 @446738 ax=word[14] keeps
+upper16; setc @446740 [c]=edx
+fallthrough-prefix into 446744
+(no ret).
+Walk1 @44671c: first=[[obj+64]+4]
+edi=0; loop cmp word[obj+14] vs
+word[node+14] ja advance (esi=cur
+edi=1 next=[+4]); exit edi==0 ->
+walk2 seam, else eax=471670h
+ebx=esi tail seam. Modelled:
+sprite_get14_446738,
+sprite_setc_446740,
+sprite_fn44671c_walk1_44671c.
+
+Tests: assets 864/864 (get14
+AAAA1234h, setc fallthrough-seam, empty
+walk2, equal5 walk2, advance-stop
+insert esi1000h desc471670h,
+advance-null insert esi2000h,
+obj3 walk2), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+Note (s820 R1+delta): setc modelled
+as ret — binary falls through into
+446744 (no ret byte); corrected to
+fallthrough-seam depiction, delta.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
