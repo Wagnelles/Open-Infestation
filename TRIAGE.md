@@ -22041,6 +22041,201 @@ full both bc8 storeA000h),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g677. Slice 861 results (sprite fn4475a6 zero idx5 head)
+
+Arm5 head @447846: 452448 SEAM
+reg from word[obj+ch]; walk
+[471730h] list cmp [ecx]==reg,
+gate byte80h/4485d4-SEAM ax-word;
+hit -> 44fa50/447bc8 SEAMs word
+12h; all exits join @4478a7 seam.
+Modelled: sprite_fn4475a6_zero5_
+447846.
+
+Tests: assets 905/905 (empty join,
+byte80 hit idx1, 85d4-gate hit
+idx1, mismatch none), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g678. Slice 862 results (sprite fn4475a6 join+tail complete)
+
+Join @4478a7: word14/15 sete,
+ebx8081h, first 447cf4 SEAM
+ax-word gates inline ret=edi
+threaded; else chain tail loop
+[[461ef8h]+2ch] byte2/447550
+gates + 447cf4 SEAMs, exit
+di-word nonzero or exhaust
+ret=edi. Fn4475a6 entry-
+to-ret (s857-s862). Modelled:
+sprite_fn4475a6_join_4478a7.
+
+Tests: assets 906/906 (first ret
+12345678h word14, tail empty
+ret12340000h word15, entry hit
+ret7777h, gated exhaust ret0,
+550 ax-word ret3333h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g679. Slice 863 results (sprite fn447934 head)
+
+Head @447934: 44b1f8 SEAM ax-word
+-> join; root chain [[461ef8h]
++2ch] climb +2 while byte&1, flag
+test AND 44b1f8-SEAM word; hit ->
+clear g760 byte21 bit0, set ebx
+byte21 bit0, [471760h]=ebx; join
+seam @4479d6. Modelled:
+sprite_fn447934_head_447934.
+(R1 defect: hit needs res ODD
+(flag AND res_word test), model
+fixed; ax-gate + bit0-flag pins
+added.)
+
+Tests: assets 907/907 (first-gate
+join, empty join, hit idx1
+storeB000h set11h clearFEh,
+flag0-advance + g760-zero hit),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g680. Slice 864 results (sprite fn447934 tail complete)
+
+Tail @4479d6: 44b1f8 SEAM ax-word
+-> ret0 (edi) else 4474cc SEAM
+zero ret0; seams + saved-edx word
+at 10h; 447bc8 loop exit ax==1 word
+or next-null ret edi threaded.
+Fn447934 head-to-ret (s863-s864).
+Modelled: sprite_fn447934_tail_
+4479d6.
+
+Tests: assets 908/908 (b1f8 ax-word
+ret0 word5678h, find ret0, loop
+ax1 ret1 iters2, next-null ret
+3333h, ax-word ret12340001h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g681. Slice 865 results (sprite micros + fn447a90 head)
+
+Micros: set760 @447a58 clear/set
+byte21 bit0 + store ret=g760-old;
+set758 @447a7c store ret=eax;
+clr758 @447a84 store0 ret=eax.
+Fn447a90 head @447a90: 447550
+SEAM ax-word prework + g75c=0;
+ecx==g758 store0; seams; byte20
+bit0 clear; [obj+2] null -> tail
+seam else next seam. Modelled:
+sprite_set760_447a58,
+sprite_set758_447a7c,
+sprite_clr758_447a84,
+sprite_fn447a90_head_447a90.
+
+Tests: assets 909/909 (set760
+ret9000h clearFEh set11h / zero
+old; set758/clr758 ret7777h;
+head ax-word skip byteFEh
+next-seam, prework+stores tail),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g682. Slice 866 results (sprite fn447a90 mid complete + fn447b5c)
+
+Mid @447b28: [obj+2]!=0 -> seams
+word3 447ca0 ret mid-threaded;
+null -> epilogue ret head-threaded.
+Fn447a90 head-to-ret (s865-s866).
+Fn447b5c @447b5c: byte20 bit0 set,
+seams word6/word3, ret second
+threaded. Modelled:
+sprite_fn447a90_mid_447b28,
+sprite_fn447b5c_447b5c.
+
+Tests: assets 910/910 (tail ret
+AAAAh, mid retBBBBh, fn447b5c
+done ret7777h byte11h), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g683. Slice 867 results (sprite fn447bc8 head gates)
+
+Head @447bc8: ebx==ffffh gatepass;
+bl1+4485d4ax0 clears flags bit0;
+bh80h test flags&ebx_eff (bh bit7
+cleared) nonzero gatepass else
+ret0; else flags&ebx==ebx gatepass
+else ret0. Gatepass seam @447c0a.
+Modelled: sprite_fn447bc8_head_
+447bc8.
+
+Tests: assets 911/911 (ffff gate,
+dl-clear ret0, ax-nonzero pass,
+bh80 ebx_eff0 ret0, 8180h eff180h
+ret0/pass8100h), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g684. Slice 868 results (sprite fn447bc8 body complete)
+
+Body @447c0a: word[esi]==3 +
+4485d4 ax0 -> byte21 bit1 set
+ret1; else main: 740 swap,
+44811c maybe (word3), 44b1f8
+byte12 gate, sar16 diffs 44add0,
+indirect [ecx+38] call ret
+threaded, 740 restore.
+Fn447bc8 head-to-ret (s867-s868).
+Modelled: sprite_fn447bc8_body_
+447c0a.
+
+Tests: assets 912/912 (word3
+ret1 byte12h->12h+2, main
+44811c byte20h diffs7/5 ret
+7777h, word5 no-44811c byte21h
+diffA-6), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g685. Slice 869 results (sprite fn447ca0 + fn447cf4 head)
+
+Fn447ca0 @447ca0: 447bc8 SEAM
+ax-word flag + recursive child
+loop all-children flag, ret
+flag. Fn447cf4 head @447cf4:
+twin gates of 447bc8 (ffff/dl-
+clear/ch80) -> gatepass seam
+@447d31 else fail seam @447d80.
+Modelled: sprite_fn447ca0_
+447ca0, sprite_fn447cf4_head_
+447cf4.
+
+Tests: assets 913/913 (own ax-
+word ret0, own-hit, child-hit,
+none; cf4 ffff gate, dl-clear
+fail, ch80 pass, width fail),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g686. Slice 870 results (sprite fn447cf4 body complete)
+
+Body @447d31: 447bc8 SEAM ax-word
+own hit ret1; else child loop
+gate (mask ffff or flags&mask)
+447cf4-recursive first ax hit
+ret1; exhaust xor ret0 @447d80.
+Fn447cf4 head-to-ret (s869-s870).
+Modelled: sprite_fn447cf4_body_
+447d31.
+
+Tests: assets 914/914 (own ret1,
+empty ret0, ffff child idx1
+calls2, flags-gate skip calls0,
+flags-pass child idx1), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
