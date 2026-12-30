@@ -20792,6 +20792,193 @@ next-seam, no-ff depiction len3),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g607. Slice 791 results (sprite link alloc)
+
+Alloc @445dfc: calloc 44dc6c SEAM
+size len23 count1; null -> reporter
+2710h SEAM epilogue ret result;
+else zero stores a2/a6/b6/ba/c6
+ae=alloc+16h c2=len alloc words
+ffff/arg2/arg3; init calls 44b0c8
+SEAMs edx stored-ebx/entry_ecx;
+copy len+1 arg1 bytes -> alloc+16h;
+word4/6 from stored-ebx ptr.
+Modelled: sprite_link_alloc_445dfc.
+
+Tests: assets 835/835 (alloc-fail
+ret7777h size25, ok ae8016h c2=2
+words/copy ABff init2 fallback4444h
+len0 copy ff), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g608. Slice 792 results (sprite link tail)
+
+Tail @445efd: call 44668c SEAM
+ebx=sar16[obj+8] edx=movsx word;
+call 4451a0 SEAM upd edx=stored
+ptr; call 44668c SEAM ebx=sar16
+[stored] edx=movsx word[stored];
+xor ret0. Link fn 445d98
+head-to-ret (s790-s792).
+Modelled: sprite_link_tail_445efd.
+
+Tests: assets 836/836 (sar9/5
+second sar-1/movsx-32768 ret0,
+negative sar/movsx arg pins),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g609. Slice 793 results (sprite ff-len/get-c2/copy-header)
+
+Micro @445f38: ff-scan ret count
+(first-byte ff -> 0); @445f54 ret
+[obj+0c2h]; @445f5c copy words
+[aa+0/2/4] + [c2] -> [edx..6]
+xor ret0. Modelled:
+sprite_fflen_445f38,
+sprite_get_c2_445f54,
+sprite_copy_header_445f5c.
+
+Tests: assets 837/837 (fflen2/0/2
+depict, getc2 passthrough, copy4
+words ret0), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g610. Slice 794 results (sprite destroy)
+
+Fn @445f94: [obj+0beh]!=0 cancel
+443d84 SEAM + clear (eax=443d84
+result threads into ret); word6ch
+=0; [a6h]!=0 free443540 SEAM clear
+else [aah]!=0 free44dc8c SEAM;
+join [a6]=[aa]=[ae]=0; ah=byte
+[obj+18h]; ah&10h && [7eh]!=0 ->
+free4411c4 SEAM clear7e ret=free
+result; else ret=eax with ah=byte18
+(mov-ah composition). Callees SEAM.
+Modelled: sprite_destroy_445f94.
+
+Tests: assets 838/838 (cancel+a6
+priority+free7e ret9999h, aa-free
+ret155h ah-clear, neither-free
+retAAAA1000h f7e-zero, a6-priority
+ret12340178h, cancel-only ret from
+443d84 result), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+Note (s794 R1+delta): 443d84 result
+missed in ret threading (eax@445fa8)
+— be_result param added, case E
+pinned, delta-verified.
+
+## 5g611. Slice 795 results (sprite wrap446054 + set-c8)
+
+Wrap @446028: push ecx/ebx; ecx=edx
+ebx=-1 edx=0; call 446054 SEAM
+(stack arg=saved ebx); pop ecx ret.
+Field-store @44603c: [eax+0c8h]=ebx;
+ebx=arg1 push; ebx=-1; call 446054
+SEAM; ret 4. Callee 446054 ret4
+consumes the pushed stack slot.
+Modelled: sprite_wrap446054_446028,
+sprite_setc8_44603c.
+
+Tests: assets 839/839 (wrap regs
+ecx=edx edx0 ebx-1 stack4444h
+ecx-restored3333h; setc8 store1111h
+stack-arg4444h regs passthrough),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g612. Slice 796 results (sprite reg446054 head+body)
+
+Head @446054: esi=obj; [esp]=ecx cb;
+ecx=stack-arg; cmp edx,[c2h] jb body
+else cb==0 ret-entry-eax / cb-call
+eax=stack-arg ret cb-result. Body:
+[ae]=[aa]+16h+edx; ebx<0(signed)->0
+else [aa]+16h+ebx ->[b2h]; [ba]=stack
+[b6]=cb; cancel443d84 SEAM; register
+443c9c SEAM cb4461c8h wordc6=0 store
+be. Modelled: sprite_reg446054_head_446054.
+
+Tests: assets 840/840 (body ae9018h
+b2-clamp0 ba/b6 cancel reg5678h,
+b2-pos9116h no-cancel, edx==fc2
+cb-zero ret8000h, cb-call ret8888h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g613. Slice 797 results (sprite reg446054 tail)
+
+Tail @4460f3: word[obj+6ch]=1; new
+ae=[aa]+16h stored; cmp old/new jbe
+skip-loop; loop call446300 SEAM edx0
++ inc [ae] while old>ae (count =
+old-new); final call446300 SEAM edx1;
+epilogue ret4 ret=final-result. Fn
+446054 head-to-ret (s796+s797).
+Modelled: sprite_reg446054_tail_4460f3.
+
+Tests: assets 841/841 (old9019h 3
+calls final-ae9019h, old==new 0,
+old<new 0 final-new, old9026h 16
+calls), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g614. Slice 798 results (sprite ae micros)
+
+Set-ae @446144: [ae]=[aa]+16h edx
+push/pop preserved ret entry-eax.
+Getbyte @446180: eax=[ae] al=byte
+[eax] ret keeps upper24 (mov-al).
+Ae-diff @44618c: ret=[ae]-([aa]+16h)
+edx preserved. Modelled:
+sprite_setae_446144,
+sprite_getbyteae_446180,
+sprite_aediff_44618c.
+
+Tests: assets 842/842 (ae9016h ret
+8000h edx3333h, getbyte123456ABh,
+diff5, diff-wrapFFFFFFEAh), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g615. Slice 799 results (sprite cancel-mini/set-ae-idx/get6c)
+
+Cancel-mini @446158: [be]!=0 cancel
+443d84 SEAM + clear (ret=be-result);
+word[6c]=0; edx/ebx pops ret.
+Set-ae-idx @4461a0: [b2]=0
+[ae]=[aa]+16h+edx ret entry-eax.
+Get6c @4461c0: ax=word[6c] ret
+keeps upper16. Modelled:
+sprite_cancelmini_446158,
+sprite_setaeidx_4461a0,
+sprite_get6c_4461c0.
+
+Tests: assets 843/843 (cancel ret
+7777h word6c0, no-cancel ret8000h,
+ae-idx ae9018h b2-zero, get6c
+AAAA1234h), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g616. Slice 800 results (sprite cb4461c8 head)
+
+Head @4461c8: word[c6]!=0 -> wordc6
+=0, cancel443d84 SEAM (eax=[be],
+result discarded), register443c9c
+SEAM cb4461c8h storebe; [c8]!=0 ->
+dec-store, ==0 expire; [b2]==0 or
+!=[ae] advance, equal expire.
+Modelled: sprite_cb4461c8_head_4461c8.
+
+Tests: assets 844/844 (c6-block +
+b2-eq expire, c8-1->0 expire-no-
+c6, c8-2+ b2-zero advance, b2-ne
+advance, cancel-arg0 ran),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
