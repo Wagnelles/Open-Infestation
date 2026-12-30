@@ -32598,6 +32598,694 @@ def timer_phase2_443f7e(entry: str, list_e8: list,
             "fc_zeroed": len(list_fc)}
 
 
+def busy_wait_443fec(duration: int, now_seq: list) -> dict:
+    """Busy wait @443fec
+    (slice 741): ebx=eax dur;
+    call 444d10 tick SEAM
+    now0 (@443ff1); edx=
+    eax+ebx deadline wrap
+    (@443ff6); cmp eax,edx
+    jge exit signed (@443ff9-
+    fb -> 444013 ret now).
+    Loop @443ffd: ecx=edx-
+    eax remaining; cmp ecx,
+    ebx ja exit unsigned
+    (@444001-03); call 443e70
+    tick-process s738 SEAM;
+    call 444d10 now SEAM;
+    cmp eax,edx jl loop signed
+    (@444005-11). Exit pops
+    ret eax=last now.
+    now_seq depicts successive
+    444d10 returns."""
+    steps = ["tick_444d10_seam"]
+    dur = duration & 0xFFFFFFFF
+    def s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    if not now_seq:
+        return {"steps": steps, "branch": "seq_empty_seam",
+                "ret_eax": None, "calls_used": 0, "deadline": None}
+    now = now_seq[0] & 0xFFFFFFFF
+    deadline = (now + dur) & 0xFFFFFFFF
+    used = 1
+    if s32(now) >= s32(deadline):
+        steps.append("exit_deadline_reached")
+        return {"steps": steps, "branch": "exit_initial",
+                "ret_eax": now, "calls_used": used,
+                "deadline": deadline}
+    while True:
+        remaining = (deadline - now) & 0xFFFFFFFF
+        steps.append("remaining_check")
+        if remaining > dur:
+            steps.append("exit_remaining_over")
+            return {"steps": steps, "branch": "exit_remaining",
+                    "ret_eax": now, "calls_used": used,
+                    "deadline": deadline}
+        steps.append("tick_process_443e70_seam")
+        steps.append("tick_444d10_seam")
+        if used >= len(now_seq):
+            steps.append("seq_exhausted_seam")
+            return {"steps": steps, "branch": "seq_exhausted_seam",
+                    "ret_eax": now, "calls_used": used,
+                    "deadline": deadline}
+        now = now_seq[used] & 0xFFFFFFFF
+        used += 1
+        if s32(now) < s32(deadline):
+            continue
+        steps.append("exit_deadline_reached")
+        return {"steps": steps, "branch": "exit_deadline",
+                "ret_eax": now, "calls_used": used,
+                "deadline": deadline}
+
+
+def busy_wait_plain_444018(duration: int, now_seq: list) -> dict:
+    """Busy wait plain
+    @444018 (slice 741):
+    sibling of 443fec minus
+    the 443e70 tick-process
+    call in loop (@444018-3a).
+    Same deadline/remaining
+    signed/unsigned gates."""
+    steps = ["tick_444d10_seam"]
+    dur = duration & 0xFFFFFFFF
+    def s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v & 0x80000000 else v
+    if not now_seq:
+        return {"steps": steps, "branch": "seq_empty_seam",
+                "ret_eax": None, "calls_used": 0, "deadline": None}
+    now = now_seq[0] & 0xFFFFFFFF
+    deadline = (now + dur) & 0xFFFFFFFF
+    used = 1
+    if s32(now) >= s32(deadline):
+        steps.append("exit_deadline_reached")
+        return {"steps": steps, "branch": "exit_initial",
+                "ret_eax": now, "calls_used": used,
+                "deadline": deadline}
+    while True:
+        remaining = (deadline - now) & 0xFFFFFFFF
+        steps.append("remaining_check")
+        if remaining > dur:
+            steps.append("exit_remaining_over")
+            return {"steps": steps, "branch": "exit_remaining",
+                    "ret_eax": now, "calls_used": used,
+                    "deadline": deadline}
+        steps.append("tick_444d10_seam")
+        if used >= len(now_seq):
+            steps.append("seq_exhausted_seam")
+            return {"steps": steps, "branch": "seq_exhausted_seam",
+                    "ret_eax": now, "calls_used": used,
+                    "deadline": deadline}
+        now = now_seq[used] & 0xFFFFFFFF
+        used += 1
+        if s32(now) < s32(deadline):
+            continue
+        steps.append("exit_deadline_reached")
+        return {"steps": steps, "branch": "exit_deadline",
+                "ret_eax": now, "calls_used": used,
+                "deadline": deadline}
+
+
+def remaining_adjust_444040(node_cd: int, cache_4715d8: int,
+                            now2_result: int) -> dict:
+    """Remaining adjust @444040
+    (slice 742): push saves;
+    edx=eax node; call 444d10
+    SEAM now1; eax-= [4715d8h]
+    cache; ebx=[edx+4] cd;
+    ebx-=eax; eax=ebx; call
+    444d10 SEAM now2 (first
+    ebx result dead);
+    ecx=[4715d8h]; edx=
+    [edx+4] cd re-read;
+    eax-=ecx (now2-cache);
+    edx-=eax; eax=edx ret
+    (@444040-6e). ret =
+    cd-(now2-cache) wrap."""
+    steps = ["tick1_444d10_seam", "dead_first_compute",
+             "tick2_444d10_seam", "ret_cd_minus_elapsed"]
+    cd = node_cd & 0xFFFFFFFF
+    ret = (cd - ((now2_result & 0xFFFFFFFF) -
+                 (cache_4715d8 & 0xFFFFFFFF))) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "adjusted",
+            "ret_eax": ret}
+
+
+def tick_init_444070(init_word: int, tick_result: int) -> dict:
+    """Tick init @444070
+    (slice 742): cmp WORD
+    [461e0eh],0 jne ret
+    (@444070-78/8d); WORD
+    [461e0eh]=1; call 444d10
+    SEAM; [4715d0h]=eax;
+    ret (@44407a-88)."""
+    steps = ["cmp_init_word"]
+    if (init_word & 0xFFFF) != 0:
+        steps.append("already_ret")
+        return {"steps": steps, "branch": "already",
+                "ret_eax": None}
+    steps.append("set_init_word1")
+    steps.append("tick_444d10_seam")
+    steps.append("store_start_4715d0")
+    return {"steps": steps, "branch": "inited",
+            "ret_eax": tick_result & 0xFFFFFFFF,
+            "stored_start": tick_result & 0xFFFFFFFF}
+
+
+def timer_reset_444090(init_word: int, entry_eax: int,
+                       start_4715d0: int, cache_4715d8: int,
+                       tick_result: int) -> dict:
+    """Timer reset @444090
+    (slice 743): push ebx/edx;
+    cmp WORD[461e0eh],0 je
+    ret eax-preserved
+    (@444092-9a/c0). Else
+    WORD[461e0eh]=0; call
+    444d10 SEAM; edx=
+    [4715d0h] ebx=[4715d8h];
+    eax-=edx elapsed; ebx+=
+    eax; [4715d8h]=ebx rebase
+    (@44409c-ba); pops ret
+    eax=elapsed."""
+    steps = ["push_saves", "cmp_init_word"]
+    if (init_word & 0xFFFF) == 0:
+        steps.append("not_inited_ret")
+        return {"steps": steps, "branch": "not_inited",
+                "ret_eax": entry_eax & 0xFFFFFFFF}
+    steps.append("clear_init_word")
+    steps.append("tick_444d10_seam")
+    elapsed = (tick_result - start_4715d0) & 0xFFFFFFFF
+    cache_new = (cache_4715d8 + elapsed) & 0xFFFFFFFF
+    steps.append("rebase_cache_store")
+    return {"steps": steps, "branch": "reset_done",
+            "ret_eax": elapsed, "cache_new": cache_new,
+            "init_word_new": 0}
+
+
+def timer_set_global_4440c4(init_word: int, global_461e10: int,
+                            eax_in: int, tick_result: int) -> dict:
+    """Set global @4440c4
+    (slice 743): cmp WORD
+    [461e0eh],0 jne ret
+    (@4440c4-cc); cmp
+    [461e10h],ffffffffh jne
+    ret (@4440ce-d5); eax&=
+    ffffh [461e10h]=eax;
+    call 444d10 SEAM
+    [4715d4h]=eax; ret
+    (@4440d7-eb)."""
+    steps = ["cmp_init_word"]
+    if (init_word & 0xFFFF) != 0:
+        steps.append("inited_ret")
+        return {"steps": steps, "branch": "inited_skip",
+                "ret_eax": None}
+    steps.append("cmp_global_461e10")
+    if (global_461e10 & 0xFFFFFFFF) != 0xFFFFFFFF:
+        steps.append("already_set_ret")
+        return {"steps": steps, "branch": "already_set",
+                "ret_eax": None}
+    steps.append("store_global_ax")
+    steps.append("tick_444d10_seam")
+    steps.append("store_4715d4")
+    return {"steps": steps, "branch": "set_done",
+            "ret_eax": tick_result & 0xFFFFFFFF,
+            "global_new": eax_in & 0xFFFF,
+            "stored_4715d4": tick_result & 0xFFFFFFFF}
+
+
+def timer_unset_global_4440ec(global_461e10: int,
+                               entry_eax: int,
+                               set_at_4715d4: int,
+                               cache_4715d8: int,
+                               tick_result: int) -> dict:
+    """Unset global @4440ec
+    (slice 744): push ecx/esi;
+    cmp [461e10h],ffffffffh je
+    ret eax-preserved
+    (@4440ee-f5/11c); [461e10h]=
+    ffffffffh; call 444d10 SEAM;
+    ecx=[4715d4h] esi=[4715d8h];
+    eax-=ecx; esi+=eax;
+    [4715d8h]=esi rebase
+    (@4440f7-116); pops ret
+    eax=elapsed-since-set."""
+    steps = ["push_saves", "cmp_global"]
+    if (global_461e10 & 0xFFFFFFFF) == 0xFFFFFFFF:
+        steps.append("already_unset_ret")
+        return {"steps": steps, "branch": "already_unset",
+                "ret_eax": entry_eax & 0xFFFFFFFF}
+    steps.append("clear_global_neg1")
+    steps.append("tick_444d10_seam")
+    elapsed = (tick_result - set_at_4715d4) & 0xFFFFFFFF
+    cache_new = (cache_4715d8 + elapsed) & 0xFFFFFFFF
+    steps.append("rebase_cache_store")
+    return {"steps": steps, "branch": "unset_done",
+            "ret_eax": elapsed, "cache_new": cache_new,
+            "global_new": 0xFFFFFFFF}
+
+
+def word471608_set_444120(eax_in: int) -> dict:
+    """Word set @444120
+    (slice 744): mov
+    [471608h],ax; ret
+    (@444120-26). Stores low
+    word of eax; eax itself
+    unchanged."""
+    return {"steps": ["store_word_471608"],
+            "branch": "stored",
+            "ret_eax": eax_in & 0xFFFFFFFF,
+            "stored_word": eax_in & 0xFFFF}
+
+
+def word471608_get_444128(eax_in: int, word_471608: int) -> dict:
+    """Word get @444128
+    (slice 744): mov
+    ax,[471608h]; ret
+    (@444128-2e). ax load
+    preserves upper eax:
+    ret=(in&ffff0000h)|
+    word471608&ffffh."""
+    v = eax_in & 0xFFFFFFFF
+    return {"steps": ["load_word_471608_ax"],
+            "branch": "loaded",
+            "ret_eax": (v & 0xFFFF0000) | (word_471608 & 0xFFFF)}
+
+
+def word_push_444138(eax_in: int, cursor: int,
+                     cur_word: int, reporter_result: int) -> dict:
+    """Word push @444138
+    (slice 745): push ebx/edx;
+    edx=[461e1ch] cursor; cmp
+    edx,4715d0h jb ok unsigned
+    (@44413a-46); >=: push
+    271eh ebx=[4715dch] handle
+    push call 44abe0 reporter
+    SEAM add esp,8 pops ret
+    (@444148-5e eax=reporter).
+    Ok: bx=[471608h] cur;
+    edx+=2 [471608h]=ax(new);
+    [461e1ch]=edx cursor+=2;
+    WORD[edx-2]=bx store OLD
+    cur at old slot (@44415f-75);
+    pops ret eax preserved."""
+    steps = ["push_saves"]
+    cur = cursor & 0xFFFFFFFF
+    eax = eax_in & 0xFFFFFFFF
+    if cur >= 0x4715D0:
+        steps.append("overflow_reporter_271e_seam")
+        return {"steps": steps, "branch": "overflow_reporter",
+                "ret_eax": reporter_result & 0xFFFFFFFF}
+    steps.append("push_word_slot")
+    return {"steps": steps, "branch": "pushed",
+            "ret_eax": eax,
+            "cursor_new": (cur + 2) & 0xFFFFFFFF,
+            "slot_old_value": cur_word & 0xFFFF,
+            "cur_new": eax & 0xFFFF}
+
+
+def word_pop_44417c(eax_in: int, cursor: int,
+                    slot_word: int, reporter_result: int) -> dict:
+    """Word pop @44417c
+    (slice 745): pushes;
+    edx=[461e1ch]; cmp edx,
+    471590h ja ok unsigned
+    (@44417f-8b); <=: push
+    271dh ecx=[4715dch] push
+    call 44abe0 SEAM pops
+    ret (@44418d-a4).
+    Ok: ebx=edx-2 ax=
+    WORD[ebx] popped;
+    [461e1ch]=ebx cursor-=2;
+    [471608h]=ax cur=popped
+    (@4441a5-b1); pops ret
+    eax=(in&ffff0000h)|popped
+    (ax load upper-kept)."""
+    steps = ["push_saves"]
+    cur = cursor & 0xFFFFFFFF
+    eax = eax_in & 0xFFFFFFFF
+    if cur <= 0x471590:
+        steps.append("underflow_reporter_271d_seam")
+        return {"steps": steps, "branch": "underflow_reporter",
+                "ret_eax": reporter_result & 0xFFFFFFFF}
+    steps.append("pop_word_slot")
+    popped = slot_word & 0xFFFF
+    return {"steps": steps, "branch": "popped",
+            "ret_eax": (eax & 0xFFFF0000) | popped,
+            "cursor_new": (cur - 2) & 0xFFFFFFFF,
+            "cur_new": popped}
+
+
+def fmt_classify_4441d5(c: int, n: int, b_next: int,
+                        table: list) -> dict:
+    """Fmt classify ladder
+    @4441d5 (slice 746):
+    ebx=1 preset; unsigned
+    cmp tree on al=c:
+    c<58h -> sub444244:
+      <42h -> sub444278:
+        <40h -> sub444284:
+          ==39h arm4442c4 m20
+          else ret3
+        ==40h arm44436d @-dbl
+        41h -> arm4442ab mC0
+      ==42h arm444303 m02
+      <4ch -> sub44426a:
+        ==48h arm4442dd m10
+        else ret3
+      ==4ch arm44434b m80
+      ==55h arm444329 m40
+      else ret3
+    ==58h arm444292 mE0
+    <68h -> sub444220:
+      <61h -> sub444237:
+        ==5ah consume-392
+        else ret3
+      ==61h arm4442ab mC0
+      ==62h arm444303 m02
+      else ret3
+    ==68h arm4442dd m10
+    <75h -> ==6ch arm44434b
+      m80 else ret3
+    ==75h arm444329 m40
+    <78h ret3; ==78h arm444292
+    mE0; ==7ah consume-392;
+    else ret3.
+    Class arms: ebx=table
+    [((n+1)&ffh)] & mask;
+    ebx!=0 -> consume @4443a0
+    else ret1. @-arm:
+    ebx=(b_next==n) cmp [edx].
+    Consume loop = seam."""
+    steps = ["ladder_dispatch"]
+    c &= 0xFF
+    n &= 0xFF
+    def class_arm(arm, mask):
+        v = table[(n + 1) & 0xFF] & mask
+        steps.append(f"arm_{arm}_mask{mask:02x}")
+        if v != 0:
+            steps.append("consume_seam")
+            return {"steps": steps, "branch": "consume",
+                    "arm": arm, "mask_value": v, "ret_eax": None}
+        steps.append("ret1")
+        return {"steps": steps, "branch": "ret1",
+                "arm": arm, "mask_value": 0, "ret_eax": 1}
+    def ret3():
+        steps.append("ret3")
+        return {"steps": steps, "branch": "ret3",
+                "arm": None, "mask_value": None, "ret_eax": 3}
+    if c < 0x58:
+        if c < 0x42:
+            if c < 0x40:
+                if c == 0x39:
+                    return class_arm("4442c4", 0x20)
+                return ret3()
+            if c == 0x40:
+                steps.append("arm_44436d_at_double")
+                if (b_next & 0xFF) == (n & 0xFF):
+                    steps.append("consume_seam")
+                    return {"steps": steps, "branch": "consume",
+                            "arm": "44436d", "mask_value": 1,
+                            "ret_eax": None}
+                steps.append("ret1")
+                return {"steps": steps, "branch": "ret1",
+                        "arm": "44436d", "mask_value": 0,
+                        "ret_eax": 1}
+            return class_arm("4442ab", 0xC0)
+        if c == 0x42:
+            return class_arm("444303", 0x02)
+        if c < 0x4C:
+            if c == 0x48:
+                return class_arm("4442dd", 0x10)
+            return ret3()
+        if c == 0x4C:
+            return class_arm("44434b", 0x80)
+        if c == 0x55:
+            return class_arm("444329", 0x40)
+        return ret3()
+    if c == 0x58:
+        return class_arm("444292", 0xE0)
+    if c < 0x68:
+        if c < 0x61:
+            if c == 0x5A:
+                steps.append("consume_direct_444392")
+                return {"steps": steps, "branch": "consume",
+                        "arm": "444392", "mask_value": None,
+                        "ret_eax": None}
+            return ret3()
+        if c == 0x61:
+            return class_arm("4442ab", 0xC0)
+        if c == 0x62:
+            return class_arm("444303", 0x02)
+        return ret3()
+    if c == 0x68:
+        return class_arm("4442dd", 0x10)
+    if c < 0x75:
+        if c == 0x6C:
+            return class_arm("44434b", 0x80)
+        return ret3()
+    if c == 0x75:
+        return class_arm("444329", 0x40)
+    if c < 0x78:
+        return ret3()
+    if c == 0x78:
+        return class_arm("444292", 0xE0)
+    if c == 0x7A:
+        steps.append("consume_direct_444392")
+        return {"steps": steps, "branch": "consume",
+                "arm": "444392", "mask_value": None,
+                "ret_eax": None}
+    return ret3()
+
+
+def fmt_pair_walk_4441c2(a_bytes: bytes, b_bytes: bytes,
+                         table: list) -> dict:
+    """Fmt pair walk @4441c2
+    (slice 747): entry ecx=
+    edx(B) bl=[eax](A0) edx=
+    eax(A); bl==0 -> endcheck
+    (@4441c2-ca/3b3); else
+    al=[ecx](B0) al!=0 ->
+    ladder @4441d5 s746
+    (@4443a9-ad). Consume
+    @4443a0: bh=[edx+1];
+    edx++ ecx++; bh==0 ->
+    endcheck; al=[ecx] !=0 ->
+    ladder. Endcheck @4443b3:
+    [edx]==0 && [ecx]==0 ->
+    ebx=0 ret0 (@4443bd-c3)
+    else ebx=2 ret2 (@4443c4-cd).
+    Ladder ret1/ret3 exit
+    immediately (s746).
+    Strings NUL-depicted;
+    c=B[j] ladder char,
+    n=A[i] handler char,
+    b_next=B[j+1] @-arm."""
+    steps = ["entry_checks"]
+    def byte_at(bs, idx):
+        return bs[idx] if idx < len(bs) else 0
+    i = 0
+    j = 0
+    iterations = 0
+    while True:
+        if byte_at(a_bytes, i) == 0:
+            break
+        if byte_at(b_bytes, j) == 0:
+            break
+        steps.append("ladder_classify_seam")
+        r = fmt_classify_4441d5(byte_at(b_bytes, j),
+                                byte_at(a_bytes, i),
+                                byte_at(b_bytes, j + 1), table)
+        if r["branch"] == "ret3":
+            steps.append("ret3_exit")
+            return {"steps": steps, "branch": "ret3",
+                    "ret_eax": 3, "iterations": iterations,
+                    "a_index": i, "b_index": j}
+        if r["branch"] == "ret1":
+            steps.append("ret1_exit")
+            return {"steps": steps, "branch": "ret1",
+                    "ret_eax": 1, "iterations": iterations,
+                    "a_index": i, "b_index": j}
+        steps.append("consume_advance")
+        iterations += 1
+        next_a = byte_at(a_bytes, i + 1)
+        i += 1
+        j += 1
+        if next_a == 0:
+            break
+        if byte_at(b_bytes, j) == 0:
+            break
+    steps.append("endcheck")
+    if byte_at(a_bytes, i) == 0 and byte_at(b_bytes, j) == 0:
+        steps.append("both_exhausted_ret0")
+        return {"steps": steps, "branch": "match0",
+                "ret_eax": 0, "iterations": iterations,
+                "a_index": i, "b_index": j}
+    steps.append("mismatch_ret2")
+    return {"steps": steps, "branch": "mismatch2",
+            "ret_eax": 2, "iterations": iterations,
+            "a_index": i, "b_index": j}
+
+
+def vsprintf_head_4443d0(arg1_present: bool,
+                          arg2_present: bool, fmt0: int,
+                          buf0: int, count_result: int) -> dict:
+    """Vsprintf head @4443d0
+    (slice 748): pushes sub
+    esp,104h; [esp+100h]=0
+    countslot (@4443e3-e5);
+    edx=arg1 [esp+120h] test
+    je fail0 (@4443ec-ee/fb);
+    ecx=arg2 [esp+124h] test
+    jne body else fail0
+    (@4443f0-f9/fb xor eax
+    jmp epilogue @4444df).
+    cl=[ecx] fmt0 test je
+    countret (@444402-0d/d8);
+    BYTE[edx]==0 je countret
+    (@444413-16). Else copy/
+    format loop SEAM @44441c+.
+    Countret @4444d8: eax=
+    [esp+100h] count; epilogue
+    pops ret (@4444d8-eb)."""
+    steps = ["frame_setup_count0"]
+    if (not arg1_present) or (not arg2_present):
+        steps.append("null_arg_ret0")
+        return {"steps": steps, "branch": "null_arg",
+                "ret_eax": 0}
+    steps.append("first_byte_checks")
+    if (fmt0 & 0xFF) == 0 or (buf0 & 0xFF) == 0:
+        steps.append("empty_first_ret_count")
+        return {"steps": steps, "branch": "empty_first",
+                "ret_eax": count_result & 0xFFFFFFFF}
+    steps.append("copy_format_loop_seam")
+    return {"steps": steps, "branch": "loop_seam",
+            "ret_eax": count_result & 0xFFFFFFFF}
+
+
+def vsprintf_dispatch_44444c(cl: int) -> dict:
+    """Vsprintf dispatch
+    @44444c (slice 749):
+    [eax]=0 tmp term; cmp
+    cl,53h 'S' jb sub /
+    jbe S-handler (@44444f-54);
+    cmp cl,64h 'd' jb other /
+    jbe d-handler; cmp cl,73h
+    's' je S-handler; else
+    other (@444456-66). Sub
+    @444468: cmp 20h jb other;
+    jbe other; cmp 44h 'D' je
+    d-handler; else other.
+    S/s -> 444476 string-copy
+    handler; d/D -> 4444a9
+    int-format handler; other
+    -> 4444c7 reload cl loop."""
+    c = cl & 0xFF
+    steps = ["dispatch_cmp"]
+    if c == 0x53 or c == 0x73:
+        steps.append("handler_string_444476_seam")
+        return {"steps": steps, "branch": "string_handler",
+                "ret_eax": None}
+    if c == 0x64 or c == 0x44:
+        steps.append("handler_dword_4444a9_seam")
+        return {"steps": steps, "branch": "dword_handler",
+                "ret_eax": None}
+    steps.append("reload_loop_4444c7_seam")
+    return {"steps": steps, "branch": "reload_loop",
+            "ret_eax": None}
+
+
+def vsprintf_literal_444426(buf: bytes, fmt: bytes,
+                            cl: int) -> dict:
+    """Vsprintf literal run
+    @444426 (slice 749):
+    entry bl=buf[0] test je
+    dispatch-skip (@44441c-24/
+    44c); cmp cl,fmt[j] je
+    copy: bl=buf[i] tmp+=bl;
+    fmt++ buf++ bh=buf[i]
+    bh==0 -> dispatch
+    (@444426-3f); loop cmp.
+    fmt[j]!=cl -> dispatch
+    (@444441-4a/44c tmp NUL).
+    Returns tmp prefix +
+    indices + exit reason."""
+    steps = ["entry_buf0_check"]
+    clb = cl & 0xFF
+    def byte_at(bs, idx):
+        return bs[idx] if idx < len(bs) else 0
+    tmp = bytearray()
+    i = 0
+    j = 0
+    if byte_at(buf, 0) == 0:
+        steps.append("empty_buf_dispatch")
+        return {"steps": steps, "branch": "dispatch",
+                "tmp": bytes(tmp), "buf_index": i,
+                "fmt_index": j, "exit_reason": "buf0_empty"}
+    while True:
+        steps.append("cmp_fmt_cl")
+        if byte_at(fmt, j) != clb:
+            steps.append("fmt_mismatch_dispatch")
+            return {"steps": steps, "branch": "dispatch",
+                    "tmp": bytes(tmp), "buf_index": i,
+                    "fmt_index": j, "exit_reason": "fmt_mismatch"}
+        steps.append("copy_byte")
+        tmp.append(byte_at(buf, i))
+        i += 1
+        j += 1
+        if byte_at(buf, i) == 0:
+            steps.append("buf_exhausted_dispatch")
+            return {"steps": steps, "branch": "dispatch",
+                    "tmp": bytes(tmp), "buf_index": i,
+                    "fmt_index": j, "exit_reason": "buf_exhausted"}
+
+
+def atoi_4523db(data: bytes, table: list) -> dict:
+    """Atoi @4523db (slice
+    750): pushes; skip loop:
+    dl=[eax] inc &ffh idx;
+    dl=table[idx]&2h je
+    signcheck (@4523de-fc);
+    eax++ loop. cl=[eax];
+    dl=cl cmp 2bh '+' je
+    eax++ skip; cmp 2dh '-'
+    jne digits; eax++ skip
+    (@4523fc-40a). Digits
+    ebx=0 loop: idx=([eax]
+    +1)&ffh table&20h je
+    done; ebx=ebx*10+
+    [eax]byte-30h eax++
+    (@45240b-35). Done:
+    eax=0 al=cl; cmp 2dh
+    jne ret; neg ebx; ret
+    eax=ebx signed value
+    (@452437-47). 32-bit
+    wrap throughout."""
+    steps = ["push_saves", "skip_space_loop"]
+    def byte_at(idx):
+        return data[idx] if idx < len(data) else 0
+    i = 0
+    while table[(byte_at(i) + 1) & 0xFF] & 2:
+        i += 1
+        steps.append("skip_space_inc")
+    steps.append("sign_check")
+    sign = byte_at(i)
+    if sign in (0x2B, 0x2D):
+        i += 1
+        steps.append("skip_sign")
+    steps.append("digit_accumulate")
+    val = 0
+    while table[(byte_at(i) + 1) & 0xFF] & 0x20:
+        val = (val * 10 + byte_at(i)) & 0xFFFFFFFF
+        val = (val - 0x30) & 0xFFFFFFFF
+        i += 1
+    steps.append("sign_apply")
+    if sign == 0x2D:
+        val = (-val) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "done",
+            "ret_eax": val, "index": i}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

@@ -15793,6 +15793,212 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["branch"], r["unlinked"], r["fc_zeroed"]),
                          ("phase2_done", [], 0))
 
+    def test_busywait_741(self):
+        # slice 741: busy waits 443fec (tick-pumping) + 444018 (plain)
+        bw = assets.busy_wait_443fec
+        bp = assets.busy_wait_plain_444018
+        r = bw(0, [100])
+        self.assertEqual((r["branch"], r["ret_eax"], r["calls_used"]),
+                         ("exit_initial", 100, 1))
+        r = bw(50, [100, 120, 160])
+        self.assertEqual((r["branch"], r["ret_eax"], r["calls_used"],
+                          r["deadline"]),
+                         ("exit_deadline", 160, 3, 150))
+        self.assertIn("tick_process_443e70_seam", r["steps"])
+        r = bp(50, [100, 120, 160])
+        self.assertEqual((r["branch"], r["ret_eax"], r["calls_used"]),
+                         ("exit_deadline", 160, 3))
+        self.assertNotIn("tick_process_443e70_seam", r["steps"])
+        r = bw(50, [100, 50, 999])
+        self.assertEqual((r["branch"], r["ret_eax"], r["calls_used"]),
+                         ("exit_remaining", 50, 2))
+        r = bw(0x20, [0xFFFFFFF0, 0x10])
+        self.assertEqual((r["branch"], r["ret_eax"], r["deadline"]),
+                         ("exit_deadline", 0x10, 0x10))
+
+    def test_adjinit742(self):
+        # slice 742: remaining adjust 444040 + tick init 444070
+        ra = assets.remaining_adjust_444040
+        ti = assets.tick_init_444070
+        r = ra(1000, 100, 250)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("adjusted", 850))
+        r = ra(100, 1000, 250)
+        self.assertEqual(r["ret_eax"], 850)
+        r = ti(0, 0xAAAA0000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["stored_start"]),
+                         ("inited", 0xAAAA0000, 0xAAAA0000))
+        r = ti(1, 0xAAAA0000)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("already", None))
+        r = ti(0x10000, 0xBBBB0000)
+        self.assertEqual(r["branch"], "inited")
+
+    def test_reset743(self):
+        # slice 743: timer reset 444090 + set-global 4440c4
+        tr = assets.timer_reset_444090
+        sg = assets.timer_set_global_4440c4
+        r = tr(0, 0xAAAA0000, 100, 1000, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("not_inited", 0xAAAA0000))
+        r = tr(1, 0xAAAA0000, 100, 1000, 1150)
+        self.assertEqual((r["branch"], r["ret_eax"], r["cache_new"],
+                          r["init_word_new"]),
+                         ("reset_done", 1050, 2050, 0))
+        r = sg(0, 0xFFFFFFFF, 0x12345678, 0xBBBB0000)
+        self.assertEqual((r["branch"], r["ret_eax"], r["global_new"],
+                          r["stored_4715d4"]),
+                         ("set_done", 0xBBBB0000, 0x5678, 0xBBBB0000))
+        r = sg(0, 5, 0x1234, 0xBBBB0000)
+        self.assertEqual(r["branch"], "already_set")
+        r = sg(1, 0xFFFFFFFF, 0x1234, 0xBBBB0000)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("inited_skip", None))
+
+    def test_unset744(self):
+        # slice 744: unset-global 4440ec + word471608 set/get 444120/444128
+        ug = assets.timer_unset_global_4440ec
+        ws = assets.word471608_set_444120
+        wg = assets.word471608_get_444128
+        r = ug(0xFFFFFFFF, 0xAAAA0000, 100, 1000, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("already_unset", 0xAAAA0000))
+        r = ug(5, 0xAAAA0000, 100, 1000, 1150)
+        self.assertEqual((r["branch"], r["ret_eax"], r["cache_new"],
+                          r["global_new"]),
+                         ("unset_done", 1050, 2050, 0xFFFFFFFF))
+        r = ws(0x12345678)
+        self.assertEqual((r["branch"], r["ret_eax"], r["stored_word"]),
+                         ("stored", 0x12345678, 0x5678))
+        r = wg(0xAAAA0000, 0x1234)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("loaded", 0xAAAA1234))
+
+    def test_wordpushpop745(self):
+        # slice 745: word push/pop 444138/44417c (cursor bounds, reporter)
+        wp = assets.word_push_444138
+        wo = assets.word_pop_44417c
+        r = wp(0xAAAA2222, 0x4715C0, 0x1111, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["cursor_new"],
+                          r["slot_old_value"], r["cur_new"]),
+                         ("pushed", 0xAAAA2222, 0x4715C2, 0x1111, 0x2222))
+        r = wp(0xAAAA2222, 0x4715D0, 0x1111, 0xBBBB0000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("overflow_reporter", 0xBBBB0000))
+        r = wp(0xAAAA2222, 0x4715CE, 0x1111, 0)
+        self.assertEqual((r["branch"], r["cursor_new"]),
+                         ("pushed", 0x4715D0))
+        r = wo(0xAAAA0000, 0x471592, 0xBEEF, 0)
+        self.assertEqual((r["branch"], r["ret_eax"], r["cursor_new"],
+                          r["cur_new"]),
+                         ("popped", 0xAAAABEEF, 0x471590, 0xBEEF))
+        r = wo(0xAAAA0000, 0x471590, 0xBEEF, 0xCCCC0000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("underflow_reporter", 0xCCCC0000))
+
+    def test_fmtclassify746(self):
+        # slice 746: fmt classify ladder 4441d5 (tree, class arms, ret1/3, consume)
+        fc = assets.fmt_classify_4441d5
+        tab = [0] * 256
+        tab[ord("a") + 1] = 0xFF
+        tab[ord("0") + 1] = 0x10
+        r = fc(ord("X"), ord("a"), 0, tab)
+        self.assertEqual((r["branch"], r["arm"], r["mask_value"]),
+                         ("consume", "444292", 0xE0))
+        r = fc(ord("X"), ord("0"), 0, tab)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("ret1", 1))
+        r = fc(ord("Q"), ord("a"), 0, tab)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("ret3", 3))
+        r = fc(0x40, 0x40, 0x40, tab)
+        self.assertEqual((r["branch"], r["arm"]), ("consume", "44436d"))
+        r = fc(0x40, 0x61, 0x40, tab)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("ret1", 1))
+        r = fc(0x7A, 0, 0, tab)
+        self.assertEqual((r["branch"], r["arm"]), ("consume", "444392"))
+        r = fc(ord("h"), ord("a"), 0, tab)
+        self.assertEqual((r["branch"], r["arm"], r["mask_value"]),
+                         ("consume", "4442dd", 0x10))
+        r = fc(ord("9"), ord("a"), 0, tab)
+        self.assertEqual((r["branch"], r["arm"], r["mask_value"]),
+                         ("consume", "4442c4", 0x20))
+
+    def test_pairwalk747(self):
+        # slice 747: fmt pair walk 4441c2 (classify loop, consume, endcheck)
+        pw = assets.fmt_pair_walk_4441c2
+        tab = [0] * 256
+        tab[ord("a") + 1] = 0xFF
+        tab[ord("X") + 1] = 0xFF
+        r = pw(b"aa\x00", b"XX\x00", tab)
+        self.assertEqual((r["branch"], r["ret_eax"], r["iterations"]),
+                         ("match0", 0, 2))
+        r = pw(b"\x00", b"\x00", tab)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("match0", 0))
+        r = pw(b"a\x00", b"\x00", tab)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("mismatch2", 2))
+        r = pw(b"a\x00", b"Q\x00", tab)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("ret3", 3))
+        r = pw(b"a\x00", b"X\x00", tab)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("match0", 0))
+        r = pw(b"aa\x00", b"X\x00", tab)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("mismatch2", 2))
+        ztab = [0] * 256
+        r = pw(b"a\x00", b"X\x00", ztab)
+        self.assertEqual((r["branch"], r["ret_eax"], r["iterations"]),
+                         ("ret1", 1, 0))
+        r = pw(b"ab\x00", b"XX\x00", tab)
+        self.assertEqual((r["branch"], r["ret_eax"], r["iterations"]),
+                         ("ret1", 1, 1))
+        r = pw(b"a\x00", b"@@\x00", tab)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("ret1", 1))
+
+    def test_vshead748(self):
+        # slice 748: vsprintf head 4443d0 (null args, empty first byte, loop seam)
+        vh = assets.vsprintf_head_4443d0
+        r = vh(False, True, 65, 66, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("null_arg", 0))
+        r = vh(True, False, 65, 66, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("null_arg", 0))
+        r = vh(True, True, 0, 66, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("empty_first", 0))
+        r = vh(True, True, 65, 0, 7)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("empty_first", 7))
+        r = vh(True, True, 65, 66, 42)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("loop_seam", 42))
+
+    def test_vsdispatch749(self):
+        # slice 749: vsprintf dispatch 44444c + literal run 444426
+        vd = assets.vsprintf_dispatch_44444c
+        vl = assets.vsprintf_literal_444426
+        self.assertEqual(vd(0x53)["branch"], "string_handler")
+        self.assertEqual(vd(0x73)["branch"], "string_handler")
+        self.assertEqual(vd(0x64)["branch"], "dword_handler")
+        self.assertEqual(vd(0x44)["branch"], "dword_handler")
+        self.assertEqual(vd(0x41)["branch"], "reload_loop")
+        r = vl(b"hello\x00", b"xxxxx", ord("x"))
+        self.assertEqual((r["tmp"], r["buf_index"], r["fmt_index"],
+                          r["exit_reason"]),
+                         (b"hello", 5, 5, "buf_exhausted"))
+        r = vl(b"hi\x00", b"xy", ord("x"))
+        self.assertEqual((r["tmp"], r["exit_reason"]),
+                         (b"h", "fmt_mismatch"))
+        r = vl(b"\x00", b"x", ord("x"))
+        self.assertEqual((r["tmp"], r["exit_reason"]),
+                         (b"", "buf0_empty"))
+
+    def test_atoi750(self):
+        # slice 750: atoi core 4523db (space skip, sign, digit accumulate)
+        at = assets.atoi_4523db
+        tab = [0] * 256
+        tab[ord(" ") + 1] = 2
+        for ch in "0123456789":
+            tab[ord(ch) + 1] = 0x20
+        self.assertEqual((at(b"123", tab)["ret_eax"],
+                          at(b"123", tab)["index"]), (123, 3))
+        r = at(b"  -45x", tab)
+        self.assertEqual((r["ret_eax"], r["index"]), (0xFFFFFFD3, 5))
+        self.assertEqual(at(b"+7", tab)["ret_eax"], 7)
+        self.assertEqual(at(b"abc", tab)["ret_eax"], 0)
+        self.assertEqual(at(b"9999999999", tab)["ret_eax"], 1410065407)
+        self.assertEqual(at(b"-", tab)["ret_eax"], 0)
+        self.assertEqual(at(b"2147483648", tab)["ret_eax"], 0x80000000)
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

@@ -19796,6 +19796,210 @@ cached99 ret7777h, empty lists),
 engine 66/66, sdl 19/19, viewer
 6/6, blk0 17/17.
 
+## 5g557. Slice 741 results (busy waits)
+
+Waits @443fec/@444018: deadline=
+now+dur wrap; signed now>=deadline
+exit; loop remaining=deadline-now
+unsigned >dur exit; (443fec calls
+443e70 tick-process s738) tick
+444d10 SEAM; signed now<deadline
+loop else exit ret last-now.
+Modelled: busy_wait_443fec,
+busy_wait_plain_444018.
+
+Tests: assets 785/785 (dur0
+exit-initial used1, [100,120,160]
+deadline150 used3 tickstep only
+in 443fec, backward-jump
+exit-remaining used2, wrap
+deadline10h exit), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g558. Slice 742 results (adjust + tick init)
+
+Adjust @444040: tick1 SEAM,
+elapsed1=now-cache, ebx=cd-
+elapsed1 (DEAD, overwritten),
+tick2 SEAM; ret=cd-(now2-
+cache) recomputed wrap.
+Init @444070: word[461e0eh]!=0
+-> ret; set word=1, tick SEAM
+store [4715d0h] start tick.
+Modelled: remaining_adjust_444040,
+tick_init_444070.
+
+Tests: assets 786/786 (adjust
+850 both signs, init stored
+ret tick, already ret None,
+word-mask high-bit inited),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g559. Slice 743 results (timer reset + set-global)
+
+Reset @444090: word[461e0eh]==0
+-> ret eax-preserved; else
+word=0, tick SEAM, cache+=
+tick-start[4715d0h] rebase store
+ret elapsed. Set-global @4440c4:
+word!=0 -> ret; [461e10h]!=-1 ->
+ret; eax&=ffffh store global,
+tick SEAM store [4715d4h] ret.
+Modelled: timer_reset_444090,
+timer_set_global_4440c4.
+
+Tests: assets 787/787 (not-inited
+passthrough, reset elapsed1050
+cache2050, set-global ax5678h
+stored tick, already-set,
+inited-skip), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g560. Slice 744 results (unset-global + word io)
+
+Unset @4440ec: [461e10h]==-1 ret
+preserved; else global=-1, tick
+SEAM, cache+=tick-[4715d4h]
+rebase ret elapsed. Wordset
+@444120: [471608h]=ax ret eax
+unchanged. Wordget @444128:
+ax=[471608h] ret upper-kept.
+Modelled: timer_unset_global_4440ec,
+word471608_set_444120,
+word471608_get_444128.
+
+Tests: assets 788/788 (already
+passthrough, unset elapsed1050
+cache2050 global-1, set stored
+5678h ret unchanged, get ret
+aaaa1234h upper-kept),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g561. Slice 745 results (word push/pop)
+
+Push @444138: cursor[461e1ch]
+>=4715d0h unsigned -> reporter
+271eh ret; else old cur word to
+slot[cursor], cursor+=2, cur=ax.
+Pop @44417c: cursor<=471590h
+unsigned -> reporter 271dh ret;
+else popped=slot[cursor-2],
+cursor-=2, cur=popped,
+ret upper-kept eax. Modelled:
+word_push_444138, word_pop_44417c.
+
+Tests: assets 789/789 (push ok
+fields+ret preserved, overflow
+==end reporter, just-below-end
+pushed, pop ok upper-kept ret,
+underflow ==base reporter),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g562. Slice 746 results (fmt classify ladder)
+
+Ladder @4441d5: unsigned cmp
+tree on char: class arms by
+range (58h->mE0, 68h->m10, 75h->
+m40, 78h->mE0, 61h->mC0, 62h->
+m02, 42h->m02, 48h->m10, 4ch->
+m80, 55h->m40, 39h->m20, 6ch->
+m80) compute ebx=table
+[45de98h+(next+1)]&mask;
+0 -> ret1 else consume-loop
+SEAM @4443a0; '@' arm needs
+next==A-char(b_next vs [edx]); 'Z'/'z' direct
+consume via 444392; invalid
+ret3. Modelled: fmt_classify_4441d5.
+
+Tests: assets 790/790 (X consume
+e0 / ret1 zero-bit, Q ret3, @@
+consume / @x ret1, z consume,
+h m10 consume, 9 m20 consume),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g563. Slice 747 results (fmt pair walk)
+
+Walk @4441c2: A0==0 or B0==0 ->
+endcheck; loop ladder s746
+(B-char/A-char): ret1/ret3 exit
+immediate; consume: bh=A[i+1]
+adv both; bh==0 or B[j]==0 ->
+endcheck: both NUL ret0 else
+ret2. Modelled: fmt_pair_walk_4441c2
+(composes fmt_classify_4441d5).
+
+Tests: assets 791/791 (aa/XX
+match0 iter2, empty match0,
+a/empty mismatch2, Q ret3,
+a/X match0, aa/X mismatch2),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g564. Slice 748 results (vsprintf head)
+
+Head @4443d0: count slot0;
+arg1/arg2 null -> xor eax
+ret0; fmt[0]==0 or buf[0]==0
+-> countret @4444d8 (eax=
+[esp+100h] count); else
+copy/format loop SEAM.
+Modelled: vsprintf_head_4443d0.
+
+Tests: assets 792/792 (null-arg
+either ret0, fmt0-empty ret0,
+buf0-empty ret count7,
+loop-seam ret42), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+Note: s747 audit also fixed the
+s746 '@'-arm (b_next vs A-char,
+delta-verified).
+
+## 5g565. Slice 749 results (vsprintf dispatch+literal)
+
+Dispatch @44444c: tmp NUL;
+'S'/'s' -> string handler
+444476 SEAM; 'd'/'D' ->
+dword handler 4444a9 SEAM;
+else reload-loop 4444c7.
+Literal @444426: copy buf
+chars to tmp while fmt==cl
+and buf!=0; exits buf0-empty /
+fmt-mismatch / buf-exhausted
+to dispatch. Modelled:
+vsprintf_dispatch_44444c,
+vsprintf_literal_444426.
+
+Tests: assets 793/793 (S/s
+string, d/D dword, A reload,
+hello run buf-exhausted,
+fmt-mismatch tmp 'h',
+empty-buf dispatch),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g566. Slice 750 results (atoi core)
+
+Atoi @4523db: skip while table
+[(b+1)&ffh]&2 (space class);
+sign '+'/'-' skip one (cl saved);
+digits while table&20h:
+acc=acc*10+(byte-30h) wrap;
+negate if cl=='-'. Callee of
+vsprintf dword handler. Table
+@45de98 depiction param.
+Modelled: atoi_4523db.
+
+Tests: assets 794/794 (123 idx3,
+'  -45x' ffffffd3h idx5, +7,
+abc 0, 9999999999 wrap
+1410065407, '-' 0, INT_MIN
+80000000h), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
