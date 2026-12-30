@@ -40230,6 +40230,60 @@ def sprite_fn4482e8_4482e8(arg1_obj: int, arg2: int,
     return out
 
 
+def sprite_get50_448440(eax_obj: int, field50: int) -> dict:
+    """Sprite get50 micro @448440
+    (slice 884): eax=[eax+50h];
+    ret (@448440-448443)."""
+    return {"steps": ["load_field50_ret"], "branch": "done",
+            "ret_eax": field50 & 0xFFFFFFFF}
+
+
+def sprite_fn448444_448444(eax_obj: int, edx_size: int, g47173c: int,
+                           cap_a4_old: int, old50_buf: int,
+                           alloc_result: int,
+                           reporter_result: int) -> dict:
+    """Sprite fn448444 @448444
+    (slice 884): push ebx/ecx/esi/
+    edi; esi=eax ecx=edx; edx==0 ->
+    ecx=1; cmp ecx,[esi+a4h] jne
+    alloc @448464h else xor eax
+    ret0; alloc: edx=1 eax=ecx
+    call44dc6c SEAM calloc edi=eax
+    null -> reporter pushes
+    [g73c,2710h] call44abe0 ret
+    threaded; ok: ebx=ecx
+    edx=[esi+50h] call444b74 SEAM;
+    eax=[esi+50h] call44dc8c SEAM
+    free; [esi+50h]=edi xor eax
+    [esi+a4h]=ecx pops ret0
+    (@448444-4484b0)."""
+    steps = ["size_adjust_cmp_cap"]
+    out = {"steps": steps, "branch": None, "ret_eax": None,
+           "reporter_pushes": None, "store50": None, "store_a4": None}
+    size = edx_size & 0xFFFFFFFF
+    if size == 0:
+        size = 1
+        steps.append("zero_size_becomes_one")
+    if size == (cap_a4_old & 0xFFFFFFFF):
+        steps.append("size_eq_cap_xor_ret0")
+        out["branch"] = "eq_ret0"
+        out["ret_eax"] = 0
+        return out
+    steps.append("alloc44dc6c_seam")
+    if (alloc_result & 0xFFFFFFFF) == 0:
+        steps.append("alloc_null_reporter2710_ret_threaded")
+        out["branch"] = "reporter2710_ret"
+        out["ret_eax"] = reporter_result & 0xFFFFFFFF
+        out["reporter_pushes"] = [g47173c & 0xFFFFFFFF, 0x2710]
+        return out
+    steps.append("copy444b74_free44dc8c_store_xor_ret0")
+    out["branch"] = "resize_done_ret0"
+    out["ret_eax"] = 0
+    out["store50"] = alloc_result & 0xFFFFFFFF
+    out["store_a4"] = size
+    return out
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

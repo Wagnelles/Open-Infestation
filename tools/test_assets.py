@@ -18849,6 +18849,30 @@ class TestPathfind410a08(unittest.TestCase):
             raw = b"".join(b"\x00" + r for r in rows)
             self.assertEqual(zlib.decompress(idat), raw)
 
+    def test_sprite884(self):
+        # slice 884: sprite get50 micro + fn448444 resize gate
+        g = assets.sprite_get50_448440
+        t = assets.sprite_fn448444_448444
+        r = g(0x8000, 0x9000)
+        self.assertEqual((r["branch"], r["ret_eax"]), ("done", 0x9000))
+        r = t(0x8000, 0x100, 0x1111, 0x100, 0x9000, 0xA000, 0xBBBB)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store50"],
+                          r["store_a4"]),
+                         ("eq_ret0", 0, None, None))
+        r = t(0x8000, 0, 0x1111, 1, 0x9000, 0xA000, 0xBBBB)
+        self.assertEqual(r["branch"], "eq_ret0")
+        r = t(0x8000, 0, 0x1111, 0x100, 0x9000, 0xA000, 0xBBBB)
+        self.assertEqual((r["branch"], r["ret_eax"], r["store50"],
+                          r["store_a4"]),
+                         ("resize_done_ret0", 0, 0xA000, 1))
+        r = t(0x8000, 0x200, 0x1111, 0x100, 0x9000, 0, 0xBBBB)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["reporter_pushes"]),
+                         ("reporter2710_ret", 0xBBBB, [0x1111, 0x2710]))
+        r = t(0x8000, 0x200, 0x1111, 0x100, 0x9000, 0xA000, 0xBBBB)
+        self.assertEqual((r["branch"], r["store50"], r["store_a4"]),
+                         ("resize_done_ret0", 0xA000, 0x200))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

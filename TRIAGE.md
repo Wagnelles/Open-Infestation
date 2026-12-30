@@ -22575,6 +22575,21 @@ mutants all fail loudly, skipUnless skips setUpClass
 Tests: sdl 19/19 (13.3s). All optimization items
 0-5 landed; item 6 (wait-probing) long in practice.
 
+## 5g705. Slice 884 results (sprite get50 + fn448444)
+
+Get50 @448440: eax=[eax+50h] ret.
+Fn448444 @448444: size=edx (0->1), cmp
+size vs [obj+a4h] equal -> xor ret0; else
+calloc44dc6c seam (eax=size, edx=1) null
+-> reporter2710h ret threaded, else copy
+444b74 seam + free44dc8c old, store
+[obj+50h]=newbuf, [obj+a4h]=size, ret0.
+Modelled: sprite_get50_448440,
+sprite_fn448444_448444.
+
+Tests (hybrid cadence): targeted OK, assets
+931/931; full five at s890 checkpoint.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
