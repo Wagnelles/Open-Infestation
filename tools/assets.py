@@ -41351,6 +41351,660 @@ def sprite_fn448e94_tail449019_449019(stack_c_dword: int,
             "store_471840": tick_result & 0xFFFFFFFF}
 
 
+def sprite_fn448e94_arm448f5b_448f5b(seam4732c8_results: list,
+                                     seam4732b0_results: list) -> dict:
+    """Sprite fn448e94 arm
+    @448f5b (slice 901, v==200h
+    entry): esi=200h; ebx=0;
+    LOOP @448f62: push ebx,
+    esi, esi, ebx; lea eax,
+    [esp+10h]; push eax; call
+    [4732c8] IAT SEAM; test
+    eax,eax je 448f87 (exit
+    loop, eax=0); success:
+    push esi, esi, ebx; lea
+    eax,[esp+0ch]; push eax;
+    call [4732b0] IAT SEAM
+    (result discarded); jmp
+    LOOP. Exits to arm448f87
+    segment (slice 899) with
+    eax=0. Model consumes seam
+    result streams; c8 stream
+    ending without 0 -> branch
+    no_zero (binary would loop
+    on real API results)
+    (@448f5b-448f87)."""
+    steps = ["arm448f5b_loop_start"]
+    c2_calls = 0
+    rounds = 0
+    for r1 in seam4732c8_results:
+        rounds += 1
+        if (r1 & 0xFFFFFFFF) == 0:
+            steps.append("c8_zero_exit448f87")
+            return {"steps": steps, "branch": "to448f87",
+                    "ret_eax": 0, "rounds": rounds,
+                    "c8_calls": rounds, "c2_calls": c2_calls}
+        c2_calls += 1
+        steps.append("c8_nonzero_call_c2_loop")
+    steps.append("c8_stream_no_zero")
+    last = seam4732c8_results[-1] if seam4732c8_results else 0
+    return {"steps": steps, "branch": "no_zero_in_stream",
+            "ret_eax": last & 0xFFFFFFFF, "rounds": rounds,
+            "c8_calls": rounds, "c2_calls": c2_calls}
+
+
+def sprite_fn448e94_arm44907a_44907a(stack_byte_f: int,
+                                    seam444d9c_result: int,
+                                    tick_result: int,
+                                    seam44ae08_result: int,
+                                    ebp_dword: int,
+                                    flagbyte_47184a: int,
+                                    arm44918d_result: int,
+                                    arm449200_result: int,
+                                    arm449124_result: int,
+                                    arm4492c4_result: int,
+                                    arm4492d2_result: int,
+                                    arm4492e0_result: int,
+                                    arm4492ee_result: int,
+                                    arm4492fc_result: int,
+                                    arm44930a_result: int,
+                                    arm449318_result: int) -> dict:
+    """Sprite fn448e94 arm
+    @44907a (slice 902, head;
+    v==100h entry): test BYTE
+    [esp+0xf],40h je skip;
+    set: edx=zero-ext word
+    [471848]; eax=461f9ch;
+    call 444d9c SEAM; test
+    eax; setne al; and eax,ff;
+    jne exit4494a6 RET0 (seam
+    nonzero -> exit); common:
+    edi=5; [471848]w=0;
+    [47183c]=5; call 444d10
+    tick -> [471840]; eax=
+    471844h call 44ae08 SEAM
+    (discarded); ebp=[esp+8]
+    UNSIGNED first-level
+    dispatch: <28h->44918d,
+    ==28h->449200, 28h<v<73h->
+    449124, ==73h->4492c4,
+    73h<v<76h->449116 sub
+    (<=74h->4492d2, ==75h->
+    4492e0), ==76h->4492ee,
+    ==77h->4492fc, ==78h->
+    44930a, ==79h->449318,
+    >79h->449155 TAIL (complete
+    here): test BYTE [47184a],
+    20h; set->[471848]w=ax
+    (ebp low word); cmp word
+    [471848],0 je 44949b;
+    else call 44b760; jmp
+    44949b -> exit RET0 always.
+    Sub-bodies 449124/44918d/
+    449200/4492xx = slices 903+
+    (seam-threaded) (@44907a-
+    449155)."""
+    steps = ["test_byte_espF_40h"]
+    if stack_byte_f & 0x40:
+        steps.append("call444d9c_seam")
+        if (seam444d9c_result & 0xFFFFFFFF) != 0:
+            steps.append("seam444d9c_nonzero_exit_ret0")
+            return {"steps": steps,
+                    "branch": "exit444d9c_nonzero_ret0",
+                    "ret_eax": 0, "store_471848": None,
+                    "store_47183c": None, "store_471840": None,
+                    "target": 0x4494A6}
+        steps.append("seam444d9c_zero_fallthrough")
+    else:
+        steps.append("byte40_clear_skip_seam")
+    steps.append("store471848w0_store47183c5")
+    steps.append("tick_store471840_ae08_seam")
+    v = ebp_dword & 0xFFFFFFFF
+    if v < 0x28:
+        tgt, res = 0x44918D, arm44918d_result
+        br = "to44918d_seam"
+    elif v == 0x28:
+        tgt, res = 0x449200, arm449200_result
+        br = "to449200_seam"
+    elif v < 0x73:
+        tgt, res = 0x449124, arm449124_result
+        br = "to449124_seam"
+    elif v == 0x73:
+        tgt, res = 0x4492C4, arm4492c4_result
+        br = "to4492c4_seam"
+    elif v < 0x76:
+        if v <= 0x74:
+            tgt, res = 0x4492D2, arm4492d2_result
+            br = "to4492d2_seam"
+        else:
+            tgt, res = 0x4492E0, arm4492e0_result
+            br = "to4492e0_seam"
+    elif v == 0x76:
+        tgt, res = 0x4492EE, arm4492ee_result
+        br = "to4492ee_seam"
+    elif v == 0x77:
+        tgt, res = 0x4492FC, arm4492fc_result
+        br = "to4492fc_seam"
+    elif v == 0x78:
+        tgt, res = 0x44930A, arm44930a_result
+        br = "to44930a_seam"
+    elif v == 0x79:
+        tgt, res = 0x449318, arm449318_result
+        br = "to449318_seam"
+    else:
+        steps.append("to449155_tail_ret0")
+        s848 = (v & 0xFFFF) if (flagbyte_47184a & 0x20) else 0
+        return {"steps": steps, "branch": "to449155_ret0",
+                "ret_eax": 0, "store_471848": s848,
+                "store_47183c": 5,
+                "store_471840": tick_result & 0xFFFFFFFF,
+                "target": 0x449155}
+    steps.append(br + "_ret")
+    return {"steps": steps, "branch": br,
+            "ret_eax": res & 0xFFFFFFFF, "store_471848": 0,
+            "store_47183c": 5,
+            "store_471840": tick_result & 0xFFFFFFFF,
+            "target": tgt}
+
+
+def sprite_fn448e94_arm449124_449124(ebp_dword: int,
+                                     flagbyte_47184a: int,
+                                     arm44929a_result: int,
+                                     arm4492a8_result: int,
+                                     arm4492b6_result: int,
+                                     arm449262_result: int,
+                                     arm449270_result: int) -> dict:
+    """Sprite fn448e94 arm
+    @449124 (slice 903; entry
+    precondition 28h<ebp<73h
+    from slice-902 dispatch,
+    modelled total): cmp ebp,
+    70h jb 44913d; jbe 44929a
+    (==70h ARM); cmp ebp,71h
+    jbe 4492a8 (==71h ARM);
+    jmp 4492b6 (>=72h ARM);
+    44913d: cmp ebp,2dh jb
+    449155 TAIL; jbe 449262
+    (==2dh ARM); cmp ebp,2eh
+    je 449270 (==2eh ARM);
+    fallthrough 449155 TAIL.
+    TAIL @449155 complete
+    (slice 902 model): byte
+    [47184a]&20h set -> word
+    [471848]=ebp low word;
+    ret0 always via 44949b.
+    ARM bodies = slices 904+
+    (seam-threaded here)
+    (@449124-449155)."""
+    steps = ["arm449124_dispatch"]
+    v = ebp_dword & 0xFFFFFFFF
+    if v < 0x70:
+        steps.append("sub44913d_dispatch")
+        if v == 0x2D:
+            steps.append("to449262_arm_seam_ret")
+            return {"steps": steps, "branch": "to449262_seam",
+                    "ret_eax": arm449262_result & 0xFFFFFFFF,
+                    "store_471848": None, "target": 0x449262}
+        if v == 0x2E:
+            steps.append("to449270_arm_seam_ret")
+            return {"steps": steps, "branch": "to449270_seam",
+                    "ret_eax": arm449270_result & 0xFFFFFFFF,
+                    "store_471848": None, "target": 0x449270}
+        steps.append("to449155_tail_ret0")
+        s848 = (v & 0xFFFF) if (flagbyte_47184a & 0x20) else 0
+        return {"steps": steps, "branch": "to449155_ret0",
+                "ret_eax": 0, "store_471848": s848,
+                "target": 0x449155}
+    if v == 0x70:
+        steps.append("to44929a_arm_seam_ret")
+        return {"steps": steps, "branch": "to44929a_seam",
+                "ret_eax": arm44929a_result & 0xFFFFFFFF,
+                "store_471848": None, "target": 0x44929A}
+    if v == 0x71:
+        steps.append("to4492a8_arm_seam_ret")
+        return {"steps": steps, "branch": "to4492a8_seam",
+                "ret_eax": arm4492a8_result & 0xFFFFFFFF,
+                "store_471848": None, "target": 0x4492A8}
+    steps.append("to4492b6_arm_seam_ret")
+    return {"steps": steps, "branch": "to4492b6_seam",
+            "ret_eax": arm4492b6_result & 0xFFFFFFFF,
+            "store_471848": None, "target": 0x4492B6}
+
+
+def sprite_fn448e94_arm44918d_44918d(ebp_dword: int,
+                                     flagbyte_47184a: int,
+                                     word461fc0_in: int,
+                                     word461fc2_in: int,
+                                     word471848_in: int) -> dict:
+    """Sprite fn448e94 arm
+    @44918d (slice 904; entry
+    precondition ebp<28h from
+    slice-902 dispatch, modelled
+    total; SUPERSEDES slice-902
+    seam threading for these
+    targets with real values):
+    cmp 22h jb sub4491b8; jbe
+    449238 imm2200h; cmp 25h jb
+    sub4491aa (<=23h imm2300h
+    449246 else imm2400h 449254);
+    jbe 44921ch imm2500h; cmp
+    26h jbe imm2600h (4491f2)
+    else imm2700h (44920e);
+    sub4491b8 (<22h): cmp 11h jb
+    sub4491d5; jbe 44935b SPEC;
+    cmp 13h jb 449155 TAIL; jbe
+    imm1300h (44927e, ==13h);
+    cmp 21h je imm2100h (44922a)
+    else TAIL; sub4491d5
+    (<11h): cmp 8 jb TAIL; jbe
+    imm0008h (44928c); cmp 10h
+    je 449326 SPEC else TAIL.
+    IMM arms: word[471848]=imm16;
+    jmp 449168 JOIN (cmp word-
+    [471848],0 je exit; else
+    call 44b760 discarded; exit
+    RET0 always). SPEC449326:
+    word[461fc0]!=0 -> JOIN
+    unchanged; else [461fc0]w=1,
+    byte[47184a]|=0ch,
+    [471848]w=ebp-lo, JOIN.
+    SPEC44935b: word[461fc2]!=0
+    -> JOIN unchanged; else
+    [461fc2]w=1, [471848]w=
+    1100h, byte[47184a]|=20h,
+    JOIN. TAIL449155: byte&
+    20h set -> [471848]w=ebp-lo
+    else unchanged, JOIN.
+    (@44918d-4491f2 + targets)"""
+
+    def imm(val, tgt):
+        return {"steps": steps + ["imm%04xh_join449168" % val],
+                "branch": "imm%04x_ret0" % val, "ret_eax": 0,
+                "store_471848": val,
+                "store_461fc0": word461fc0_in & 0xFFFF,
+                "store_461fc2": word461fc2_in & 0xFFFF,
+                "store_47184a_byte": flagbyte_47184a & 0xFF,
+                "target": tgt}
+
+    def tail():
+        s848 = (ebp_dword & 0xFFFF) if (flagbyte_47184a & 0x20) \
+            else word471848_in & 0xFFFF
+        return {"steps": steps + ["to449155_tail_join449168"],
+                "branch": "to449155_ret0", "ret_eax": 0,
+                "store_471848": s848,
+                "store_461fc0": word461fc0_in & 0xFFFF,
+                "store_461fc2": word461fc2_in & 0xFFFF,
+                "store_47184a_byte": flagbyte_47184a & 0xFF,
+                "target": 0x449155}
+
+    steps = ["arm44918d_dispatch"]
+    v = ebp_dword & 0xFFFFFFFF
+    if v >= 0x22:
+        if v == 0x22:
+            return imm(0x2200, 0x449238)
+        if v < 0x25:
+            return imm(0x2300 if v <= 0x23 else 0x2400,
+                       0x449246 if v <= 0x23 else 0x449254)
+        if v == 0x25:
+            return imm(0x2500, 0x44921C)
+        if v == 0x26:
+            return imm(0x2600, 0x4491F2)
+        return imm(0x2700, 0x44920E)
+    if v >= 0x11:
+        if v == 0x11:
+            steps.append("spec44935b_gate461fc2")
+            if (word461fc2_in & 0xFFFF) != 0:
+                return {"steps": steps + ["join449168_unchanged"],
+                        "branch": "spec44935b_join_ret0",
+                        "ret_eax": 0,
+                        "store_471848": word471848_in & 0xFFFF,
+                        "store_461fc0": word461fc0_in & 0xFFFF,
+                        "store_461fc2": word461fc2_in & 0xFFFF,
+                        "store_47184a_byte": flagbyte_47184a & 0xFF,
+                        "target": 0x44935B}
+            return {"steps": steps + ["spec44935b_set1100_or20_join"],
+                    "branch": "spec44935b_set_ret0", "ret_eax": 0,
+                    "store_471848": 0x1100,
+                    "store_461fc0": word461fc0_in & 0xFFFF,
+                    "store_461fc2": 1,
+                    "store_47184a_byte": (flagbyte_47184a | 0x20) & 0xFF,
+                    "target": 0x44935B}
+        if v == 0x13:
+            return imm(0x1300, 0x44927E)
+        if v == 0x21:
+            return imm(0x2100, 0x44922A)
+        return tail()
+    if v == 0x8:
+        return imm(0x0008, 0x44928C)
+    if v == 0x10:
+        steps.append("spec449326_gate461fc0")
+        if (word461fc0_in & 0xFFFF) != 0:
+            return {"steps": steps + ["join449168_unchanged"],
+                    "branch": "spec449326_join_ret0",
+                    "ret_eax": 0,
+                    "store_471848": word471848_in & 0xFFFF,
+                    "store_461fc0": word461fc0_in & 0xFFFF,
+                    "store_461fc2": word461fc2_in & 0xFFFF,
+                    "store_47184a_byte": flagbyte_47184a & 0xFF,
+                    "target": 0x449326}
+        return {"steps": steps + ["spec449326_set_or0c_join"],
+                "branch": "spec449326_set_ret0", "ret_eax": 0,
+                "store_471848": v & 0xFFFF,
+                "store_461fc0": 1,
+                "store_461fc2": word461fc2_in & 0xFFFF,
+                "store_47184a_byte": (flagbyte_47184a | 0x0C) & 0xFF,
+                "target": 0x449326}
+    return tail()
+
+
+def sprite_fn448e94_arm449124r_449124(ebp_dword: int,
+                                      flagbyte_47184a: int,
+                                      word471848_in: int) -> dict:
+    """Sprite fn448e94 arm
+    @449124 REAL targets
+    (slice 905; supersedes
+    slice-903 seam threading):
+    cmp ebp,70h jb sub44913d;
+    jbe 44929a imm7000h; cmp
+    ebp,71h jbe 4492a8 imm
+    7100h; jmp 4492b6 imm
+    7200h (>=72h, segment-
+    total); sub44913d (<70h):
+    cmp 2dh jb 449155 TAIL;
+    jbe 449262 imm2d00h;
+    cmp 2eh je 449270 imm
+    2e00h; fallthrough TAIL.
+    IMM arms: word[471848]=
+    imm16 -> jmp449168 JOIN
+    ret0. TAIL449155: byte&
+    20h set -> [471848]w=
+    ebp-lo else unchanged
+    (word471848_in), JOIN
+    ret0. (@449124-449155 +
+    imm targets 449262-4492bf)"""
+    steps = ["arm449124_real_dispatch"]
+    v = ebp_dword & 0xFFFFFFFF
+    if v < 0x70:
+        steps.append("sub44913d_dispatch")
+        if v == 0x2D:
+            steps.append("imm2d00_join_ret0")
+            return {"steps": steps, "branch": "imm2d00_ret0",
+                    "ret_eax": 0, "store_471848": 0x2D00,
+                    "target": 0x449262}
+        if v == 0x2E:
+            steps.append("imm2e00_join_ret0")
+            return {"steps": steps, "branch": "imm2e00_ret0",
+                    "ret_eax": 0, "store_471848": 0x2E00,
+                    "target": 0x449270}
+        steps.append("to449155_tail_join_ret0")
+        s848 = (v & 0xFFFF) if (flagbyte_47184a & 0x20) \
+            else word471848_in & 0xFFFF
+        return {"steps": steps, "branch": "to449155_ret0",
+                "ret_eax": 0, "store_471848": s848,
+                "target": 0x449155}
+    if v == 0x70:
+        steps.append("imm7000_join_ret0")
+        return {"steps": steps, "branch": "imm7000_ret0",
+                "ret_eax": 0, "store_471848": 0x7000,
+                "target": 0x44929A}
+    if v == 0x71:
+        steps.append("imm7100_join_ret0")
+        return {"steps": steps, "branch": "imm7100_ret0",
+                "ret_eax": 0, "store_471848": 0x7100,
+                "target": 0x4492A8}
+    steps.append("imm7200_join_ret0")
+    return {"steps": steps, "branch": "imm7200_ret0",
+            "ret_eax": 0, "store_471848": 0x7200,
+            "target": 0x4492B6}
+
+
+def sprite_imm449200_449200(word471848_in: int) -> dict:
+    """Sprite imm micro @449200
+    (slice 906; ebp==28h direct
+    arm from slice-902 dispatch):
+    mov word[471848],2800h; jmp
+    449168 JOIN ret0. In-value
+    overwritten unconditionally
+    (@449200-449209)."""
+    return {"steps": ["imm2800_store_join449168"],
+            "branch": "imm2800_ret0", "ret_eax": 0,
+            "store_471848": 0x2800, "target": 0x449200}
+
+
+def sprite_imm4492c4_4492c4(word471848_in: int) -> dict:
+    """Sprite imm micro @4492c4
+    (slice 906; ebp==73h direct
+    arm): mov word[471848],
+    7300h; jmp 449168 JOIN ret0
+    (@4492c4-4492cd)."""
+    return {"steps": ["imm7300_store_join449168"],
+            "branch": "imm7300_ret0", "ret_eax": 0,
+            "store_471848": 0x7300, "target": 0x4492C4}
+
+
+def sprite_imm4492d2_4492d2(word471848_in: int) -> dict:
+    """Sprite imm micro @4492d2
+    (slice 906; ebp==74h arm via
+    449116 sub): mov word
+    [471848],7400h; jmp 449168
+    JOIN ret0 (@4492d2-4492db)."""
+    return {"steps": ["imm7400_store_join449168"],
+            "branch": "imm7400_ret0", "ret_eax": 0,
+            "store_471848": 0x7400, "target": 0x4492D2}
+
+
+def sprite_imm4492e0_4492e0(word471848_in: int) -> dict:
+    """Sprite imm micro @4492e0
+    (slice 906; ebp==75h arm via
+    449116 sub): mov word
+    [471848],7500h; jmp 449168
+    JOIN ret0 (@4492e0-4492e9)."""
+    return {"steps": ["imm7500_store_join449168"],
+            "branch": "imm7500_ret0", "ret_eax": 0,
+            "store_471848": 0x7500, "target": 0x4492E0}
+
+
+def sprite_imm4492ee_4492ee(word471848_in: int) -> dict:
+    """Sprite imm micro @4492ee
+    (slice 906; ebp==76h direct
+    arm): mov word[471848],
+    7600h; jmp 449168 JOIN ret0
+    (@4492ee-4492f7)."""
+    return {"steps": ["imm7600_store_join449168"],
+            "branch": "imm7600_ret0", "ret_eax": 0,
+            "store_471848": 0x7600, "target": 0x4492EE}
+
+
+def sprite_imm4492fc_4492fc(word471848_in: int) -> dict:
+    """Sprite imm micro @4492fc
+    (slice 906; ebp==77h direct
+    arm): mov word[471848],
+    7700h; jmp 449168 JOIN ret0
+    (@4492fc-449305)."""
+    return {"steps": ["imm7700_store_join449168"],
+            "branch": "imm7700_ret0", "ret_eax": 0,
+            "store_471848": 0x7700, "target": 0x4492FC}
+
+
+def sprite_imm44930a_44930a(word471848_in: int) -> dict:
+    """Sprite imm micro @44930a
+    (slice 906; ebp==78h direct
+    arm): mov word[471848],
+    7800h; jmp 449168 JOIN ret0
+    (@44930a-449313)."""
+    return {"steps": ["imm7800_store_join449168"],
+            "branch": "imm7800_ret0", "ret_eax": 0,
+            "store_471848": 0x7800, "target": 0x44930A}
+
+
+def sprite_imm449318_449318(word471848_in: int) -> dict:
+    """Sprite imm micro @449318
+    (slice 906; ebp==79h direct
+    arm): mov word[471848],
+    7900h; jmp 449168 JOIN ret0
+    (@449318-449321)."""
+    return {"steps": ["imm7900_store_join449168"],
+            "branch": "imm7900_ret0", "ret_eax": 0,
+            "store_471848": 0x7900, "target": 0x449318}
+
+
+def sprite_fn448e94_arm449394_449394(stack_dword: int,
+                                     tick_result: int,
+                                     seam44ae08_result: int,
+                                     seam44b760_result: int,
+                                     word461fc0_in: int,
+                                     word461fc2_in: int,
+                                     flagbyte_47184a_in: int,
+                                     word471848_in: int) -> dict:
+    """Sprite fn448e94 arm
+    @449394 (slice 907;
+    v==101h body; supersedes
+    slice-902 seam threading):
+    ebx=4; [47183c]=4; call
+    444d10 tick->[471840];
+    eax=471844h call 44ae08
+    SEAM (discarded); BLOCK1
+    @4493b8: word[461fc0]!=0
+    AND [esp+8]==10h: ah=
+    byte[47184a]&0xf3 store
+    back; word[461fc0]=0;
+    word[471848]=stack-lo
+    (post-push [esp+0ch] same
+    dword); call 44b760 disc;
+    BLOCK2 @4493fe:
+    word[461fc2]!=0 AND
+    [esp+8]==11h: edi=1100h;
+    dl=byte&0xdf store back;
+    word[461fc2]=0; word
+    [471848]=1100h; call
+    44b760 disc; jmp 44949b.
+    Blocks MUTUALLY EXCLUSIVE
+    (stack==10h vs ==11h).
+    Byte state threads blk1->
+    blk2 (blk2 cannot follow
+    blk1 here). ALL exits via
+    44949b RET0 (@449394-
+    44944d)."""
+    steps = ["store47183c4_tick_store471840_ae08_seam"]
+    byte = flagbyte_47184a_in & 0xFF
+    s848 = word471848_in & 0xFFFF
+    sfc0 = word461fc0_in & 0xFFFF
+    sfc2 = word461fc2_in & 0xFFFF
+    did1 = did2 = False
+    if sfc0 != 0 and (stack_dword & 0xFFFFFFFF) == 0x10:
+        did1 = True
+        steps.append("blk1_andf3_fc0zero_store848lo")
+        byte &= 0xF3
+        sfc0 = 0
+        s848 = stack_dword & 0xFFFF
+        steps.append("blk1_call44b760_discarded")
+    if sfc2 != 0 and (stack_dword & 0xFFFFFFFF) == 0x11:
+        did2 = True
+        steps.append("blk2_anddf_fc2zero_store1100")
+        byte &= 0xDF
+        sfc2 = 0
+        s848 = 0x1100
+        steps.append("blk2_call44b760_discarded")
+    steps.append("jmp44949b_exit_ret0")
+    br = ("blk1_blk2" if did1 and did2 else
+          "blk1_only" if did1 else
+          "blk2_only" if did2 else "neither")
+    return {"steps": steps, "branch": br, "ret_eax": 0,
+            "store_47183c": 4,
+            "store_471840": tick_result & 0xFFFFFFFF,
+            "store_461fc0": sfc0, "store_461fc2": sfc2,
+            "store_471848": s848, "store_47184a_byte": byte}
+
+
+def sprite_fn448e94_arm44944f_44944f(stack_dword: int,
+                                     tick_result: int,
+                                     seam44ae08_result: int,
+                                     seam44b760_result: int,
+                                     word47183c_in: int) -> dict:
+    """Sprite fn448e94 arm
+    @44944f (slice 908;
+    v==102h body; supersedes
+    slice-902 seam threading):
+    ebp=5; eax=[esp+8]
+    (stack_dword); edx=
+    471838h; ecx=47183ch imm
+    (seam arg only); mov
+    [47183c],ebp (store 5);
+    mov word[471848],ax
+    (stack low word); call
+    444d10 tick -> [471840]=
+    eax; eax=471844h; ebx=0;
+    call 44ae08 SEAM
+    (discarded); push 10h;
+    edx=0; eax=0; call 44b760
+    SEAM (discarded); jmp
+    44949b -> exit RET0
+    (@44944f-449491)."""
+    steps = ["store47183c5_store848lo", "tick_store471840",
+             "ae08_seam_discarded", "call44b760_discarded",
+             "jmp44949b_exit_ret0"]
+    return {"steps": steps, "branch": "arm_ret0", "ret_eax": 0,
+            "store_47183c": 5, "store_471848": stack_dword & 0xFFFF,
+            "store_471840": tick_result & 0xFFFFFFFF}
+
+
+def sprite_fn4494b4_4494b4(eax_in: int,
+                           seam4732a4_result: int) -> dict:
+    """Sprite fn4494b4 @4494b4
+    (slice 909): push ecx/edx;
+    cmp eax,0xff; jle skip
+    (SIGNED: eax_s32<=0xff ->
+    arg unchanged full dword);
+    else sar eax,8 (arith full
+    dword; reachable only for
+    positive >0xff so sar==shr
+    on-domain); push eax; call
+    [4732a4] IAT SEAM; test ax,
+    ax (WORD: low16 only);
+    setne al; and eax,0xff;
+    setne al; xor ah,ah; pop
+    edx/ecx; ret = 1 iff seam
+    low16 != 0 else 0
+    (@4494b4-4494dc)."""
+    steps = ["cmp_ff_signed_jle"]
+    v = eax_in & 0xFFFFFFFF
+    if _s32(v) <= 0xFF:
+        steps.append("jle_arg_unchanged")
+        arg = v
+        branch = "no_sar"
+    else:
+        steps.append("sar8_argprep")
+        arg = (_s32(v) >> 8) & 0xFFFFFFFF
+        branch = "sar8"
+    steps.append("call4732a4_seam_wordtest_setne_chain")
+    ret = 1 if (seam4732a4_result & 0xFFFF) != 0 else 0
+    return {"steps": steps, "branch": branch,
+            "ret_eax": ret, "seam_arg": arg}
+
+
+def sprite_fn4494e0_4494e0(eax_obj: int,
+                           seam44ab90_result: int,
+                           seam44e1a0_result: int) -> dict:
+    """Sprite fn4494e0 @4494e0
+    (slice 910): push ebx/edx;
+    ebx=eax; edx=45ce7ch;
+    eax=461ff8h; call 44ab90
+    SEAM; mov [471954h],eax
+    (seam result store); edx=0;
+    eax=471958h; mov [462008h],
+    ebx (obj store); call
+    44e1a0 SEAM (result dead:
+    xor eax,eax after); eax=0;
+    pop edx/ebx; RET 0 ALWAYS
+    (@4494e0-44950e)."""
+    steps = ["call44ab90_seam_store471954",
+             "store462008_obj_call44e1a0_seam", "xor_ret0"]
+    return {"steps": steps, "branch": "ret0_xor",
+            "ret_eax": 0,
+            "store_471954": seam44ab90_result & 0xFFFFFFFF,
+            "store_462008": eax_obj & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

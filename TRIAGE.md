@@ -22950,6 +22950,208 @@ checkpoint commit every 10 slices.
 895 committed d52d551 earlier; this
 checkpoint commits 896-900.
 
+## 5g725. Slice 901 results (new tooling)
+
+s900 checkpoint committed 5eb3865
+(parallel full-five ALL OK 19.2s).
+Arm448f5b @448f5b (v==200h entry):
+esi=200h loop: call [4732c8] seam;
+eax==0 -> exit to arm448f87 (eax=0);
+else call [4732b0] seam (discarded),
+jmp loop. Modelled as seam-stream
+consumer: sprite_fn448e94_arm448f5b_448f5b
+(c8 stream without 0 -> no_zero branch,
+documented abstraction). Tests (NEW):
+targeted OK, assets 948/948 (7.4s).
+Falsifier pending.
+
+## 5g726. Slice 902 results (new tooling)
+
+Slice 901 closed VERIFIED (falsifier
+diff-falsifier-s901-max, 5/5 mutants
+killed). Arm44907a head @44907a:
+test BYTE[esp+fh],40h (bit, not eq)
+-> call 444d9c seam; setne/and/jne
+nonzero -> exit ret0; else common
+stores [471848]w=0 [47183c]=5 tick
+->[471840], 44ae08 seam; ebp
+UNSIGNED dispatch <28h/==28h/
+28h<v<73h/==73h/73h<v<76h (sub
+<=74h 4492d2 else 4492e0)/==76h/
+==77h/==78h/==79h/>79h->449155
+tail complete (byte20h gate store
+[471848]w=ebp-lo, ret0 always).
+Sub-bodies = slices 903+ (seam).
+Modelled: sprite_fn448e94_arm44907a_44907a.
+Tests (NEW): targeted OK, assets
+949/949 (7.5s). Falsifier pending.
+
+## 5g727. Slice 903 results (new tooling)
+
+Slice 902 closed VERIFIED (falsifier
+diff-falsifier-s902-max, 7/7 mutants
+killed). Arm449124 @449124 (entry
+28h<ebp<73h, modelled total): ==70h
+->44929a, ==71h->4492a8, >=72h->
+4492b6; sub44913d (<70h): <2dh->
+449155 tail ret0, ==2dh->449262,
+==2eh->449270, else->449155 tail.
+ARM bodies = slices 904+ (seam).
+Modelled: sprite_fn448e94_arm449124_449124.
+Tests (NEW): targeted OK, assets
+950/950 (7.5s). Falsifier pending.
+
+## 5g728. Slice 904 results (new tooling)
+
+Slice 903 closed VERIFIED (falsifier
+diff-falsifier-s903-max, 6/6 mutants
+killed). Arm44918d segment @44918d:
+targets are REAL imm-store joins
+(word[471848]=imm16 -> jmp449168
+-> ret0): ==22h 2200h, ==23h 2300h,
+==24h 2400h, ==25h 2500h, ==26h
+2600h, >=27h 2700h, ==21h 2100h,
+==13h 1300h (==12h is TAIL),
+==8h 0008h; SPEC449326 (==10h:
+[461fc0] gate, byte|=0ch, store
+ebp-lo) & SPEC44935b (==11h:
+[461fc2] gate, store 1100h,
+byte|=20h); TAIL449155 complete.
+SUPERSEDES s902 seam threading for
+44918d-family targets (ret0+imm).
+Modelled: sprite_fn448e94_arm44918d_44918d.
+Tests (NEW): targeted OK, assets
+951/951 (7.8s). Falsifier pending.
+
+## 5g729. Slice 905 results (new tooling)
+
+Slice 904 closed VERIFIED (falsifier
+diff-falsifier-s904-max, 7/7 mutants
+killed). Arm449124 REAL targets
+@449124 (supersedes s903 seam
+threading): ==70h imm7000h (44929a),
+==71h imm7100h (4492a8), >=72h
+imm7200h (4492b6); sub44913d:
+<2dh TAIL449155, ==2dh imm2d00h
+(449262), ==2eh imm2e00h (449270),
+else TAIL. All JOIN->ret0.
+Modelled: sprite_fn448e94_arm449124r_449124.
+Tests (NEW): targeted OK, assets
+952/952 (7.5s). Falsifier pending.
+
+## 5g730. Slice 906 results (new tooling)
+
+Slice 905 closed VERIFIED (falsifier
+diff-falsifier-s905-max, 6/6 mutants
+killed). Direct imm-arm micros
+(slice-902 dispatch targets with
+real values, superseding s902 seam
+threading): 449200 imm2800h (==28h),
+4492c4 7300h (==73h), 4492d2 7400h
+(==74h sub), 4492e0 7500h (==75h),
+4492ee 7600h (==76h), 4492fc 7700h
+(==77h), 44930a 7800h (==78h),
+449318 7900h (==79h); each mov
+word[471848],imm -> jmp449168 ret0.
+Modelled: sprite_imm449200_449200,
+sprite_imm4492c4_4492c4,
+sprite_imm4492d2_4492d2,
+sprite_imm4492e0_4492e0,
+sprite_imm4492ee_4492ee,
+sprite_imm4492fc_4492fc,
+sprite_imm44930a_44930a,
+sprite_imm449318_449318. Tests
+(NEW): targeted OK, assets 953/953.
+Falsifier pending.
+
+## 5g731. Slice 907 results (new tooling)
+
+Slice 906 closed VERIFIED (falsifier
+diff-falsifier-s906-max, 5/5 mutants
+killed). Arm449394 body @449394
+(v==101h; supersedes s902 seam):
+[47183c]=4, tick->[471840], 44ae08
+seam; BLOCK1 (word[461fc0]!=0 AND
+stack==10h): byte&=f3h, [461fc0]=0,
+[471848]=stack-lo, 44b760 disc;
+BLOCK2 (word[461fc2]!=0 AND
+stack==11h): byte&=dfh, [461fc2]=0,
+[471848]=1100h, 44b760 disc; blocks
+mutually exclusive; exit ret0.
+Modelled: sprite_fn448e94_arm449394_449394.
+Tests (NEW): targeted OK, assets
+954/954 (7.6s). Falsifier pending.
+
+## 5g732. Slice 908 results (new tooling)
+
+Slice 907 closed VERIFIED (falsifier
+diff-falsifier-s907-max, 6/6 mutants
+killed). Arm44944f body @44944f
+(v==102h; supersedes s902 seam):
+[47183c]=5, word[471848]=stack-lo,
+tick->[471840], 44ae08 seam disc,
+44b760 seam disc, jmp44949b ret0.
+Fn448e94 now FULLY sliced (head,
+big-arm head, arm448f87, tail449019,
+arm448f5b loop, arm44907a head,
+arm449124, arm44918d, imm arms,
+arm449394, arm44944f). Modelled:
+sprite_fn448e94_arm44944f_44944f.
+Tests (NEW): targeted OK, assets
+955/955 (7.9s). Falsifier pending.
+
+## 5g733. Slice 909 results (new tooling)
+
+Slice 908 closed VERIFIED (falsifier
+diff-falsifier-s908-max, 5/5 mutants
+killed; ecx-imm doc typo fixed
+doc-only + targeted rerun OK).
+Fn4494b4 @4494b4: cmp eax,ffh
+SIGNED jle -> arg unchanged; else
+sar eax,8 (arith; reachable only
+positive>ffh so sar==shr on-domain);
+call [4732a4] seam; test ax WORD;
+setne/and/setne chain -> ret 1 iff
+seam low16!=0 (@4494b4-4494dc).
+Modelled: sprite_fn4494b4_4494b4.
+Tests (NEW): targeted OK, assets
+956/956 (7.3s). Falsifier pending.
+
+## 5g734. Slice 910 results (new tooling)
+
+Slice 909 closed VERIFIED (falsifier
+diff-falsifier-s909-max, 5/5 mutants
+killed). Fn4494e0 @4494e0 (entry
+after fn4494b4 ret + padding):
+44ab90 seam result -> [471954];
+obj -> [462008]; 44e1a0 seam dead;
+xor eax RET0 always (@4494e0-
+44950e). Modelled:
+sprite_fn4494e0_4494e0. Tests
+(NEW): targeted OK, assets 957/957
+(7.9s). Falsifier VERIFIED
+(diff-falsifier-s910-max); 910 CLOSED.
+
+## 5g735. s910 checkpoint close (901-910)
+
+Slices 901-910 all CLOSED VERIFIED
+(falsifiers s901-max, s902-max,
+s903-max, s904-max, s905-max,
+s906-max, s907-max, s908-max,
+s909-max, s910-max; 899-style delta
+not needed this window). Fn448e94
+COMPLETE (head, big-arm head, all
+arms: 448f5b loop, 448f87, 44907a
+head, 449124/44918d real imm arms,
+direct imm micros, 449394, 44944f,
+449491+tail449019 ret0 tails).
+Then fn4494b4 (909) + fn4494e0
+(910). Checkpoint: full five via
+PARALLEL runner ALL OK, 18.5s wall.
+New tooling default; commit every
+10 slices. This checkpoint commits
+901-910.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
