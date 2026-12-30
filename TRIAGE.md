@@ -18207,6 +18207,211 @@ trunc both sides match), engine
 66/66, sdl 19/19, viewer 6/6,
 blk0 17/17.
 
+## 5g477. Slice 661 results (pool transfer)
+
+Transfer @44e830: ebx=eax src,
+ecx=edx dst; entry [dst+10h]==0
+-> ret immediate; loop while
+[dst+10h]!=0: unlink dst head
+(first/prev/next fixups, count--),
+append src tail (empty-src first
+case, prev fixups, count++).
+Drains dst head-first into src
+tail, order preserved.
+Modelled: pool_transfer_44e830.
+
+Tests: assets 705/705 ([1,2]+[3,4]
+->[1,2,3,4] counts4/0, empty-src
+[7], dst-empty immediate branch,
+order [9,8,7,6]), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g478. Slice 662 results (pool replace)
+
+Replace @44e8a4: ebp=eax node,
+ebx=edx other; BYTE[other]&6 or
+BYTE[node]&6 -> eax0 ret; size
+[ebx+4] vs [ebp+4] mismatch ->
+eax0. Else dispose 44e688 SEAM
+(mode 44e66c iff node byte&4 —
+UNREACHABLE: value4 already in
+&6 gate, faithful dead branch),
+walk [ebx+8] chain insert 44e3b0
+SEAM + memcpy size when ok,
+eax1 ret.
+Modelled: pool_replace_44e8a4.
+
+Tests: assets 706/706 (other-flag
+reject, node-flag reject, size
+reject, replaced copies2 mode0,
+flag4 rejected-node pin,
+0x106 byte-trunc other reject),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g479. Slice 663 results (callback finds)
+
+Find-payload @44e91c: walk
+[eax+8], cb([node] payload, saved
+ebx arg) SEAM; eax==0 match ->
+ret [node] payload deref; else
+next [node+4]; empty/exhaust 0.
+Find-node @44e950 twin returns
+node ptr itself. cb result tested
+full dword (0x100000000 truncs 0).
+Modelled: pool_cb_find_payload_44e91c,
+pool_cb_find_node_44e950.
+
+Tests: assets 707/707 (payload
+found idx1 0xB0, node found idx1
+0x600, all-nonzero cb ret0,
+empty ret0, trunc-zero cb found,
+node idx0), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g480. Slice 664 results (pool contains pair)
+
+Contains-node @44e980: walk
+[eax+8], cmp node-ptr eax vs
+target edx, next [node+4]; match
+eax1 ret, empty/exhaust eax0.
+Contains-key @44e99c twin: cmp
+edx vs [node] head dword; match
+eax1. Both dword compares.
+Modelled: pool_contains_node_44e980,
+pool_contains_key_44e99c.
+
+Tests: assets 708/708 (node found
+idx1 ret1, empty ret0, miss ret0,
+key found idx1, dword-trunc key
+found, empty key ret0, key miss
+ret0), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g481. Slice 665 results (pool move-to-tail)
+
+Move @44e9b8: ecx=eax list,
+esi=edx node; unlink node
+(prev/next/first/last fixups,
+count--), append same-list tail
+(empty-first case prev=0, else
+last.next/prev fixups, last=node,
+next=0, count++). Net count same;
+node ends at tail. Absent node
+unchecked in binary -> seam.
+Modelled: pool_move_to_tail_44e9b8.
+
+Tests: assets 709/709 (head->tail
+[2,3,1], tail stays, sole node
+stays, mid [1,3,2], absent seam
+unchanged), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g482. Slice 666 results (pool move-after)
+
+Move-after @44ea14: edi=eax list,
+edx=node, ebx=after (0=head).
+Unlink node same-list (fixups,
+count--), then insert: ebx0 ->
+head (prev0/next=oldfirst);
+else after.next splice (next0 ->
+last=node), count++. Absent
+node/after unchecked -> seams.
+Modelled: pool_move_after_44ea14.
+
+Tests: assets 710/710 (to-head
+[3,1,2], after-mid [2,1,3], head
+stay, after-tail [1,3,2],
+node-absent seam, after-absent
+seam append), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g483. Slice 667 results (callback iterates)
+
+Iterate @44ea80: cb==0 -> ret
+eax=list-ptr untouched; empty
+first -> eax0; else walk calling
+cb(payload, saved-ebx) SEAM with
+next preloaded, end eax0.
+Iterate-next @44eaac twin: cb
+arg2 = next node [node+4] instead
+(no saved reg). Both ret eax0
+after full walk.
+Modelled: pool_cb_iterate_44ea80,
+pool_cb_iterate_next_44eaac.
+
+Tests: assets 711/711 (iterated
+3 calls saved_ebx ret0, cb-null
+ret listptr calls0, empty ret0,
+next-arg 2 calls, next cb-null
+ret listptr), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g484. Slice 668 results (global list append/pop)
+
+Desc @472680: first [472688],
+last [47268c], count [472690].
+Append @44ead0: empty -> first=
+node prev0; else last.next=node
+prev=last; last=node next0
+count++. Pop-head @44eb14:
+count0 -> error 44dc20(0ch)
+SEAM; else unlink head count--
+ret node.
+Modelled: global_append_44ead0,
+global_pop_head_44eb14.
+
+Tests: assets 712/712 (append
+empty first/last same count1,
+append tail count2 last222,
+pop ret111 out[222] count1,
+pop empty error-arg0ch retNone),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g485. Slice 669 results (global insert wrap)
+
+Wrap @44eb64: ebx=eax input;
+insert 44e3b0(desc 462354, 0)
+SEAM; eax=ebx-4; result==0 ->
+error 44dc8c SEAM ret; else
+[node]=input-4 store ret.
+Modelled: global_insert_wrap_44eb64.
+
+Tests: assets 713/713 (stored
+0xffc desc462354, null-insert
+error seam storedNone, input0
+dword-wrap fffffffc, input5
+stored1), engine 66/66, sdl
+19/19, viewer 6/6, blk0 17/17.
+
+## 5g486. Slice 670 results (heap best-fit)
+
+Bestfit @44eb8c: ecx=request,
+walk desc [46235c] chain unsigned:
+size=[[node]]; size<request skip
+(jb); first-fit-size or strict
+new-best (jae keep) -> smallest
+>=request, ties keep first. Fit:
+unlink, 44e570 insert SEAM,
+44fa50 zero SEAM, ret ptr+4.
+No-fit: 44dc6c(1,req+4) SEAM;
+null ret0 else store req at
+block head ret+4. Zero-size
+take leaves best-size ebx=0
+sentinel, next qualifying block
+takes unconditionally (R1-proved).
+Modelled: heap_bestfit_44eb8c.
+
+Tests: assets 714/714 (req15 idx1
+size20, exact20 idx1, tie idx0,
+req31 alloc-stored31, alloc-null
+ret0, empty-list alloc, req0
+size0 idx0, zero-sentinel
+[0,5]->idx1size5, [0,0]->idx1),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

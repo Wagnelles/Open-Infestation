@@ -28904,6 +28904,489 @@ def pool_find_44e804(key_edx: int, elem_keys: list) -> dict:
             "found_index": None}
 
 
+def pool_transfer_44e830(src_nodes: list, dst_nodes: list) -> dict:
+    """Pool transfer @44e830
+    (slice 661): ebx=eax src-list,
+    ecx=edx dst-list; fields +8
+    first +c last +10h count.
+    Entry edx=[dst+10h] test je
+    44e89f pops ret (@44e834-3d).
+    Loop while [dst+10h]!=0
+    (@44e899-9d jne 44e83f):
+    unlink dst head node edi
+    (first/prev/next fixups,
+    [dst+10h]--) then append to
+    src tail (empty: src.first=
+    edi, edi.prev=0; else
+    last.next=edi, edi.prev=last;
+    src.last=edi, edi.next=0,
+    [src+10h]++). Drains dst
+    head-first into src tail,
+    order preserved."""
+    steps = ["dst_count_entry_test"]
+    src = list(src_nodes)
+    dst = list(dst_nodes)
+    if len(dst) == 0:
+        steps.append("dst_empty_immediate_ret")
+        return {"steps": steps, "branch": "dst_empty_immediate",
+                "src_out": src, "dst_out": dst,
+                "src_count": len(src), "dst_count": 0}
+    steps.append("transfer_loop")
+    while dst:
+        node = dst.pop(0)
+        steps.append("unlink_dst_head")
+        src.append(node)
+        steps.append("append_src_tail")
+    return {"steps": steps, "branch": "transferred",
+            "src_out": src, "dst_out": dst,
+            "src_count": len(src), "dst_count": 0}
+
+
+def pool_replace_44e8a4(other_flags: int, node_flags: int,
+                        size_match: bool,
+                        chain_insert_ok: list) -> dict:
+    """Node replace @44e8a4
+    (slice 662): ebp=eax node,
+    ebx=edx other. test BYTE
+    [edx],6 jne 44e8c0 eax=0
+    (@44e8ad-b0); test BYTE
+    [ebp],6 jne eax=0
+    (@44e8b2-b6); cmp [ebx+4]
+    [ebp+4] je 44e8c4 else
+    eax=0 (@44e8b8-be/c0-c2).
+    dh=[ebp] byte; test dh,4:
+    set edx=44e66c clear edx=0;
+    call 44e688 dispose s503
+    SEAM (@44e8c4-d7). Walk
+    [ebx+8] chain: ecx=[ebp+4]
+    size, esi=[src] payload,
+    call 44e3b0 insert s500
+    SEAM; ok -> memcpy size
+    bytes dword+tail SEAM;
+    next [ebx+4] (@44e8dc-0c).
+    End eax=1 (@44e90e) pops."""
+    steps = ["flags_gate_other"]
+    of = other_flags & 0xFF
+    nf = node_flags & 0xFF
+    if of & 0x6:
+        steps.append("other_flags_reject0")
+        return {"steps": steps, "branch": "rejected_other_flags",
+                "ret_eax": 0, "dispose_mode": None, "copies": 0}
+    steps.append("flags_gate_node")
+    if nf & 0x6:
+        steps.append("node_flags_reject0")
+        return {"steps": steps, "branch": "rejected_node_flags",
+                "ret_eax": 0, "dispose_mode": None, "copies": 0}
+    steps.append("size_cmp")
+    if not size_match:
+        steps.append("size_reject0")
+        return {"steps": steps, "branch": "rejected_size",
+                "ret_eax": 0, "dispose_mode": None, "copies": 0}
+    dispose_mode = 0x44E66C if (nf & 0x4) else 0
+    steps.append("dispose_44e688_seam")
+    steps.append("walk_chain_insert_copy_seams")
+    copies = sum(1 for ok in chain_insert_ok if ok)
+    return {"steps": steps, "branch": "replaced", "ret_eax": 1,
+            "dispose_mode": dispose_mode, "copies": copies}
+
+
+def pool_cb_find_payload_44e91c(payloads: list,
+                                cb_results: list) -> dict:
+    """Callback find-payload
+    @44e91c (slice 663): ecx=ebx
+    saved arg, ebx=[eax+8] first,
+    [esp]=edx callback. Loop:
+    edx=ecx, eax=[ebx] payload,
+    call [esp] cb SEAM eax=payload
+    edx=saved; eax==0 -> eax=ebx
+    node jmp done; else ebx=
+    [ebx+4] next (@44e92c-40).
+    Done: eax!=0 -> eax=[eax]
+    payload (@44e944-48); ret
+    payload or 0 (empty/exhaust)."""
+    steps = ["load_first_cb_seam"]
+    if len(payloads) == 0:
+        steps.append("empty_ret0")
+        return {"steps": steps, "branch": "empty_ret0", "ret": 0,
+                "found_index": None}
+    steps.append("walk_cb_seam")
+    for i, cbr in enumerate(cb_results):
+        if (cbr & 0xFFFFFFFF) == 0:
+            steps.append("cb_zero_match_deref")
+            return {"steps": steps, "branch": "found_payload",
+                    "ret": payloads[i] & 0xFFFFFFFF, "found_index": i}
+    steps.append("exhausted_ret0")
+    return {"steps": steps, "branch": "not_found_ret0", "ret": 0,
+            "found_index": None}
+
+
+def pool_cb_find_node_44e950(node_ids: list,
+                             cb_results: list) -> dict:
+    """Callback find-node
+    @44e950 (slice 663): twin of
+    44e91c but returns node ptr:
+    [esp]=edx cb, ecx=ebx saved,
+    ebx=[eax+8]; loop edx=ecx
+    eax=[ebx] call [esp] SEAM;
+    eax==0 -> eax=ebx node ret
+    (@44e960-71); exhaust/empty
+    eax=0 ret (@44e972-7f)."""
+    steps = ["load_first_cb_seam"]
+    if len(node_ids) == 0:
+        steps.append("empty_ret0")
+        return {"steps": steps, "branch": "empty_ret0", "ret": 0,
+                "found_index": None}
+    steps.append("walk_cb_seam")
+    for i, cbr in enumerate(cb_results):
+        if (cbr & 0xFFFFFFFF) == 0:
+            steps.append("cb_zero_match_node")
+            return {"steps": steps, "branch": "found_node",
+                    "ret": node_ids[i] & 0xFFFFFFFF, "found_index": i}
+    steps.append("exhausted_ret0")
+    return {"steps": steps, "branch": "not_found_ret0", "ret": 0,
+            "found_index": None}
+
+
+def pool_contains_node_44e980(node_ids: list,
+                              target_id: int) -> dict:
+    """Contains-node @44e980
+    (slice 664): eax=[eax+8]
+    first test je 44e998 eax=0;
+    loop cmp eax,edx jne next
+    [eax+4] (@44e987-96); equal
+    eax=1 ret. Node-pointer
+    identity compare (dword)."""
+    steps = ["load_first"]
+    if len(node_ids) == 0:
+        steps.append("empty_ret0")
+        return {"steps": steps, "branch": "empty_ret0", "ret_eax": 0,
+                "found_index": None}
+    steps.append("walk_cmp_node")
+    tgt = target_id & 0xFFFFFFFF
+    for i, n in enumerate(node_ids):
+        if (n & 0xFFFFFFFF) == tgt:
+            steps.append("match_ret1")
+            return {"steps": steps, "branch": "found_ret1",
+                    "ret_eax": 1, "found_index": i}
+    steps.append("exhausted_ret0")
+    return {"steps": steps, "branch": "not_found_ret0", "ret_eax": 0,
+            "found_index": None}
+
+
+def pool_contains_key_44e99c(elem_keys: list, key_edx: int) -> dict:
+    """Contains-key @44e99c
+    (slice 664): eax=[eax+8]
+    first test je 44e9b5 eax=0;
+    loop cmp edx,[eax] jne next
+    [eax+4] (@44e9a3-b3); equal
+    eax=1 ret (@44e9a7-a8).
+    Head-dword key compare."""
+    steps = ["load_first"]
+    if len(elem_keys) == 0:
+        steps.append("empty_ret0")
+        return {"steps": steps, "branch": "empty_ret0", "ret_eax": 0,
+                "found_index": None}
+    steps.append("walk_cmp_key")
+    key = key_edx & 0xFFFFFFFF
+    for i, k in enumerate(elem_keys):
+        if (k & 0xFFFFFFFF) == key:
+            steps.append("match_ret1")
+            return {"steps": steps, "branch": "found_ret1",
+                    "ret_eax": 1, "found_index": i}
+    steps.append("exhausted_ret0")
+    return {"steps": steps, "branch": "not_found_ret0", "ret_eax": 0,
+            "found_index": None}
+
+
+def pool_move_to_tail_44e9b8(nodes: list, node_id: int) -> dict:
+    """Move-to-tail @44e9b8
+    (slice 665): ecx=eax list,
+    esi=edx node. Unlink node:
+    prev=[node+8] next=[node+4];
+    prev==0 -> [list+8]=next else
+    [prev+4]=next; next==0 ->
+    [list+c]=prev else
+    [next+8]=prev; dec
+    [list+10h] (@44e9bb-df).
+    Append same list tail: first
+    ==0 -> [list+8]=node prev=0
+    else last.next=node,
+    node.prev=last; [list+c]=
+    node, node.next=0, inc count
+    (@44e9e2-0d). Count net same.
+    Node-absent is caller-guaranteed
+    in binary (no check) -> seam."""
+    steps = ["unlink_node_fixups"]
+    out = list(nodes)
+    nid = node_id & 0xFFFFFFFF
+    idx = None
+    for i, n in enumerate(out):
+        if (n & 0xFFFFFFFF) == nid:
+            idx = i
+            break
+    if idx is None:
+        steps.append("node_absent_seam")
+        return {"steps": steps, "branch": "node_absent_seam",
+                "out": out, "count": len(out)}
+    node = out.pop(idx)
+    steps.append("append_tail_fixups")
+    out.append(node)
+    return {"steps": steps, "branch": "moved_to_tail",
+            "out": out, "count": len(out)}
+
+
+def pool_move_after_44ea14(nodes: list, node_id: int,
+                           after_id) -> dict:
+    """Move-after @44ea14
+    (slice 666): edi=eax list,
+    edx=node, ebx=after-node
+    (0=head). Unlink node from
+    list first: prev/next/first/
+    last fixups, count--
+    (@44ea19-37). ebx==0: insert
+    head: node.prev=0, node.next=
+    oldfirst, oldfirst.prev=node,
+    first=node (@44ea3e-54).
+    Else: node.next=[after+4],
+    after.next=node, node.prev=
+    after; next==0 -> last=node
+    (@44ea56-6f) else next.prev=
+    node (@44ea73). inc count.
+    Same list both halves. Absent
+    node/after -> seam (binary
+    unchecked)."""
+    steps = ["unlink_node_fixups"]
+    out = list(nodes)
+    nid = node_id & 0xFFFFFFFF
+    idx = None
+    for i, n in enumerate(out):
+        if (n & 0xFFFFFFFF) == nid:
+            idx = i
+            break
+    if idx is None:
+        steps.append("node_absent_seam")
+        return {"steps": steps, "branch": "node_absent_seam",
+                "out": out, "count": len(out)}
+    node = out.pop(idx)
+    if after_id is None:
+        steps.append("insert_head")
+        out.insert(0, node)
+        return {"steps": steps, "branch": "moved_to_head",
+                "out": out, "count": len(out)}
+    steps.append("insert_after")
+    aid = after_id & 0xFFFFFFFF
+    aidx = None
+    for i, n in enumerate(out):
+        if (n & 0xFFFFFFFF) == aid:
+            aidx = i
+            break
+    if aidx is None:
+        steps.append("after_absent_seam")
+        out.append(node)
+        return {"steps": steps, "branch": "after_absent_seam",
+                "out": out, "count": len(out)}
+    out.insert(aidx + 1, node)
+    return {"steps": steps, "branch": "moved_after",
+            "out": out, "count": len(out)}
+
+
+def pool_cb_iterate_44ea80(list_id: int, payloads: list,
+                           cb_nonnull: bool) -> dict:
+    """Callback iterate @44ea80
+    (slice 667): [esp]=edx cb,
+    ecx=ebx saved; cb==0 je
+    44eaa4 ret eax=list-ptr
+    untouched (@44ea89-8b);
+    eax=[eax+8] first test je
+    ret eax=0 (@44ea8d-92). Loop:
+    edx=ecx saved, ebx=[node+4]
+    next preloaded, eax=[node]
+    payload, call cb SEAM
+    (eax=payload, edx=saved-ebx);
+    eax=ebx next test jne loop;
+    end eax=0 ret (@44ea94-a8)."""
+    steps = ["cb_null_test"]
+    lid = list_id & 0xFFFFFFFF
+    if not cb_nonnull:
+        steps.append("cb_null_ret_listptr")
+        return {"steps": steps, "branch": "cb_null_ret_listptr",
+                "ret_eax": lid, "calls": 0, "cb_arg2": "saved_ebx"}
+    if len(payloads) == 0:
+        steps.append("empty_ret0")
+        return {"steps": steps, "branch": "empty_ret0", "ret_eax": 0,
+                "calls": 0, "cb_arg2": "saved_ebx"}
+    steps.append("walk_cb_saved_arg_seam")
+    return {"steps": steps, "branch": "iterated_ret0", "ret_eax": 0,
+            "calls": len(payloads), "cb_arg2": "saved_ebx"}
+
+
+def pool_cb_iterate_next_44eaac(list_id: int, payloads: list,
+                                cb_nonnull: bool) -> dict:
+    """Callback iterate-next
+    @44eaac (slice 667): twin of
+    44ea80 minus saved register:
+    [esp]=edx cb test je ret
+    eax=listptr (@44eab2-b4);
+    first test je eax=0; loop:
+    edx=[node+4] NEXT preloaded,
+    eax=[node] payload, call cb
+    SEAM (eax=payload, edx=next);
+    eax=edx next, test jne;
+    end eax=0 (@44eabd-cb+)."""
+    steps = ["cb_null_test"]
+    lid = list_id & 0xFFFFFFFF
+    if not cb_nonnull:
+        steps.append("cb_null_ret_listptr")
+        return {"steps": steps, "branch": "cb_null_ret_listptr",
+                "ret_eax": lid, "calls": 0, "cb_arg2": "next_node"}
+    if len(payloads) == 0:
+        steps.append("empty_ret0")
+        return {"steps": steps, "branch": "empty_ret0", "ret_eax": 0,
+                "calls": 0, "cb_arg2": "next_node"}
+    steps.append("walk_cb_next_arg_seam")
+    return {"steps": steps, "branch": "iterated_ret0", "ret_eax": 0,
+            "calls": len(payloads), "cb_arg2": "next_node"}
+
+
+def global_append_44ead0(nodes: list, node_id: int) -> dict:
+    """Global append @44ead0
+    (slice 668): desc ebx=
+    472680, first [472688],
+    last [47268c], count
+    [472690]. edx=eax node;
+    ecx=first test jne ee;
+    empty: first=node,
+    [node+8]=0 (@44ead5-e9);
+    else last.next=node,
+    node.prev=last (@44eaee-
+    fe). Common: last=node,
+    [node+4]=0, count++
+    (@44eb01-11)."""
+    steps = ["first_test"]
+    out = list(nodes)
+    node = node_id & 0xFFFFFFFF
+    if len(out) == 0:
+        steps.append("empty_first_set_prev0")
+        branch = "append_empty"
+    else:
+        steps.append("append_after_last")
+        branch = "append_tail"
+    out.append(node)
+    steps.append("last_set_next0_count_inc")
+    return {"steps": steps, "branch": branch, "out": out,
+            "count": len(out), "first": out[0], "last": out[-1]}
+
+
+def global_pop_head_44eb14(nodes: list) -> dict:
+    """Global pop-head @44eb14
+    (slice 668): cmp count
+    [472690],0 je 44eb55
+    eax=0ch call 44dc20 error
+    SEAM (@44eb17-1e,55-5a);
+    else eax=first, unlink head
+    (prev/next fixups: first=
+    next, next.prev=prev),
+    count--, eax=node ret
+    (@44eb20-54)."""
+    steps = ["count_test"]
+    out = list(nodes)
+    if len(out) == 0:
+        steps.append("empty_error_44dc20_seam")
+        return {"steps": steps, "branch": "empty_error_seam",
+                "out": out, "count": 0, "ret_node": None,
+                "error_arg": 0xC}
+    steps.append("unlink_head_count_dec")
+    node = out.pop(0)
+    return {"steps": steps, "branch": "popped_head",
+            "out": out, "count": len(out), "ret_node": node,
+            "error_arg": None}
+
+
+def global_insert_wrap_44eb64(input_ptr: int,
+                              insert_ok: bool) -> dict:
+    """Global insert wrap
+    @44eb64 (slice 669):
+    ebx=eax input; eax=
+    462354 desc, edx=0,
+    call 44e3b0 insert s500
+    SEAM; edx=new node eax
+    result; eax=ebx-4 lea
+    (@44eb66-76); edx==0 ->
+    call 44dc8c error SEAM
+    pops ret (@44eb79-89);
+    else [edx]=eax store
+    input-4 at node payload
+    pops ret (@44eb7d-81)."""
+    steps = ["insert_44e3b0_seam"]
+    stored = (input_ptr - 4) & 0xFFFFFFFF
+    if not insert_ok:
+        steps.append("insert_null_error_44dc8c_seam")
+        return {"steps": steps, "branch": "insert_null_error_seam",
+                "stored_value": None}
+    steps.append("store_input_minus4")
+    return {"steps": steps, "branch": "stored_input_minus4",
+            "stored_value": stored, "desc": 0x462354}
+
+
+def heap_bestfit_44eb8c(request_ecx: int, block_sizes: list,
+                        alloc_ok: bool) -> dict:
+    """Best-fit alloc @44eb8c
+    (slice 670): ecx=eax request;
+    eax=[46235c] desc+8 first
+    free node; esi=best-node=0
+    ebx=best-size=0 (@44eb92-9d).
+    Walk: edx=[[node]] block-size
+    head dword; cmp edx,ecx jb
+    next (unsigned < request
+    skip); ebx(best-size)==0 or
+    edx<ebx (jae skip) -> ebx=edx,
+    esi=node (@44eba1-b5); next
+    [node+4]. NOTE zero-size
+    take leaves ebx=0 sentinel,
+    so next qualifying block
+    takes unconditionally. Fit: unlink node
+    from 462354 list, count--,
+    44e570 global-insert SEAM,
+    zero-fill 44fa50 SEAM
+    (ptr=payload+4, size=req),
+    ret payload+4 (@44ebc0-0d).
+    No fit: alloc 44dc6c(1,
+    req+4) SEAM; null ret0;
+    else ret block+4 with
+    [block]=req stored
+    (@44ec0f-26)."""
+    steps = ["walk_bestfit_unsigned"]
+    req = request_ecx & 0xFFFFFFFF
+    best_idx = None
+    best_size = 0
+    for i, s in enumerate(block_sizes):
+        sz = s & 0xFFFFFFFF
+        if sz < req:
+            steps.append("skip_below_request")
+            continue
+        if best_size == 0 or sz < best_size:
+            best_idx = i
+            best_size = sz
+            steps.append("new_best")
+        else:
+            steps.append("keep_best")
+    if best_idx is not None:
+        steps.append("unlink_insert_zero_seams")
+        return {"steps": steps, "branch": "fit_found_seam",
+                "best_index": best_idx, "best_size": best_size,
+                "req_stored": None, "alloc_null": False}
+    steps.append("no_fit_alloc_seam")
+    if not alloc_ok:
+        steps.append("alloc_null_ret0")
+        return {"steps": steps, "branch": "alloc_null_ret0",
+                "best_index": None, "best_size": 0,
+                "req_stored": None, "alloc_null": True}
+    steps.append("alloc_store_size_ret")
+    return {"steps": steps, "branch": "no_fit_alloc_stored",
+            "best_index": None, "best_size": 0,
+            "req_stored": req, "alloc_null": False}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

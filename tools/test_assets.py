@@ -14468,6 +14468,181 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual(pf(16, [0x100000010])["branch"],
                          "found_unlink_seam")
 
+    def test_pooltransfer_44e830(self):
+        # slice 661: pool transfer 44e830 (drain dst head into src tail)
+        pt = assets.pool_transfer_44e830
+        r = pt([1, 2], [3, 4])
+        self.assertEqual((r["branch"], r["src_out"], r["dst_out"],
+                          r["src_count"], r["dst_count"]),
+                         ("transferred", [1, 2, 3, 4], [], 4, 0))
+        r = pt([], [7])
+        self.assertEqual((r["src_out"], r["src_count"]), ([7], 1))
+        r = pt([5], [])
+        self.assertEqual((r["branch"], r["src_out"], r["src_count"]),
+                         ("dst_empty_immediate", [5], 1))
+        r = pt([9], [8, 7, 6])
+        self.assertEqual(r["src_out"], [9, 8, 7, 6])
+
+    def test_poolreplace_44e8a4(self):
+        # slice 662: pool replace 44e8a4 (flags/size gates, dispose, copy walk)
+        pr = assets.pool_replace_44e8a4
+        r = pr(2, 0, True, [True])
+        self.assertEqual((r["branch"], r["ret_eax"], r["dispose_mode"]),
+                         ("rejected_other_flags", 0, None))
+        r = pr(0, 2, True, [True])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("rejected_node_flags", 0))
+        r = pr(0, 0, False, [True])
+        self.assertEqual((r["branch"], r["ret_eax"]), ("rejected_size", 0))
+        r = pr(0, 1, True, [True, False, True])
+        self.assertEqual((r["branch"], r["ret_eax"], r["dispose_mode"],
+                          r["copies"]), ("replaced", 1, 0, 2))
+        self.assertEqual(pr(0, 4, True, [True])["branch"],
+                         "rejected_node_flags")
+        self.assertEqual(pr(0x106, 0, True, [])["branch"],
+                         "rejected_other_flags")
+
+    def test_poolcbfind_44e91c(self):
+        # slice 663: callback finds 44e91c payload / 44e950 node
+        fp = assets.pool_cb_find_payload_44e91c
+        fn = assets.pool_cb_find_node_44e950
+        r = fp([0xA0, 0xB0, 0xC0], [1, 0, 1])
+        self.assertEqual((r["branch"], r["ret"], r["found_index"]),
+                         ("found_payload", 0xB0, 1))
+        r = fn([0x500, 0x600], [5, 0])
+        self.assertEqual((r["branch"], r["ret"], r["found_index"]),
+                         ("found_node", 0x600, 1))
+        self.assertEqual((fp([1], [1])["branch"], fp([1], [1])["ret"]),
+                         ("not_found_ret0", 0))
+        self.assertEqual(fn([], [])["branch"], "empty_ret0")
+        self.assertEqual(fp([0xDEAD], [0x100000000])["branch"],
+                         "found_payload")
+        self.assertEqual(fn([0x500], [0])["ret"], 0x500)
+
+    def test_poolcontains_44e980(self):
+        # slice 664: contains node 44e980 / contains key 44e99c
+        cn = assets.pool_contains_node_44e980
+        ck = assets.pool_contains_key_44e99c
+        r = cn([0x500, 0x600], 0x600)
+        self.assertEqual((r["branch"], r["ret_eax"], r["found_index"]),
+                         ("found_ret1", 1, 1))
+        self.assertEqual((cn([], 1)["branch"], cn([], 1)["ret_eax"]),
+                         ("empty_ret0", 0))
+        self.assertEqual((cn([1, 2], 3)["branch"],
+                          cn([1, 2], 3)["ret_eax"]),
+                         ("not_found_ret0", 0))
+        r = ck([10, 20], 20)
+        self.assertEqual((r["branch"], r["ret_eax"], r["found_index"]),
+                         ("found_ret1", 1, 1))
+        self.assertEqual((ck([0x100000010], 16)["branch"],
+                          ck([0x100000010], 16)["ret_eax"]),
+                         ("found_ret1", 1))
+        self.assertEqual((ck([], 16)["branch"], ck([], 16)["ret_eax"]),
+                         ("empty_ret0", 0))
+        self.assertEqual(ck([16], 15)["ret_eax"], 0)
+
+    def test_poolmovetail_44e9b8(self):
+        # slice 665: pool move-to-tail 44e9b8 (unlink + append same list)
+        mt = assets.pool_move_to_tail_44e9b8
+        r = mt([1, 2, 3], 1)
+        self.assertEqual((r["branch"], r["out"], r["count"]),
+                         ("moved_to_tail", [2, 3, 1], 3))
+        r = mt([1, 2, 3], 3)
+        self.assertEqual((r["out"], r["count"]), ([1, 2, 3], 3))
+        r = mt([7], 7)
+        self.assertEqual((r["out"], r["count"]), ([7], 1))
+        r = mt([1, 2], 9)
+        self.assertEqual((r["branch"], r["out"]),
+                         ("node_absent_seam", [1, 2]))
+        self.assertEqual(mt([1, 2, 3], 2)["out"], [1, 3, 2])
+
+    def test_poolmoveafter_44ea14(self):
+        # slice 666: pool move-after 44ea14 (unlink, head/after insert)
+        ma = assets.pool_move_after_44ea14
+        r = ma([1, 2, 3], 3, None)
+        self.assertEqual((r["branch"], r["out"], r["count"]),
+                         ("moved_to_head", [3, 1, 2], 3))
+        self.assertEqual(ma([1, 2, 3], 1, 2)["out"], [2, 1, 3])
+        self.assertEqual(ma([1, 2, 3], 1, None)["out"], [1, 2, 3])
+        self.assertEqual(ma([1, 2, 3], 2, 3)["out"], [1, 3, 2])
+        r = ma([1, 2], 9, 1)
+        self.assertEqual((r["branch"], r["out"]),
+                         ("node_absent_seam", [1, 2]))
+        r = ma([1, 2], 1, 9)
+        self.assertEqual((r["branch"], r["out"]),
+                         ("after_absent_seam", [2, 1]))
+
+    def test_poolcbiter_44ea80(self):
+        # slice 667: callback iterate 44ea80 saved-arg / 44eaac next-arg
+        it = assets.pool_cb_iterate_44ea80
+        inn = assets.pool_cb_iterate_next_44eaac
+        r = it(0x472184, [1, 2, 3], True)
+        self.assertEqual((r["branch"], r["ret_eax"], r["calls"],
+                          r["cb_arg2"]),
+                         ("iterated_ret0", 0, 3, "saved_ebx"))
+        r = it(0x472184, [1], False)
+        self.assertEqual((r["branch"], r["ret_eax"], r["calls"]),
+                         ("cb_null_ret_listptr", 0x472184, 0))
+        self.assertEqual((inn(0x472184, [], True)["branch"],
+                          inn(0x472184, [], True)["ret_eax"]),
+                         ("empty_ret0", 0))
+        r = inn(0x472184, [9, 9], True)
+        self.assertEqual((r["branch"], r["calls"], r["cb_arg2"]),
+                         ("iterated_ret0", 2, "next_node"))
+        self.assertEqual(inn(0x472184, [1], False)["ret_eax"], 0x472184)
+
+    def test_globalappend_44ead0(self):
+        # slice 668: global append 44ead0 + pop-head 44eb14 (desc 472680)
+        ga = assets.global_append_44ead0
+        gp = assets.global_pop_head_44eb14
+        r = ga([], 0x111)
+        self.assertEqual((r["branch"], r["out"], r["count"], r["first"],
+                          r["last"]),
+                         ("append_empty", [0x111], 1, 0x111, 0x111))
+        r = ga([0x111], 0x222)
+        self.assertEqual((r["branch"], r["out"], r["count"], r["last"]),
+                         ("append_tail", [0x111, 0x222], 2, 0x222))
+        r = gp([0x111, 0x222])
+        self.assertEqual((r["branch"], r["out"], r["count"],
+                          r["ret_node"], r["error_arg"]),
+                         ("popped_head", [0x222], 1, 0x111, None))
+        r = gp([])
+        self.assertEqual((r["branch"], r["count"], r["ret_node"],
+                          r["error_arg"]),
+                         ("empty_error_seam", 0, None, 0xC))
+
+    def test_globalinsertwrap_44eb64(self):
+        # slice 669: global insert wrap 44eb64 (insert, store input-4)
+        gi = assets.global_insert_wrap_44eb64
+        r = gi(0x1000, True)
+        self.assertEqual((r["branch"], r["stored_value"], r["desc"]),
+                         ("stored_input_minus4", 0xFFC, 0x462354))
+        r = gi(0x1000, False)
+        self.assertEqual((r["branch"], r["stored_value"]),
+                         ("insert_null_error_seam", None))
+        self.assertEqual(gi(0, True)["stored_value"], 0xFFFFFFFC)
+        self.assertEqual(gi(5, True)["stored_value"], 1)
+
+    def test_heapbestfit_44eb8c(self):
+        # slice 670: heap best-fit 44eb8c (unsigned walk, alloc fallback)
+        bf = assets.heap_bestfit_44eb8c
+        r = bf(15, [10, 20, 30], True)
+        self.assertEqual((r["branch"], r["best_index"], r["best_size"]),
+                         ("fit_found_seam", 1, 20))
+        self.assertEqual(bf(20, [10, 20, 30], True)["best_index"], 1)
+        self.assertEqual(bf(20, [20, 20], True)["best_index"], 0)
+        r = bf(31, [10, 20], True)
+        self.assertEqual((r["branch"], r["req_stored"], r["alloc_null"]),
+                         ("no_fit_alloc_stored", 31, False))
+        r = bf(31, [10, 20], False)
+        self.assertEqual((r["branch"], r["alloc_null"]),
+                         ("alloc_null_ret0", True))
+        self.assertEqual(bf(5, [], True)["branch"], "no_fit_alloc_stored")
+        self.assertEqual(bf(0, [0], True)["best_index"], 0)
+        r = bf(0, [0, 5], True)
+        self.assertEqual((r["best_index"], r["best_size"]), (1, 5))
+        self.assertEqual(bf(0, [0, 0], True)["best_index"], 1)
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
