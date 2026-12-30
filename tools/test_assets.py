@@ -21447,6 +21447,176 @@ class TestPathfind410a08(unittest.TestCase):
                           r["stack_arg_passed"]),
                          ("wrapper_ret", 0x9000, 1, 0, 0x1234))
 
+    def test_sprite1003(self):
+        # slice 1003: fn44b984 head (@44b984-44b9d7)
+        t = assets.sprite_fn44b984_head
+        r = t(0xD000, 100, 0x471B60, 0x471B60, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["call_offsets"]),
+                         ("queue_empty_ret0", 0,
+                          (4, 8, 12, 16, 20, 24, 28, 32)))
+        r = t(0xD000, 4, 0x471B60, 0x471C00, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("small_size_ret0", 0))
+        r = t(0xD000, 5, 0x471B60, 0x471C00, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("copy_head_next", 0x77))
+        r = t(0xD000, 0xFFFFFFFF, 0x471B60, 0x471C00, 0x77)
+        self.assertEqual(r["branch"], "copy_head_next")
+
+    def test_sprite1004(self):
+        # slice 1004: fn44b984 tail (@44b9d7-44ba5b)
+        t = assets.sprite_fn44b984_tail
+        r = t(0xD000, 100, 0x471B60, 0x1000, 20)
+        self.assertEqual((r["branch"], r["ret_eax"], r["copied1"],
+                          r["copied2"], r["skipped"],
+                          r["remain_after"], r["final_cursor"]),
+                         ("tail_ret_dest", 0xD000, 5, 20, 0,
+                          0x1000 + 25, 0x471B60 + 25))
+        r = t(0xD000, 10, 0x471B60, 0x1000, 20)
+        self.assertEqual((r["copied2"], r["skipped"],
+                          r["final_cursor"]),
+                         (5, 15, 0x471B60 + 25))
+        r = t(0xD000, 100, 0x471B60, 0x1000, 0)
+        self.assertEqual((r["copied2"], r["skipped"],
+                          r["remain_after"], r["final_cursor"]),
+                         (0, 0, 0x1000 + 5, 0x471B60 + 5))
+        r = t(0xD000, 100, 0x471F5E, 0x1000, 3)
+        self.assertEqual(r["final_cursor"], 0x471B66)
+        r = t(0xD000, 5, 0x471B60, 0x1000, 7)
+        self.assertEqual((r["copied2"], r["skipped"],
+                          r["remain_after"]),
+                         (0, 7, 0x1000 + 12))
+
+    def test_sprite1005(self):
+        # slice 1005: fn44ba5c micro (@44ba5c-44ba6c)
+        t = assets.sprite_fn44ba5c
+        r = t(0x471B60, 0x471C00)
+        self.assertEqual((r["branch"], r["ret_eax"], r["nonempty"]),
+                         ("queue_nonempty_ret", 0x470001, True))
+        r = t(0x471B60, 0x471B60)
+        self.assertEqual((r["ret_eax"], r["nonempty"]),
+                         (0x470000, False))
+        r = t(0x12345678, 0x12345678)
+        self.assertEqual(r["ret_eax"], 0x12340000)
+
+    def test_sprite1006(self):
+        # slice 1006: fn44ba88 dispatcher (@44ba88-44bab6)
+        t = assets.sprite_fn44ba88
+        r = t(0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("arm_ret0", 0))
+        r = t(2)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["inc_global"]),
+                         ("arm_inc472088_ret0", 0, 0x472088))
+        r = t(3)
+        self.assertEqual((r["branch"], r["inc_global"]),
+                         ("arm_inc47208c_ret0", 0x47208C))
+        r = t(4)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("arm_load45d1f0", 0x45D1F0))
+        r = t(5)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("arm_load472088", 0x472088))
+        r = t(6)
+        self.assertEqual(r["branch"], "arm_ret0")
+        r = t(7)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("default_ret0", 0))
+        r = t(-1)
+        self.assertEqual(r["branch"], "default_ret0")
+
+    def test_sprite1007(self):
+        # slice 1007: fn44bab8 mode6 loop (@44bab8-44bae6)
+        r = assets.sprite_fn44bab8((1, 2, 3, 4, 5, 6, 7, 8), 0x471C00)
+        self.assertEqual((r["branch"], r["ret_eax"], r["call_count"],
+                          r["store_cursor_read"]),
+                         ("mode6_ret", 8, 8, 0x471C00))
+        self.assertEqual(r["call_offsets"],
+                         (4, 8, 12, 16, 20, 24, 28, 32))
+        self.assertEqual(r["seam_results"], (1, 2, 3, 4, 5, 6, 7, 8))
+
+    def test_sprite1008(self):
+        # slice 1008: fn44bfe8 (@44bfe8-44c065)
+        t = assets.sprite_fn44bfe8
+        r = t(0x11, 1, 0, 0x77, 1)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("null_obj_ret0", 0))
+        r = t(0x11, 1, 0x9000, 0xFFFFFFFF, 1)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("vmethod_neg_ret0", 0))
+        r = t(0x11, 1, 0x9000, 0x12345678, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_word47219a"]),
+                         ("flag_clear_ret_upper", 0x12340000, 0))
+        r = t(0x11, 0x10000, 0x9000, 0x42, 3)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_word47219a"], r["arg_flag"]),
+                         ("flag_set_ret1", 1, 1, 0))
+        r = t(0x11, 0x1FFFF, 0x9000, 0x42, 2)
+        self.assertEqual((r["branch"], r["arg_flag"]),
+                         ("flag_clear_ret_upper", 1))
+
+    def test_sprite1009(self):
+        # slice 1009: fn44c068 head (@44c068-44c07f)
+        t = assets.sprite_fn44c068_head
+        r = t(0x1234, 0, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("null_obj_ret_entry", 0x1234))
+        r = t(0x1234, 0x9000, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("loop_next", 0x77))
+
+    def test_sprite1010(self):
+        # slice 1010: fn44c068 loop iteration (@44c07f-44c118)
+        t = assets.sprite_fn44c068_loop
+        r = t(0, 0xA2, 1, 0xA9, 0x77, 0x9000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("below_loop_next", 0x77))
+        r = t(0, 0xA2, 0, 0xA9, 0x77, 0x9000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("below_exit", 0xA9))
+        r = t(0x2718, 0xA2, 1, 0xA9, 0x77, 0x9000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("exit_2718", 0xA2))
+        r = t(5, 0xA2, 1, 0xA9, 0x77, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("cb2_loop_next", 0x77))
+        r = t(5, 0xA2, 1, 0xA9, 0x77, 0x9000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("cb1_loop_next", 0x77))
+        r = t(0, 0xA2, 0x10000, 0xA9, 0x77, 0x9000)
+        self.assertEqual(r["branch"], "below_exit")
+        r = t(0x80000000, 0xA2, 1, 0xA9, 0x77, 0x9000)
+        self.assertEqual(r["branch"], "cb1_loop_next")
+
+    def test_sprite1011(self):
+        # slice 1011: fn44c124 destroy (@44c124-44c16f)
+        t = assets.sprite_fn44c124
+        r = t(0, 0, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["iat_chain"], r["called4543e4"]),
+                         ("destroy_ret", 0x77, False, False))
+        r = t(0x9000, 0, 0x77)
+        self.assertEqual((r["iat_chain"], r["called4543e4"]),
+                         (True, False))
+        r = t(0, 0x8000, 0x77)
+        self.assertEqual((r["iat_chain"], r["called4543e4"]),
+                         (False, True))
+        r = t(0x9000, 0x8000, 0x77)
+        self.assertEqual((r["iat_chain"], r["called4543e4"]),
+                         (True, True))
+
+    def test_sprite1012(self):
+        # slice 1012: setter44c170 (@44c170-44c175)
+        r = assets.sprite_set47213044c170(0x9000)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_472130"]),
+                         ("setter_ret", 0x9000, 0x9000))
+        r = assets.sprite_set47213044c170(0x12345678)
+        self.assertEqual(r["store_472130"], 0x12345678)
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
