@@ -22236,6 +22236,199 @@ flags-pass child idx1), engine
 66/66, sdl 19/19, viewer 6/6,
 blk0 17/17.
 
+## 5g687. Slice 871 results (sprite fn447d88 + fn447db8)
+
+Fn447d88 @447d88: +2 chain loop
+447bc8 SEAMs exit ax==1 word or
+next-null ret last threaded.
+Fn447db8 @447db8: 44fa50 SEAM +
+word[esp]=edx-low16 447bc8 SEAM
+ret threaded. Modelled:
+sprite_fn447d88_447d88,
+sprite_fn447db8_447db8.
+
+Tests: assets 915/915 (chain
+ax-word ret12340001h iters1,
+next-null ret2222h iters2,
+wrap ret7777h word5678h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g688. Slice 872 results (sprite fn447de8/e18/e64)
+
+Fn447de8 @447de8: 44fa50 SEAM +
+word=edx-low16 447ca0 SEAM ret
+threaded. Fn447e18 @447e18:
+buf word=edx-low16 +2 chain
+447bc8 loop exit ax==1/next-null
+ret last. Fn447e64 @447e64:
+44fa50 SEAM word3 447ca0 SEAM ret
+threaded. Modelled:
+sprite_fn447de8_447de8,
+sprite_fn447e18_447e18,
+sprite_fn447e64_447e64.
+
+Tests: assets 916/916 (de8 ret
+7777h word5678h, e18 ax-word ret
+12340001h iters1 / null ret2222h,
+e64 ret7777h), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g689. Slice 873 results (sprite fn447e9c reg/alloc)
+
+Fn447e9c @447e9c: 447fbc SEAM
+nonzero -> reporter44abe0 SEAM
+pushes [g73c,3,obj] ret threaded;
+zero -> alloc44e3b0 [471744h]/24h
+nonzero -> 444b74 SEAM byte1f=0
+[20]=edx ret0; zero -> reporter
+pushes [g73c,2710h] ret threaded.
+Modelled: sprite_fn447e9c_447e9c.
+
+Tests: assets 917/917 (reporter1
+retAAAAh pushes1111h/3/8000h,
+alloc-done ret0 store2222h,
+reporter2 retBBBBh pushes1111h/
+2710h), engine 66/66, sdl 19/19,
+viewer 6/6, blk0 17/17.
+
+## 5g690. Slice 874 results (sprite fn447f10 walk + fn447f40 find)
+
+Fn447f10 @447f10: first byte0
+ret0; stride24 walk 447e9c SEAM
+nonzero -> 44ad44 SEAM ret
+threaded; byte24 0 -> ret0.
+Fn447f40 @447f40: [47174ch] list
+453cd7 strcmp-SEAM match ->
+44e5a4 SEAM xor ret0; exhaust ->
+reporter pushes [g73c,271ah,name]
+ret threaded. Modelled:
+sprite_fn447f10_447f10,
+sprite_fn447f40_447f40.
+
+Tests: assets 918/918 (empty
+ret0, found ret7777h iters2,
+exhaust ret0; match idx1 ret0,
+reporter retBBBBh pushes), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g691. Slice 875 results (sprite fn447f90 walk + fn447fbc find)
+
+Fn447f90 @447f90: first byte0
+ret0; stride24 walk 447f40-seam
+nonzero -> 44ad44 ret threaded;
+byte24 0 -> ret0. Fn447fbc
+@447fbc: [47174ch] 453cd7
+strcmp-seam match ret [entry+20h];
+exhaust xor ret0. Modelled:
+sprite_fn447f90_447f90,
+sprite_fn447fbc_447fbc.
+
+Tests: assets 919/919 (empty
+ret0, found retAAAAh iters2,
+exhaust ret0; none ret0, match
+ret3333h idx1), engine 66/66,
+sdl 19/19, viewer 6/6, blk0 17/17.
+
+## 5g692. Slice 876 results (sprite fn447ff4/448040/448080)
+
+Fn447ff4 @447ff4: [obj+beh]=0,
+word10=[47182ah] seams 44ae08/
+447bc8 ret threaded. Fn448040
+twin minus be store. Fn448080:
+[obj+beh] gate 443d84 SEAM,
+register443c5c cb447ff4 store
+be ret threaded. Modelled:
+sprite_fn447ff4_447ff4,
+sprite_fn448040_448040,
+sprite_fn448080_448080.
+
+Tests: assets 920/920 (ff4 ret
+7777h be0 word5678h, 8040 ret
+7777h, 8080 free/store9999h
+cb447ff4h / nofree), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g693. Slice 877 results (sprite fn4480b0/e0/104)
+
+Fn4480b0 @4480b0: twin of 448080
+cb448040h via 443c6c. Fn4480e0
+@4480e0: be gate 443d84 + store0
+ret threaded / zero ret=eax-in.
+Fn448104 @448104: setne flag
+ret preserves eax bits16-31.
+Modelled: sprite_fn4480b0_4480b0,
+sprite_fn4480e0_4480e0,
+sprite_fn448104_448104.
+
+Tests: assets 921/921 (0b0 free
+cb448040h store9999h / nofree,
+e0 free ret7777h / zero ret8000h,
+104 ret12340001h / 12340000h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g694. Slice 878 results (sprite get461ef8 + fn44811c)
+
+Get @448114 ret [461ef8h].
+Fn44811c @44811c: byte20 bit4 ->
+ret eax-in; ac==0 -> 442600 ret;
+else 443174/44add0 seams, min1
+cwde + min2 movsx packs, 44b0b0/
+441974 ret threaded. Modelled:
+sprite_get461ef8_448114,
+sprite_fn44811c_44811c.
+(R1 defect: min else-branches use
+dx/bx-overwritten words (partial
+loads @44816f/@448184), not sar
+full; model+pins fixed, signed-jl
+pins added.)
+
+Tests: assets 922/922 (get ret,
+flag10 ret8000h, aczero retBBBBh,
+main min1=2 min2=3 flag8=1,
+else-mins 4/1 flag0, signed -1/-2),
+engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
+## 5g695. Slice 879 results (sprite fn4481e0 + 740 micros)
+
+Fn4481e0 @4481e0: climb +2 while
+byte20&1, flag test ax-word;
+flag0 ret0 else 44811c SEAM ret
+threaded. Set740 @448218 swap
+ret old threaded; get740 @448228
+ret [471740h]. Modelled:
+sprite_fn4481e0_4481e0,
+sprite_set740_448218,
+sprite_get740_448228.
+
+Tests: assets 923/923 (flag0
+ret0, call ret7777h, set740 ret
+9000h store8000h, get ret9000h),
+engine 66/66, sdl 19/19, viewer
+6/6, blk0 17/17.
+
+## 5g696. Slice 880 results (sprite fn448230 slot push)
+
+Fn448230 @448230: cursor
+[461f1ch] jb 471724h (unsigned)
+slot push [cursor]=old740,
+[471740h]=eax, cursor+=4 ret0;
+full -> reporter271eh pushes
+[g73c,271eh] ret threaded.
+Modelled: sprite_fn448230_448230.
+
+Tests: assets 924/924 (push
+cursor471727h slot9000h ret0,
+boundary724h reporter ret7777h,
+above724h reporter), engine
+66/66, sdl 19/19, viewer 6/6,
+blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
