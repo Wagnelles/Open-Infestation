@@ -22836,6 +22836,120 @@ sprite_table461f20_448ddc. Tests (NEW
 tooling): targeted OK, assets 942/942
 (7.2s). Falsifier pending.
 
+## 5g719. Slice 896 results (new tooling)
+
+Slice 895 closed VERIFIED (falsifier
+diff-falsifier-s895-max, 8/8 mutants
+killed) and committed d52d551.
+Fn448df0 @448df0: 44b480 seam; edx
+FULL test 0 -> store 0x448e1c else
+seam ptr into [471830]; 44b508 seam
+ret threaded (its test eax is DEAD).
+Jmp @448e20 -> 44b4d8 seam ret.
+Fn448e28 @448e28: flag pack from
+bl bits (8->20h,1->01,2->02,4->0ch)
+and edx bit29 (dh&20h after shr16)
+->10h; xor eax start (upper zero).
+Modelled: sprite_fn448df0_448df0,
+sprite_jmp44b4d8_448e20,
+sprite_fn448e28_448e28. Tests (NEW):
+targeted OK, assets 943/943 (7.2s).
+Falsifier pending.
+
+## 5g720. Slice 897 results (new tooling)
+
+Slice 896 closed VERIFIED (falsifier
+diff-falsifier-s896-max, 8/8 mutants
+killed). Fn448e94 TRUE ENTRY @448e94
+(push ebx/ecx/esi/edi/ebp hidden in
+misaligned bytes after 2 tables):
+cmp eax,5 UNSIGNED ja -> exit4494a6
+ret0; jmp table @448e60 raw dwords
+[448ec9 ret1, 4494a6 ret0, 448ed7 BIG
+ARM, 4494a6 ret0, 448ead ret45ce60h,
+448ebb ret47184ch]. Big arm = slice
+898+ (seam here). Modelled:
+sprite_fn448e94_448e94. Tests (NEW):
+targeted OK, assets 944/944 (7.7s).
+Falsifier pending.
+
+## 5g721. Slice 898 results (new tooling)
+
+Slice 897 closed VERIFIED (falsifier
+diff-falsifier-s897-max, 6/6 mutants
+killed). Big-arm head @448ed7: IAT
+[4732c8] FULL test je exit ret0; IAT
+[4732b0] je exit ret0; IAT [4732e4]
+result discarded; version dword
+UNSIGNED dispatch: <100h/102h<v<200h/
+>206h -> 449491 short tail ret0
+(calls [47329c] + [471830] then exit);
+==100h -> 44907a, ==101h -> 449394,
+==102h -> 44944f, ==200h -> 448f5b,
+200h<v<=206h -> 448f87 (all ARM
+bodies = slices 899+, seam-threaded).
+Modelled: sprite_fn448e94_bigarm_448ed7.
+Tests (NEW): targeted OK, assets
+945/945 (7.5s). Falsifier pending.
+
+## 5g722. Slice 899 results (new tooling)
+
+Slice 898 closed VERIFIED (falsifier
+diff-falsifier-s898-max, 6/6 mutants
+killed). Arm448f87 @448f87: call
+448e28 pack (inlined), word store
+[47184a]=ax, edx=ver-200h cmp6
+UNSIGNED ja 449019; table2 @448e78
+raw: idx0=448fd3 ([47183c]=2, jmp
+449019, ax untouched), idx1=448fb5
+(or1,[83c]=1), idx2=448fdf (or1,
+[83c]=0), idx3=448ff7 (or1,[83c]=3),
+idx4=448fc4 (or2,[83c]=1),
+idx5=448feb (or2,[83c]=0),
+idx6=449006 (or2,[83c]=3); idx>=1
+store [47184a]=ax modified @449013.
+R1 defect (idx0 steps claimed the
+skipped @449013 re-store ran) fixed:
+idx0 returns before that step; trace
+pinned both ways. Delta VERIFIED
+(diff-falsifier-s899d-max); 899 CLOSED.
+Modelled: sprite_fn448e94_arm448f87_448f87.
+Tests (NEW): targeted OK, assets
+946/946 (7.7s). Falsifier pending.
+
+## 5g723. Slice 900 results (new tooling)
+
+Tail449019 @449019: pack args ebx=
+shr16([esp+ch]) zero-ext, edx=zero-ext
+word[esp+ch]; 44add0 + 44ae08 x2 +
+44b760 + [471830] seam results ALL
+dead (eax overwritten); 444d10 tick
+-> [471840]; jmp 44949b -> exit
+ret0 ALWAYS. Modelled:
+sprite_fn448e94_tail449019_449019.
+Tests (NEW): targeted OK, assets
+947/947 (7.5s). Falsifier VERIFIED
+(agent-67); 900 CLOSED.
+
+## 5g724. s900 checkpoint close (896-900)
+
+Slices 896-900 all CLOSED VERIFIED
+(falsifiers diff-falsifier-s896-max,
+s897-max, s898-max, s899-max + delta
+s899d-max idx0 trace fix, agent-67
+for s900). Fn448e94 fully sliced so
+far: head+table (897), big-arm head
++449491 tail (898), arm448f87 (899),
+tail449019 (900); remaining fn448e94
+arms: 448f5b loop (901), 44907a,
+449394, 44944f bodies (902+).
+Checkpoint: full five via PARALLEL
+runner ALL OK, 19.2s wall. New
+tooling remains default (owner);
+checkpoint commit every 10 slices.
+895 committed d52d551 earlier; this
+checkpoint commits 896-900.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
