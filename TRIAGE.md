@@ -22498,6 +22498,26 @@ Loadavg-1min 0.86->2.0 during engine block, settling
 ~1.5. These are the BEFORE numbers for interleaved A/B
 comparisons (items 1/2/5). Full plan: OPTIMIZATIONS.md.
 
+## 5g701. Optimization item 1 results (PNG cache landed)
+
+Domain-gated memoizer in active tools/assets.py (orig
+renamed _orig at :43939, wrapper after): type-is-int
+dims, str plain/rowtable, bytes/bytearray pixels+pal,
+valid len; content key; 96MiB byte-cap LRU keys+
+results; skip-store oversize; fresh tuple/list-copy
+returns; fall-through uncached. Original moved
+byte-identical to legacy/tools/assets.py (git rename,
+Jogo original symlink; frozen, off import path).
+Appended test_opt_pngcache. Interleaved engine A/B:
+orig median 34.03s, cached 16.97s, ratio 2.005x;
+single-run sdl 15.7s vs 27.45 baseline. Falsifier:
+R1 pin-gaps (variant/hit-poison/cap) + delta1
+(bool prime/hit oracle), delta2 VERIFIED all mutants
+killed; candidate code clean (29-case parity).
+
+Tests: assets 928/928, engine 66/66 (19.3s), sdl
+19/19 (15.6s), viewer 6/6, blk0 17/17.
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

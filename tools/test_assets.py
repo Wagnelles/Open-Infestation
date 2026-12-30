@@ -18768,6 +18768,62 @@ class TestPathfind410a08(unittest.TestCase):
                           r["reporter_pushes"]),
                          ("reporter2710_ret", 0xBBBB, [0x1111, 0x2710]))
 
+    def test_opt_pngcache(self):
+        # optimization item 1: domain-gated png cache parity
+        pal = bytes(768)
+
+        def mk(**kw):
+            d = dict(width=2, height=2, field12=0, field14=0, field16=0,
+                     field20=0, inner=0, variant="plain",
+                     pixels=bytes([0, 1, 2, 3]))
+            d.update(kw)
+            return assets.Cbmp(**d)
+
+        r1 = assets.cbmp_to_png_bytes(mk(), pal)
+        self.assertIs(type(r1), tuple)
+        r2 = assets.cbmp_to_png_bytes(mk(), pal)
+        self.assertEqual(r1, r2)
+        self.assertIsNot(r1[2], r2[2])
+        r1[2].append(bytes([80]))
+        self.assertEqual(assets.cbmp_to_png_bytes(mk(), pal), r2)
+        with self.assertRaises(TypeError):
+            assets.cbmp_to_png_bytes(mk(width=2.0, height=1.0,
+                                        pixels=bytes([0, 1])), pal)
+        with self.assertRaises(assets.AssetsError):
+            assets.cbmp_to_png_bytes(mk(pixels=None), pal)
+        with self.assertRaises(assets.AssetsError):
+            assets.cbmp_to_png_bytes(mk(variant="weird"), pal)
+        r3 = assets.cbmp_to_png_bytes(mk(), bytearray(pal))
+        self.assertEqual(r3, r2)
+        with self.assertRaises(TypeError):
+            r3[2][0][0] = 65
+        pristine = (r2[0], r2[1], list(r2[2]), r2[3])
+        r_hit = assets.cbmp_to_png_bytes(mk(), pal)
+        r_hit[2].append(bytes([80]))
+        self.assertEqual(assets.cbmp_to_png_bytes(mk(), pal), pristine)
+        rt = assets.cbmp_to_png_bytes(mk(variant="rowtable"), pal)
+        self.assertEqual(rt[3], 4)
+        assets.cbmp_to_png_bytes(
+            mk(width=1, height=1, pixels=bytes([7])), pal)
+        rb = assets.cbmp_to_png_bytes(
+            mk(width=True, height=True, pixels=bytes([7])), pal)
+        self.assertIs(rb[0], True)
+        old_cap780 = assets._PNG_CACHE_CAP
+        assets._PNG_CACHE_CAP = 780
+        try:
+            assets.cbmp_to_png_bytes(mk(pixels=bytes([9, 8, 7, 6])), pal)
+            self.assertNotIn(
+                (bytes([9, 8, 7, 6]), 2, 2, "plain", pal),
+                assets._png_cache)
+        finally:
+            assets._PNG_CACHE_CAP = old_cap780
+        old_cap = assets._PNG_CACHE_CAP
+        assets._PNG_CACHE_CAP = 1
+        try:
+            self.assertEqual(assets.cbmp_to_png_bytes(mk(), pal), r2)
+        finally:
+            assets._PNG_CACHE_CAP = old_cap
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

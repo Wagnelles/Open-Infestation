@@ -43936,7 +43936,7 @@ def write_png(path: Path, width: int, height: int, rows: list[bytes], channels: 
     Path(path).write_bytes(png)
 
 
-def cbmp_to_png_bytes(c: Cbmp, palette: bytes) -> tuple[int, int, list[bytes], int]:
+def _cbmp_to_png_bytes_orig(c: Cbmp, palette: bytes) -> tuple[int, int, list[bytes], int]:
     """Returns (width, height, rows, channels): plain -> RGB (3),
     rowtable -> RGBA (4) with palette index 0 transparent."""
     w, h = c.width, c.height
@@ -43961,6 +43961,48 @@ def cbmp_to_png_bytes(c: Cbmp, palette: bytes) -> tuple[int, int, list[bytes], i
             rows.append(bytes(row))
         return w, h, rows, 4
     raise AssetsError(f"unknown cbmp variant {c.variant!r}")
+
+
+_png_cache = {}
+_png_cache_bytes = 0
+_PNG_CACHE_CAP = 96 * 1024 * 1024
+
+
+def cbmp_to_png_bytes(c: Cbmp, palette: bytes) -> tuple[int, int, list[bytes], int]:
+    """Domain-gated memoizing wrapper (optimization item 1): in-domain
+    inputs (exact int dims, str plain/rowtable variant, bytes/bytearray
+    pixels+palette, valid length) are cached by content; everything else
+    falls through to _cbmp_to_png_bytes_orig uncached. Returns fresh
+    (w, h, list(rows), ch) copies; LRU-evicts over a 96MiB byte cap
+    (keys+results); oversize entries never stored; exceptions uncached."""
+    global _png_cache_bytes
+    if (type(c.width) is int and type(c.height) is int
+            and type(c.variant) is str and c.variant in ("plain", "rowtable")
+            and type(c.pixels) in (bytes, bytearray)
+            and type(palette) in (bytes, bytearray)
+            and len(c.pixels) == c.width * c.height):
+        key = (bytes(c.pixels), c.width, c.height, c.variant,
+               bytes(palette))
+        hit = _png_cache.pop(key, None)
+        if hit is not None:
+            _png_cache[key] = hit
+            w, h, rows, ch = hit
+            return (w, h, list(rows), ch)
+        result = _cbmp_to_png_bytes_orig(c, palette)
+        entry_bytes = (len(key[0]) + len(key[4])
+                       + sum(len(r) for r in result[2]))
+        if entry_bytes <= _PNG_CACHE_CAP:
+            while (_png_cache
+                   and _png_cache_bytes + entry_bytes > _PNG_CACHE_CAP):
+                old_key = next(iter(_png_cache))
+                old = _png_cache.pop(old_key)
+                _png_cache_bytes -= (len(old_key[0]) + len(old_key[4])
+                                      + sum(len(r) for r in old[2]))
+            _png_cache[key] = result
+            _png_cache_bytes += entry_bytes
+        w, h, rows, ch = result
+        return (w, h, list(rows), ch)
+    return _cbmp_to_png_bytes_orig(c, palette)
 
 
 def _entries(path: Path):
