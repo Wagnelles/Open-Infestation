@@ -32556,6 +32556,122 @@ class TestPathfind410a08(unittest.TestCase):
               B(6.0))
         self.assertEqual(r["result_bits"], B(2.0))
 
+    def test_sprite1581(self):
+        # slice 1581: fn459dcf (@459dcf-459de2)
+        import struct as _st
+        t = assets.sprite_fn459dcf
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(2.0), B(88.0), B(77.0), B(55.0),
+              B(3.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st1_ret", B(2.0)))
+        r = t(B(2.0), B(6.0), B(88.0), B(77.0), B(55.0),
+              B(3.0))
+        self.assertEqual(r["result_bits"], B(6.0))
+
+    def test_sprite1582(self):
+        # slice 1582: fn459de3 (@459de3-459e02)
+        import struct as _st
+        t = assets.sprite_fn459de3
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(2.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("quotient_ret", B(3.0)))
+        r = t(B(2.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(6.0))
+        self.assertEqual(r["result_bits"], B(1.0 / 3.0))
+
+    def test_sprite1583(self):
+        # slice 1583: fn459e03 (@459e03-459e07)
+        t = assets.sprite_fn459e03
+        r = t()
+        self.assertEqual(r["branch"], "trap_int6")
+
+    def test_sprite1584(self):
+        # slice 1584: fn459e08 (@459e08-459e21)
+        import struct as _st
+        t = assets.sprite_fn459e08
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(2.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(6.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("quotient_ret", B(3.0)))
+        r = t(B(6.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(2.0))
+        self.assertEqual(r["result_bits"], B(1.0 / 3.0))
+
+    def test_sprite1585(self):
+        # slice 1585: fn459e22 (@459e22-459e26)
+        t = assets.sprite_fn459e22
+        r = t()
+        self.assertEqual(r["branch"], "trap_int6")
+
+    def test_sprite1586(self):
+        # slice 1586: fn459e27 (@459e27-459e46)
+        import struct as _st
+        t = assets.sprite_fn459e27
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(2.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st0_ret", B(6.0)))
+        r = t(B(2.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(6.0))
+        self.assertEqual(r["result_bits"], B(2.0))
+
+    def test_sprite1587(self):
+        # slice 1587: fn459e47 (@459e47-459e5a)
+        import struct as _st
+        t = assets.sprite_fn459e47
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(2.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(3.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st1_ret", B(2.0)))
+        r = t(B(2.0), B(6.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(3.0))
+        self.assertEqual(r["result_bits"], B(6.0))
+
+    def test_sprite1588(self):
+        # slice 1588: fn459e5b (@459e5b-459e72)
+        import struct as _st
+        t = assets.sprite_fn459e5b
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(2.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st0_ret", B(6.0)))
+        r = t(B(2.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(6.0))
+        self.assertEqual(r["result_bits"], B(2.0))
+
+    def test_sprite1589(self):
+        # slice 1589: fn459e73 (@459e73-459e86)
+        import struct as _st
+        t = assets.sprite_fn459e73
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(2.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(3.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st1_ret", B(2.0)))
+        r = t(B(2.0), B(6.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(3.0))
+        self.assertEqual(r["result_bits"], B(6.0))
+
+    def test_sprite1590(self):
+        # slice 1590: fn459e87 (@459e87-459ea6)
+        import struct as _st
+        t = assets.sprite_fn459e87
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(33.0), B(2.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("quotient_ret", B(3.0)))
+        r = t(B(2.0), B(99.0), B(88.0), B(77.0), B(55.0),
+              B(44.0), B(33.0), B(6.0))
+        self.assertEqual(r["result_bits"], B(1.0 / 3.0))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
