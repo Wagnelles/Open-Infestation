@@ -80185,6 +80185,515 @@ def sprite_fn45aa1b(out_addr: int, lo_in: int,
             "minus_written": minus}
 
 
+def sprite_fn45aab0(al_in: int, entry_eax: int,
+                     seam_ftst_above: bool,
+                     seam_fyl2x_bits: int) -> dict:
+    """LogBody45aab0 fn
+    @45aab0 (slice 1631;
+    entry 45aaae mov
+    al,0Ah fallthrough;
+    wrappers 45aaf1/f5
+    jmp here al=9/0Bh):
+    ftst; push ebp frame;
+    fstsw [ebp-10h];
+    ah=status hi byte;
+    sahf; ja log path
+    (ST0>0). Else store
+    eax/edx locals,
+    fstp [ebp-10h], call
+    45af98 SEAM; al=1
+    ret. Log: al==0Bh
+    fldlg2, al==9 fld1,
+    else fldln2; fxch;
+    fyl2x SEAM result
+    bits; al=0 ret
+    (@45aab0-45aaf0).
+    Ret eax = entry with
+    al replaced."""
+
+    M = 0xFFFFFFFF
+    steps = ["ftst_status_sahf_seam"]
+    base = entry_eax & M
+    if not seam_ftst_above:
+        steps.append("call45af98_seam_ret1")
+        return {"steps": steps, "branch": "nonpos_ret1",
+                "ret_eax": (base & 0xFFFFFF00) | 1,
+                "fpu_top_bits": None}
+    steps.append("log_path_fyl2x_seam")
+    al = al_in & 0xFF
+    if al == 0xB:
+        branch = "log10_ret0"
+    elif al == 9:
+        branch = "log2_ret0"
+    else:
+        branch = "ln_ret0"
+    return {"steps": steps, "branch": branch,
+            "ret_eax": base & 0xFFFFFF00,
+            "fpu_top_bits": seam_fyl2x_bits
+            & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn45aaf1(entry_eax: int,
+                      seam_ftst_above: bool,
+                      seam_fyl2x_bits: int) -> dict:
+    """LogWrap45aaf1 fn
+    @45aaf1 (slice 1632;
+    after fn45aab0 ret):
+    mov al,9; jmp
+    45aab0 body (slice
+    1631) (@45aaf1-
+    45aaf3)."""
+
+    r = sprite_fn45aab0(9, entry_eax,
+                         seam_ftst_above, seam_fyl2x_bits)
+    return {"steps": ["mov_al_9_jmp_body"]
+            + r["steps"], "branch": r["branch"],
+            "ret_eax": r["ret_eax"],
+            "fpu_top_bits": r["fpu_top_bits"]}
+
+
+def sprite_fn45aaf5(entry_eax: int,
+                      seam_ftst_above: bool,
+                      seam_fyl2x_bits: int) -> dict:
+    """LogWrap45aaf5 fn
+    @45aaf5 (slice 1633;
+    after fn45aaf1 jmp):
+    mov al,0Bh; jmp
+    45aab0 body (slice
+    1631) (@45aaf5-
+    45aaf8)."""
+
+    r = sprite_fn45aab0(0xB, entry_eax,
+                         seam_ftst_above, seam_fyl2x_bits)
+    return {"steps": ["mov_al_0b_jmp_body"]
+            + r["steps"], "branch": r["branch"],
+            "ret_eax": r["ret_eax"],
+            "fpu_top_bits": r["fpu_top_bits"]}
+
+
+def sprite_fn45aaf9(entry_eax: int,
+                      seam_ftst_above: bool,
+                      seam_fyl2x_bits: int) -> dict:
+    """LogWrap45aaf9 fn
+    @45aaf9 (slice 1634;
+    after fn45aaf5 jmp;
+    ret 8): fld QWORD
+    [esp+4] (stack
+    double); call
+    45aaae (mov al,0Ah
+    + body slice 1631);
+    ret 8 (@45aaf9-
+    45ab02)."""
+
+    r = sprite_fn45aab0(0xA, entry_eax,
+                         seam_ftst_above, seam_fyl2x_bits)
+    return {"steps": ["fld_stack_double_call_body"]
+            + r["steps"], "branch": r["branch"],
+            "ret_eax": r["ret_eax"],
+            "fpu_top_bits": r["fpu_top_bits"]}
+
+
+def sprite_fn45ab05(entry_eax: int,
+                      seam_ftst_above: bool,
+                      seam_fyl2x_bits: int) -> dict:
+    """LogWrap45ab05 fn
+    @45ab05 (slice 1635;
+    after fn45aaf9 ret;
+    ret 8): fld QWORD
+    [esp+4]; call
+    45aaf5 (al=0Bh +
+    body); ret 8
+    (@45ab05-45ab0e)."""
+
+    r = sprite_fn45aab0(0xB, entry_eax,
+                         seam_ftst_above, seam_fyl2x_bits)
+    return {"steps": ["fld_stack_double_call_body"]
+            + r["steps"], "branch": r["branch"],
+            "ret_eax": r["ret_eax"],
+            "fpu_top_bits": r["fpu_top_bits"]}
+
+
+def sprite_fn45ab11(entry_eax: int,
+                      seam_ftst_above: bool,
+                      seam_fyl2x_bits: int) -> dict:
+    """LogWrap45ab11 fn
+    @45ab11 (slice 1636;
+    after fn45ab05 ret;
+    ret 8): fld QWORD
+    [esp+4]; call
+    45aaf1 (al=9 +
+    body); ret 8
+    (@45ab11-45ab1a)."""
+
+    r = sprite_fn45aab0(9, entry_eax,
+                         seam_ftst_above, seam_fyl2x_bits)
+    return {"steps": ["fld_stack_double_call_body"]
+            + r["steps"], "branch": r["branch"],
+            "ret_eax": r["ret_eax"],
+            "fpu_top_bits": r["fpu_top_bits"]}
+
+
+def sprite_fn45ab1d(entry_eax: int, lo_in: int,
+                     hi_in: int,
+                     seam_result_bits: int,
+                     seam_cmp_below: bool) -> dict:
+    """LogAdj45ab1d fn
+    @45ab1d (slice 1637;
+    after fn45ab11 ret;
+    ret 8; args double
+    lo/hi [ebp+8/+0Ch]):
+    push frame; lea
+    [ebp-14h] out; push
+    hi/lo; call 45afd4
+    SEAM (result double
+    stored [ebp-14h]);
+    fldz; fcompp; sahf;
+    jbe done (0<=res);
+    else fld [ebp-14h];
+    fadd [45DD8Ch]=-1.0;
+    fstp [ebp-14h];
+    done: fld [ebp-14h];
+    epilogue ret 8
+    (@45ab1d-45ab56).
+    Result bits computed
+    in Python double."""
+
+    import struct as _st
+    steps = ["push_frame", "call45afd4_seam"]
+    r = _st.unpack("<d", _st.pack(
+        "<Q", seam_result_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    if seam_cmp_below:
+        steps.append("add_minus1_adjust")
+        r = r + (-1.0)
+        branch = "neg_adjusted"
+    else:
+        steps.append("passthrough")
+        branch = "passthrough"
+    steps.append("fld_result_ret8")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": entry_eax & 0xFFFFFFFF,
+            "fpu_top_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn45ab59_head(out_addr: int, lo_in: int,
+                          hi_in: int, prec_in: int,
+                          fmt_byte: int, seam_exp_raw: int,
+                          seam_45afd4_nonzero: bool,
+                          seam_pow1_ret: int,
+                          seam_pow2_ret: int,
+                          seam_temp_bytes: bytes) -> dict:
+    """ConvHead45ab59 fn
+    @45ab59 (slice 1638;
+    to tail @45ace7 cut
+    from 1639; ret 1Ch;
+    args lo/hi/prec/&c/&s/
+    fmt/out): [esi]=0
+    [ecx]=0; call
+    45aa1b (1630); !=0 ->
+    ret out (inf/nan).
+    Zero words temp.
+    double==0 -> tail;
+    0>val -> out18=-1,
+    val=abs. 45afed SEAM
+    exp raw -> out1c=
+    round((3|e|+5)/10)
+    signed; fmt F: ebx
+    +=that. ebx<0 ->
+    or-test; ebx>16 ->
+    16. 45afd4 SEAM:
+    ==0 and ebx>that ->
+    ebx=that, flag=1.
+    458a72 SEAM pow1:
+    ==0 -> or-test; else
+    out1c+=r1, F/flag:
+    ebx+=r1; clamp
+    [1,16]; pow2 SEAM:
+    >0 -> out1c++, ebx++.
+    Or-test temp words
+    sar16: ==0 -> out18
+    =out1c=0, F: ebx-=t
+    (@45ab59-45ace6)."""
+
+    import struct as _st
+    M = 0xFFFFFFFF
+
+    def s32(x):
+        x &= M
+        return x - 0x100000000 if x & 0x80000000 else x
+
+    def tdiv(a, b):
+        q = abs(a) // abs(b)
+        return q if (a < 0) == (b < 0) else -q
+
+    steps = ["push_regs_zero_outs"]
+    lo = lo_in & M
+    hi = hi_in & M
+    prec = s32(prec_in)
+    fmt = fmt_byte & 0xFF
+    r0 = sprite_fn45aa1b(out_addr, lo, hi)
+    if r0["branch"] != "finite_ret0":
+        steps.append("infnan_ret_out")
+        return {"steps": steps, "branch": "inf_nan_ret",
+                "ret_eax": out_addr & M,
+                "out18_store": 0, "out1c_store": 0,
+                "out_dword": r0["out_dword"],
+                "minus_written": r0["minus_written"],
+                "ebx_out": prec_in & M,
+                "temp_bytes": bytes(10)}
+    steps.append("call45aa1b_finite")
+    bits = lo | (hi << 32)
+    val = _st.unpack("<d", _st.pack("<Q", bits))[0]
+    out18 = 0
+    ebx = prec
+    if (hi & 0x7FFFFFFF) == 0 and lo == 0:
+        steps.append("zero_to_tail")
+        return {"steps": steps, "branch": "main",
+                "ret_eax": out_addr & M,
+                "out18_store": 0, "out1c_store": 0,
+                "out_dword": None, "minus_written": False,
+                "ebx_out": ebx & M, "temp_bytes": bytes(10)}
+    if val < 0:
+        steps.append("negate_out18_minus1")
+        out18 = -1
+        val = -val
+    steps.append("call45afed_seam_round_exp")
+    raw = s32(seam_exp_raw)
+    a = s32(-raw) if raw < 0 else raw
+    t = tdiv(s32(((a << 2) & M) - a + 5), 10)
+    if raw < 0:
+        t = -t
+    out1c = t
+    edx_t = t
+    if fmt == 0x46:
+        ebx = s32(ebx + t)
+    temp = bytearray(seam_temp_bytes[:10])
+    temp.extend(b"\x00" * (10 - len(temp)))
+    if ebx >= 0:
+        steps.append("clamp16_pow_seams")
+        if ebx > 16:
+            ebx = 16
+        if not seam_45afd4_nonzero and ebx > t:
+            ebx = t
+            flag18 = 1
+        else:
+            flag18 = 0
+        r1 = s32(seam_pow1_ret)
+        if r1 != 0:
+            steps.append("pow1_adjust")
+            out1c = s32(out1c + r1)
+            if fmt == 0x46 or flag18:
+                ebx = s32(ebx + r1)
+            if ebx < 1:
+                ebx = 1
+            elif ebx > 16:
+                ebx = 16
+            r2 = s32(seam_pow2_ret)
+            if r2 > 0:
+                steps.append("pow2_adjust")
+                out1c = s32(out1c + 1)
+                ebx = s32(ebx + 1)
+    steps.append("or_test_temp")
+
+    pad = b"\x00\x00" + bytes(temp)
+
+    def dw(off):
+        return s32(int.from_bytes(pad[off:off + 4],
+                                  "little"))
+    # sar16 dwords @[ebp-2e/-2c/-2a/-28] (base -2c): tested
+    # bytes are temp[0:8] only.
+    orv = (dw(0) >> 16) | (dw(2) >> 16) | \
+        (dw(4) >> 16) | (dw(6) >> 16)
+    if orv == 0:
+        steps.append("temp_zero_outs")
+        out18 = 0
+        out1c = 0
+        if fmt == 0x46:
+            ebx = s32(ebx - edx_t)
+    return {"steps": steps, "branch": "main",
+            "ret_eax": out_addr & M,
+            "out18_store": out18 & M,
+            "out1c_store": out1c & M,
+            "out_dword": None, "minus_written": False,
+            "ebx_out": ebx & M,
+            "temp_bytes": bytes(temp)}
+
+
+def sprite_fn45ab59_tail(head_branch: str,
+                          out_addr: int, buf_in: bytes,
+                          ebx_head: int, out18_in: int,
+                          out1c_in: int, out_dword,
+                          minus_written: bool,
+                          temp_bytes: bytes) -> dict:
+    """ConvTail45ab59 fn
+    @45ace7 (slice 1639;
+    cut from 1638 head;
+    ret 1Ch): inf_nan:
+    (dword already in
+    buf via head store
+    abstract) buf_after
+    = buf_with dword at
+    out+minus. main:
+    clamp ebx [1,17];
+    edx=&local40, eax=
+    &temp, esi=&local40,
+    edi=out; call 459855
+    (value u64=temp[0:8],
+    count=ebx) 1528;
+    copy local->out
+    words until NUL;
+    eax=out; ret
+    (@45ace7-45ad33)."""
+
+    M = 0xFFFFFFFF
+
+    def s32(x):
+        x &= M
+        return x - 0x100000000 if x & 0x80000000 else x
+
+    steps = ["tail_entry"]
+    buf = bytearray(buf_in)
+    if head_branch == "inf_nan_ret":
+        steps.append("infnan_dword_store")
+        off = 1 if minus_written else 0
+        buf[off:off + 4] = (out_dword & M).to_bytes(4,
+                                                     "little")
+        return {"steps": steps, "branch": "inf_nan_ret",
+                "ret_eax": out_addr & M,
+                "buf_after": bytes(buf),
+                "out18_store": out18_in & M,
+                "out1c_store": out1c_in & M}
+    steps.append("clamp_ebx_1_17")
+    ebx = s32(ebx_head)
+    if ebx < 1:
+        ebx = 1
+    elif ebx > 17:
+        ebx = 17
+    steps.append("call459855_dec")
+    value = int.from_bytes(temp_bytes[:8], "little")
+    r = sprite_fn459855(value, ebx)
+    w = r["out_bytes"]
+    buf[0:len(w)] = w
+    steps.append("copy_to_out_ret")
+    return {"steps": steps, "branch": "final_dec",
+            "ret_eax": out_addr & M,
+            "buf_after": bytes(buf),
+            "out18_store": out18_in & M,
+            "out1c_store": out1c_in & M}
+
+
+def sprite_fn45ad36(entry_eax: int, g462a00: int,
+                      src_bytes: bytes, seam_alloc1_ret: int,
+                      seam_alloc2_ret: int,
+                      seam_free_ret: int) -> dict:
+    """EnvBuild45ad36 fn
+    @45ad36 (slice 1640;
+    after fn45ab59 ret;
+    bare ret): push 5
+    regs; [462a00]!=0 ->
+    ret (eax kept).
+    edi=[462835] src
+    blob; count loop:
+    dl=0; outer cmp
+    *eax==0 end; inner
+    scan dh=[eax]: ==0
+    (NUL) ecx++, eax++;
+    jmp outer. eax-edi
+    = len (0->1); call
+    4563a4 SEAM alloc1
+    (edx=ebx=eax); ==0
+    ret0. eax=5*ecx+4;
+    call 4563a4 SEAM
+    alloc2; ==0 ->
+    eax=edx call 4543e4
+    free SEAM ret.
+    [462a00]=alloc2.
+    Build: store copy
+    ptrs table[ecx],
+    copy each string
+    incl NUL to alloc1
+    buf; final [table
+    end]=0; [462a04]=
+    table+4*(n+1);
+    eax=end edx=0 ebx=n
+    call 44fa50 (1153)
+    ret end (@45ad36-
+    45aded)."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs_gate"]
+    if (g462a00 & M) != 0:
+        return {"steps": steps, "branch": "already_built",
+                "ret_eax": entry_eax & M, "count_ecx": 0,
+                "alloc1_size": 0, "alloc2_size": 0,
+                "copy_bytes": b"", "table_entries": [],
+                "table_ptr": g462a00 & M, "end462a04": 0,
+                "fill_count": 0}
+    steps.append("count_strings")
+    src = bytes(src_bytes)
+    ecx = 0
+    pos = 0
+
+    def byte_at(i):
+        return src[i] if 0 <= i < len(src) else 0
+
+    while True:
+        if byte_at(pos) == 0:
+            break
+        while True:
+            ch = byte_at(pos)
+            pos += 1
+            if ch == 0:
+                ecx += 1
+                break
+    length = pos
+    alloc1_size = length if length != 0 else 1
+    steps.append("alloc1_seam")
+    alloc1 = seam_alloc1_ret & M
+    if alloc1 == 0:
+        return {"steps": steps, "branch": "alloc1_fail",
+                "ret_eax": 0, "count_ecx": ecx,
+                "alloc1_size": alloc1_size, "alloc2_size": 0,
+                "copy_bytes": b"", "table_entries": [],
+                "table_ptr": 0, "end462a04": 0,
+                "fill_count": 0}
+    alloc2_size = (ecx * 5 + 4) & M
+    steps.append("alloc2_seam")
+    alloc2 = seam_alloc2_ret & M
+    if alloc2 == 0:
+        steps.append("free4543e4_seam")
+        return {"steps": steps, "branch": "alloc2_fail",
+                "ret_eax": seam_free_ret & M,
+                "count_ecx": ecx, "alloc1_size": alloc1_size,
+                "alloc2_size": alloc2_size, "copy_bytes": b"",
+                "table_entries": [], "table_ptr": 0,
+                "end462a04": 0, "fill_count": 0}
+    steps.append("store_table_ptr_build")
+    entries = []
+    copy = bytearray()
+    p = 0
+    while byte_at(p) != 0:
+        entries.append((alloc1 + len(copy)) & M)
+        while True:
+            ch = byte_at(p)
+            copy.append(ch)
+            p += 1
+            if ch == 0:
+                break
+    entries.append(0)
+    end = (alloc2 + 4 * len(entries)) & M
+    steps.append("fill44fa50_end")
+    fr = sprite_fn44fa50(end, 0, len(entries) - 1)
+    steps.append("ret_end")
+    return {"steps": steps, "branch": "built",
+            "ret_eax": fr["ret_eax"], "count_ecx": ecx,
+            "alloc1_size": alloc1_size,
+            "alloc2_size": alloc2_size,
+            "copy_bytes": bytes(copy),
+            "table_entries": entries, "table_ptr": alloc2,
+            "end462a04": end, "fill_count": fr["filled_count"]}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

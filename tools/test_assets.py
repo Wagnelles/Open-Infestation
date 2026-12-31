@@ -33403,6 +33403,188 @@ class TestPathfind410a08(unittest.TestCase):
         r = t(0x5000, 0, 0x7FF80000)
         self.assertEqual(r["out_dword"], 0x6E616E)
 
+    def test_sprite1631(self):
+        # slice 1631: fn45aab0 body (@45aab0-45aaf0)
+        t = assets.sprite_fn45aab0
+        r = t(0x0A, 0x12345678, False, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["fpu_top_bits"]),
+                         ("nonpos_ret1", 0x12345601, None))
+        r = t(0x0B, 0x12345678, True, 0x3FF0000000000000)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["fpu_top_bits"]),
+                         ("log10_ret0", 0x12345600,
+                          0x3FF0000000000000))
+        r = t(9, 0x12345678, True, 0x4000000000000000)
+        self.assertEqual(r["branch"], "log2_ret0")
+        r = t(0x0A, 0x12345678, True, 0x3FE0000000000000)
+        self.assertEqual(r["branch"], "ln_ret0")
+
+    def test_sprite1632(self):
+        # slice 1632: fn45aaf1 (@45aaf1-45aaf4)
+        t = assets.sprite_fn45aaf1
+        r = t(0x12345678, True, 0x4000000000000000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("log2_ret0", 0x12345600))
+        r = t(0x12345678, False, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("nonpos_ret1", 0x12345601))
+
+    def test_sprite1633(self):
+        # slice 1633: fn45aaf5 (@45aaf5-45aaf8)
+        t = assets.sprite_fn45aaf5
+        r = t(0x12345678, True, 0x3FF0000000000000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("log10_ret0", 0x12345600))
+        r = t(0x12345678, False, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("nonpos_ret1", 0x12345601))
+
+    def test_sprite1634(self):
+        # slice 1634: fn45aaf9 (@45aaf9-45ab02)
+        t = assets.sprite_fn45aaf9
+        r = t(0x12345678, True, 0x3FE0000000000000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("ln_ret0", 0x12345600))
+        r = t(0x12345678, False, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("nonpos_ret1", 0x12345601))
+
+    def test_sprite1635(self):
+        # slice 1635: fn45ab05 (@45ab05-45ab0e)
+        t = assets.sprite_fn45ab05
+        r = t(0x12345678, True, 0x3FF0000000000000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("log10_ret0", 0x12345600))
+        r = t(0x12345678, False, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("nonpos_ret1", 0x12345601))
+
+    def test_sprite1636(self):
+        # slice 1636: fn45ab11 (@45ab11-45ab1a)
+        t = assets.sprite_fn45ab11
+        r = t(0x12345678, True, 0x4000000000000000)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("log2_ret0", 0x12345600))
+        r = t(0x12345678, False, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("nonpos_ret1", 0x12345601))
+
+    def test_sprite1637(self):
+        # slice 1637: fn45ab1d (@45ab1d-45ab56)
+        import struct as _st
+        t = assets.sprite_fn45ab1d
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        lo = B(2.5) & 0xFFFFFFFF
+        hi = (B(2.5) >> 32) & 0xFFFFFFFF
+        r = t(0x77, lo, hi, B(2.5), False)
+        self.assertEqual((r["branch"], r["fpu_top_bits"]),
+                         ("passthrough", B(2.5)))
+        r = t(0x77, lo, hi, B(-2.5), True)
+        self.assertEqual((r["branch"], r["fpu_top_bits"]),
+                         ("neg_adjusted", B(-3.5)))
+        r = t(0x77, lo, hi, B(0.25), True)
+        self.assertEqual(r["fpu_top_bits"], B(-0.75))
+
+    def test_sprite1638(self):
+        # slice 1638: fn45ab59 head (@45ab59-45ace6)
+        import struct as _st
+        t = assets.sprite_fn45ab59_head
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        lo = lambda x: B(x) & 0xFFFFFFFF
+        hi = lambda x: (B(x) >> 32) & 0xFFFFFFFF
+        r = t(0x5000, 0, 0x7FF00000, 6, 0x46, 0, True,
+              0, 0, bytes(10))
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["out_dword"]),
+                         ("inf_nan_ret", 0x5000, 0x666E69))
+        r = t(0x5000, lo(-2.5), hi(-2.5), 6, 0x46, -2,
+              True, 0, 0, bytes(10))
+        self.assertEqual((r["branch"], r["ebx_out"],
+                          r["out18_store"],
+                          r["out1c_store"]),
+                         ("main", 6, 0, 0))
+        r = t(0x5000, lo(2.5), hi(2.5), 6, 0x46, 2,
+              True, 3, 1, bytes(10))
+        self.assertEqual((r["ebx_out"],
+                          r["out1c_store"]),
+                         (10, 0))
+        r = t(0x5000, 0, 0, 7, 0x45, 0, True, 9, 9,
+              b"\xff" * 10)
+        self.assertEqual((r["branch"], r["ebx_out"],
+                          r["temp_bytes"]),
+                         ("main", 7, bytes(10)))
+        tmp = bytearray(10)
+        tmp[2] = 1
+        r = t(0x5000, lo(1.5), hi(1.5), -5 & 0xFFFFFFFF,
+              0x45, 0, True, 9, 9, bytes(tmp))
+        self.assertEqual((r["branch"], r["ebx_out"]),
+                         ("main", (-5) & 0xFFFFFFFF))
+        tmp = bytearray(10)
+        tmp[0] = 1
+        r = t(0x5000, lo(-2.5), hi(-2.5), 6, 0x45, -2,
+              True, 0, 0, bytes(tmp))
+        self.assertEqual((r["out18_store"], r["out1c_store"],
+                          r["ebx_out"]),
+                         (0xFFFFFFFF, 0xFFFFFFFF, 6))
+        tmp = bytearray(10)
+        tmp[8] = 1
+        r = t(0x5000, lo(-2.5), hi(-2.5), 6, 0x45, -2,
+              True, 0, 0, bytes(tmp))
+        self.assertEqual((r["out18_store"], r["out1c_store"],
+                          r["ebx_out"]), (0, 0, 6))
+
+    def test_sprite1639(self):
+        # slice 1639: fn45ab59 tail (@45ace7-45ad33)
+        import struct as _st
+        t = assets.sprite_fn45ab59_tail
+        r = t("inf_nan_ret", 0x5000, b"\x00" * 8, 6, 0, 0,
+              0x666E69, False, bytes(10))
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("inf_nan_ret", 0x5000))
+        tmp = (42).to_bytes(8, "little") + b"\x00\x00"
+        r = t("main", 0x5000, b"\x00" * 8, 3, 0, 0, None,
+              False, tmp)
+        self.assertEqual((r["branch"], r["buf_after"]),
+                         ("final_dec", b"042\x00\x00\x00\x00\x00"))
+        r = t("main", 0x5000, b"\x00" * 8, 0, 0, 0, None,
+              False, (7).to_bytes(8, "little") + b"\x00\x00")
+        self.assertEqual(r["buf_after"][:2], b"7\x00")
+        r = t("main", 0x5000, b"\xff" * 8, 3, 0, 0, None,
+              False, tmp)
+        self.assertEqual(r["buf_after"],
+                         b"042\x00\xff\xff\xff\xff")
+
+    def test_sprite1640(self):
+        # slice 1640: fn45ad36 (@45ad36-45aded)
+        t = assets.sprite_fn45ad36
+        r = t(0x77, 0x1234, b"AB\x00C\x00\x00", 0x2000, 0x3000, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("already_built", 0x77))
+        r = t(0x77, 0, b"A\x00B\x00\x00", 0, 0x3000, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["count_ecx"], r["alloc1_size"]),
+                         ("alloc1_fail", 0, 2, 4))
+        r = t(0x77, 0, b"A\x00B\x00\x00", 0x2000, 0, 0xABC)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["alloc2_size"]),
+                         ("alloc2_fail", 0xABC, 14))
+        r = t(0x77, 0, b"AB\x00C\x00\x00", 0x2000, 0x3000, 0)
+        self.assertEqual((r["branch"], r["count_ecx"],
+                          r["alloc1_size"], r["alloc2_size"],
+                          r["copy_bytes"], r["table_entries"],
+                          r["table_ptr"], r["end462a04"],
+                          r["fill_count"], r["ret_eax"]),
+                         ("built", 2, 5, 14, b"AB\x00C\x00",
+                          [0x2000, 0x2003, 0], 0x3000, 0x300C,
+                          2, 0x300C))
+        r = t(0x77, 0, b"\x00", 0x2000, 0x3000, 0)
+        self.assertEqual((r["branch"], r["count_ecx"],
+                          r["alloc1_size"], r["alloc2_size"],
+                          r["copy_bytes"], r["table_entries"],
+                          r["end462a04"], r["fill_count"]),
+                         ("built", 0, 1, 4, b"", [0], 0x3004, 0))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

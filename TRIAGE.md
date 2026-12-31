@@ -36030,6 +36030,195 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1777
 green (~20s timed).
 
+## 5g1528. Slice 1631 results (new tooling)
+
+LogBody45aab0
+@45aaae: mov al,0Ah
+fallthrough body
+@45aab0 (wrappers
+jmp here al=9/0Bh):
+ftst; fstsw/sahf;
+ja log; else call
+45af98 SEAM, al=1
+ret; log: al==0Bh
+fldlg2, ==9 fld1,
+else fldln2; fxch/
+fyl2x SEAM, al=0
+ret (@45aab0-
+45aaf0).
+Modelled: sprite_fn45aab0.
+Tests (NEW): targeted OK, assets
+1678/1678. Falsifier VERIFIED
+(diff-falsifier-s1631-max); 1631 CLOSED.
+
+## 5g1529. Slice 1632 results (new tooling)
+
+LogWrap45aaf1
+@45aaf1: mov al,9;
+jmp 45aab0 body
+(slice 1631)
+(@45aaf1-45aaf4).
+Modelled: sprite_fn45aaf1.
+Tests (NEW): targeted OK, assets
+1679/1679. Falsifier VERIFIED
+(diff-falsifier-s1632-max); 1632 CLOSED.
+
+## 5g1530. Slice 1633 results (new tooling)
+
+LogWrap45aaf5
+@45aaf5: mov al,0Bh;
+jmp 45aab0 body
+(slice 1631)
+(@45aaf5-45aaf8).
+Modelled: sprite_fn45aaf5.
+Tests (NEW): targeted OK, assets
+1680/1680. Falsifier VERIFIED
+(diff-falsifier-s1633-max); 1633 CLOSED.
+
+## 5g1531. Slice 1634 results (new tooling)
+
+LogWrap45aaf9
+@45aaf9: fld stack
+double [esp+4];
+call 45aaae (al=0Ah
++ body 1631); ret 8
+(@45aaf9-45ab02).
+Modelled: sprite_fn45aaf9.
+Tests (NEW): targeted OK, assets
+1681/1681. Falsifier VERIFIED
+(diff-falsifier-s1634-max); 1634 CLOSED.
+
+## 5g1532. Slice 1635 results (new tooling)
+
+LogWrap45ab05
+@45ab05: fld stack
+double; call
+45aaf5 (al=0Bh +
+body 1631); ret 8
+(@45ab05-45ab0e).
+Modelled: sprite_fn45ab05.
+Tests (NEW): targeted OK, assets
+1682/1682. Falsifier VERIFIED
+(diff-falsifier-s1635-max); 1635 CLOSED.
+
+## 5g1533. Slice 1636 results (new tooling)
+
+LogWrap45ab11
+@45ab11: fld stack
+double; call
+45aaf1 (al=9 +
+body 1631); ret 8
+(@45ab11-45ab1a).
+Modelled: sprite_fn45ab11.
+Tests (NEW): targeted OK, assets
+1683/1683. Falsifier VERIFIED
+(diff-falsifier-s1636-max); 1636 CLOSED.
+
+## 5g1534. Slice 1637 results (new tooling)
+
+LogAdj45ab1d
+@45ab1d: ret 8; args
+double lo/hi; call
+45afd4 SEAM ->
+[ebp-14h]; fldz/
+fcompp/sahf jbe
+done; else fld +
+[45dd8c]=-1.0; fld
+result ret 8
+(@45ab1d-45ab56).
+Modelled: sprite_fn45ab1d.
+Tests (NEW): targeted OK, assets
+1684/1684. Falsifier VERIFIED
+(diff-falsifier-s1637-max); 1637 CLOSED.
+
+## 5g1535. Slice 1638 results (new tooling)
+
+ConvHead45ab59
+@45ab59: ret 1Ch;
+args lo/hi/prec/
+&out1c/&out18/fmt/
+out; zero outs;
+call 45aa1b (1630);
+!=0 ret out; zero
+words temp; double
+0 -> tail; neg ->
+out18=-1 abs; exp
+SEAM round (3|e|+5)
+/10 signed; F: ebx+=;
+ebx<0 -> or-test;
+>16 clamp; 45afd4
+SEAM + pow1/pow2
+SEAM adjusts; or-test
+temp sar16 words
+(@45ab59-45ace6).
+Modelled: sprite_fn45ab59_head.
+Tests (NEW): targeted OK, assets
+1685/1685. Falsifier VERIFIED
+delta VERIFIED (diff-falsifier-delta-1638-max);
+1638 CLOSED.
+
+## 5g1536. Slice 1639 results (new tooling)
+
+ConvTail45ab59
+@45ace7: inf/nan
+dword store at
+out (+1 if minus);
+main: clamp [1,17];
+call 459855 (1528)
+u64 temp[0:8];
+copy digits+NUL;
+ret out (@45ace7-
+45ad33).
+Modelled: sprite_fn45ab59_tail.
+Tests (NEW): targeted OK, assets
+1686/1686. Falsifier VERIFIED
+delta VERIFIED (diff-falsifier-delta-1639-max);
+1639 CLOSED.
+
+## 5g1537. Slice 1640 results (new tooling)
+
+EnvBuild45ad36
+@45ad36: [462a00]
+gate; count blob
+strings at [462835];
+alloc1 len/alloc2
+5n+4 SEAMs; build
+ptr table + copies;
+[462a04] end; fill;
+ret end (@45ad36-
+45aded).
+Modelled: sprite_fn45ad36.
+Tests (NEW): targeted OK, assets
+1687/1687. Falsifier VERIFIED
+(diff-falsifier-s1640-max); 1640 CLOSED.
+
+## 5g1538. Checkpoint slices 1631-1640 (new tooling)
+
+Ten slices VERIFIED + closed:
+1631 fn45aab0 log body
+(ftst ja, al 9/A/B);
+1632 fn45aaf1 wrap al=9;
+1633 fn45aaf5 wrap al=B;
+1634 fn45aaf9 fld+call
+45aaae; 1635 fn45ab05
+fld+call 45aaf5;
+1636 fn45ab11 fld+call
+45aaf1; 1637 fn45ab1d
+neg-adjust (-1.0);
+1638 fn45ab59 head
+(45aa1b/exp/pow seams;
+delta or-test base);
+1639 fn45ab59 tail
+(clamp 1-17, 459855;
+delta FF pin);
+1640 fn45ad36 env
+builder (count/allocs/
+table).
+Parallel full-five: assets
+1687, engine 66, sdl 19,
+viewer 6, blk0 17 = 1795
+green (~19s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
