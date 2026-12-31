@@ -32633,6 +32633,176 @@ Parallel full-five green: assets 1472,
 engine 66, sdl 19, viewer 6, blk0 17 =
 1580 OK (~18s). Frontier @457056.
 
+## 5g1302. Slice 1426 results (new tooling)
+
+Set457056
+@457056: SIGNED 1..12
+range else errno9
+ret3; [46296c]=456fd1;
+f5c/mode2 4594c4;
+store slot; gate
+456f2f/f6e/f9a;
+ret old slot
+(@457056-4570dc).
+Modelled: sprite_fn457056.
+Tests (NEW): targeted OK, assets
+1473/1473. Falsifier VERIFIED
+(diff-falsifier-s1426-max; signed-range
+mutant proved equivalent); 1426 CLOSED.
+
+## 5g1303. Slice 1427 results (new tooling)
+
+Copy45713b
+@45713b: edx=8 loop:
+seam [4626b4] base
+per iter; 2x movs
+dword 4628f0+edx ->
+base+edx+58h;
+edx+=8 cmp 68h;
+12 chunks 60h bytes
+ret DS (@45713b-
+457169).
+Modelled: sprite_fn45713b.
+Tests (NEW): targeted OK, assets
+1474/1474. Falsifier VERIFIED-obs
+(diff-falsifier-s1427-max); ret=DS
+selector DEFECT delta VERIFIED
+(diff-falsifier-s1427-d-max)); 1427 CLOSED.
+
+## 5g1304. Slice 1428 results (new tooling)
+
+Big457188 head
+@457188: arg4/flags
+exit1 gates; key+
+3fffff73h table@45716a
+dispatch; case3
+WORD/bit path code
+82-8fh; converge
+45700f seam+4561e6;
+word20 mod ret0
+(@457188-457536).
+Modelled: sprite_fn457188.
+Tests (NEW): targeted OK, assets
+1475/1475. Falsifier DEFECT (case3
+field &1fh vs &7h), delta VERIFIED
+(diff-falsifier-s1428-d-max)); 1428 CLOSED.
+
+## 5g1305. Slice 1429 results (new tooling)
+
+Loop457188
+@457311: modes1-12 scan
+f5c==key; f58 1|2|3
+cont45737b else
+456fd6 seam + byte
+gate ret0/ret1;
+nomatch cont
+(@457311-45737b).
+Modelled: sprite_fn457188_loop.
+Tests (NEW): targeted OK, assets
+1476/1476. Falsifier VERIFIED
+(diff-falsifier-s1429-max); 1429 CLOSED.
+
+## 5g1306. Slice 1430 results (new tooling)
+
+Nt457188
+@45737b: NTSTATUS key
+unsigned compares:
+c0000005 f14?5arg
+afc/b06, 1d b95,
+94 bca, 96 b5d, fd c05,
+default dc37 fmt3;
+sprintf45b490 seam
+(@45737b-457434).
+Modelled: sprite_fn457188_nt.
+Tests (NEW): targeted OK, assets
+1477/1477. Falsifier VERIFIED
+(diff-falsifier-s1430-max); 1430 CLOSED.
+
+## 5g1307. Slice 1431 results (new tooling)
+
+Tail457188
+@457434: 45b48a seam;
+!=0 or 4595b7==-1
+report 45b484/47e
+seams; ebx!=0
+exit1 no-write else
+45b4a2 write seam;
+ret1 always
+(@457434-457536).
+Modelled: sprite_fn457188_tail.
+Tests (NEW): targeted OK, assets
+1478/1478. Falsifier VERIFIED
+(diff-falsifier-s1431-max); 1431 CLOSED.
+fn457188 COMPLETE.
+
+## 5g1308. Slice 1432 results (new tooling)
+
+Seh457539
+@457539: [base+54h]=eax
+rec; rec[0]=fs:[0];
+rec[4]=457186h;
+fs:[0]=rec; ret rec
+(@457539-457576).
+Modelled: sprite_fn457539.
+Tests (NEW): targeted OK, assets
+1479/1479. Falsifier VERIFIED
+(diff-falsifier-s1432-max); 1432 CLOSED.
+
+## 5g1309. Slice 1433 results (new tooling)
+
+Seh457577
+@457577: rec54!=0
+fs0=rec[0] restore;
+[base+54h]=0;
+456f2f gate==0 ret0
+else 456f9a + set
+78h/90h=2 ret base
+(@457577-4575c5).
+Modelled: sprite_fn457577.
+Tests (NEW): targeted OK, assets
+1480/1480. Falsifier VERIFIED
+(diff-falsifier-s1433-max); 1433 CLOSED.
+
+## 5g1310. Slice 1434 results (new tooling)
+
+Slot4575c6
+@4575c6: count>=cap
+UNSIGNED scan else
+ret0; slot==0 ret0
+else full ret1
+(@4575c6-45760a).
+Modelled: sprite_fn4575c6.
+Tests (NEW): targeted OK, assets
+1481/1481. Falsifier VERIFIED
+(diff-falsifier-s1434-max); 1434 CLOSED.
+
+## 5g1311. Slice 1435 results (new tooling)
+
+Slot45760b
+@45760b: lock seam;
+scan empty slot
+store+unlock ret idx;
+full realloc4595c2
+append ret oldcount
+(@45760b-457683).
+Modelled: sprite_fn45760b.
+Tests (NEW): targeted OK, assets
+1482/1482. Falsifier VERIFIED
+(diff-falsifier-s1435-max); 1435 CLOSED.
+
+## 5g1312. Checkpoint slices 1426-1435 (new tooling)
+
+Window closes fn457056 setter (1426; signed-
+range mutant proved equivalent), fn45713b copy
+(1427; DS-ret DEFECT delta), fn457188 COMPLETE
+head/loop/nt/tail (1428-1431; case3 field&7h
+DEFECT delta), fn457539/fn457577 SEH pair
+(1432/1433), fn4575c6 slot-scan (1434),
+fn45760b slot-add (1435). Parallel full-five
+green: assets 1482, engine 66, sdl 19,
+viewer 6, blk0 17 = 1590 OK (~18s).
+Frontier @457684.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
