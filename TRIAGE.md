@@ -31944,6 +31944,165 @@ engine 66, sdl 19, viewer 6, blk0 17 = 1540.
 Gates: TECHNICAL PASS | INTEGRATION PASS |
 SEMANTIC PASS | FALSIFICATION PASS.
 
+## 5g1258. Slice 1386 results (new tooling)
+
+InitHEAD455ed2
+@455ed2: alloc1=
+((g4629d4+3)&~3);
+fill452b8d disc;
+edx2=((g46281c+3)
+&~3); 459148 cmp
+jae U extra=0 else
+extra=edx2; [462820h]
+=extra+g2
+(@455ed2-455f3a).
+Modelled: sprite_fn455ed2_head.
+Tests (NEW): targeted OK, assets
+1433/1433. Falsifier VERIFIED
+(diff-falsifier-s1386-max); 1386 CLOSED.
+
+## 5g1259. Slice 1387 results (new tooling)
+
+InitTOKEN455ed2
+@455f44: strdup disc;
+quote scan to closing
+22h (or NUL), else
+plain scan ctype
+[(c+1)&ff]&2 delim;
+phase2 skip delims;
+tail disc calls ret
+(@455f44-455fc2).
+Modelled: sprite_fn455ed2_tokenize.
+Tests (NEW): targeted OK, assets
+1434/1434. Falsifier VERIFIED
+(diff-falsifier-s1387-max); 1387 CLOSED.
+
+## 5g1260. Slice 1388 results (new tooling)
+
+Putc455fc7
+@455fc7: eax=edx; edx=
+[ebx] field0; call
+4562e1 seam; inc
+[ebx+10h] FULL; ret
+seam (@455fc7-455fd4).
+Modelled: sprite_fn455fc7.
+Tests (NEW): targeted OK, assets
+1435/1435. Falsifier VERIFIED
+(diff-falsifier-s1388-max); 1388 CLOSED.
+
+## 5g1261. Slice 1389 results (new tooling)
+
+Close455fd5
+@455fd5: lock; flagsC&30h
+saved, byte&=cfh (bit5
+dead after); cap0
+4560a6 disc; flagsD&4
+path set/restore +
+455c0c flush disc;
+45456a seam ret
+(@455fd5-456065).
+Modelled: sprite_fn455fd5.
+Tests (NEW): targeted OK, assets
+1436/1436. Falsifier VERIFIED
+(diff-falsifier-s1389-max); 1389 CLOSED.
+
+## 5g1262. Slice 1390 results (new tooling)
+
+Poolwalk45606b
+@45606b: lock; walk
+[4728f0h] list: data
+flagsC&mask!=0 ->
+count++; flagsD&10h
+-> 455c0c flush disc;
+unlock ret count
+(@45606b-4560a5).
+Modelled: sprite_fn45606b.
+Tests (NEW): targeted OK, assets
+1437/1437. Falsifier VERIFIED
+(diff-falsifier-s1390-max); 1390 CLOSED.
+
+## 5g1263. Slice 1391 results (new tooling)
+
+Bufalloc4560a6
+@4560a6: 4555a0 disc;
+size0 defaults by
+flagsD&2->86h &4->1
+else 1000h; alloc4563a4
+seam; ok flagsC|=8h
+else embedded buf
+stream+18h size1
+flagsD&f8|4
+(@4560a6-45611c).
+Modelled: sprite_fn4560a6.
+Tests (NEW): targeted OK, assets
+1438/1438. Falsifier VERIFIED
+(diff-falsifier-s1391-max); 1391 CLOSED.
+
+## 5g1264. Slice 1392 results (new tooling)
+
+ReadH45611d
+@45611d: lock; [462724h]
+==0 direct; else
+4626fc==0 direct else
+via462724 ret; direct
+45b4a8!=0 ret out
+count else 453fe8 disc
+ret (@45611d-456190).
+Modelled: sprite_fn45611d.
+Tests (NEW): targeted OK, assets
+1439/1439. Falsifier VERIFIED
+(diff-falsifier-s1392-max); 1392 CLOSED.
+
+## 5g1265. Slice 1393 results (new tooling)
+
+Set456191
+@456191: [462970h]=
+459182h, [462974h]=
+4592cbh; ret entry
+(@456191-4561ab).
+Modelled: sprite_fn456191.
+Tests (NEW): targeted OK, assets
+1440/1440. Falsifier VERIFIED
+(diff-falsifier-s1393-max); 1393 CLOSED.
+
+## 5g1266. Slice 1394 results (new tooling)
+
+Fsave4561ac
+@4561ac: fsave [eax];
+fwait; ret entry kept
+(@4561ac-4561b0).
+Modelled: sprite_fn4561ac.
+Tests (NEW): targeted OK, assets
+1441/1441. Falsifier VERIFIED
+(diff-falsifier-s1394-max); 1394 CLOSED.
+
+## 5g1267. Slice 1395 results (new tooling)
+
+Frstor4561b1
+@4561b1: frstor [eax];
+fwait; ret entry kept
+(@4561b1-4561b4).
+Modelled: sprite_fn4561b1.
+Tests (NEW): targeted OK, assets
+1442/1442. Falsifier VERIFIED
+(diff-falsifier-s1395-max); 1395 CLOSED.
+
+## 5g1268. Checkpoint slices 1386-1395 (new tooling)
+
+Checkpoint contents:
+- fn455ed2 init head (1386) + tokenize
+(1387) — fn455ed2 COMPLETE
+- fn455fc7 putc (1388), fn455fd5 close
+(1389)
+- fn45606b pool-walk (1390), fn4560a6
+bufalloc (1391), fn45611d readH (1392)
+- fn456191 setter (1393), fn4561ac fsave
+(1394), fn4561b1 frstor (1395)
+Parallel full-five OK: assets 1442,
+engine 66, sdl 19, viewer 6, blk0 17 = 1550.
+Gates: TECHNICAL PASS | INTEGRATION PASS |
+SEMANTIC PASS | FALSIFICATION PASS.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

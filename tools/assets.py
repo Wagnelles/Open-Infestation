@@ -67278,6 +67278,444 @@ def sprite_fn455e6c(word_eax: int, word_edx: int,
             "fields": fields}
 
 
+def sprite_fn455ed2_head(g4629d4: int, g46281c: int,
+                          seam_459148: int) -> dict:
+    """InitHEAD455ed2 fn
+    @455ed2 (slice 1386;
+    after fn455e6c ret
+    @455ed1): push
+    ebx/ecx/edx/ebp;
+    ebp=esp; sub esp,8;
+    eax=1 call 457bc4
+    SEAM disc; eax=
+    [4629d4h] g1; eax+=3;
+    al&=fch; edx=0;
+    sub esp,eax alloc1
+    =((g1+3)&~3 FULL);
+    ecx=esp; ebx=g1;
+    eax=ecx; call 44fa50
+    (1153) fill disc;
+    lea eax,[ebp-8];
+    edx=ecx; call 452b8d
+    (1259) SEAM disc;
+    edx=[46281ch] g2;
+    edx+=3; dl&=fch
+    edx2=((g2+3)&~3);
+    call 459148 SEAM;
+    cmp edx2,eax jae
+    UNSIGNED @455f29
+    extra=0 else
+    eax=edx2 extra;
+    @455f2b edx=g2;
+    eax+=edx total;
+    ebx=0; [462820h]=
+    eax store; call
+    459177+45b4ea SEAM
+    disc next slice
+    (@455ed2-455f3a)."""
+
+    steps = ["seam457bc4_disc"]
+    g1 = g4629d4 & 0xFFFFFFFF
+    alloc1 = ((g1 + 3) & 0xFFFFFFFF) & 0xFFFFFFFC
+    steps.append("alloc1_fill452b8d_disc")
+    g2 = g46281c & 0xFFFFFFFF
+    edx2 = ((g2 + 3) & 0xFFFFFFFF) & 0xFFFFFFFC
+    steps.append("seam459148_call")
+    r = seam_459148 & 0xFFFFFFFF
+    if edx2 >= r:
+        steps.append("extra_zero")
+        extra = 0
+        branch = "extra_zero"
+    else:
+        steps.append("extra_eq_edx2")
+        extra = edx2
+        branch = "extra_eq"
+    total = (extra + g2) & 0xFFFFFFFF
+    steps.append("store462820")
+    return {"steps": steps, "branch": branch,
+            "alloc1": alloc1, "edx2": edx2,
+            "extra": extra, "g462820_out": total}
+
+
+def sprite_fn455ed2_tokenize(data_bytes, ctype_mask) -> dict:
+    """InitTOKEN455ed2 fn
+    @455f44-455fc2 (slice
+    1387; after head
+    1386): call 454472
+    strdup SEAM disc;
+    bl=BYTE[eax] first;
+    ebx==22h quote?
+    QUOTE @455f52 loop:
+    eax++; dl=BYTE[eax];
+    dl==22h je @455f60;
+    dl!=0 loop; dl==0
+    fall @455f60: BYTE
+    [eax]==0 je phase2
+    @455f8b else eax++
+    phase2; PLAIN
+    @455f68 loop: dl=
+    BYTE[eax]; dl++;
+    edx&=ffh; dl=BYTE
+    [edx+45de98h] ctype;
+    dl&=2; edx&=ffh;
+    jne phase2; BYTE
+    [eax]==0 je phase2;
+    eax++; loop;
+    PHASE2 @455f8b:
+    ctype[(c+1)&ffh]&2
+    test: jne eax++
+    phase2 else exit;
+    @455fa6 push 0ah,
+    eax,edx,edx call
+    45b4de SEAM; push
+    eax call [4728f4h]
+    disc; call 43fa6b
+    disc; ret
+    (@455f44-455fc2).
+    ctype_mask passed as
+    256-byte table."""
+
+    steps = ["strdup_disc"]
+    data = bytes(data_bytes)
+    eax = 0
+    if (data[0] & 0xFF) == 0x22:
+        branch = "quote_token"
+        steps.append("quote_scan")
+        while True:
+            eax += 1
+            c = data[eax] & 0xFF
+            if c == 0x22:
+                break
+            if c != 0:
+                continue
+            break
+        steps.append("quote_end_check")
+        if (data[eax] & 0xFF) != 0:
+            eax += 1
+    else:
+        branch = "plain_token"
+        steps.append("plain_scan")
+        while True:
+            c = data[eax] & 0xFF
+            if ctype_mask[(c + 1) & 0xFF] & 0x02:
+                break
+            if c == 0:
+                break
+            eax += 1
+    steps.append("phase2_skip_delims")
+    while ctype_mask[((data[eax] & 0xFF) + 1) & 0xFF] & 0x02:
+        eax += 1
+        steps.append("skip_delim")
+    steps.append("tail_calls_disc")
+    return {"steps": steps, "branch": branch,
+            "end_idx": eax}
+
+
+def sprite_fn455fc7(field0_edx: int, field10_count: int,
+                     seam_4562e1: int) -> dict:
+    """Putc455fc7 fn
+    @455fc7 (slice 1388;
+    after fn455ed2 ret
+    @455fc2 + pad): eax=
+    edx arg; edx=[ebx]
+    field0 dword; call
+    4562e1 SEAM; inc
+    DWORD [ebx+10h]
+    field10 FULL wrap;
+    pop ebx ret eax=
+    seam result
+    (@455fc7-455fd4)."""
+
+    steps = ["call4562e1"]
+    steps.append("inc_field10")
+    return {"steps": steps, "branch": "putc_ret",
+            "ret_eax": seam_4562e1 & 0xFFFFFFFF,
+            "field10_out": (field10_count + 1) & 0xFFFFFFFF}
+
+
+def sprite_fn455fd5(flags_c: int, flags_d: int,
+                     f8_cap: int,
+                     seam_45456a: int) -> dict:
+    """Close455fd5 fn
+    @455fd5 (slice 1389;
+    after fn455fc7 ret
+    @455fd4): push
+    ecx/esi/edi/ebp;
+    esi=eax stream;
+    eax=[eax+10h]; call
+    [4626b8h] lock disc;
+    ebp=[esi+0ch] flags
+    &30h saved; ah=BYTE
+    [esi+0ch]&cfh store
+    flags_c byte&=cfh;
+    ecx=[esi+8h] cap;
+    cap==0 -> eax=esi
+    call 4560a6 SEAM
+    disc; cl=BYTE[esi+
+    0dh]; edi=0; cl&4h:
+    !=0: ch=cl&fah; al=
+    ch|1h; edi=1; BYTE
+    [esi+0dh]=al store;
+    ecx=455fc4h cb ptr;
+    eax=esi; call 45456a
+    (1330) SEAM; edx=eax;
+    edi!=0: ah=BYTE[+0dh]
+    &fah; bl=ah|4h store
+    flags_d restore;
+    call 455c0c (1378)
+    flush SEAM disc;
+    unlock [4626bch];
+    BYTE[+0ch]&20h:
+    !=0 edx=-1; edi=
+    [esi+0ch]|ebp;
+    eax=edx; [esi+0ch]=
+    edi store; pops ret
+    (@455fd5-456065)."""
+
+    steps = ["lock4626b8_disc"]
+    fc_entry = flags_c & 0xFFFFFFFF
+    fc = (fc_entry & 0xFFFFFF00) | ((fc_entry & 0xFF) & 0xCF)
+    saved30 = fc_entry & 0x30
+    steps.append("flagsc_cf_saved30")
+    fd = flags_d & 0xFFFFFFFF
+    if (f8_cap & 0xFFFFFFFF) == 0:
+        steps.append("alloc4560a6_disc")
+    edi = 0
+    if fd & 0x04:
+        steps.append("flagd_set_path")
+        fd_low = ((fd & 0xFA) | 0x01) & 0xFF
+        fd = (fd & 0xFFFFFF00) | fd_low
+        edi = 1
+    steps.append("printf45456a_call")
+    edx = seam_45456a & 0xFFFFFFFF
+    if edi:
+        steps.append("flush455c0c_disc")
+        fd_low = ((fd & 0xFA) | 0x04) & 0xFF
+        fd = (fd & 0xFFFFFF00) | fd_low
+    steps.append("unlock4626bc_disc")
+    if fc & 0x20:
+        steps.append("err20_ret_minus1")
+        edx = 0xFFFFFFFF
+    fc_out = fc | saved30
+    steps.append("flagsc_restore30_ret")
+    return {"steps": steps, "branch": "close_ret",
+            "ret_eax": edx, "flags_c_out": fc_out,
+            "flags_d_out": fd}
+
+
+def sprite_fn45606b(mask_ecx: int, nodes_list) -> dict:
+    """Poolwalk45606b fn
+    @45606b (slice 1390;
+    after fn455fd5 ret
+    @456065 + pad): push
+    ebx/ecx/edx; ecx=eax
+    mask; call [4626c8h]
+    lock disc; edx=
+    [4728f0h] pool head
+    (1358); ebx=0 count;
+    loop @456096: edx==0
+    done; eax=[edx+4h]
+    data; test [eax+0ch]
+    flags_c,ecx mask:
+    ==0 skip next; !=0
+    ebx++ count; BYTE
+    [eax+0dh]&10h: !=0
+    eax=data call 455c0c
+    (1378) flush SEAM
+    disc; edx=[edx] next
+    loop; done call
+    [4626cch] unlock
+    disc; eax=ebx pops
+    ret (@45606b-4560a5).
+    nodes (flags_c,
+    flags_d) walk order."""
+
+    steps = ["lock4626c8_disc"]
+    mask = mask_ecx & 0xFFFFFFFF
+    count = 0
+    flushes = 0
+    for fc, fd in nodes_list:
+        steps.append("node_test")
+        if (fc & mask) == 0:
+            continue
+        count += 1
+        if fd & 0x10:
+            steps.append("flush455c0c_disc")
+            flushes += 1
+    steps.append("unlock_ret")
+    return {"steps": steps, "branch": "walk_done",
+            "ret_eax": count, "flushes": flushes}
+
+
+def sprite_fn4560a6(stream_ptr: int, flags_c: int,
+                     flags_d: int, f14_size: int,
+                     seam_alloc4563a4: int) -> dict:
+    """Bufalloc4560a6 fn
+    @4560a6 (slice 1391;
+    after fn45606b ret
+    @4560a5): push
+    ecx/edx; edx=eax
+    stream; call 4555a0
+    (1364) binmode disc;
+    [edx+14h]==0: ah=
+    BYTE[edx+0dh];
+    ah&2h!=0 -> [14h]=
+    86h; elif ah&4h!=0
+    -> [14h]=1; else
+    [14h]=1000h;
+    eax=[edx+14h] size;
+    call 4563a4 SEAM
+    alloc; [edx+8h]=eax
+    cap store; eax!=0 ->
+    BYTE[edx+0ch]|=8h
+    flags_c store; ==0:
+    cl=BYTE[+0dh]&f8h
+    store; [14h]=1;
+    eax=edx+18h; [8h]=
+    eax cap=&stream+18h
+    fallback; ch=cl|4h
+    store flags_d;
+    eax=[edx+8h]; [edx+
+    4h]=0 used; [edx]=
+    eax base=cap; pops
+    ret eax (@4560a6-
+    45611c)."""
+
+    steps = ["binmode4555a0_disc"]
+    size = f14_size & 0xFFFFFFFF
+    fd = flags_d & 0xFFFFFFFF
+    fc = flags_c & 0xFFFFFFFF
+    if size == 0:
+        steps.append("size_default")
+        if fd & 0x02:
+            size = 0x86
+        elif fd & 0x04:
+            size = 0x01
+        else:
+            size = 0x1000
+    steps.append("alloc4563a4_call")
+    alloc = seam_alloc4563a4 & 0xFFFFFFFF
+    if alloc != 0:
+        steps.append("heap_ok_flag8")
+        fc_low = ((fc & 0xFF) | 0x08) & 0xFF
+        return {"steps": steps, "branch": "alloc_ok",
+                "ret_eax": alloc, "cap_out": alloc,
+                "base_out": alloc, "size_out": size,
+                "flags_c_out": (fc & 0xFFFFFF00) | fc_low,
+                "flags_d_out": fd}
+    steps.append("fallback_embedded_buf")
+    size = 1
+    cap = (stream_ptr + 0x18) & 0xFFFFFFFF
+    fd_low = ((fd & 0xF8) | 0x04) & 0xFF
+    return {"steps": steps, "branch": "alloc_fallback",
+            "ret_eax": cap, "cap_out": cap,
+            "base_out": cap, "size_out": size,
+            "flags_c_out": fc,
+            "flags_d_out": (fd & 0xFFFFFF00) | fd_low}
+
+
+def sprite_fn45611d(g462724: int, seam_4626fc: int,
+                     seam_462724: int, seam_read_ret: int,
+                     out_count: int) -> dict:
+    """ReadH45611d fn
+    @45611d (slice 1392;
+    after fn4560a6 ret
+    @45611c): push
+    ecx/esi; sub esp,4;
+    esi=eax handle; call
+    [4626b8h] lock disc;
+    [462724h]==0 je
+    direct @456153;
+    eax=esi call [4626fch]
+    SEAM; eax==0 je
+    direct; !=0 call
+    [462724h] SEAM
+    (eax=prev result);
+    edx=eax; eax=esi
+    call [4626bch]
+    unlock disc; eax=
+    edx ret via;
+    DIRECT @456153:
+    ecx=[472900h];
+    eax=[ecx+esi*4]
+    stream; push 0,
+    &local out, ebx
+    count, edx buf,
+    eax stream; call
+    45b4a8 SEAM read;
+    eax!=0 unlock ret
+    eax=[esp] out count;
+    eax==0 unlock call
+    453fe8 disc ret
+    (@45611d-456190)."""
+
+    steps = ["lock4626b8_disc"]
+    if (g462724 & 0xFFFFFFFF) != 0:
+        steps.append("call4626fc")
+        if (seam_4626fc & 0xFFFFFFFF) != 0:
+            steps.append("via462724_ret")
+            return {"steps": steps, "branch": "via462724",
+                    "ret_eax": seam_462724 & 0xFFFFFFFF}
+    steps.append("direct_read45b4a8")
+    if (seam_read_ret & 0xFFFFFFFF) == 0:
+        steps.append("disc453fe8_ret")
+        return {"steps": steps, "branch": "direct_fail",
+                "ret_eax": 0xFFFFFFFF}
+    steps.append("direct_ok_ret")
+    return {"steps": steps, "branch": "direct_ok",
+            "ret_eax": out_count & 0xFFFFFFFF}
+
+
+def sprite_fn456191(entry_eax: int) -> dict:
+    """Set456191 fn
+    @456191 (slice 1393;
+    after fn45611d ret
+    @456190): push
+    ebx/edx; edx=
+    459182h; ebx=
+    4592cbh; [462970h]
+    =edx; [462974h]=
+    ebx; pop edx/ebx;
+    ret eax=entry KEPT
+    (@456191-4561ab)."""
+
+    steps = ["store_pair"]
+    return {"steps": steps, "branch": "set_ret",
+            "ret_eax": entry_eax & 0xFFFFFFFF,
+            "stores": {0x462970: 0x459182,
+                       0x462974: 0x4592CB}}
+
+
+def sprite_fn4561ac(entry_eax: int) -> dict:
+    """Fsave4561ac fn
+    @4561ac (slice 1394;
+    after fn456191 ret
+    @4561ab): fsave
+    [eax] FPU state to
+    ptr in eax; fwait;
+    ret eax=entry KEPT
+    (@4561ac-4561b0)."""
+
+    steps = ["fsave", "fwait"]
+    return {"steps": steps, "branch": "fsave_ret",
+            "ret_eax": entry_eax & 0xFFFFFFFF}
+
+
+def sprite_fn4561b1(entry_eax: int) -> dict:
+    """Frstor4561b1 fn
+    @4561b1 (slice 1395;
+    after fn4561ac ret
+    @4561b0): frstor
+    [eax] FPU state from
+    ptr in eax; fwait;
+    ret eax=entry KEPT
+    (@4561b1-4561b4)."""
+
+    steps = ["frstor", "fwait"]
+    return {"steps": steps, "branch": "frstor_ret",
+            "ret_eax": entry_eax & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
