@@ -50536,6 +50536,392 @@ def sprite_fn44e8a4_head(src_byte0: int, dst_byte0: int,
             "ret_eax": seam_next_result & 0xFFFFFFFF}
 
 
+def sprite_fn44e8a4_body(dst_byte0: int, src_datas,
+                         create_results) -> dict:
+    """Pool-clone BODY
+    @44e8c4 (slice 1113;
+    completes fn44e8a4;
+    entry ebp=dst pool,
+    ebx=src pool):
+    dh=[ebp] dst byte0;
+    test dh,4 -> edx=
+    44e66ch cb else 0;
+    eax=ebp call 44e688
+    SEAM clear dst disc;
+    ebx=[ebx+8h] src
+    first; loop per node:
+    ecx=[ebp+4h] elemsize,
+    eax=ebp edx=ecx
+    esi=[ebx] data call
+    44e3b0 SEAM create;
+    test FULL je next
+    node (skip copy);
+    else memcpy elemsize
+    bytes data->[node];
+    ebx=[ebx+4h] next
+    until 0; eax=1 ret
+    (@44e8c4-44e918).
+    create_results[i] =
+    44e3b0 result node i."""
+    steps = ["clear_dst_clone_nodes"]
+    cb = 0x44E66C if (dst_byte0 & 0x4) else 0
+    results = [v & 0xFFFFFFFF for v in create_results]
+    copied = sum(1 for r in results if r != 0)
+    return {"steps": steps, "branch": "clone_ret1",
+            "ret_eax": 1, "cb_arg": cb,
+            "copied": copied, "total": len(results)}
+
+
+def sprite_fn44e91c(chain_datas,
+                    cb_results) -> dict:
+    """Find-by-callback fn
+    @44e91c (slice 1114;
+    after lea pad @44e919):
+    push ecx sub esp,4;
+    ecx=ebx ctx; ebx=
+    [eax+8h] first;
+    [esp]=edx cb;
+    test ebx je xor
+    ret0; loop: edx=ecx
+    ctx, eax=[ebx] data
+    call [esp] cb SEAM;
+    test eax jne next
+    ([ebx+4h]); ==0:
+    eax=ebx node jmp
+    @44e944; exhausted
+    xor eax; @44e944:
+    eax==0 ret0 else
+    eax=[eax] data ret
+    KEPT pops ret
+    (@44e91c-44e94e).
+    cb_results[i] = cb
+    result node i."""
+    steps = ["scan_cb"]
+    datas = [v & 0xFFFFFFFF for v in chain_datas]
+    results = [v & 0xFFFFFFFF for v in cb_results]
+    for idx, res in enumerate(results):
+        if res == 0:
+            steps.append("found_data_ret")
+            return {"steps": steps, "branch": "found_ret",
+                    "ret_eax": datas[idx],
+                    "found_idx": idx}
+    steps.append("exhausted_xor_ret0")
+    return {"steps": steps, "branch": "notfound_ret0",
+            "ret_eax": 0, "found_idx": None}
+
+
+def sprite_fn44e950(chain_nodes,
+                    cb_results) -> dict:
+    """Find-by-callback fn
+    @44e950 (slice 1115;
+    after nop pad @44e94f;
+    TWIN of fn44e91c
+    returning NODE ptr):
+    push ecx sub esp,4;
+    [esp]=edx cb;
+    ecx=ebx ctx; ebx=
+    [eax+8h] first;
+    loop: edx=ecx ctx,
+    eax=[ebx] data call
+    [esp] cb SEAM;
+    test FULL jne next
+    ([ebx+4h]); ==0:
+    eax=ebx NODE pops
+    ret KEPT; exhausted
+    xor eax ret0
+    (@44e950-44e97f)."""
+    steps = ["scan_cb"]
+    nodes = [v & 0xFFFFFFFF for v in chain_nodes]
+    results = [v & 0xFFFFFFFF for v in cb_results]
+    for idx, res in enumerate(results):
+        if res == 0:
+            steps.append("found_node_ret")
+            return {"steps": steps, "branch": "found_ret",
+                    "ret_eax": nodes[idx],
+                    "found_idx": idx}
+    steps.append("exhausted_xor_ret0")
+    return {"steps": steps, "branch": "notfound_ret0",
+            "ret_eax": 0, "found_idx": None}
+
+
+def sprite_fn44e980(key_ptr_edx: int,
+                    chain_nodes) -> dict:
+    """Contains fn
+    @44e980 (slice 1116;
+    after fn44e950 ret):
+    eax=[eax+8h] first;
+    test FULL je xor
+    ret0; loop: cmp
+    eax,edx FULL jne
+    next ([eax+4h]);
+    equal: eax=1 ret;
+    exhausted xor ret0
+    (@44e980-44e99a)."""
+    steps = ["scan_ptrs"]
+    key = key_ptr_edx & 0xFFFFFFFF
+    nodes = [v & 0xFFFFFFFF for v in chain_nodes]
+    for idx, n in enumerate(nodes):
+        if n == key:
+            steps.append("found_ret1")
+            return {"steps": steps, "branch": "found_ret1",
+                    "ret_eax": 1, "found_idx": idx}
+    steps.append("exhausted_xor_ret0")
+    return {"steps": steps, "branch": "notfound_ret0",
+            "ret_eax": 0, "found_idx": None}
+
+
+def sprite_fn44e99c(key_data_edx: int,
+                    chain_datas) -> dict:
+    """Contains-data fn
+    @44e99c (slice 1117;
+    after nop pad @44e99b;
+    TWIN of fn44e980 on
+    data): eax=[eax+8h]
+    first; test FULL je
+    xor ret0; loop: cmp
+    edx,[eax] FULL jne
+    next ([eax+4h]);
+    equal: eax=1 ret;
+    exhausted xor ret0
+    (@44e99c-44e9b7).
+    chain_datas[i] = data
+    [node_i]."""
+    steps = ["scan_datas"]
+    key = key_data_edx & 0xFFFFFFFF
+    datas = [v & 0xFFFFFFFF for v in chain_datas]
+    for idx, d in enumerate(datas):
+        if d == key:
+            steps.append("found_ret1")
+            return {"steps": steps, "branch": "found_ret1",
+                    "ret_eax": 1, "found_idx": idx}
+    steps.append("exhausted_xor_ret0")
+    return {"steps": steps, "branch": "notfound_ret0",
+            "ret_eax": 0, "found_idx": None}
+
+
+def sprite_fn44e9b8_head(node_prev8: int,
+                         node_next4: int,
+                         seam_next_result: int) -> dict:
+    """Move-node fn HEAD
+    @44e9b8 (slice 1118;
+    after fn44e99c ret;
+    entry eax=poolA ecx,
+    ebx=poolB ecx-saved,
+    edx=node esi):
+    push ebx/ecx/esi;
+    ebx=edx node; ecx=
+    eax poolA; esi=edx;
+    edx=[edx+8h] prev;
+    ebx=[ebx+4h] next;
+    test prev FULL je
+    [eax+8h]=next store
+    firstA else [prev+4h]
+    =next; test next
+    FULL je [ecx+0ch]=
+    prev store tailC else
+    [next+8h]=prev;
+    dec [ecx+10h] src
+    count; seam @44e9e2
+    (@44e9b8-44e9e2)."""
+    steps = ["unlink_node"]
+    prv = node_prev8 & 0xFFFFFFFF
+    nxt = node_next4 & 0xFFFFFFFF
+    steps.append("first_fixup")
+    store_first = nxt if prv == 0 else None
+    store_prev4 = None if prv == 0 else nxt
+    steps.append("tail_fixup_count_dec")
+    return {"steps": steps, "branch": "append_next_seam",
+            "ret_eax": seam_next_result & 0xFFFFFFFF,
+            "store_first8_eaxpool": store_first,
+            "store_prev4": store_prev4,
+            "store_tailc_ecxpool": prv if nxt == 0 else None,
+            "store_next8": None if nxt == 0 else prv,
+            "count_dec": True}
+
+
+def sprite_fn44e9b8_tail(dst_eax: int, dst_first8: int,
+                         dst_tail_c: int,
+                         node_esi: int) -> dict:
+    """Move-node TAIL
+    @44e9e2 (slice 1119;
+    completes fn44e9b8;
+    entry eax=dst pool
+    ebx, esi=node):
+    ecx=[eax+8h] dst
+    first; test FULL jne
+    append @44e9f5;
+    empty: [eax+8h]=esi
+    store first=node,
+    edx=esi, [esi+8h]=
+    ecx(0) node.prev=0;
+    jmp @44ea03; append:
+    edx=[eax+0ch] tail,
+    [edx+4h]=esi
+    tail.next=node,
+    eax=[eax+0ch],
+    edx=esi, [esi+8h]=
+    eax node.prev=tail;
+    @44ea03: [ebx+0ch]=
+    edx tail=node store,
+    [edx+4h]=0
+    node.next=0, inc
+    [ebx+10h] count;
+    pops ret eax KEPT
+    (dst pool empty-path /
+    old tail append-path)
+    (@44e9e2-44ea13)."""
+    steps = ["dst_first_check"]
+    node = node_esi & 0xFFFFFFFF
+    dst = dst_eax & 0xFFFFFFFF
+    tail = dst_tail_c & 0xFFFFFFFF
+    if (dst_first8 & 0xFFFFFFFF) == 0:
+        steps.append("init_first_store")
+        return {"steps": steps, "branch": "init_first_ret",
+                "ret_eax": dst, "store_first8": node,
+                "store_tailnext4": None, "node_prev8": 0,
+                "store_tailc": node, "count_inc": True}
+    steps.append("append_tail_link")
+    return {"steps": steps, "branch": "append_ret",
+            "ret_eax": tail, "store_first8": None,
+            "store_tailnext4": node, "node_prev8": tail,
+            "store_tailc": node, "count_inc": True}
+
+
+def sprite_fn44ea14_head(node_prev8: int,
+                         node_next4: int,
+                         seam_next_result: int) -> dict:
+    """Relocate fn HEAD
+    @44ea14 (slice 1120;
+    after fn44e9b8 ret;
+    entry eax=pool edi,
+    edx=node, ebx=anchor):
+    push ecx/esi/edi;
+    edi=eax pool; esi=
+    [edx+8h] node prev;
+    ecx=[edx+4h] node
+    next; test esi FULL
+    je [eax+8h]=ecx store
+    first=next else
+    [esi+4h]=ecx prev
+    next link; test ecx
+    FULL je [edi+0ch]=
+    esi store tail=prev
+    else [ecx+8h]=esi
+    next.prev=prev;
+    dec [edi+10h] count;
+    seam @44ea3a
+    (@44ea14-44ea3a)."""
+    steps = ["unlink_from_pool"]
+    prv = node_prev8 & 0xFFFFFFFF
+    nxt = node_next4 & 0xFFFFFFFF
+    steps.append("first_tail_fixups")
+    return {"steps": steps, "branch": "insert_next_seam",
+            "ret_eax": seam_next_result & 0xFFFFFFFF,
+            "store_first8": nxt if prv == 0 else None,
+            "store_prev4": None if prv == 0 else nxt,
+            "store_tailc": prv if nxt == 0 else None,
+            "store_next8": None if nxt == 0 else prv,
+            "count_dec": True}
+
+
+def sprite_fn44ea14_tail(entry_eax_pool: int,
+                         anchor_ebx: int,
+                         first_after_unlink: int,
+                         anchor_next4: int,
+                         node_edx: int) -> dict:
+    """Relocate fn TAIL
+    @44ea3a (slice 1121;
+    completes fn44ea14;
+    entry eax=pool, edx=
+    node, ebx=anchor):
+    test ebx FULL jne
+    after @44ea56;
+    front: ebx=[eax+8h]
+    first-after-unlink;
+    [edx+8h]=0 node.prev
+    =0; [edx+4h]=ebx
+    node.next=first;
+    ebx=[eax+8h];
+    [ebx+8h]=edx
+    first.prev=node;
+    [eax+8h]=edx store
+    first=node; jmp inc;
+    after: ecx=[ebx+4h]
+    anchor next; [edx+4h]
+    =ecx node.next;
+    [ebx+4h]=edx
+    anchor.next=node;
+    esi=[edx+4h];
+    [edx+8h]=ebx
+    node.prev=anchor;
+    esi==0: [eax+0ch]=
+    edx tail=node store;
+    inc; ret. esi!=0:
+    [esi+8h]=edx
+    a-next.prev=node;
+    inc [eax+10h]; pops
+    ret eax=pool KEPT
+    (@44ea3a-44ea7c)."""
+    steps = ["anchor_select"]
+    pool = entry_eax_pool & 0xFFFFFFFF
+    node = node_edx & 0xFFFFFFFF
+    anchor = anchor_ebx & 0xFFFFFFFF
+    if anchor == 0:
+        steps.append("front_insert")
+        return {"steps": steps, "branch": "front_insert",
+                "ret_eax": pool,
+                "node_prev8": 0,
+                "node_next4": first_after_unlink & 0xFFFFFFFF,
+                "store_first8": node,
+                "anchor_link": None,
+                "store_tailc": None, "count_inc": True}
+    steps.append("after_insert")
+    anext = anchor_next4 & 0xFFFFFFFF
+    return {"steps": steps, "branch": "after_insert",
+            "ret_eax": pool, "node_prev8": anchor,
+            "node_next4": anext, "store_first8": None,
+            "anchor_link": node,
+            "store_tailc": node if anext == 0 else None,
+            "count_inc": True}
+
+
+def sprite_fn44ea80(entry_eax_pool: int, cb_arg: int,
+                    chain_datas) -> dict:
+    """Walk-all fn
+    @44ea80 (slice 1122;
+    after lea pad @44ea7d):
+    push ecx sub esp,4;
+    [esp]=edx cb; ecx=
+    ebx ctx; test edx(cb)
+    FULL je exit ret
+    eax=entry pool KEPT;
+    eax=[eax+8h] first;
+    test FULL je exit
+    ret eax=0; loop:
+    edx=ecx ctx; ebx=
+    [eax+4h] next save;
+    eax=[eax] data; call
+    [esp] cb SEAM disc;
+    eax=ebx; test FULL
+    jne loop; exit pops
+    ret eax (@44ea80-
+    44eaa8)."""
+    steps = ["cb_null_check"]
+    pool = entry_eax_pool & 0xFFFFFFFF
+    datas = [v & 0xFFFFFFFF for v in chain_datas]
+    if (cb_arg & 0xFFFFFFFF) == 0:
+        steps.append("cbnull_ret_pool")
+        return {"steps": steps, "branch": "cbnull_ret_pool",
+                "ret_eax": pool, "walked": 0}
+    if not datas:
+        steps.append("empty_ret0")
+        return {"steps": steps, "branch": "empty_ret0",
+                "ret_eax": 0, "walked": 0}
+    steps.append("walk_all_ret0")
+    return {"steps": steps, "branch": "walked_ret0",
+            "ret_eax": 0, "walked": len(datas)}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

@@ -26554,6 +26554,180 @@ completion, audit by owner
 before any integration. Next:
 fn44e8a4 body @44e8c4 (1113+).
 
+## 5g958. Slice 1113 results (new tooling)
+
+Fn44e8a4 BODY @44e8c4:
+dh&4 cb select; 44e688
+seam clear dst disc;
+per src node 44e3b0
+seam create ==0 skip
+copy else memcpy
+elemsize; ret1 always
+(@44e8c4-44e918).
+Fn44e8a4 COMPLETE. Modelled:
+sprite_fn44e8a4_body.
+Tests (NEW): targeted OK, assets
+1160/1160 (10.5s). Falsifier VERIFIED
+(diff-falsifier-s1113-max); 1113 CLOSED.
+Fn44e8a4 COMPLETE (s1112-1113).
+
+## 5g959. Slice 1114 results (new tooling)
+
+Find-by-cb44e91c
+@44e91c: scan [ebx+8h]
+chain, cb([esp]=edx,
+ctx ecx) eax=[node]
+==0 found ret [node]
+data; exhausted xor
+ret0 (@44e91c-44e94e).
+Modelled: sprite_fn44e91c.
+Tests (NEW): targeted OK, assets
+1161/1161 (10.7s). Falsifier VERIFIED
+(diff-falsifier-s1114-max); 1114 CLOSED.
+
+## 5g960. Slice 1115 results (new tooling)
+
+Find-by-cb44e950
+@44e950 (TWIN of 1114
+ret node): scan chain
+cb==0 found ret NODE
+ptr; exhausted xor ret0
+(@44e950-44e97f).
+Modelled: sprite_fn44e950.
+Tests (NEW): targeted OK, assets
+1162/1162 (8.7s). Falsifier VERIFIED
+(diff-falsifier-s1115-max); 1115 CLOSED.
+
+## 5g961. Slice 1116 results (new tooling)
+
+Contains44e980 @44e980:
+scan node ptrs ==edx
+FULL -> eax=1 ret;
+exhausted xor ret0
+(@44e980-44e99a).
+Modelled: sprite_fn44e980.
+Tests (NEW): targeted OK, assets
+1163/1163 (8.6s). Falsifier VERIFIED
+(diff-falsifier-s1116-max); 1116 CLOSED.
+
+## 5g962. Slice 1117 results (new tooling)
+
+Contains-data44e99c
+@44e99c (TWIN of 1116
+on data): scan [node]
+==edx FULL -> eax=1
+ret; exhausted xor
+ret0 (@44e99c-44e9b7).
+Modelled: sprite_fn44e99c.
+Tests (NEW): targeted OK, assets
+1164/1164 (8.5s). Falsifier VERIFIED
+(diff-falsifier-s1117-max); 1117 CLOSED.
+
+## 5g963. Slice 1118 results (new tooling)
+
+Fn44e9b8 HEAD @44e9b8:
+unlink node (edx):
+prev==0 [poolA+8]=next
+else [prev+4]=next;
+next==0 [poolB+c]=prev
+else [next+8]=prev;
+dec [poolB+10h]; seam
+@44e9e2 (@44e9b8-
+44e9e2). Modelled:
+sprite_fn44e9b8_head.
+Tests (NEW): targeted OK, assets
+1165/1165 (8.4s). Falsifier VERIFIED
+(diff-falsifier-s1118-max); 1118 CLOSED.
+
+## 5g964. Slice 1119 results (new tooling)
+
+Fn44e9b8 TAIL @44e9e2:
+dst first==0 init
+first=node prev=0 ret
+dst eax; else append
+tail link prev=tail
+ret old tail; tail
+store + count inc
+(@44e9e2-44ea13).
+Fn44e9b8 COMPLETE. Modelled:
+sprite_fn44e9b8_tail.
+Tests (NEW): targeted OK, assets
+1166/1166 (8.4s). Falsifier VERIFIED
+(diff-falsifier-s1119-max); 1119 CLOSED.
+Fn44e9b8 COMPLETE (s1118-1119).
+
+## 5g965. Slice 1120 results (new tooling)
+
+Fn44ea14 HEAD @44ea14:
+unlink node: prev==0
+first:=next else
+prev+4:=next; next==0
+tail:=prev else
+next+8:=prev; count--
+seam @44ea3a
+(@44ea14-44ea3a).
+Modelled: sprite_fn44ea14_head.
+Tests (NEW): targeted OK, assets
+1167/1167 (9.1s). Falsifier VERIFIED
+(diff-falsifier-s1120-max); 1120 CLOSED.
+
+## 5g966. Slice 1121 results (new tooling)
+
+Fn44ea14 TAIL @44ea3a:
+anchor==0 front insert
+(node.prev=0 next=
+first-after-unlink
+first.prev=node
+first=node); else after
+insert (node.next=
+anchor-next anchor.
+next=node node.prev=
+anchor; a-next==0 tail
+store else a-next.prev
+=node); count inc ret
+pool (@44ea3a-44ea7c).
+Fn44ea14 COMPLETE. Modelled:
+sprite_fn44ea14_tail.
+Tests (NEW): targeted OK, assets
+1168/1168 (9.6s). Falsifier VERIFIED
+(diff-falsifier-s1121-max); 1121 CLOSED.
+Fn44ea14 COMPLETE (s1120-1121).
+
+## 5g967. Slice 1122 results (new tooling)
+
+Walk-all44ea80 @44ea80:
+cb==0 ret entry pool;
+empty ret0; else per
+node cb([node] data,
+ctx) disc loop ret0
+eax=next-exit
+(@44ea80-44eaa8).
+Modelled: sprite_fn44ea80.
+Tests (NEW): targeted OK, assets
+1169/1169 (10.5s). Falsifier VERIFIED
+(diff-falsifier-s1122-max); 1122 CLOSED.
+
+## 5g968. Checkpoint 1113-1122 (parallel full-five)
+
+Slices 1113-1122 verified & committed:
+fn44e8a4 body (COMPLETE),
+fn44e91c, fn44e950 twin,
+fn44e980, fn44e99c,
+fn44e9b8 head+tail
+(COMPLETE), fn44ea14
+head+tail (COMPLETE),
+fn44ea80.
+Suites (parallel, 28.1s):
+assets 1169, engine 66, sdl 19,
+viewer 6, blk0 17 (1277 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn44eaac walk @44eaac
+(1123+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
