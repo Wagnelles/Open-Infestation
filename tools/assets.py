@@ -76298,6 +76298,374 @@ def sprite_fn459974(pushed_edi: int) -> dict:
             "ret_edi": pushed_edi & 0xFFFFFFFF}
 
 
+def sprite_fn459978(top_dword: int, exp_word: int,
+                     divisor_exp_word: int,
+                     flag_nonzero: bool,
+                     dividend_bits: int,
+                     divisor_bits: int) -> dict:
+    """LdivCore459978 fn
+    @459978 (slice 1531;
+    after fn459974 ret +
+    pad @459976-77; TWIN
+    re-model of slice 642
+    ldouble_divide_core):
+    fld TBYTE [esp+10h],
+    fld TBYTE [esp+4];
+    eax=[esp+8] top;
+    eax+=eax jae 459a12
+    (bit31 clear ->
+    subnormal SEAM);
+    eax^=0E000000h test
+    0E000000h; nonzero ->
+    fdivp plain ret;
+    shr eax,1ch idx cmp
+    BYTE[462ab0+idx],0
+    (flag_nonzero param);
+    0 -> plain; set:
+    exp&7FFFh 0/7FFFh ->
+    459a1c SEAM; CW
+    PC=11 fldcw; dew==1
+    -> fmul [462ac4] both
+    else fmul [462ac0]
+    both; CW restore
+    fdivp ret
+    (@459978-459a11).
+    Result via Python
+    double division."""
+
+    import struct as _st
+    steps = ["fld_temps"]
+    top = top_dword & 0xFFFFFFFF
+    if (top >> 31) == 0:
+        steps.append("subnormal_459a12_seam")
+        return {"steps": steps, "branch": "subnormal_seam",
+                "result_bits": None}
+    steps.append("xor_test_e000000")
+    eax2 = ((top << 1) & 0xFFFFFFFF) ^ 0x0E000000
+    v = _st.unpack("<d", _st.pack(
+        "<Q", dividend_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    d = _st.unpack("<d", _st.pack(
+        "<Q", divisor_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    result_bits = _st.unpack("<Q", _st.pack("<d", v / d))[0]
+    if eax2 & 0x0E000000:
+        steps.append("plain_fdivp")
+        return {"steps": steps, "branch": "plain_fdivp",
+                "result_bits": result_bits}
+    steps.append("shr_index_flag_test")
+    if not flag_nonzero:
+        steps.append("flag0_plain_fdivp")
+        return {"steps": steps, "branch": "plain_fdivp",
+                "result_bits": result_bits}
+    steps.append("expword_check")
+    ew = exp_word & 0x7FFF
+    if ew == 0 or ew == 0x7FFF:
+        steps.append("exp_edge_459a1c_seam")
+        return {"steps": steps, "branch": "exp_edge_seam",
+                "result_bits": None}
+    steps.append("cw_ext_precision_set")
+    dew = divisor_exp_word & 0x7FFF
+    if dew == 1:
+        steps.append("scale_462ac4_both_seam")
+        branch = "scaled_462ac4_seam"
+    else:
+        steps.append("scale_462ac0_both_seam")
+        branch = "scaled_462ac0_seam"
+    steps.append("restore_cw_fdivp_seam")
+    return {"steps": steps, "branch": branch,
+            "result_bits": result_bits}
+
+
+def sprite_fn459a12(mant_lo: int, mant_top: int,
+                     exp_word: int, divisor_exp: int,
+                     divisor_top: int,
+                     dividend_bits: int,
+                     divisor_bits: int) -> dict:
+    """LdivSub459a12 fn
+    @459a12 (slice 1532;
+    after fn459978 jae
+    target; TWIN re-model
+    of slice 643
+    ldouble_subnormal):
+    eax=[esp+4] lo OR
+    [esp+8] top jne
+    459a1f; zero mantissa
+    -> fdivp @459a1c.
+    @459a1f: eax=[esp+c]
+    exp&7FFFh jne 459a1c
+    plain. Exp==0:
+    CW ext-set 33f/f3ff
+    (@459a2a-40);
+    dew=[esp+18]&7FFFh:
+    dew==0 -> @459a60:
+    eax=[esp+14] divisor
+    top add jb 459a88
+    (implicit set -> CW-
+    restore plain fdivp
+    @459a88) else fall;
+    dew==7FFFh je 459a88;
+    else eax=divisor-top
+    add jae 459a88
+    (implicit clear).
+    Survivors @459a68:
+    fxch pop dup fmul
+    [462ac8] fstp TBYTE
+    [esp+4] fld divisor
+    fxch CW restore jmp
+    459980 LOOP-BACK
+    (@459a12-459a8e).
+    Plain via Python
+    double division."""
+
+    import struct as _st
+    steps = ["mantissa_zero_test"]
+    if (mant_lo | mant_top) & 0xFFFFFFFF == 0:
+        steps.append("zero_mantissa_plain_fdivp")
+        branch = "plain_fdivp"
+    elif (exp_word & 0x7FFF) != 0:
+        steps.append("exp_nonzero_plain_fdivp")
+        branch = "plain_fdivp"
+    else:
+        steps.append("subnormal_cw_ext_set")
+        dew = divisor_exp & 0x7FFF
+        dtop31 = (divisor_top >> 31) & 1
+        if dew == 0:
+            steps.append("divisor_exp0_test")
+            branch = ("cw_plain_fdivp_459a88" if dtop31
+                      else "rescale_loop_459a68_seam")
+        elif dew == 0x7FFF:
+            steps.append("divisor_exp7fff_cw_plain")
+            branch = "cw_plain_fdivp_459a88"
+        else:
+            steps.append("divisor_top_add_test")
+            branch = ("cw_plain_fdivp_459a88" if not dtop31
+                      else "rescale_loop_459a68_seam")
+    if branch == "rescale_loop_459a68_seam":
+        steps.append("rescale_mul_462ac8_loopback_seam")
+        return {"steps": steps, "branch": branch,
+                "result_bits": None}
+    v = _st.unpack("<d", _st.pack(
+        "<Q", dividend_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    d = _st.unpack("<d", _st.pack(
+        "<Q", divisor_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    return {"steps": steps, "branch": branch,
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", v / d))[0]}
+
+
+def sprite_fn459a8f(index_eax: int) -> dict:
+    """LdivDispatch459a8f fn
+    @459a8f (slice 1533;
+    after fn459a12 ret
+    @459a8e): sub esp,2Ch
+    (frame for stubs);
+    jmp [eax*4+462acch]
+    table 64 entries raw
+    @462acc (DGROUP):
+    459a99/9f/aa4/aaa/aaf/
+    ab5/abb/ac1/ac7/ae3/
+    ae8/afe/b03/b1f/b2f/
+    b43/b53/b73/b78/b92/
+    b97/bb7/bcb/be3(bf7,
+    c17,c1c,c36,c3b,c5b,
+    c6f,c87,c9b,cbb,cc0,
+    cda,cdf,cff,d13,d2b,
+    d3f,d5f,d64,d7e,d83,
+    da3,db7,dcf,de3,e03,
+    e08,e22,e27,e47,e5b,
+    e73,e87,ea7,eac,ec6,
+    ecb,eeb,eff,f17 then
+    0. Stubs add esp,2Ch
+    before ret/int6
+    (@459a8f-459a98).
+    Contract idx 0..63."""
+
+    TABLE = [0x459a99, 0x459a9f, 0x459aa4, 0x459aaa,
+             0x459aaf, 0x459ab5, 0x459abb, 0x459ac1,
+             0x459ac7, 0x459ae3, 0x459ae8, 0x459afe,
+             0x459b03, 0x459b1f, 0x459b2f, 0x459b43,
+             0x459b53, 0x459b73, 0x459b78, 0x459b92,
+             0x459b97, 0x459bb7, 0x459bcb, 0x459be3,
+             0x459bf7, 0x459c17, 0x459c1c, 0x459c36,
+             0x459c3b, 0x459c5b, 0x459c6f, 0x459c87,
+             0x459c9b, 0x459cbb, 0x459cc0, 0x459cda,
+             0x459cdf, 0x459cff, 0x459d13, 0x459d2b,
+             0x459d3f, 0x459d5f, 0x459d64, 0x459d7e,
+             0x459d83, 0x459da3, 0x459db7, 0x459dcf,
+             0x459de3, 0x459e03, 0x459e08, 0x459e22,
+             0x459e27, 0x459e47, 0x459e5b, 0x459e73,
+             0x459e87, 0x459ea7, 0x459eac, 0x459ec6,
+             0x459ecb, 0x459eeb, 0x459eff, 0x459f17]
+    steps = ["sub_esp_frame", "jmp_table_462acc"]
+    idx = index_eax & 0xFFFFFFFF
+    if idx < len(TABLE):
+        return {"steps": steps, "branch": "dispatch",
+                "target_va": TABLE[idx]}
+    steps.append("index_oob_zero")
+    return {"steps": steps, "branch": "dispatch_oob",
+            "target_va": 0}
+
+
+def sprite_fn459a99(st0_bits: int) -> dict:
+    """LdivStub459a99 fn
+    @459a99 (slice 1534;
+    after fn459a8f jmp
+    table head; table[0]
+    target): fdiv st,st0
+    (d8 f0: ST0=ST0/ST0);
+    add esp,2Ch (frame
+    from 459a8f head);
+    ret (@459a99-459a9e).
+    Result via Python
+    double: x/x (NaN for
+    0/inf operands)."""
+
+    import struct as _st
+    steps = ["fdiv_st_st0"]
+    a = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = a / a
+    except ZeroDivisionError:
+        r = float("nan")
+    steps.append("ret_frame_restore")
+    return {"steps": steps, "branch": "divided_self",
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459a9f() -> dict:
+    """LdivStub459a9f fn
+    @459a9f (slice 1535;
+    after fn459a99 ret;
+    table[1] target):
+    add esp,2Ch (frame
+    restore); int 6
+    (trap: #GP/#UD path,
+    no ret) (@459a9f-
+    459aa3)."""
+
+    steps = ["add_esp_frame", "int6_trap"]
+    return {"steps": steps, "branch": "trap_int6"}
+
+
+def sprite_fn459aa4(st0_bits: int) -> dict:
+    """LdivStub459aa4 fn
+    @459aa4 (slice 1536;
+    after fn459a9f int6;
+    table[2] target):
+    fdivr st,st0 (d8 f8:
+    ST0=ST0/ST0 reversed
+    == self-divide);
+    add esp,2Ch; ret
+    (@459aa4-459aa9).
+    Result via Python
+    double x/x (NaN for
+    0/inf)."""
+
+    import struct as _st
+    steps = ["fdivr_st_st0"]
+    a = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = a / a
+    except ZeroDivisionError:
+        r = float("nan")
+    steps.append("ret_frame_restore")
+    return {"steps": steps, "branch": "divided_self_rev",
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459aaa() -> dict:
+    """LdivStub459aaa fn
+    @459aaa (slice 1537;
+    after fn459aa4 ret;
+    table[3] target):
+    add esp,2Ch (frame
+    restore); int 6
+    (trap, no ret)
+    (@459aaa-459aad)."""
+
+    steps = ["add_esp_frame", "int6_trap"]
+    return {"steps": steps, "branch": "trap_int6"}
+
+
+def sprite_fn459aaf(st0_bits: int) -> dict:
+    """LdivStub459aaf fn
+    @459aaf (slice 1538;
+    after fn459aaa int6;
+    table[4] target):
+    fdiv st,st0 (d8 f0:
+    ST0=ST0/ST0);
+    add esp,2Ch; ret
+    (@459aaf-459ab4).
+    Result via Python
+    double x/x (NaN for
+    0/inf)."""
+
+    import struct as _st
+    steps = ["fdiv_st_st0"]
+    a = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = a / a
+    except ZeroDivisionError:
+        r = float("nan")
+    steps.append("ret_frame_restore")
+    return {"steps": steps, "branch": "divided_self",
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459ab5(st0_bits: int,
+                     st1_bits: int) -> dict:
+    """LdivStub459ab5 fn
+    @459ab5 (slice 1539;
+    after fn459aaf ret;
+    table[5] target):
+    fdivrp st,st0 (de f8:
+    ST0=ST0/ST0 self,
+    POP -> top=old ST1);
+    add esp,2Ch; ret
+    (@459ab5-459aba).
+    Result = old ST1
+    bits (self-quotient
+    popped away)."""
+
+    steps = ["fdivrp_st0_self_pop"]
+    steps.append("ret_frame_restore")
+    return {"steps": steps, "branch": "popped_self_div",
+            "result_bits": st1_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459abb(st0_bits: int) -> dict:
+    """LdivStub459abb fn
+    @459abb (slice 1540;
+    after fn459ab5 ret;
+    table[6] target):
+    fdivr st,st0 (d8 f8:
+    ST0=ST0/ST0 reversed
+    == self-divide);
+    add esp,2Ch; ret
+    (@459abb-459ac0).
+    Result via Python
+    double x/x (NaN for
+    0/inf)."""
+
+    import struct as _st
+    steps = ["fdivr_st_st0"]
+    a = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = a / a
+    except ZeroDivisionError:
+        r = float("nan")
+    steps.append("ret_frame_restore")
+    return {"steps": steps, "branch": "divided_self_rev",
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

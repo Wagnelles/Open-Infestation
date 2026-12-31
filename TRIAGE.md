@@ -34316,6 +34316,172 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1685
 green (~19s timed).
 
+## 5g1418. Slice 1531 results (new tooling)
+
+LdivCore459978
+@459978: TWIN re-model of
+slice 642 divide core;
+bit31 subnormal seam;
+E000000h plain gate;
+flag-table shr path;
+exp edge seam; CW PC11
+scale ac0/ac4 seam
+(@459978-459a11).
+Modelled: sprite_fn459978.
+Tests (NEW): targeted OK, assets
+1578/1578. Falsifier VERIFIED
+(diff-falsifier-s1531-max); 1531 CLOSED.
+
+## 5g1419. Slice 1532 results (new tooling)
+
+LdivSub459a12
+@459a12: TWIN re-model of
+slice 643 ldouble
+subnormal; zero-mant /
+exp-nonzero plain;
+dew0/dew7fff/dew-mid
+CW-plain vs rescale
+loopback seam @459a68
+(@459a12-459a8e).
+Modelled: sprite_fn459a12.
+Tests (NEW): targeted OK, assets
+1579/1579. Falsifier VERIFIED
+(diff-falsifier-s1532-max); mantissa-OR pin-gap delta VERIFIED
+(diff-falsifier-s1532-d-max)); 1532 CLOSED.
+
+## 5g1420. Slice 1533 results (new tooling)
+
+LdivDispatch459a8f
+@459a8f: sub esp,2Ch;
+jmp [eax*4+462acch]
+64-entry table raw;
+idx0->459a99 idx63->
+459f17, then 0
+(@459a8f-459a98).
+Modelled: sprite_fn459a8f.
+Tests (NEW): targeted OK, assets
+1580/1580. Falsifier VERIFIED
+(diff-falsifier-s1533-max); 1533 CLOSED.
+
+## 5g1421. Slice 1534 results (new tooling)
+
+LdivStub459a99
+@459a99: table[0]; fdiv
+st,st0 (d8 f0 self-
+divide); add esp,2Ch;
+ret (@459a99-459a9e).
+Modelled: sprite_fn459a99.
+Tests (NEW): targeted OK, assets
+1581/1581. Falsifier VERIFIED
+(diff-falsifier-s1534-max); 1534 CLOSED.
+
+## 5g1422. Slice 1535 results (new tooling)
+
+LdivStub459a9f
+@459a9f: table[1]; add
+esp,2Ch; int 6 trap
+(@459a9f-459aa3).
+Modelled: sprite_fn459a9f.
+Tests (NEW): targeted OK, assets
+1582/1582. Falsifier VERIFIED
+(diff-falsifier-s1535-max); 1535 CLOSED.
+
+## 5g1423. Slice 1536 results (new tooling)
+
+LdivStub459aa4
+@459aa4: table[2]; fdivr
+st,st0 (d8 f8 self-
+divide rev); add
+esp,2Ch; ret
+(@459aa4-459aa9).
+Modelled: sprite_fn459aa4.
+Tests (NEW): targeted OK, assets
+1583/1583. Falsifier VERIFIED
+(diff-falsifier-s1536-max); 1536 CLOSED.
+
+## 5g1424. Slice 1537 results (new tooling)
+
+LdivStub459aaa
+@459aaa: table[3]; add
+esp,2Ch; int 6 trap
+(@459aaa-459aad).
+Modelled: sprite_fn459aaa.
+Tests (NEW): targeted OK, assets
+1584/1584. Falsifier VERIFIED
+(diff-falsifier-s1537-max); 1537 CLOSED.
+
+## 5g1425. Slice 1538 results (new tooling)
+
+LdivStub459aaf
+@459aaf: table[4]; fdiv
+st,st0 (d8 f0 self-
+divide); add esp,2Ch;
+ret (@459aaf-459ab4).
+Modelled: sprite_fn459aaf.
+Tests (NEW): targeted OK, assets
+1585/1585. Falsifier VERIFIED
+(diff-falsifier-s1538-max); 1538 CLOSED.
+
+## 5g1426. Slice 1539 results (new tooling)
+
+LdivStub459ab5
+@459ab5: table[5]; fdivp
+fdivrp st,st0 (de f8:
+ST0 self-pop -> ST1); add
+esp,2Ch; ret
+(@459ab5-459aba).
+Modelled: sprite_fn459ab5.
+Tests (NEW): targeted OK, assets
+1586/1586. Falsifier DEFECT (DE F8 =
+FDIVRP self-pop, not FDIVP st1/st0;
+diff-falsifier-s1539-max) fixed;
+model-defect delta VERIFIED
+(diff-falsifier-s1539-d-max)); 1539 CLOSED.
+
+## 5g1427. Slice 1540 results (new tooling)
+
+LdivStub459abb
+@459abb: table[6]; fdivr
+st,st0 (d8 f8 self-
+divide rev); add
+esp,2Ch; ret
+(@459abb-459ac0).
+Modelled: sprite_fn459abb.
+Tests (NEW): targeted OK, assets
+1587/1587. Falsifier VERIFIED
+(diff-falsifier-s1540-max); 1540 CLOSED.
+
+## 5g1428. Checkpoint slices 1531-1540 (new tooling)
+
+Ten slices VERIFIED + closed:
+1531 fn459978 ldouble
+divide core twin of 642;
+1532 fn459a12 subnormal
+twin of 643 (mantissa-OR
+pin delta);
+1533 fn459a8f dispatch
+head (64-entry raw table
+@462acc);
+1534 fn459a99 fdiv
+st,st0 stub;
+1535 fn459a9f int6 stub;
+1536 fn459aa4 fdivr
+st,st0 stub;
+1537 fn459aaa int6 stub;
+1538 fn459aaf fdiv
+st,st0 stub;
+1539 fn459ab5 DE F8
+FDIVRP self-pop stub
+(R1 DEFECT: intel/objdump
+mnemonic trap; model-
+defect delta);
+1540 fn459abb fdivr
+st,st0 stub.
+Parallel full-five: assets
+1587, engine 66, sdl 19,
+viewer 6, blk0 17 = 1695
+green (~19s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
