@@ -32803,6 +32803,151 @@ green: assets 1482, engine 66, sdl 19,
 viewer 6, blk0 17 = 1590 OK (~18s).
 Frontier @457684.
 
+## 5g1313. Slice 1436 results (new tooling)
+
+Slot457684
+@457684: lock seam;
+idx0/1/2 notify
+45b478 -10/-11/-12;
+idx<count SIGNED
+store else realloc
+4595c2 zero-fill
+grow; unlock ret
+(@457684-45771f).
+Modelled: sprite_fn457684.
+Tests (NEW): targeted OK, assets
+1483/1483. Falsifier VERIFIED
+(diff-falsifier-s1436-max); 1436 CLOSED.
+
+## 5g1314. Slice 1437 results (new tooling)
+
+Slot457720
+@457720: lock seam;
+idx<=0||>=count
+SIGNED skip; else
+slot[idx]=0; unlock
+ret unlock seam
+(@457720-45774b).
+Modelled: sprite_fn457720.
+Tests (NEW): targeted OK, assets
+1484/1484. Falsifier VERIFIED
+(diff-falsifier-s1437-max); 1437 CLOSED.
+
+## 5g1315. Slice 1438 results (new tooling)
+
+Init45774c
+@45774c: [4728fc]=[472900]
+=0; 45b472(-10)
++45760b, (-11)+add,
+(-12)+add; ret last
+(@45774c-457782).
+Modelled: sprite_fn45774c.
+Tests (NEW): targeted OK, assets
+1485/1485. Falsifier VERIFIED
+(diff-falsifier-s1438-max); 1438 CLOSED.
+
+## 5g1316. Slice 1439 results (new tooling)
+
+Count457783
+@457783: edx=[46295c]
+inc; store; ret new
+(@457783-457794).
+Modelled: sprite_fn457783.
+Tests (NEW): targeted OK, assets
+1486/1486. Falsifier VERIFIED
+(diff-falsifier-s1439-max); 1439 CLOSED.
+
+## 5g1317. Slice 1440 results (new tooling)
+
+Ret457795
+@457795: bare ret
+(@457795).
+Modelled: sprite_fn457795.
+Tests (NEW): targeted OK, assets
+1487/1487. Falsifier VERIFIED
+(diff-falsifier-s1440-max); 1440 CLOSED.
+
+## 5g1318. Slice 1441 results (new tooling)
+
+Clear457796
+@457796: [eax+4]!=0
+45b586([eax]) seam;
+[+4]=[+8]=[+ch]=0;
+ret seam/entry
+(@457796-4577c1).
+Modelled: sprite_fn457796.
+Tests (NEW): targeted OK, assets
+1488/1488. Falsifier VERIFIED
+(diff-falsifier-s1441-max); 1441 CLOSED.
+
+## 5g1319. Slice 1442 results (new tooling)
+
+Acq457849
+@457849: tick45b46c==f8
+inc ret; f4=0 recurse
+472a34+alloc45b466
+init; 45b460; f8=tick
+inc[C] ret
+(@457849-4578a5).
+Modelled: sprite_fn457849.
+Tests (NEW): targeted OK, assets
+1489/1489. Falsifier VERIFIED
+(diff-falsifier-s1442-max); 1442 CLOSED.
+
+## 5g1320. Slice 1443 results (new tooling)
+
+Rel4578ab
+@4578ab: refcnt[C]==0
+UNSIGNED skip ret
+entry; dec; ==0
+[8]=0 45b45a seam
+ret seam (@4578ab-
+4578cf).
+Modelled: sprite_fn4578ab.
+Tests (NEW): targeted OK, assets
+1490/1490. Falsifier VERIFIED
+(diff-falsifier-s1443-max); 1443 CLOSED.
+
+## 5g1321. Slice 1444 results (new tooling)
+
+Get4578d0
+@4578d0: edx=[4626b0]
+45b454 seam!=0 ret
+else 45963c seam ret
+(@4578d0-4578ef).
+Modelled: sprite_fn4578d0.
+Tests (NEW): targeted OK, assets
+1491/1491. Falsifier VERIFIED
+(diff-falsifier-s1444-max); 1444 CLOSED.
+
+## 5g1322. Slice 1445 results (new tooling)
+
+Get4578f0
+@4578f0: ebx=eax;
+!=0 seam-tag path;
+==0 459747 alloc;
+null ret0 else
+byte52=1; [ebx+ch]=1
+45b46c [ebx+da]=eax
+ret ebx
+(@4578f0-45792e).
+Modelled: sprite_fn4578f0.
+Tests (NEW): targeted OK, assets
+1492/1492. Falsifier VERIFIED
+(diff-falsifier-s1445-max); 1445 CLOSED.
+
+## 5g1323. Checkpoint slices 1436-1445 (new tooling)
+
+Window closes fn457684 indexed slot-set (1436),
+fn457720 slot-clear (1437), fn45774c init (1438),
+fn457783 counter + fn457795 bare ret (1439/1440),
+fn457796 struct-clear (1441), fn457849 acquire
+(1442), fn4578ab release (1443), fn4578d0 (1444)
+/fn4578f0 (1445) getters. All clean R1.
+Parallel full-five green: assets 1492,
+engine 66, sdl 19, viewer 6, blk0 17 =
+1600 OK (~18s). Frontier @45792f.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

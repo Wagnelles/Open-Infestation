@@ -70395,6 +70395,442 @@ def sprite_fn45760b(val_eax: int, slots,
             "count_new": count + 1}
 
 
+def sprite_fn457684(val_eax: int, idx_edx: int,
+                     slots, seam_realloc_ret: int,
+                     seam_unlock_ret: int) -> dict:
+    """Slot457684 fn
+    @457684 (slice 1436;
+    after fn45760b ret
+    @457683): push
+    ebx/ecx/esi/edi;
+    edi=eax val; esi=
+    edx idx; call
+    [4626e8] SEAM lock
+    disc; cmp edx,1
+    jb @4576a0 (0);
+    jbe @4576a9 (1);
+    cmp edx,2 je
+    @4576ae (2); else
+    skip notify;
+    notify paths: push
+    edi, push -10/-11/
+    -12 (idx 0/1/2);
+    call 45b478 SEAM
+    disc; @4576b6:
+    ecx=esi; edx=
+    [4728fc] count;
+    ecx<<=2; cmp esi,
+    edx jge SIGNED
+    grow @4576cf;
+    eax=[472900];
+    [ecx+eax]=edi
+    (slots[idx]=val);
+    jmp unlock ret;
+    grow: eax=[472900];
+    edx=ecx+4; call
+    4595c2 SEAM realloc
+    ret newtable; ebx=
+    count; [472900]=
+    eax; eax=ebx<<2;
+    zero [table+eax]
+    while eax<ecx
+    jl (fill count..
+    idx-1); [table+
+    esi*4]=edi; esi++;
+    [4728fc]=esi;
+    call [4626ec]
+    SEAM unlock ret
+    eax=unlock ret
+    (@457684-45771f).
+    slots contract len
+    == count (store
+    path); signed idx
+    negatives store
+    before table."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["lock4626e8_call"]
+    val = val_eax & 0xFFFFFFFF
+    idx_u = idx_edx & 0xFFFFFFFF
+    idx_s = _s32(idx_edx)
+    count = len(slots)
+    notify = None
+    if idx_u == 0:
+        notify = 0xFFFFFFF6
+    elif idx_u == 1:
+        notify = 0xFFFFFFF5
+    elif idx_u == 2:
+        notify = 0xFFFFFFF4
+    if notify is not None:
+        steps.append("notify45b478_call")
+    steps.append("idx_vs_count")
+    if idx_s >= count:
+        steps.append("grow_realloc4595c2")
+        new_slots = list(slots) + [0] * (idx_s - count) \
+            + [val]
+        steps.append("fill_zero_store_unlock")
+        return {"steps": steps, "branch": "grown",
+                "ret_eax": seam_unlock_ret & 0xFFFFFFFF,
+                "slots_new": new_slots,
+                "table_store": seam_realloc_ret
+                & 0xFFFFFFFF,
+                "count_new": idx_s + 1,
+                "notify_code": notify}
+    steps.append("store_unlock")
+    if idx_s < 0:
+        return {"steps": steps, "branch": "store_negative",
+                "ret_eax": seam_unlock_ret & 0xFFFFFFFF,
+                "slots_new": None,
+                "table_store": None,
+                "count_new": count,
+                "notify_code": notify}
+    new_slots = list(slots)
+    new_slots[idx_s] = val
+    return {"steps": steps, "branch": "stored",
+            "ret_eax": seam_unlock_ret & 0xFFFFFFFF,
+            "slots_new": new_slots, "table_store": None,
+            "count_new": count, "notify_code": notify}
+
+
+def sprite_fn457720(idx_eax: int, slots,
+                     seam_unlock_ret: int) -> dict:
+    """Slot457720 fn
+    @457720 (slice 1437;
+    after fn457684 ret
+    @45771f): push edx;
+    edx=eax idx; call
+    [4626e8] SEAM lock
+    disc; test edx,edx
+    jle SIGNED @457744
+    (idx<=0 skip); cmp
+    edx,[4728fc] count
+    jge SIGNED @457744
+    (idx>=count skip);
+    eax=edx; edx=
+    [472900]; [edx+
+    eax*4]=0 clear;
+    @457744: call
+    [4626ec] SEAM
+    unlock; pop edx;
+    ret eax=unlock ret
+    (both paths call
+    unlock) (@457720-
+    45774b). slots
+    contract len==count."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["lock4626e8_call"]
+    idx = _s32(idx_eax)
+    count = len(slots)
+    new_slots = list(slots)
+    if idx <= 0:
+        steps.append("skip_le0_unlock")
+        branch = "skipped_le0"
+    elif idx >= count:
+        steps.append("skip_ge_unlock")
+        branch = "skipped_ge_count"
+    else:
+        steps.append("clear_slot_unlock")
+        new_slots[idx] = 0
+        branch = "cleared"
+    return {"steps": steps, "branch": branch,
+            "ret_eax": seam_unlock_ret & 0xFFFFFFFF,
+            "slots_new": new_slots}
+
+
+def sprite_fn45774c(seam_ret45760b_last: int) -> dict:
+    """Init45774c fn
+    @45774c (slice 1438;
+    after fn457720 ret
+    @45774b): push
+    ecx/edx; edx=0;
+    push -10 (fffffff6);
+    [4728fc]=edx (0);
+    [472900]=edx (0);
+    call 45b472 SEAM
+    disc; call 45760b
+    (1435) SEAM add
+    disc ret; push -11
+    (fffffff5); call
+    45b472 disc; call
+    45760b disc; push
+    -12 (fffffff4);
+    call 45b472 disc;
+    call 45760b disc;
+    pop edx/ecx; ret
+    eax=last 45760b ret
+    (@45774c-457782)."""
+
+    steps = ["clear_globals",
+             "seam45b472_m10", "add45760b_first",
+             "seam45b472_m11", "add45760b_second",
+             "seam45b472_m12", "add45760b_third"]
+    return {"steps": steps, "branch": "init_done",
+            "ret_eax": seam_ret45760b_last & 0xFFFFFFFF,
+            "stores": {0x4728FC: 0, 0x472900: 0}}
+
+
+def sprite_fn457783(counter_46295c: int) -> dict:
+    """Count457783 fn
+    @457783 (slice 1439;
+    after fn45774c ret
+    @457782): push edx;
+    edx=[46295c] counter;
+    inc edx; [46295c]=
+    edx; eax=edx; pop
+    edx; ret eax=new
+    counter value
+    (@457783-457794)."""
+
+    new = (counter_46295c + 1) & 0xFFFFFFFF
+    return {"steps": ["inc_counter"],
+            "branch": "counted", "ret_eax": new,
+            "stores": {0x46295C: new}}
+
+
+def sprite_fn457795(entry_eax: int) -> dict:
+    """Ret457795 fn
+    @457795 (slice 1440;
+    after fn457783 ret
+    @457794): bare ret
+    (@457795)."""
+
+    return {"steps": ["bare_ret"],
+            "branch": "bare_ret",
+            "ret_eax": entry_eax & 0xFFFFFFFF}
+
+
+def sprite_fn457796(entry_eax: int, f4_value: int,
+                     f0_value: int,
+                     seam_ret45b586: int) -> dict:
+    """Clear457796 fn
+    @457796 (slice 1441;
+    after bare ret
+    @457795): push
+    ebx/ecx/edx; ebx=
+    eax struct; cmp
+    [eax+4],0 je
+    @4577a9; ecx=[eax]
+    f0; push ecx; call
+    45b586 SEAM disc;
+    @4577a9: [ebx+4]=
+    0; [ebx+8]=0;
+    [ebx+ch]=0; pops;
+    ret eax=(seam ret
+    if called else
+    entry eax)
+    (@457796-4577c1)."""
+
+    steps = ["f4_test"]
+    stores = {0x04: 0, 0x08: 0, 0x0C: 0}
+    if (f4_value & 0xFFFFFFFF) != 0:
+        steps.append("seam45b586_call")
+        return {"steps": steps,
+                "branch": "cleared_with_seam",
+                "ret_eax": seam_ret45b586 & 0xFFFFFFFF,
+                "stores": stores}
+    steps.append("clear_only")
+    return {"steps": steps, "branch": "cleared_no_seam",
+            "ret_eax": entry_eax & 0xFFFFFFFF,
+            "stores": stores}
+
+
+def sprite_fn457849(hdr_f0: int, hdr_f4: int,
+                     hdr_f8: int, hdr_fC: int,
+                     seam_ret45b46c: int,
+                     f4_after_recurse: int,
+                     seam_ret45b466: int,
+                     seam_ret45b460: int) -> dict:
+    """Acq457849 fn
+    @457849 (slice 1442;
+    glue entries jmp
+    here with eax=const
+    hdr ptr e.g. 472904h
+    @4577c2): push
+    ebx/ecx/edx/esi/ebp;
+    ebx=eax hdr; call
+    45b46c SEAM tick;
+    edx=[ebx+8] f8;
+    esi=eax; cmp eax,
+    edx je inc-ret
+    @45789d; ecx=
+    [ebx+4] f4; test
+    jne @457890;
+    eax=472a34h; call
+    457849 SELF SEAM
+    recurse disc;
+    cmp [ebx+4],0 jne
+    @457886; push ecx
+    x3; call 45b466
+    SEAM alloc; [ebx
+    +4]=1; [ebx]=eax;
+    @457886: eax=
+    472a34h; call
+    4578ab (1443)
+    SEAM release disc;
+    @457890: push -1;
+    ebp=[ebx]; push
+    ebp; call 45b460
+    SEAM disc; [ebx
+    +8]=esi tick;
+    @45789d inc [ebx
+    +ch]; pops ret
+    (@457849-4578a5)."""
+
+    t = seam_ret45b46c & 0xFFFFFFFF
+    fc_new = (hdr_fC + 1) & 0xFFFFFFFF
+    steps = ["seam45b46c_call"]
+    if t == (hdr_f8 & 0xFFFFFFFF):
+        steps.append("tick_eq_inc_ret")
+        return {"steps": steps, "branch": "tick_eq",
+                "ret_eax": t, "stores": {0x0C: fc_new}}
+    stores = {0x08: t, 0x0C: fc_new}
+    if (hdr_f4 & 0xFFFFFFFF) == 0:
+        steps.append("recurse457849_release4578ab")
+        if (f4_after_recurse & 0xFFFFFFFF) == 0:
+            steps.append("alloc45b466_init")
+            stores[0x04] = 1
+            stores[0x00] = seam_ret45b466 & 0xFFFFFFFF
+            branch = "init_alloc"
+        else:
+            branch = "init_after_recurse"
+    else:
+        branch = "already_init"
+    steps.append("seam45b460_call")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": seam_ret45b460 & 0xFFFFFFFF,
+            "stores": stores}
+
+
+def sprite_fn4578ab(entry_eax: int, fC_value: int,
+                     f0_value: int,
+                     seam_ret45b45a: int) -> dict:
+    """Rel4578ab fn
+    @4578ab (slice 1443;
+    glue entries jmp
+    here e.g. @4577cc
+    eax=472904h): push
+    ebx/ecx/edx/esi;
+    edx=[eax+ch] refcnt;
+    test edx,edx jbe
+    UNSIGNED @4578cb
+    pops ret (eax=
+    entry); ebx=edx-1;
+    [eax+ch]=ebx; test
+    ebx,ebx jne pops
+    ret entry; ==0:
+    esi=[eax] f0; push
+    esi; [eax+8]=ebx
+    (0); call 45b45a
+    SEAM disc; pops ret
+    eax=seam ret
+    (@4578ab-4578cf)."""
+
+    fc = fC_value & 0xFFFFFFFF
+    steps = ["refcnt_test"]
+    if fc == 0:
+        steps.append("skip_zero")
+        return {"steps": steps, "branch": "skip_zero",
+                "ret_eax": entry_eax & 0xFFFFFFFF,
+                "stores": {}}
+    dec = (fc - 1) & 0xFFFFFFFF
+    stores = {0x0C: dec}
+    if dec != 0:
+        steps.append("decrement_only")
+        return {"steps": steps, "branch": "decremented",
+                "ret_eax": entry_eax & 0xFFFFFFFF,
+                "stores": stores}
+    steps.append("release45b45a_call")
+    stores[0x08] = 0
+    return {"steps": steps, "branch": "released",
+            "ret_eax": seam_ret45b45a & 0xFFFFFFFF,
+            "stores": stores}
+
+
+def sprite_fn4578d0(global_4626b0: int,
+                     seam_ret45b454: int,
+                     seam_ret45963c: int) -> dict:
+    """Get4578d0 fn
+    @4578d0 (slice 1444;
+    after fn4578ab ret
+    @4578cf): push
+    ecx/edx; edx=
+    [4626b0] global;
+    push edx; call
+    45b454 SEAM;
+    edx=eax; test eax,
+    eax jne @4578eb
+    ret primary; call
+    45963c SEAM
+    fallback; edx=eax;
+    @4578eb eax=edx;
+    pop edx/ecx; ret
+    (@4578d0-4578ef)."""
+
+    steps = ["seam45b454_call"]
+    r = seam_ret45b454 & 0xFFFFFFFF
+    if r != 0:
+        steps.append("primary_ret")
+        return {"steps": steps, "branch": "primary",
+                "ret_eax": r}
+    steps.append("fallback45963c_call")
+    return {"steps": steps, "branch": "fallback",
+            "ret_eax": seam_ret45963c & 0xFFFFFFFF}
+
+
+def sprite_fn4578f0(entry_eax: int,
+                     seam_ret459747: int,
+                     seam_ret45b46c: int) -> dict:
+    """Get4578f0 fn
+    @4578f0 (slice 1445;
+    after fn4578d0 ret
+    @4578ef): push
+    ebx/ecx/edx; ebx=
+    eax; test eax,eax
+    jne @457913; eax=1;
+    edx=[4629d4]; call
+    459747 SEAM alloc;
+    ebx=eax; test eax
+    je @457913; BYTE
+    [eax+52h]=1;
+    @457913: test ebx,
+    ebx je @457929
+    ret0; [ebx+ch]=1;
+    call 45b46c SEAM;
+    [ebx+da=218d]=eax;
+    @457929 eax=ebx;
+    pops ret
+    (@4578f0-45792e)."""
+
+    steps = ["entry_test"]
+    entry = entry_eax & 0xFFFFFFFF
+    if entry != 0:
+        steps.append("seam45b46c_call")
+        return {"steps": steps, "branch": "from_arg",
+                "ret_eax": entry,
+                "stores": {0x0C: 1,
+                           0xDA: seam_ret45b46c
+                           & 0xFFFFFFFF}}
+    steps.append("seam459747_call")
+    alloc = seam_ret459747 & 0xFFFFFFFF
+    if alloc == 0:
+        steps.append("null_ret0")
+        return {"steps": steps, "branch": "null",
+                "ret_eax": 0, "stores": {}}
+    steps.append("byte52_set_seam45b46c_call")
+    return {"steps": steps, "branch": "from_seam",
+            "ret_eax": alloc,
+            "stores": {0x52: 1, 0x0C: 1,
+                       0xDA: seam_ret45b46c
+                       & 0xFFFFFFFF}}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
