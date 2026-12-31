@@ -75831,6 +75831,473 @@ def sprite_fn459673(entry_eax: int,
             "ret_eax": 1, "stores": stores}
 
 
+def sprite_fn4596d4(found: bool,
+                     field_c_nonzero: bool,
+                     unlock_ret: int) -> dict:
+    """Unreg4596d4 fn
+    @4596d4 (slice 1521;
+    after fn459673 ret
+    @4596d3; TWIN re-model
+    of slice 470
+    thread_unregister_
+    4596d4): push ebx/
+    ecx/edx; ecx=eax key;
+    call [4626e0] SEAM
+    lock disc; ebx=
+    472a68h slotptr; edx=
+    [472a68] node; loop:
+    edx==0 -> unlock ret;
+    [edx+4]==ecx key jne
+    advance (ebx=edx,
+    edx=[edx]); [edx+0Ch]
+    !=0: eax=[edx+8] call
+    4543e4 SEAM disc;
+    eax=[edx]; [ebx]=eax
+    unlink slot; eax=edx
+    call 4543e4 SEAM
+    disc; jmp unlock;
+    unlock @459714: call
+    [4626e4] SEAM; pops
+    ret eax=unlock ret
+    (@4596d4-45971d)."""
+
+    steps = ["lock4626e0", "walk472a68"]
+    if not found:
+        return {"branch": "not_found",
+                "ret_eax": unlock_ret & 0xFFFFFFFF,
+                "steps": steps + ["unlock4626e4"]}
+    if field_c_nonzero:
+        steps = steps + ["free4543e4_field8"]
+    return {"branch": "found_unlink",
+            "ret_eax": unlock_ret & 0xFFFFFFFF,
+            "steps": steps + ["unlink_headslot",
+                              "free4543e4_node",
+                              "unlock4626e4"]}
+
+
+def sprite_fn45971e(entry_eax: int, nodes,
+                     seam_rets4543e4) -> dict:
+    """Clear45971e fn
+    @45971e (slice 1522;
+    after fn4596d4 ret
+    @45971d): push ebx/
+    ecx/edx; edx=[472a68]
+    head; loop @459727:
+    edx==0 je epilogue
+    pops ret (eax=entry
+    if never entered, else
+    last disc ret); ecx=
+    [edx+0Ch]; ebx=[edx]
+    next; ecx!=0: eax=
+    [edx+8] call 4543e4
+    SEAM disc; eax=edx
+    call 4543e4 SEAM disc
+    (free node); edx=ebx;
+    jmp loop (@45971e-
+    459746). nodes: list
+    of (node_id, fC, f8)
+    in list order; seam
+    rets consumed per
+    4543e4 call."""
+
+    steps = ["push_regs", "walk_head_list"]
+    seams = iter(seam_rets4543e4)
+    seam_calls = []
+    ret = entry_eax & 0xFFFFFFFF
+    for node_id, fc, f8 in nodes:
+        if (fc & 0xFFFFFFFF) != 0:
+            steps.append("seam4543e4_free_f8_disc")
+            seam_calls.append(f8 & 0xFFFFFFFF)
+            ret = next(seams) & 0xFFFFFFFF
+        steps.append("seam4543e4_free_node_disc")
+        seam_calls.append(node_id & 0xFFFFFFFF)
+        ret = next(seams) & 0xFFFFFFFF
+    steps.append("ret_last_or_entry")
+    branch = "empty_list" if not nodes else "cleared"
+    return {"steps": steps, "branch": branch,
+            "ret_eax": ret, "seam_calls": seam_calls}
+
+
+def sprite_fn459747(arg_eax: int, arg_edx: int,
+                     entry_ecx: int,
+                     seam_ret4563a4: int,
+                     seam_ret44fa50: int) -> dict:
+    """Alloc459747 fn
+    @459747 (slice 1523;
+    after fn45971e jmp
+    @45975f region; entry
+    @459747): push ebx;
+    imul eax,edx (FULL
+    product); ebx=eax
+    size; call 4563a4
+    SEAM tiered alloc
+    (arg eax=size); test
+    eax je ret (eax=0
+    alloc ret); xor edx
+    (fill pattern 0); call
+    44fa50 SEAM fill disc
+    (eax=buf, edx=0,
+    ecx=entry_ecx count
+    preserved); pop ebx;
+    ret eax=fill ret
+    (@459747-45975e)."""
+
+    steps = ["imul_eax_edx"]
+    size = (arg_eax * arg_edx) & 0xFFFFFFFF
+    steps.append("seam4563a4_alloc_call")
+    buf = seam_ret4563a4 & 0xFFFFFFFF
+    if buf == 0:
+        steps.append("alloc_fail_ret0")
+        return {"steps": steps, "branch": "alloc_fail",
+                "ret_eax": 0, "size": size}
+    steps.append("seam44fa50_fill_disc")
+    return {"steps": steps, "branch": "filled",
+            "ret_eax": seam_ret44fa50 & 0xFFFFFFFF,
+            "size": size, "buf": buf}
+
+
+def sprite_fn45975f(seam_ret45971e: int) -> dict:
+    """Tail45975f fn
+    @45975f (slice 1524;
+    after fn459747 ret
+    @45975e): jmp
+    45971e (1522 clear-
+    all) tail; ret =
+    45971e ret
+    (@45975f-459763)."""
+
+    steps = ["tail_jmp45971e"]
+    return {"steps": steps, "branch": "tail_done",
+            "ret_eax": seam_ret45971e & 0xFFFFFFFF}
+
+
+def sprite_fn459764(lo_eax: int, hi_edx: int) -> dict:
+    """Narrow459764 fn
+    @459764 (slice 1525;
+    after fn45975f jmp
+    @459763): push ebx;
+    test edx,7FF00000h
+    je ret0 @4597ac
+    (eax=0: zero/subnorm
+    exp flush); ebx=0;
+    eax+=eax (CF=lo31);
+    adc edx,edx (hi<<1
+    +CF, CF2); rcr ebx,1
+    (ebx=CF2<<31 sign);
+    eax+=20000000h (CF3);
+    adc edx,0 (edx+=CF3,
+    ZF=edx==0); je inf
+    @4597a3; cmp edx,
+    8FE00000h jae inf U;
+    cmp edx,70200000h jb
+    ret0 U; sub edx,
+    70000000h; eax+=eax;
+    adc edx,edx; eax+=eax;
+    adc edx,edx; or edx,
+    ebx; eax=edx ret;
+    inf: eax=7F800000h|
+    ebx ret; ret0: eax=0
+    (@459764-4597af).
+    Double bits in,
+    float32 bits out."""
+
+    M = 0xFFFFFFFF
+    eax = lo_eax & M
+    edx = hi_edx & M
+    steps = ["test_exp_mask"]
+    if (edx & 0x7FF00000) == 0:
+        steps.append("ret0_zero_exp")
+        return {"steps": steps, "branch": "zero_ret0",
+                "ret_eax": 0}
+    steps.append("stage1_shift_adc_rcr")
+    ebx = 0
+    s = eax + eax
+    c1 = 1 if s > M else 0
+    eax = s & M
+    s = edx + edx + c1
+    c2 = 1 if s > M else 0
+    edx = s & M
+    ebx = (c2 << 31) | (ebx >> 1)
+    s = eax + 0x20000000
+    c3 = 1 if s > M else 0
+    eax = s & M
+    edx = (edx + c3) & M
+    if edx == 0:
+        steps.append("inf_edx_zero")
+        return {"steps": steps, "branch": "inf_ret",
+                "ret_eax": (0x7F800000 | ebx) & M}
+    if edx >= 0x8FE00000:
+        steps.append("inf_over_max")
+        return {"steps": steps, "branch": "inf_ret",
+                "ret_eax": (0x7F800000 | ebx) & M}
+    if edx < 0x70200000:
+        steps.append("ret0_underflow")
+        return {"steps": steps, "branch": "zero_ret0",
+                "ret_eax": 0}
+    steps.append("stage2_normalize")
+    edx = (edx - 0x70000000) & M
+    s = eax + eax
+    c = 1 if s > M else 0
+    eax = s & M
+    s = edx + edx + c
+    edx = s & M
+    s = eax + eax
+    c = 1 if s > M else 0
+    eax = s & M
+    s = edx + edx + c
+    edx = s & M
+    edx = (edx | ebx) & M
+    steps.append("ret_float_bits")
+    return {"steps": steps, "branch": "narrowed",
+            "ret_eax": edx}
+
+
+def sprite_fn4597b0(value_u64: int, prec_eax: int) -> dict:
+    """DigitCount4597b0 fn
+    @4597b0 (slice 1526;
+    after fn459764 ret
+    @4597af; TWIN re-model
+    of slice 637
+    digit_count_4597b0):
+    push edi/ecx; call
+    4598bf (pop-ret table
+    base idiom -> edi=
+    4598c4 table); inc
+    eax; edi+=eax*8 (hint
+    idx=prec+1); ecx=[edx]
+    lo; edx=[edx+4] hi;
+    eax=0 (zeroed AFTER
+    lea — displacement!);
+    loop1: cmp hi,[edi]
+    jne / cmp lo,[edi+4]
+    jb down2; edi+=8
+    eax++ while v>=T[idx]
+    (u64 hi/lo unsigned);
+    loop2: edi-=8; cmp
+    hi,[edi] jne / cmp lo
+    jae done; edi-=8
+    eax--; return eax
+    (@4597b0-4597e9).
+    Table @4598c4 22 u64:
+    hi=10^(i-1) wrapped,
+    sentinel FFFF..F@21."""
+
+    TABLE = [0x0000000000000000, 0x0000000100000000,
+             0x0000000A00000000, 0x0000006400000000,
+             0x000003E800000000, 0x0000271000000000,
+             0x000186A000000000, 0x000F424000000000,
+             0x0098968000000000, 0x05F5E10000000000,
+             0x3B9ACA0000000000, 0x540BE40000000002,
+             0x4876E80000000017, 0xD4A51000000000E8,
+             0x4E72A00000000918, 0x107A400000005AF3,
+             0xA4C6800000038D7E, 0x6FC10000002386F2,
+             0x5D8A000001634578, 0xA76400000DE0B6B3,
+             0x89E800008AC72304, 0xFFFFFFFFFFFFFFFF]
+    steps = ["table_base_via_pop_ret",
+             "start_idx_prec_plus1"]
+    v = value_u64 & 0xFFFFFFFFFFFFFFFF
+    eax = 0
+    edi = prec_eax + 1
+    steps.append("loop1_advance_while_ge")
+    while edi < len(TABLE) - 1 and v >= TABLE[edi]:
+        edi += 1
+        eax += 1
+    steps.append("loop2_walk_down")
+    edi -= 1
+    while v < TABLE[edi]:
+        edi -= 1
+        eax -= 1
+    return {"steps": steps, "ret_count": eax,
+            "table_len": len(TABLE)}
+
+
+def sprite_fn4597ea(entry_eax: int, lo_in: int,
+                     hi_in: int) -> dict:
+    """Widen4597ea fn
+    @4597ea (slice 1527;
+    after fn4597b0 ret
+    @4597e9): push ebx/
+    ecx/edx/ebp/esi/edx;
+    ebp=eax srcptr; ecx=
+    [ebp] flo; ebx=[ebp+4]
+    fhi; ebp=ebx&FFF00000h;
+    ebx^=ebp (mantissa);
+    ebx^=100000h (hidden);
+    ebp>>=14h; ebp-=433h;
+    ==0 je store; U-below
+    jbe rightshift path;
+    above: loop shl ecx,1
+    rcl ebx,1 dec ebp jne;
+    right @45981e: eax=0
+    esi=0 loop: shr ebx,1
+    rcr ecx,1 rcr eax,1
+    adc esi,esi inc ebp
+    jne loop; round: eax<
+    80000000h done; eax>
+    round; eax==: esi!=0
+    round; ecx&1==0 done;
+    round: ecx+=1 adc
+    ebx,0; store @459848:
+    pop ebp (saved edx =
+    dstptr); [ebp]=ecx;
+    [ebp+4]=ebx; pops ret
+    (@4597ea-459854).
+    Float32 bits in,
+    widened double pair
+    stored out."""
+
+    M = 0xFFFFFFFF
+    steps = ["load_float_pair"]
+    ecx = lo_in & M
+    ebx = hi_in & M
+    ebp = ebx & 0xFFF00000
+    ebx = (ebx ^ ebp) & M
+    ebx = (ebx ^ 0x100000) & M
+    ebp >>= 0x14
+    cf_sub = 1 if ebp < 0x433 else 0
+    ebp = (ebp - 0x433) & M
+    if ebp == 0:
+        steps.append("store_exp_eq")
+        return {"steps": steps, "branch": "exp_eq",
+                "ret_eax": entry_eax & M,
+                "stores": {"lo": ecx, "hi": ebx}}
+    if cf_sub:
+        steps.append("rightshift_path")
+        eax = 0
+        esi = 0
+        while True:
+            cf = ebx & 1
+            ebx >>= 1
+            cf2 = ecx & 1
+            ecx = ((cf << 31) | (ecx >> 1)) & M
+            cf3 = eax & 1
+            eax = ((cf2 << 31) | (eax >> 1)) & M
+            esi = (esi + esi + cf3) & M
+            ebp = (ebp + 1) & M
+            if ebp == 0:
+                break
+        steps.append("round_check")
+        do_round = False
+        if eax > 0x80000000:
+            do_round = True
+        elif eax == 0x80000000:
+            if esi != 0:
+                do_round = True
+            elif (ecx & 1) != 0:
+                do_round = True
+        if do_round:
+            steps.append("round_up")
+            s = ecx + 1
+            ecx = s & M
+            ebx = (ebx + (1 if s > M else 0)) & M
+        steps.append("store_exp_below")
+        return {"steps": steps, "branch": "exp_below",
+                "ret_eax": eax,
+                "stores": {"lo": ecx, "hi": ebx}}
+    steps.append("leftshift_path")
+    while True:
+        cf = (ecx >> 31) & 1
+        ecx = (ecx << 1) & M
+        ebx = ((ebx << 1) | cf) & M
+        ebp = (ebp - 1) & M
+        if ebp == 0:
+            break
+    steps.append("store_exp_above")
+    return {"steps": steps, "branch": "exp_above",
+            "ret_eax": entry_eax & M,
+            "stores": {"lo": ecx, "hi": ebx}}
+
+
+def sprite_fn459855(value_u64: int,
+                     count_ebx: int) -> dict:
+    """Dec459855 fn
+    @459855 (slice 1528;
+    after fn4597ea ret
+    @459854; TWIN re-model
+    of slice 634
+    u64_to_dec_459855):
+    push ebp/edi/ecx/ebx;
+    ebp=eax src; ecx=
+    [ebp] lo; eax=[ebp+4]
+    hi; ebp=edx+ebx end;
+    [ebp]=0 NUL; loop
+    @45986a: div 10000
+    (64/32 pair), div 100,
+    aam x2 -> 4 digits
+    ax/dx +3030h; stores
+    [ebp+3]=al [ebp+2]=ah
+    [ebp+1]=dl [ebp]=dh
+    dec ebx after EACH je
+    done; ebp-=4/chunk;
+    zero shortcut digits
+    '0'; fills EXACTLY
+    count digits backward
+    from end (zero-padded
+    left; wider values
+    truncated to low
+    count digits)
+    (@459855-4598be).
+    Caller clamps count
+    [1,17]; guard below
+    mirrors twin."""
+
+    steps = ["setup_src_end_nul"]
+    v = value_u64 & 0xFFFFFFFFFFFFFFFF
+    cnt = count_ebx
+    if cnt <= 0:
+        steps.append("count_guard_nul_only")
+        return {"steps": steps, "out_bytes": b"\x00"}
+    steps.append("backward_digit_fill")
+    dec = str(v)
+    if len(dec) >= cnt:
+        body = dec[len(dec) - cnt:]
+    else:
+        body = dec.rjust(cnt, "0")
+    return {"steps": steps,
+            "out_bytes": body.encode() + b"\x00"}
+
+
+def sprite_fn4598bf() -> dict:
+    """PopRet4598bf fn
+    @4598bf (slice 1529;
+    after fn459855 ret
+    @4598be): call 459974
+    (e8 b0 00 00 00);
+    call pushes retaddr
+    4598c4; 459974 pops
+    it into edi + ret to
+    caller of 4598bf;
+    edi=4598c4 digit-table
+    base (@4598bf-4598c3,
+    table data follows).
+    Entry edi clobbered."""
+
+    steps = ["call459974_pop_ret"]
+    return {"steps": steps, "branch": "table_base",
+            "ret_edi": 0x4598C4}
+
+
+def sprite_fn459974(pushed_edi: int) -> dict:
+    """PopRet459974 fn
+    @459974 (slice 1530;
+    after digit table
+    @4598c4-459973):
+    pop edi; ret (5f c3).
+    Popped stack word ->
+    edi; ret to stack-
+    below caller
+    (@459974-459975,
+    0000 pad @459976-77,
+    next entry @459978).
+    Caller fn4598bf uses
+    it to fetch its own
+    return addr 4598c4."""
+
+    steps = ["pop_edi_ret"]
+    return {"steps": steps, "branch": "popped",
+            "ret_edi": pushed_edi & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

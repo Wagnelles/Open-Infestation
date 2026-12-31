@@ -34148,6 +34148,174 @@ Parallel full-five green: assets 1567,
 engine 66, sdl 19, viewer 6, blk0 17 =
 1675 OK (~20s). Frontier @4596d4.
 
+## 5g1407. Slice 1521 results (new tooling)
+
+Unreg4596d4
+@4596d4: TWIN re-model of
+slice 470 unregister;
+lock disc; walk
+[472a68] key match
+[node+4]; fC!=0 free
+f8 disc; unlink slot;
+free node disc;
+unlock ret (@4596d4-
+45971d).
+Modelled: sprite_fn4596d4.
+Tests (NEW): targeted OK, assets
+1568/1568. Falsifier VERIFIED
+(diff-falsifier-s1521-max); steps pin-gap delta VERIFIED
+(diff-falsifier-s1521-d-max)); 1521 CLOSED.
+
+## 5g1408. Slice 1522 results (new tooling)
+
+Clear45971e
+@45971e: walk [472a68];
+fC!=0 free f8 disc;
+free node disc;
+ret last disc/entry
+(@45971e-459746).
+Modelled: sprite_fn45971e.
+Tests (NEW): targeted OK, assets
+1569/1569. Falsifier VERIFIED
+(diff-falsifier-s1522-max); 1522 CLOSED.
+
+## 5g1409. Slice 1523 results (new tooling)
+
+Alloc459747
+@459747: imul eax,edx;
+4563a4 seam alloc;
+0 ret0; else edx=0
+44fa50 fill disc;
+ret fill ret
+(@459747-45975e).
+Modelled: sprite_fn459747.
+Tests (NEW): targeted OK, assets
+1570/1570. Falsifier VERIFIED
+(diff-falsifier-s1523-max); 1523 CLOSED.
+
+## 5g1410. Slice 1524 results (new tooling)
+
+Tail45975f
+@45975f: jmp 45971e
+tail; ret seam
+(@45975f-459763).
+Modelled: sprite_fn45975f.
+Tests (NEW): targeted OK, assets
+1571/1571. Falsifier VERIFIED
+(diff-falsifier-s1524-max); 1524 CLOSED.
+
+## 5g1411. Slice 1525 results (new tooling)
+
+Narrow459764
+@459764: test hi exp;
+0 ret0; stage1 add/
+adc/rcr sign ebx;
+inf/zero gates U;
+stage2 normalize;
+ret float bits
+(@459764-4597af).
+Modelled: sprite_fn459764.
+Tests (NEW): targeted OK, assets
+1572/1572. Falsifier VERIFIED
+(diff-falsifier-s1525-max); 1525 CLOSED.
+
+## 5g1412. Slice 1526 results (new tooling)
+
+DigitCount4597b0
+@4597b0: TWIN re-model of
+slice 637 digit_count;
+pop-ret table base
+@4598c4; idx=prec+1;
+eax=0 displacement;
+loop1 advance >=;
+loop2 walk down
+(@4597b0-4597e9).
+Modelled: sprite_fn4597b0.
+Tests (NEW): targeted OK, assets
+1573/1573. Falsifier VERIFIED
+(diff-falsifier-s1526-max); loop/table pin-gap delta VERIFIED
+(diff-falsifier-s1526-d-max)); 1526 CLOSED.
+
+## 5g1413. Slice 1527 results (new tooling)
+
+Widen4597ea
+@4597ea: double->fixed
+pair unpack: mask
+FFF00000h, hidden bit,
+exp-433h; left/right
+shift loops w/ adc/rcr
+sticky; round-even
+(@4597ea-459854).
+Modelled: sprite_fn4597ea.
+Tests (NEW): targeted OK, assets
+1574/1574. Falsifier VERIFIED
+(diff-falsifier-s1527-max); round/rcl pin-gap delta VERIFIED
+(diff-falsifier-s1527-d-max)); 1527 CLOSED.
+
+## 5g1414. Slice 1528 results (new tooling)
+
+Dec459855
+@459855: TWIN re-model of
+slice 634 u64->dec;
+div 10000/100 + aam x2
+backward digit fill;
+count guard NUL-only
+(@459855-4598be).
+Modelled: sprite_fn459855.
+Tests (NEW): targeted OK, assets
+1575/1575. Falsifier VERIFIED
+(diff-falsifier-s1528-max); 1528 CLOSED.
+
+## 5g1415. Slice 1529 results (new tooling)
+
+PopRet4598bf
+@4598bf: call 459974
+pop-ret idiom; edi=
+4598c4 table base
+(@4598bf-4598c3).
+Modelled: sprite_fn4598bf.
+Tests (NEW): targeted OK, assets
+1576/1576. Falsifier VERIFIED
+(diff-falsifier-s1529-max); 1529 CLOSED.
+
+## 5g1416. Slice 1530 results (new tooling)
+
+PopRet459974
+@459974: pop edi; ret
+(5f c3); popped word
+-> edi (@459974-459975,
+pad @459976-77, next
+entry @459978).
+Modelled: sprite_fn459974.
+Tests (NEW): targeted OK, assets
+1577/1577. Falsifier VERIFIED
+(diff-falsifier-s1530-max); 1530 CLOSED.
+
+## 5g1417. Checkpoint slices 1521-1530 (new tooling)
+
+Ten slices VERIFIED + closed:
+1521 fn4596d4 unreg twin
+of 470 (steps pin delta);
+1522 fn45971e clear-all;
+1523 fn459747 alloc-zero;
+1524 fn45975f tail-jmp;
+1525 fn459764 float-narrow
+bit-exact adc/rcr;
+1526 fn4597b0 digit-count
+twin of 637 (raw table +
+loop/table pin delta);
+1527 fn4597ea double->fixed
+widen (round/rcl pin delta);
+1528 fn459855 u64->dec
+twin of 634;
+1529 fn4598bf pop-ret
+table base; 1530 fn459974
+pop edi; ret.
+Parallel full-five: assets
+1577, engine 66, sdl 19,
+viewer 6, blk0 17 = 1685
+green (~19s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
