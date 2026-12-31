@@ -63247,6 +63247,678 @@ def sprite_fn454472(src_bytes, seam_alloc: int) -> dict:
             "copied": [b & 0xFF for b in src_bytes[:size]]}
 
 
+def sprite_fn4544b7(seam_45b4cc: int) -> dict:
+    """Stackwrap4544b7 fn
+    @4544b7 (slice 1326;
+    after fn454472 ret
+    @4544b6): push ecx/
+    esi; sub esp,8; esi=
+    edx; edx=esp local;
+    push edx; push eax;
+    call 45b4d2 SEAM disc
+    (args &local,eax);
+    push ebx; push esi;
+    eax=&[esp+8] local-
+    struct; push eax;
+    call 45b4cc SEAM;
+    add esp,8; pops ret
+    eax=45b4cc seam KEPT
+    FULL (@4544b7-
+    4544d8). Twin shape
+    of 1267/1302 with
+    two seams."""
+
+    steps = ["seam45b4d2_disc_seam45b4cc_kept"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_45b4cc & 0xFFFFFFFF}
+
+
+def sprite_fn4544d9(seam_45b4c0: int) -> dict:
+    """Stackwrap4544d9 fn
+    @4544d9 (slice 1327;
+    after fn4544b7 ret
+    @4544d8): push ecx;
+    sub esp,8; ecx=esp;
+    push ecx &local;
+    ecx=0 cx=dx WORD
+    zx push; ecx=0
+    cx=ax WORD zx push;
+    call 45b4c6 SEAM
+    disc (args ax,dx WORD
+    &local); push ebx;
+    ebx=&local[esp+4];
+    push ebx; call
+    45b4c0 SEAM; add
+    esp,8 pop ret eax=
+    45b4c0 seam KEPT FULL
+    (@4544d9-454500)."""
+
+    steps = ["seam45b4c6_disc_seam45b4c0_kept"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_45b4c0 & 0xFFFFFFFF}
+
+
+def sprite_fn454501(src_byte0: int, src_dword20: int,
+                     seam_444b74: int) -> dict:
+    """Structcopy454501 fn
+    @454501 (slice 1328;
+    after fn4544d9 ret
+    @454500): push
+    ebx/ecx/esi; ecx=eax
+    dst; esi=edx src;
+    ebx=eax+16h; edx=
+    eax+18h; eax=esi+
+    14h; call 4544b7
+    (1326) SEAM disc;
+    al=BYTE[esi] src0;
+    [ecx+15h]=al STORE
+    dst+15h=src byte0;
+    ebx=0ffh; eax=
+    [esi+20h] src dword;
+    edx=esi+2ch;
+    [ecx+1ah]=eax STORE
+    dst+1ah=dword;
+    eax=ecx+1eh; call
+    444b74 memcpy SEAM
+    (dst,eax=dst+1eh,
+    src edx=src+2ch
+    disc args); [ecx+
+    11dh]=0 STORE BYTE;
+    pops ret eax=memcpy
+    seam KEPT FULL
+    (@454501-45453b).
+    Stores dst-relative."""
+
+    steps = ["wrap4544b7_disc", "stores_ret_memcpy"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_444b74 & 0xFFFFFFFF,
+            "stores": {0x15: src_byte0 & 0xFF,
+                       0x1A: src_dword20 & 0xFFFFFFFF,
+                       0x11D: 0}}
+
+
+def sprite_fn45453c(flag_dword: int, mask_edx: int,
+                     seam_results) -> dict:
+    """Flagloop45453c fn
+    @45453c (slice 1329;
+    after fn454501 ret
+    @45453b): push
+    ecx/esi/edi; esi=eax;
+    edi=edx mask; loop
+    @454543: cmp DWORD
+    [ebx],0 jne test
+    else [ebx]=80h STORE
+    flag init; @45454e:
+    test DWORD[ebx],edi
+    (flag&mask): !=0 ->
+    eax=1 pops ret
+    (flag_ret1); ==0 ->
+    @45455b push ebx/esi
+    call 45b598 SEAM;
+    test eax,eax FULL
+    jne loop @454543
+    (re-test flag, seam
+    consumed per iter);
+    ==0 pops ret eax=0
+    (seamzero_ret0)
+    (@45453c-454569).
+    Seam list contract:
+    one result consumed
+    per loop iteration;
+    under-supply raises
+    IndexError."""
+
+    steps = ["flag_check_loop"]
+    flag = flag_dword & 0xFFFFFFFF
+    mask = mask_edx & 0xFFFFFFFF
+    stores = {}
+    i = 0
+    while True:
+        if flag == 0:
+            flag = 0x80
+            stores["flag"] = 0x80
+            steps.append("flag_init_store80")
+        if (flag & mask) != 0:
+            steps.append("flag_and_mask_ret1")
+            return {"steps": steps, "branch": "flag_ret1",
+                    "ret_eax": 1, "stores": stores}
+        steps.append("seam45b598_call")
+        seam = seam_results[i] & 0xFFFFFFFF
+        i += 1
+        if seam == 0:
+            steps.append("seamzero_ret0")
+            return {"steps": steps,
+                    "branch": "seamzero_ret0",
+                    "ret_eax": 0, "stores": stores}
+
+
+def sprite_fn45456a_head(fmt_bytes, seam_parser_byte: int) -> dict:
+    """FmtHEAD45456a fn
+    @45456a (slice 1330;
+    after fn45453c ret
+    @454569 + lea pad):
+    push esi/edi/es/ebp
+    sub esp,124h; esi=ebx
+    va ptr; [esp+11ch]=
+    ecx callback fnptr;
+    bl=0; [esp+100h]=
+    eax out struct arg;
+    [esp+120h]=0 [esp+
+    114h]=0 flags; ebx=0;
+    edi=edx fmt str;
+    [esp+110h]=0 count;
+    ebp=4; jmp mainloop
+    @45463c: cl=BYTE[edi];
+    cl==0 je done
+    @4548f7 (ret eax=
+    [esp+110h] count);
+    edx=zx cl; eax=
+    edi+1; cmp edx,25h
+    '%' je specifier
+    @4545a9; else edi=
+    eax; eax=&struct;
+    call [esp+11ch]
+    callback SEAM disc
+    (edx=char; count at
+    struct+10h assumed
+    callback-incremented
+    -- no inc in segment,
+    epilogue ret is that
+    field); jmp loop;
+    specifier @4545a9:
+    ebx=&[esp+100h]
+    argblock; edx=esi va;
+    call 454909 parser
+    SEAM (struct parse);
+    eax=parser result
+    ptr; edi=eax; al=
+    BYTE[eax] conv char;
+    edi++; [esp+115h]=
+    al; al==0 je done
+    (ret count); cmp
+    6eh 'n' jne
+    @454706 other-spec
+    (@45456a-4545dd).
+    HEAD returns plain
+    count + specifier
+    entry fields; body
+    slices continue at
+    @4545dd. fmt
+    contract NUL-term."""
+
+    steps = ["frame_setup", "mainloop"]
+    count = 0
+    i = 0
+    while True:
+        b = fmt_bytes[i] & 0xFF
+        if b == 0:
+            steps.append("done_ret_count")
+            return {"steps": steps, "branch": "done_ret",
+                    "ret_eax": count, "plain_chars": count,
+                    "fmt_index": i}
+        if b == 0x25:
+            steps.append("specifier_entry")
+            byte0 = seam_parser_byte & 0xFF
+            branch = ("done_ret" if byte0 == 0
+                      else "spec_ret")
+            steps.append("parser454909_disc")
+            return {"steps": steps, "branch": branch,
+                    "ret_eax": count,
+                    "plain_chars": count,
+                    "fmt_index": i, "spec_byte": byte0}
+        steps.append("plain_char_cb_disc")
+        count += 1
+        i += 1
+
+
+def sprite_fn45456a_n(flags_byte: int, count_val: int) -> dict:
+    """FmtN45456a fn
+    @45456a %n handler
+    (slice 1331; entered
+    @4545dd when parser
+    spec byte==6eh 'n',
+    flags=[esp+114h],
+    count=[esp+110h]):
+    dl=flags&20h F1 test:
+    F1!=0: ah=flags&80h
+    F3 test: F3!=0 ->
+    va [esi]+=8, les far
+    ptr from slot-8,
+    DWORD[es:edx]=count
+    store @454617-61e;
+    F3==0: eax&=ffh
+    (F2=flags&40h byte):
+    F2!=0 @45462a and
+    F2==0 @454668 both:
+    va+=ebp(4), edx=
+    [va-4], jmp @454633
+    DWORD[edx]=count --
+    F2 DEAD here (both
+    subpaths identical
+    store+advance);
+    F1==0 @454673: dl=
+    flags&10h F4 test:
+    F4!=0: F3!=0 ->
+    va+=8 WORD[es:edx]=
+    ax store; F3==0:
+    F2!=0 @4546ab /
+    F2==0 @4546c3 both
+    va+=4 WORD[edx]=ax
+    (F2 dead again);
+    F4==0 @4546ce:
+    F3!=0 -> va+=8
+    DWORD store @454617;
+    F3==0: F2!=0
+    @4546ea / F2==0
+    @4546f8 both va+=4
+    DWORD store @454633;
+    all jmp mainloop
+    @45463c (@4545dd-
+    45463c segment).
+    Rule: WORD store iff
+    F4(10h) set AND
+    F1(20h) clear; else
+    DWORD store count
+    FULL; va advance 8
+    iff F3(80h) else 4;
+    F2(40h) dead."""
+
+    steps = ["n_flag_decode"]
+    flags = flags_byte & 0xFF
+    count = count_val & 0xFFFFFFFF
+    va_adv = 8 if (flags & 0x80) else 4
+    if (flags & 0x20) or not (flags & 0x10):
+        steps.append("n_dword_store")
+        return {"steps": steps, "branch": "n_dword_store",
+                "width": 4, "va_adv": va_adv,
+                "stored": count}
+    steps.append("n_word_store")
+    return {"steps": steps, "branch": "n_word_store",
+            "width": 2, "va_adv": va_adv,
+            "stored": count & 0xFFFF}
+
+
+def sprite_fn45456a_pad(flags_byte: int, fill_byte: int,
+                         width_val: int, precision_val: int,
+                         prefix_bytes) -> dict:
+    """FmtPAD45456a fn
+    @45456a other-spec
+    emit phase (slice
+    1332; @454706 after
+    454c47 convert seam
+    disc, ebx=seam):
+    LEFT: flags&8h F8==0
+    && fill[esp+116h]=
+    =20h gate: loop
+    eax=[esp+104h] width;
+    eax-- store; eax<0
+    jl SIGNED break;
+    callback(fill) disc;
+    loop (count=max(s32
+    width,0));
+    PREFIX @454769:
+    ecx=&[esp+117h];
+    al=BYTE[ecx] until
+    0: callback(zx al)
+    disc each, ecx++;
+    ZERO @45478b: eax=
+    [esp+10ch] precision;
+    eax-1 store; eax==0
+    je break; callback
+    (30h '0') disc; loop
+    (count=max(s32 prec,
+    0) -- prec==0 breaks
+    after first dec);
+    RIGHT @4547b5:
+    F8==0 && fill!=20h:
+    same width loop
+    callback(fill);
+    then spec dispatch
+    @4547fd (1333+).
+    All callbacks disc;
+    emitted byte order
+    left, prefix, zeros,
+    right."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["convert454c47_disc"]
+    flags = flags_byte & 0xFF
+    fill = fill_byte & 0xFF
+    width = _s32(width_val)
+    emitted = []
+    left_fill = None
+    if not (flags & 0x08) and fill == 0x20:
+        steps.append("left_pad_space")
+        n = width if width > 0 else 0
+        emitted.extend([0x20] * n)
+        left_fill = 0x20
+    steps.append("prefix_emit")
+    for b in prefix_bytes:
+        c = b & 0xFF
+        if c == 0:
+            break
+        emitted.append(c)
+    steps.append("zero_pad")
+    prec = _s32(precision_val)
+    emitted.extend([0x30] * (prec if prec > 0 else 0))
+    right_fill = None
+    if not (flags & 0x08) and fill != 0x20:
+        steps.append("right_pad_fill")
+        n = width if width > 0 else 0
+        emitted.extend([fill] * n)
+        right_fill = fill
+    return {"steps": steps, "branch": "pads_emitted",
+            "emitted": emitted, "left_fill": left_fill,
+            "right_fill": right_fill}
+
+
+def sprite_fn45456a_emit(spec_byte: int, flags_byte: int,
+                          length_val: int, width_val: int,
+                          converted_bytes) -> dict:
+    """FmtEMIT45456a fn
+    @45456a dispatch
+    body (slice 1333;
+    @4547fd: al=zx spec
+    [esp+115h]; cmp 73h
+    's' je @454810; cmp
+    53h 'S' jne @45487c;
+    's'/'S' @454810:
+    F1=flags&20h: !=0
+    WIDE loop @454820:
+    eax=[esp+108h] len;
+    len=eax-1 store;
+    eax==0 je tail
+    @4548a7 (test OLD);
+    callback(BYTE
+    es:[ebx]) disc;
+    ebx+=2 stride2;
+    loop; F1==0 near
+    @454851: same loop
+    ebx+=1 stride1;
+    OTHER @45487c (any
+    other spec): same
+    near loop stride1;
+    TAIL @4548a7: F8=
+    flags&8h==0 je
+    mainloop; cmp
+    [esp+104h] width,0
+    jle SIGNED je
+    mainloop; loop
+    @4548c9: eax=width;
+    width=eax-1; eax==0
+    je mainloop;
+    callback(20h space)
+    disc; loop (count=
+    max(s32 width,0)
+    trailing spaces,
+    F8 left-justify);
+    mainloop @45463c.
+    converted contract:
+    len bytes at stride
+    indexable to length.
+    Emit count = length
+    FULL (test old eax
+    !=0 per iter)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["spec_dispatch"]
+    flags = flags_byte & 0xFF
+    spec = spec_byte & 0xFF
+    length = length_val & 0xFFFFFFFF
+    if spec in (0x73, 0x53):
+        stride = 2 if (flags & 0x20) else 1
+        branch = "string_emit"
+        steps.append("string_stride")
+    else:
+        stride = 1
+        branch = "other_emit"
+        steps.append("other_stride1")
+    emitted = []
+    for i in range(length):
+        emitted.append(converted_bytes[i * stride] & 0xFF)
+    trailing = 0
+    if flags & 0x08:
+        w = _s32(width_val)
+        if w > 0:
+            steps.append("trailing_space_pad")
+            trailing = w
+            emitted.extend([0x20] * w)
+    return {"steps": steps, "branch": branch,
+            "stride": stride, "trailing": trailing,
+            "emitted": emitted}
+
+
+def sprite_fn454909(fmt_bytes, va_width_star: int,
+                     va_prec_star: int) -> dict:
+    """FmtSPEC454909 fn
+    @454909 (slice 1334;
+    after fn45456a ret
+    @454908): push
+    ecx/esi/edi; esi=edx
+    va; [ebx+17h]=0
+    prefix terminator;
+    edx=ebx struct;
+    [ebx+16h]=20h fill;
+    call 454a47 flags-
+    parse SEAM (eax=ptr
+    after flags, modelled
+    input start); [ebx+
+    4]=0 width;
+    WIDTH @454924: dl=zx
+    BYTE[eax]; cmp 30h
+    jl/jg SIGNED (zx ==
+    unsigned) -> '*' test
+    @454957 else loop:
+    ecx=width*0ah imul;
+    edx=byte-30h; eax++;
+    width=ecx+edx FULL;
+    loop while digit
+    (jl/jle keep);
+    '*' @454957: dl!=2ah
+    -> precision else
+    va+=4 store esi;
+    edx=[va-4] vaarg;
+    width=edx; edx>=0
+    jge skip else edi=
+    neg edx; flags[ebx+
+    14h]|=8 store;
+    width=edi; eax++;
+    PRECISION @454982:
+    [ebx+8]=0ffffffffh
+    (-1); dl==2eh '.'
+    jne length else
+    eax++; [ebx+8]=0;
+    dl=='*': va+=4,
+    p=[va-4], [ebx+8]=p;
+    p<0 jge skip else
+    [ebx+8]=0ffffffffh;
+    eax++; jmp length;
+    digits loop: ecx=
+    prec*10+(dl-30h);
+    [ebx+8]=ecx FULL;
+    LENGTH @4549db:
+    dl=BYTE[eax]; ecx=
+    eax+1; cmp 4eh jb
+    @454a00; jbe 'N'
+    @454a3d; cmp 6ch jb
+    @4549f7; jbe 'l'
+    @454a10; cmp 77h
+    je 'w' @454a10;
+    else ret eax=ptr
+    (plain @4549f3);
+    'h' @4549f7 je
+    @454a1e else ret ptr;
+    under-N @454a00:
+    cmp 46h jb @454a43
+    (eax UNCHANGED ret ptr
+    at char, JUMPS PAST
+    mov eax,ecx @454a41:
+    NOT consumed, no flag);
+    jbe 'F'
+    @454a33; cmp 4ch
+    je 'L' @454a24 else
+    ret ptr;
+    'l'/'w' @454a10:
+    flags|=20h; eax++;
+    ret ptr+1; 'h':
+    flags|=10h; eax=ecx
+    ret ptr+1; 'L':
+    flags|=40h; eax=ecx
+    ret; 'F': flags|=80h
+    eax=ecx ret; 'N':
+    flags|=40h eax=ecx
+    ret (@454909-
+    454a46). @454a47
+    flags parser is
+    slice 1335 seam.
+    fmt contract:
+    NUL/terminator at
+    or after length."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["flags454a47_disc", "width_parse"]
+    i = 0
+    width = 0
+    flags_or = 0
+
+    def byte_at(j):
+        return fmt_bytes[j] & 0xFF
+
+    if 0x30 <= byte_at(i) <= 0x39:
+        while 0x30 <= byte_at(i) <= 0x39:
+            width = (width * 10 + byte_at(i) - 0x30) \
+                & 0xFFFFFFFF
+            i += 1
+    elif byte_at(i) == 0x2A:
+        steps.append("width_star")
+        w = va_width_star & 0xFFFFFFFF
+        if _s32(w) < 0:
+            width = (-w) & 0xFFFFFFFF
+            flags_or |= 0x08
+        else:
+            width = w
+        i += 1
+    steps.append("precision_parse")
+    precision = 0xFFFFFFFF
+    if byte_at(i) == 0x2E:
+        i += 1
+        precision = 0
+        if byte_at(i) == 0x2A:
+            steps.append("prec_star")
+            p = va_prec_star & 0xFFFFFFFF
+            precision = 0xFFFFFFFF if _s32(p) < 0 else p
+            i += 1
+        else:
+            while 0x30 <= byte_at(i) <= 0x39:
+                precision = (precision * 10
+                             + byte_at(i) - 0x30) & 0xFFFFFFFF
+                i += 1
+    steps.append("length_dispatch")
+    c = byte_at(i)
+    if c in (0x6C, 0x77):
+        flags_or |= 0x20
+        branch = "lw_ret"
+        consumed = True
+    elif c == 0x68:
+        flags_or |= 0x10
+        branch = "h_ret"
+        consumed = True
+    elif c == 0x4C:
+        flags_or |= 0x40
+        branch = "L_ret"
+        consumed = True
+    elif c == 0x46:
+        flags_or |= 0x80
+        branch = "F_ret"
+        consumed = True
+    elif c == 0x4E:
+        flags_or |= 0x40
+        branch = "N_ret"
+        consumed = True
+    elif c < 0x46:
+        branch = "under46_ret"
+        consumed = False
+    else:
+        branch = "plain_ret"
+        consumed = False
+    return {"steps": steps, "branch": branch,
+            "width": width, "precision": precision,
+            "flags_or": flags_or, "len_char": c,
+            "len_consumed": consumed,
+            "ret_index": i + 1 if consumed else i}
+
+
+def sprite_fn454a47(fmt_bytes, fill_init: int = 0x20) -> dict:
+    """FmtFLAGS454a47 fn
+    @454a47 (slice 1335;
+    after fn454909 ret
+    @454a46): push ebx/
+    ecx; ebx=eax fmt;
+    [edx+14h]=0 flags
+    INIT store; loop:
+    eax=0 al=BYTE[ebx];
+    '-'(2dh) flags|=8;
+    '#'(23h) flags|=1;
+    '+'(2bh) cl=flags|4;
+    ch=cl&fdh (flags =
+    (flags|4)&~2 -- set
+    04h clear 02h);
+    ' '(20h): flags&4!=0
+    -> inc only else
+    flags|=2;
+    '0'(30h): [edx+16h]
+    =30h fill store;
+    each inc ebx loop
+    @454a4f; else eax=
+    ebx pops ret ptr to
+    first non-flag char
+    (@454a47-454aa5).
+    fill_init = caller
+    preset [struct+16h]
+    (454909 stores 20h
+    before call)."""
+
+    steps = ["flags_init0"]
+    flags = 0
+    fill = fill_init & 0xFF
+    i = 0
+    while True:
+        b = fmt_bytes[i] & 0xFF
+        if b == 0x2D:
+            flags |= 0x08
+            steps.append("flag_minus")
+        elif b == 0x23:
+            flags |= 0x01
+            steps.append("flag_hash")
+        elif b == 0x2B:
+            flags = (flags | 0x04) & 0xFD
+            steps.append("flag_plus_clear2")
+        elif b == 0x20:
+            if (flags & 0x04) == 0:
+                flags |= 0x02
+                steps.append("flag_space_set2")
+            else:
+                steps.append("flag_space_skip")
+        elif b == 0x30:
+            fill = 0x30
+            steps.append("fill_zero_store")
+        else:
+            steps.append("nonflag_ret")
+            return {"steps": steps, "branch": "done_ret",
+                    "ret_index": i, "flags": flags,
+                    "fill": fill}
+        i += 1
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

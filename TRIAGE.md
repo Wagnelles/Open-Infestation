@@ -30846,6 +30846,202 @@ completion. Next: fn4544b7
 stackwrap @4544b7 (1326+),
 then fn45456a formatter.
 
+## 5g1192. Slice 1326 results (new tooling)
+
+Stackwrap4544b7
+@4544b7: 45b4d2 seam
+disc args; 45b4cc
+seam ret KEPT FULL
+(@4544b7-4544d8).
+Modelled: sprite_fn4544b7.
+Tests (NEW): targeted OK, assets
+1373/1373 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1326-max); 1326 CLOSED.
+
+## 5g1193. Slice 1327 results (new tooling)
+
+Stackwrap4544d9
+@4544d9: cx=dx/cx=ax
+WORD zx pushes,
+45b4c6 disc;
+45b4c0 seam ret
+KEPT FULL
+(@4544d9-454500).
+Modelled: sprite_fn4544d9.
+Tests (NEW): targeted OK, assets
+1374/1374 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1327-max); 1327 CLOSED.
+
+## 5g1194. Slice 1328 results (new tooling)
+
+Structcopy454501
+@454501: 4544b7 (1326)
+disc; [dst+15h]=src
+byte0, [dst+1ah]=src
+dword+20h stores;
+444b74 memcpy seam
+(dst+1eh,src+2ch);
+[dst+11dh]=0; ret
+memcpy seam KEPT
+(@454501-45453b).
+Modelled: sprite_fn454501.
+Tests (NEW): targeted OK, assets
+1375/1375 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1328-max); 1328 CLOSED.
+
+## 5g1195. Slice 1329 results (new tooling)
+
+Flagloop45453c
+@45453c: [ebx]==0 ->
+store 80h; test
+[ebx]&edi(mask): !=0
+ret1; else 45b598
+seam FULL!=0 loop,
+==0 ret0
+(@45453c-454569).
+Modelled: sprite_fn45453c.
+Tests (NEW): targeted OK, assets
+1376/1376 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1329-max; seam WORD pin
+added mid-audit); 1329 CLOSED.
+
+## 5g1196. Slice 1330 results (new tooling)
+
+FmtHEAD45456a (big)
+@45456a: frame
+sub124h, va/cb locals,
+count=0; mainloop:
+fmt==0 ret count;
+plain char callback
+disc (count+=1*
+assumed cb-inc);
+% -> 454909 parser
+disc, conv byte==0
+ret count else spec
+entry (@45456a-
+4545dd). HEAD only;
+body slices next.
+Modelled: sprite_fn45456a_head.
+Tests (NEW): targeted OK, assets
+1377/1377 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1330-max); 1330 CLOSED.
+
+## 5g1197. Slice 1331 results (new tooling)
+
+FmtN45456a (%n)
+@4545dd: flags F1=20h
+F4=10h F3=80h F2=40h;
+WORD iff F4&!F1 else
+DWORD count store;
+va adv 8 iff F3
+else 4; F2 dead (both
+subpaths converge);
+jmp mainloop
+(@4545dd-45463c).
+Modelled: sprite_fn45456a_n.
+Tests (NEW): targeted OK, assets
+1378/1378 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1331-max); 1331 CLOSED.
+
+## 5g1198. Slice 1332 results (new tooling)
+
+FmtPAD45456a
+@454706: left pad iff
+!F8&&fill==20h (width
+dec+test jl signed,
+cb disc); prefix
+[esp+117h] emit;
+zero pad prec dec
+cb 30h disc; right
+pad iff !F8&&fill!=20h;
+spec dispatch @4547fd
+(@454706-4547fd).
+Modelled: sprite_fn45456a_pad.
+Tests (NEW): targeted OK, assets
+1379/1379 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1332-max; F8 pin added
+mid-audit); 1332 CLOSED.
+
+## 5g1199. Slice 1333 results (new tooling)
+
+FmtEMIT45456a
+@4547fd: spec s/S ->
+string emit (stride2
+iff F1 else 1), other
+stride1; len loop
+(test old); tail:
+F8 && width>0s ->
+trailing spaces;
+jmp mainloop
+(@4547fd-45463c).
+Fn45456a COMPLETE
+(1330-1333; callees
+454909/454c47 seams).
+Modelled: sprite_fn45456a_emit.
+Tests (NEW): targeted OK, assets
+1380/1380 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1333-max); 1333 CLOSED.
+Fn45456a COMPLETE (s1330-1333).
+
+## 5g1200. Slice 1334 results (new tooling)
+
+FmtSPEC454909
+@454909: 454a47 flags
+seam disc; width
+digits/* (neg->abs
++flags8); prec -1/
+.digits/* (neg->-1);
+length dispatch:
+l/w->20h h->10h
+L/N->40h F->80h
+<46h NOT consumed,
+else plain ret ptr
+(@454909-454a46).
+Modelled: sprite_fn454909.
+Tests (NEW): targeted OK, assets
+1381/1381. Falsifier DEFECT (under46
+unconsumed), model+test fixed, delta
+VERIFIED (diff-falsifier-s1334-d-max));
+1334 CLOSED.
+
+## 5g1201. Slice 1335 results (new tooling)
+
+FmtFLAGS454a47
+@454a47: flags[+14h]=0;
+loop: - ->|8, # ->|1,
++ ->(|4)&~2, space
+->|2 iff !4, 0 ->
+fill[+16h]=30h; else
+ret ptr (@454a47-
+454aa5). Modelled:
+sprite_fn454a47.
+Tests (NEW): targeted OK, assets
+1382/1382 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1335-max; plus-pin added
+mid-audit); 1335 CLOSED.
+
+## 5g1202. Checkpoint 1326-1335 (parallel full-five)
+
+Slices 1326-1335 verified &
+committed: fn4544b7 (1326),
+fn4544d9 (1327), fn454501
+(1328), fn45453c (1329),
+fn45456a COMPLETE (1330
+head,1331 %n,1332 pad,
+1333 emit), fn454909
+parser (1334, under46
+DEFECT delta-fixed),
+fn454a47 flags (1335).
+Suites (parallel, 18.5s):
+assets 1382, engine 66, sdl 19,
+viewer 6, blk0 17 (1490 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion. Next: fn454aa6
+strnlen @454aa6 (1336+),
+then fn454c47 convert.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
