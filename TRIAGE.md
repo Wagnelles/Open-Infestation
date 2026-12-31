@@ -33104,6 +33104,167 @@ full-five green: assets 1502, engine 66,
 sdl 19, viewer 6, blk0 17 = 1610 OK (~18s).
 Frontier @457cde.
 
+## 5g1335. Slice 1456 results (new tooling)
+
+Call457cde
+@457cde: ebx=edx;
+call [ebx+4] indirect;
+ret seam ret
+(@457cde-457ce5).
+Modelled: sprite_fn457cde.
+Tests (NEW): targeted OK, assets
+1503/1503. Falsifier VERIFIED
+(diff-falsifier-s1456-max); 1456 CLOSED.
+
+## 5g1336. Slice 1457 results (new tooling)
+
+Print457ce6 head
+@457ce6: flags&=fdh;
+text loop ctype
+ws458022/char457cd7
+seams; % flagparse
+457f2d cut specifier
+ready @457d84; tail
+%n (@457ce6-457d84).
+Modelled: sprite_fn457ce6_head.
+Tests (NEW): targeted OK, assets
+1504/1504. Falsifier VERIFIED
+(diff-falsifier-s1457-max); 1457 CLOSED.
+
+## 5g1337. Slice 1458 results (new tooling)
+
+Body457ce6
+@457d84: spec tree
+unsigned jb/jbe;
+int4586cb bases,
+float/str/wide/
+char seams; post
+<=0 end, errslot++
+flags&1; tail/end
+(@457d84-457f2c).
+Modelled: sprite_fn457ce6_body.
+Tests (NEW): targeted OK, assets
+1505/1505. Falsifier VERIFIED
+(diff-falsifier-s1458-max); 1458 CLOSED.
+fn457ce6 COMPLETE.
+
+## 5g1338. Slice 1459 results (new tooling)
+
+Flags457f2d
+@457f2d: flags=(old|1)&3
+[c]=-1; * clear bit0;
+width digits ctype
+&20h store; N|8 F|4;
+len h10 l/w20 L40
+(@457f2d-458021).
+Modelled: sprite_fn457f2d.
+Tests (NEW): targeted OK, assets
+1506/1506. Falsifier VERIFIED
+(diff-falsifier-s1459-max); 1459 CLOSED.
+
+## 5g1339. Slice 1460 results (new tooling)
+
+Ws458022
+@458022: loop 457cd7
+getchar; ctype[(c+1)
+&ffh]&2 count;
+flags&2==0 457cde
+seam; ret count
+(@458022-458060).
+Modelled: sprite_fn458022.
+Tests (NEW): targeted OK, assets
+1507/1507. Falsifier VERIFIED
+(diff-falsifier-s1460-max); 1460 CLOSED.
+
+## 5g1340. Slice 1461 results (new tooling)
+
+Char458061
+@458061: fetch by
+flags (far8/ptr4);
+width -1->1 loop
+457cd7 getchar;
+flags&2 exit;
+wide WORD / BYTE
+store (@458061-
+4580f5).
+Modelled: sprite_fn458061.
+Tests (NEW): targeted OK, assets
+1508/1508. Falsifier VERIFIED
+(diff-falsifier-s1461-max); far8 pin
+added, delta VERIFIED
+(diff-falsifier-s1461-d-max)); 1461 CLOSED.
+
+## 5g1341. Slice 1462 results (new tooling)
+
+Str4580f6
+@4580f6: unit by
+flags&20h; ws-skip
+loop; width dec
+once; body fetch
+4588e2 loop; term
+store (@4580f6-
+458218).
+Modelled: sprite_fn4580f6.
+Tests (NEW): targeted OK, assets
+1509/1509. Falsifier DEFECT (width0
+term store omitted), delta VERIFIED
+(diff-falsifier-s1462-d-max)); 1462 CLOSED.
+
+## 5g1342. Slice 1463 results (new tooling)
+
+N458219
+@458219: flags&1==0
+skip ret entry;
+fetch disc; &10h
+WORD bx else DWORD
+ebx store
+(@458219-458276).
+Modelled: sprite_fn458219.
+Tests (NEW): targeted OK, assets
+1510/1510. Falsifier VERIFIED
+(diff-falsifier-s1463-max); 1463 CLOSED.
+
+## 5g1343. Slice 1464 results (new tooling)
+
+Scan458277
+@458277: fill44fa50
+zero32; first char
+proc; mask[c>>3]|
+=bit_table[c&7];
+stop NUL/] ret
+cursor (@458277-
+4582b9).
+Modelled: sprite_fn458277.
+Tests (NEW): targeted OK, assets
+1511/1511. Falsifier VERIFIED
+(diff-falsifier-s1464-max); 1464 CLOSED.
+
+## 5g1344. Slice 1465 results (new tooling)
+
+Set4582ba
+@4582ba: ^ negate;
+scanset458277
+inline; width loop
+getchar/match;
+term store (@4582ba-
+4583b3).
+Modelled: sprite_fn4582ba.
+Tests (NEW): targeted OK, assets
+1512/1512. Falsifier VERIFIED
+(diff-falsifier-s1465-max); 1465 CLOSED.
+
+## 5g1345. Checkpoint slices 1456-1465 (new tooling)
+
+Window closes fn457cde indirect+4 (1456),
+fn457ce6 printf COMPLETE head/body (1457/1458),
+fn457f2d flagparse (1459), fn458022 ws-skip
+(1460), fn458061 %c (1461 far8-pin delta),
+fn4580f6 %s (1462 width0-term DEFECT delta),
+fn458219 %n (1463), fn458277 scanset (1464),
+fn4582ba %[ (1465). Parallel full-five green:
+assets 1512, engine 66, sdl 19, viewer 6,
+blk0 17 = 1620 OK (~18s). Frontier @4583b4.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
