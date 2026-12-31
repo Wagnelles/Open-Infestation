@@ -36399,6 +36399,147 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1805
 green (~19s timed).
 
+## 5g1550. Slice 1651 results (new tooling)
+
+HookDispatch45b18f
+@45b18f: hook [462a74]
+SEAM !=0 -> fld value
+ret; ==0: 45b147 msg
+kind==1 455148 else
+45515b; fld value ret
+(@45b18f-45b1bd).
+Modelled: sprite_fn45b18f.
+Tests (NEW): targeted OK, assets
+1698/1698. Falsifier VERIFIED
+(diff-falsifier-s1651-max); 1651 CLOSED.
+
+## 5g1551. Slice 1652 results (new tooling)
+
+TablePtr45b1c3
+@45b1c3: eax>3
+UNSIGNED -> 0; else
+26*eax+462430h ret
+(@45b1c3-45b1e1).
+Modelled: sprite_fn45b1c3.
+Tests (NEW): targeted OK, assets
+1699/1699. Falsifier VERIFIED
+(diff-falsifier-s1652-max); 1652 CLOSED.
+
+## 5g1552. Slice 1653 results (new tooling)
+
+Fputs45b1e2
+@45b1e2: lock SEAM;
+[FILE+8]==0 init;
+byte+0Dh bit2 path
+stores; fputc loop
+SEAM list -1 break;
+flag restore (+flush
+455c0c); count/unlock
+ret (@45b1e2-
+45b26e).
+Modelled: sprite_fn45b1e2.
+Tests (NEW): targeted OK, assets
+1700/1700. Falsifier VERIFIED
+(diff-falsifier-s1653-max); 1653 CLOSED.
+
+## 5g1553. Slice 1654 results (new tooling)
+
+RetZero45b26f
+@45b26f: xor eax,eax;
+ret; pad 0000 data
+(@45b26f-45b271).
+Modelled: sprite_fn45b26f.
+Tests (NEW): targeted OK, assets
+1701/1701. Falsifier VERIFIED
+(diff-falsifier-s1654-max); 1654 CLOSED.
+
+## 5g1554. Slice 1655 results (new tooling)
+
+IatJmp45b274
+@45b274: jmp
+[4731d4h] tail-jump
+(@45b274-45b279).
+Modelled: sprite_fn45b274.
+Tests (NEW): targeted OK, assets
+1702/1702. Falsifier VERIFIED
+(diff-falsifier-s1655-max); 1655 CLOSED.
+
+## 5g1555. Slice 1656 results (new tooling)
+
+IatJmp45b27a
+@45b27a: jmp
+[4731e0h] tail-jump
+(@45b27a-45b27f).
+Modelled: sprite_fn45b27a.
+Tests (NEW): targeted OK, assets
+1703/1703. Falsifier VERIFIED
+(diff-falsifier-s1656-max); 1656 CLOSED.
+
+## 5g1556. Slice 1657 results (new tooling)
+
+IatJmp45b280
+@45b280: jmp
+[473134h] tail-jump
+(@45b280-45b285).
+Modelled: sprite_fn45b280.
+Tests (NEW): targeted OK, assets
+1704/1704. Falsifier VERIFIED
+(diff-falsifier-s1657-max); 1657 CLOSED.
+
+## 5g1557. Slice 1658 results (new tooling)
+
+IatJmp45b286
+@45b286: jmp
+[473114h] tail-jump
+(@45b286-45b28b).
+Modelled: sprite_fn45b286.
+Tests (NEW): targeted OK, assets
+1705/1705. Falsifier VERIFIED
+(diff-falsifier-s1658-max); 1658 CLOSED.
+
+## 5g1558. Slice 1659 results (new tooling)
+
+IatJmp45b28c
+@45b28c: jmp
+[473124h] tail-jump
+(@45b28c-45b291).
+Modelled: sprite_fn45b28c.
+Tests (NEW): targeted OK, assets
+1706/1706. Falsifier VERIFIED
+(diff-falsifier-s1659-max); 1659 CLOSED.
+
+## 5g1559. Slice 1660 results (new tooling)
+
+IatJmp45b292
+@45b292: jmp
+[473118h] tail-jump
+(@45b292-45b297).
+Modelled: sprite_fn45b292.
+Tests (NEW): targeted OK, assets
+1707/1707. Falsifier VERIFIED
+(diff-falsifier-s1660-max); 1660 CLOSED.
+
+## 5g1560. Checkpoint slices 1651-1660 (new tooling)
+
+Ten slices VERIFIED + closed:
+1651 fn45b18f hook;
+1652 fn45b1c3 table ptr;
+1653 fn45b1e2 fputs;
+1654 fn45b26f ret0;
+1655-1660 IAT jmp
+thunks 45b274/27a/280/
+286/28c/292.
+Owner-approved batching
+from 1661: batches of 10
+thunks, 1 test + 1
+falsifier per batch
+(byte pattern identical,
+bulk-verified).
+Parallel full-five: assets
+1707, engine 66, sdl 19,
+viewer 6, blk0 17 = 1815
+green (~19s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

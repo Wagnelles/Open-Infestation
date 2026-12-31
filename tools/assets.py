@@ -81236,6 +81236,261 @@ def sprite_fn45b147(entry_eax: int, entry_edx: int,
                             entry_edx & M]}
 
 
+def sprite_fn45b18f(kind: int, fmt_ptr: int,
+                      value_bits: int, seam_hook_ret: int,
+                      seam_tab45e094: list,
+                      seam_45b1c3_ret: int,
+                      seam_4562e1_ret: int,
+                      seam_455148_ret: int,
+                      seam_45515b_ret: int) -> dict:
+    """HookDispatch45b18f fn
+    @45b18f (slice 1651;
+    after fn45b147 ret;
+    bare ret; eax=&struct
+    from fn45b066):
+    push ebx/edx; ebx=
+    eax; call [462a74h]
+    hook SEAM (1649
+    setter); eax!=0 ->
+    fld [ebx+18h] value
+    ret hook eax. ==0:
+    edx=[ebx+4] fmt;
+    eax=[ebx] kind; call
+    45b147 (1650 model)
+    disc; [ebx]==1 ->
+    call 455148 (model)
+    else 45515b (model);
+    fld value; pops; ret
+    callee eax (@45b18f-
+    45b1bd)."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs", "call_hook_seam"]
+    if (seam_hook_ret & M) != 0:
+        steps.append("fld_value_hook_ret")
+        return {"steps": steps, "branch": "hook_ret",
+                "ret_eax": seam_hook_ret & M,
+                "fpu_top_bits": value_bits
+                & 0xFFFFFFFFFFFFFFFF}
+    steps.append("call45b147_msg")
+    sprite_fn45b147(kind & M, fmt_ptr & M, seam_tab45e094,
+                    seam_45b1c3_ret & M, seam_4562e1_ret & M)
+    if (kind & M) == 1:
+        steps.append("call455148")
+        sprite_fn455148(0)
+        ret = seam_455148_ret & M
+    else:
+        steps.append("call45515b")
+        sprite_fn45515b(0)
+        ret = seam_45515b_ret & M
+    steps.append("fld_value_ret")
+    return {"steps": steps, "branch": "msg_ret",
+            "ret_eax": ret,
+            "fpu_top_bits": value_bits
+            & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn45b1c3(entry_eax: int) -> dict:
+    """TablePtr45b1c3 fn
+    @45b1c3 (slice 1652;
+    after fn45b18f ret
+    + jmp 45b26f tail;
+    bare ret): push edx;
+    cmp eax,3; jbe
+    UNSIGNED ok; else
+    eax=0 ret. edx=eax;
+    eax<<=2; eax-=edx;
+    eax<<=2; eax+=edx;
+    eax+=eax (=26*eax);
+    eax+=462430h; pop
+    edx; ret (@45b1c3-
+    45b1e1)."""
+
+    M = 0xFFFFFFFF
+    eax = entry_eax & M
+    if eax > 3:
+        return {"steps": ["push_edx_cmp3ja"], 
+                "branch": "out_of_range", "ret_eax": 0}
+    ret = (26 * eax + 0x462430) & M
+    return {"steps": ["push_edx_cmp3jbe", "scale26_add_base"],
+            "branch": "in_range", "ret_eax": ret}
+
+
+def sprite_fn45b1e2(entry_eax: int, entry_edx: int,
+                      str_bytes: bytes, file_dword8: int,
+                      file_byte_d: int,
+                      seam_fputc_rets: list,
+                      seam_455c0c_ret: int) -> dict:
+    """Fputs45b1e2 fn
+    @45b1e2 (slice 1653;
+    after fn45b1c3 ret;
+    bare ret; eax=str*,
+    edx=FILE*): push 5
+    regs; ecx=eax
+    ebx=edx; eax=
+    [edx+10h]; call
+    [4626b8h] lock SEAM;
+    [edx+8]==0 ->
+    eax=ebx call 4560a6
+    SEAM disc. ah=
+    BYTE[ebx+0Dh];
+    edi=0; ah&4!=0:
+    dl=ah&F9h dh=dl|2;
+    edi=1; [ebx+0Dh]=dh.
+    ebp=ecx esi=0; loop:
+    al=[ecx]==0 done;
+    edx=ebx ecx++; call
+    4562e1 SEAM fputc
+    list; ==-1 esi=-1
+    done; loop. edi!=0:
+    al=[ebx+0Dh]&F9h;
+    ah=al|4; [ebx+0Dh]=
+    ah; esi==0 ->
+    eax=ebx call 455c0c
+    SEAM esi=eax. esi==0
+    -> esi=ecx-ebp
+    (count). eax=
+    [ebx+10h]; call
+    [4626bch] unlock
+    SEAM; eax=esi ret
+    (@45b1e2-45b26e)."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs_lock"]
+    mem = {}
+    stores = []
+    if (file_dword8 & M) == 0:
+        steps.append("call4560a6_init")
+    edi = 0
+    ah = file_byte_d & 0xFF
+    cur = ah
+    if ah & 0x04:
+        steps.append("flag_clear_set_store")
+        dh = ((ah & 0xF9) | 0x02) & 0xFF
+        edi = 1
+        addr = (entry_edx + 0xD) & M
+        mem[addr] = dh
+        stores.append((addr, dh))
+        cur = dh
+    steps.append("loop_fputc")
+    esi = 0
+    it = iter(seam_fputc_rets)
+    pos = 0
+    src = bytes(str_bytes)
+    while True:
+        ch = src[pos] if pos < len(src) else 0
+        if ch == 0:
+            break
+        pos += 1
+        r = next(it) & M
+        if r == 0xFFFFFFFF:
+            esi = 0xFFFFFFFF
+            break
+    if edi != 0:
+        steps.append("flag_restore_store")
+        ah2 = ((cur & 0xF9) | 0x04) & 0xFF
+        addr = (entry_edx + 0xD) & M
+        mem[addr] = ah2
+        stores.append((addr, ah2))
+        if esi == 0:
+            steps.append("call455c0c_flush")
+            esi = seam_455c0c_ret & M
+    if esi == 0:
+        steps.append("count_chars")
+        esi = pos
+    steps.append("unlock_ret")
+    return {"steps": steps, "branch": "done",
+            "ret_eax": esi & M, "mem": mem, "stores": stores,
+            "chars_written": pos}
+
+
+def sprite_fn45b26f() -> dict:
+    """RetZero45b26f fn
+    @45b26f (slice 1654;
+    after fn45b1e2 ret;
+    jmp target from
+    fn45b1be): xor
+    eax,eax; ret (trailing
+    00 00 pad bytes
+    @45b272 data)
+    (@45b26f-45b271)."""
+
+    return {"steps": ["xor_eax_ret"], "branch": "ret0",
+            "ret_eax": 0}
+
+
+def sprite_fn45b274(seam_ret: int) -> dict:
+    """IatJmp45b274 fn
+    @45b274 (slice 1655):
+    jmp DWORD PTR
+    [4731d4h] tail-jump
+    (@45b274-45b279)."""
+
+    return {"steps": ["jmp_iat_4731d4"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b27a(seam_ret: int) -> dict:
+    """IatJmp45b27a fn
+    @45b27a (slice 1656):
+    jmp DWORD PTR
+    [4731e0h] tail-jump
+    (@45b27a-45b27f)."""
+
+    return {"steps": ["jmp_iat_4731e0"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b280(seam_ret: int) -> dict:
+    """IatJmp45b280 fn
+    @45b280 (slice 1657):
+    jmp DWORD PTR
+    [473134h] tail-jump
+    (@45b280-45b285)."""
+
+    return {"steps": ["jmp_iat_473134"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b286(seam_ret: int) -> dict:
+    """IatJmp45b286 fn
+    @45b286 (slice 1658):
+    jmp DWORD PTR
+    [473114h] tail-jump
+    (@45b286-45b28b)."""
+
+    return {"steps": ["jmp_iat_473114"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b28c(seam_ret: int) -> dict:
+    """IatJmp45b28c fn
+    @45b28c (slice 1659):
+    jmp DWORD PTR
+    [473124h] tail-jump
+    (@45b28c-45b291)."""
+
+    return {"steps": ["jmp_iat_473124"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b292(seam_ret: int) -> dict:
+    """IatJmp45b292 fn
+    @45b292 (slice 1660):
+    jmp DWORD PTR
+    [473118h] tail-jump
+    (@45b292-45b297)."""
+
+    return {"steps": ["jmp_iat_473118"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
