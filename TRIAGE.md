@@ -32948,6 +32948,162 @@ Parallel full-five green: assets 1492,
 engine 66, sdl 19, viewer 6, blk0 17 =
 1600 OK (~18s). Frontier @45792f.
 
+## 5g1324. Slice 1446 results (new tooling)
+
+Poll45792f
+@45792f: [4626b0]=45b44e
+seam; WORD bit15
+loop while g in
+0..2 UNSIGNED;
+ret g!=-1 setne
+(@45792f-45797a).
+Modelled: sprite_fn45792f.
+Tests (NEW): targeted OK, assets
+1493/1493. Falsifier VERIFIED
+(diff-falsifier-s1446-max); 1446 CLOSED.
+
+## 5g1325. Slice 1447 results (new tooling)
+
+Lock45797b
+@45797b: [4626b0]==-1
+ret0; 4578f0 seam
+alloc==0 ret0;
+459673(field_da)
+!=0 45b448 ret1 else
+4543e4 ret0 (@45797b-
+4579c7).
+Modelled: sprite_fn45797b.
+Tests (NEW): targeted OK, assets
+1494/1494. Falsifier VERIFIED
+(diff-falsifier-s1447-max); 1447 CLOSED.
+
+## 5g1326. Slice 1448 results (new tooling)
+
+Rel4579c8
+@4579c8: [4626b0]==-1
+ret entry; 45b454
+seam==0 ret0;
+4596d4+45b448 seams;
+fDE==0|arg==0
+ret448 else 45b586
+ret (@4579c8-457a14).
+Modelled: sprite_fn4579c8.
+Tests (NEW): targeted OK, assets
+1495/1495. Falsifier VERIFIED
+(diff-falsifier-s1448-max); 1448 CLOSED.
+
+## 5g1327. Slice 1449 results (new tooling)
+
+Rel457a15
+@457a15: eax=1 call
+4579c8 seam; [4626b0]
+==-1 ret kept else
+45b442 + store -1
+(@457a15-457a3e).
+Modelled: sprite_fn457a15.
+Tests (NEW): targeted OK, assets
+1496/1496. Falsifier VERIFIED
+(diff-falsifier-s1449-max); 1449 CLOSED.
+
+## 5g1328. Slice 1450 results (new tooling)
+
+Init457a3f
+@457a3f: fnptr table
+stores 4626b8-e0/
+462960-68; alloc45b466
+[472a34]=ret,[472a38]
+=1; lock calls;
+[4626b4]=4578d0
+(@457a3f-457b57).
+Modelled: sprite_fn457a3f.
+Tests (NEW): targeted OK, assets
+1497/1497. Falsifier VERIFIED
+(diff-falsifier-s1450-max); 1450 CLOSED.
+
+## 5g1329. Slice 1451 results (new tooling)
+
+Teardown457b58
+@457b58: [462968] seam
+release calls 22
+ptrs loop16;
+45975f seam; 457a1f
+seam ret (@457b58-
+457bc2).
+Modelled: sprite_fn457b58.
+Tests (NEW): targeted OK, assets
+1498/1498. Falsifier VERIFIED
+(diff-falsifier-s1451-max); 1451 CLOSED.
+
+## 5g1330. Slice 1452 results (new tooling)
+
+Disp457bc6
+@457bc6: rescan loop
+462a78..9c step6;
+state!=2 prio<=al
+best; call fnptr;
+mark2; ret cur|al
+(@457bc6-457c0e).
+Modelled: sprite_fn457bc6.
+Tests (NEW): targeted OK, assets
+1499/1499. Falsifier VERIFIED-obs
+(diff-falsifier-s1452-max); fnptr0
+eax-clobber DEFECT delta VERIFIED
+(diff-falsifier-s1452-d-max)); 1452 CLOSED.
+
+## 5g1331. Slice 1453 results (new tooling)
+
+Disp457c0f
+@457c0f: dh=edx lo;
+dl=eax lo; prio>=al
+scan 462a9c..ae;
+al<=dh gate call;
+mark2 rescan
+(@457c0f-457c5d).
+Modelled: sprite_fn457c0f.
+Tests (NEW): targeted OK, assets
+1500/1500. Falsifier VERIFIED
+(diff-falsifier-s1453-max); 1453 CLOSED.
+
+## 5g1332. Slice 1454 results (new tooling)
+
+Cfg457c5e
+@457c5e: ecx<=7fffffffh
+UNSIGNED; ebx in
+{100,200,400}h;
+edx!=0&ecx==0 -1;
+field stores +
+seams disc ret0
+(@457c5e-457cd6).
+Modelled: sprite_fn457c5e.
+Tests (NEW): targeted OK, assets
+1501/1501. Falsifier VERIFIED
+(diff-falsifier-s1454-max); 1454 CLOSED.
+
+## 5g1333. Slice 1455 results (new tooling)
+
+Call457cd7
+@457cd7: edx=eax;
+call [edx] indirect;
+ret seam ret
+(@457cd7-457cdd).
+Modelled: sprite_fn457cd7.
+Tests (NEW): targeted OK, assets
+1502/1502. Falsifier VERIFIED
+(diff-falsifier-s1455-max); 1455 CLOSED.
+
+## 5g1334. Checkpoint slices 1446-1455 (new tooling)
+
+Window closes fn45792f poll (1446), fn45797b
+lock (1447), fn4579c8/fn457a15 release pair
+(1448/1449), fn457a3f fnptr init (1450),
+fn457b58 teardown (1451), fn457bc6/fn457c0f
+priority dispatch pair (1452/1453; 1452
+fnptr0-clobber DEFECT delta), fn457c5e cfg
+(1454), fn457cd7 indirect (1455). Parallel
+full-five green: assets 1502, engine 66,
+sdl 19, viewer 6, blk0 17 = 1610 OK (~18s).
+Frontier @457cde.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
