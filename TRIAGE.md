@@ -26728,6 +26728,180 @@ before any integration. Next:
 fn44eaac walk @44eaac
 (1123+).
 
+## 5g969. Slice 1123 results (new tooling)
+
+Walk-all44eaac @44eaac:
+cb==0 ret entry pool;
+empty ret0; else per
+node cb([node] data)
+disc loop ret eax=next
+exit (@44eaac-44eace).
+Modelled: sprite_fn44eaac.
+Tests (NEW): targeted OK, assets
+1170/1170 (11.3s). Falsifier VERIFIED
+(diff-falsifier-s1123-max); 1123 CLOSED.
+
+## 5g970. Slice 1124 results (new tooling)
+
+Global-append44ead0
+@44ead0: [472688h]==0
+first:=node prev=0;
+else tail link
+prev=oldtail; tail
+store + count inc;
+ret node (@44ead0-
+44eb11). Modelled:
+sprite_fn44ead0. Tests
+(NEW): targeted OK, assets
+1171/1171 (11.5s). Falsifier VERIFIED
+(diff-falsifier-s1124-max); 1124 CLOSED.
+
+## 5g971. Slice 1125 results (new tooling)
+
+Global-pop44eb14
+@44eb14: [472690h]==0
+44dc20 seam alloc(0ch)
+ret kept; else unlink
+first node (first/tail
+fixups) count-- ret
+first (@44eb14-44eb62).
+Modelled: sprite_fn44eb14.
+Tests (NEW): targeted OK, assets
+1172/1172 (11.7s). Falsifier VERIFIED
+(diff-falsifier-s1125-max); 1125 CLOSED.
+
+## 5g972. Slice 1126 results (new tooling)
+
+Cache-return44eb64
+@44eb64 (TWIN slice-227
+cache_return_44eb64):
+44e3b0 seam insert
+cache(462354h,0);
+chunk=buf-4; node!=0
+store chunk ret chunk;
+==0 44dc8c seam free
+chunk ret kept
+(@44eb64-44eb89).
+Modelled: sprite_fn44eb64.
+Tests (NEW): targeted OK, assets
+1173/1173 (11.4s). Falsifier VERIFIED
+(diff-falsifier-s1126-max, twin grid);
+1126 CLOSED.
+
+## 5g973. Slice 1127 results (new tooling)
+
+Cache-alloc44eb8c
+@44eb8c (TWIN slice-226
+cache_block_select):
+best-fit scan ([46235ch]
+size>=req unsigned,
+first strict-best);
+found unlink+fill ret
+chunk+4; none calloc
+44dc6c(req+4) store
+size ret+4 / 0
+(@44eb8c-44ec2c).
+Modelled: sprite_fn44eb8c.
+Tests (NEW): targeted OK, assets
+1174/1174 (11.7s). Falsifier VERIFIED
+R1 model bug (take-gate best_size)
++pin-gap fixed, delta
+diff-falsifier-s1127-d-max; 1127 CLOSED.
+
+## 5g974. Slice 1128 results (new tooling)
+
+List-validator44ec30
+@44ec30: walk next4
+chain: count++, prev
+link checks ([prev+4]
+==cur, [cur+8]==prev)
+fail xor ret0; exit
+tail==[pool+0ch] &
+count==[pool+10h] ->
+eax=1 (@44ec30-44ec82).
+Modelled: sprite_fn44ec30.
+Tests (NEW): targeted OK, assets
+1175/1175 (11.5s). Falsifier VERIFIED
+(diff-falsifier-s1128-max); 1128 CLOSED.
+
+## 5g975. Slice 1129 results (new tooling)
+
+Getter-micros44ec88
+@44ec88: mov eax,
+[eax+8h] ret; @44ec8c:
+mov eax,[eax+4h] ret
+(@44ec88-44ec8f).
+Modelled: sprite_micros_44ec88.
+Tests (NEW): targeted OK, assets
+1176/1176 (9.0s). Falsifier VERIFIED
+(diff-falsifier-s1129-max); 1129 CLOSED.
+
+## 5g976. Slice 1130 results (new tooling)
+
+Find-global44ec90
+@44ec90: lock seam
+[4626c8h] disc; walk
+[4728f0h] chain via
+[node] cmp key FULL
+[node+4h]; miss unlock
+[4626cch] seam ret -1;
+hit unlock, edx=1,
+44eccf seam-helper
+ret kept (@44ec90-
+44ecce). Modelled:
+sprite_fn44ec90.
+Tests (NEW): targeted OK, assets
+1177/1177 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1130-max); 1130 CLOSED.
+
+## 5g977. Slice 1131 results (new tooling)
+
+Release-helper44eccf
+@44eccf: ebx=eax save;
+44ed55 seam save edx;
+eax=ebx 455413 seam
+disc; eax=edx ret
+(@44eccf-44ece3).
+Modelled: sprite_fn44eccf.
+Tests (NEW): targeted OK, assets
+1178/1178 (8.0s). Falsifier VERIFIED
+(diff-falsifier-s1131-max); 1131 CLOSED.
+
+## 5g978. Slice 1132 results (new tooling)
+
+Digit-classify44ece4
+@44ece4: add eax,30h;
+cmp eax,39h jle ret
+(signed); else add
+eax,27h ret
+(@44ece4-44ecef).
+Modelled: sprite_fn44ece4.
+Tests (NEW): targeted OK, assets
+1179/1179 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1132-max); 1132 CLOSED.
+
+## 5g979. Checkpoint 1123-1132 (parallel full-five)
+
+Slices 1123-1132 verified & committed:
+fn44eaac, fn44ead0,
+fn44eb14, fn44eb64 twin,
+fn44eb8c twin (1127
+take-gate delta-fixed),
+fn44ec30, micros44ec88,
+fn44ec90, fn44eccf,
+fn44ece4 (twin
+hexchar_44ece4 grid OK).
+Suites (parallel, 20.0s):
+assets 1179, engine 66, sdl 19,
+viewer 6, blk0 17 (1287 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn44ecf0 tempname @44ecf0
+(1133+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
