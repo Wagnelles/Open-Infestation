@@ -32351,6 +32351,101 @@ class TestPathfind410a08(unittest.TestCase):
         r = t(B(2.0), B(99.0), B(88.0), B(6.0))
         self.assertEqual(r["result_bits"], B(3.0))
 
+    def test_sprite1561(self):
+        # slice 1561: fn459c36 (@459c36-459c3a)
+        t = assets.sprite_fn459c36
+        r = t()
+        self.assertEqual(r["branch"], "trap_int6")
+
+    def test_sprite1562(self):
+        # slice 1562: fn459c3b (@459c3b-459c5a)
+        import struct as _st
+        t = assets.sprite_fn459c3b
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(99.0), B(88.0), B(2.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st0_ret", B(6.0)))
+        r = t(B(2.0), B(99.0), B(88.0), B(6.0))
+        self.assertEqual(r["result_bits"], B(2.0))
+
+    def test_sprite1563(self):
+        # slice 1563: fn459c5b (@459c5b-459c6e)
+        import struct as _st
+        t = assets.sprite_fn459c5b
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(2.0), B(88.0), B(3.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st1_ret", B(2.0)))
+        r = t(B(2.0), B(6.0), B(88.0), B(3.0))
+        self.assertEqual(r["result_bits"], B(6.0))
+
+    def test_sprite1564(self):
+        # slice 1564: fn459c6f (@459c6f-459c86)
+        import struct as _st
+        t = assets.sprite_fn459c6f
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(99.0), B(88.0), B(2.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st0_ret", B(6.0)))
+        r = t(B(2.0), B(99.0), B(88.0), B(6.0))
+        self.assertEqual(r["result_bits"], B(2.0))
+
+    def test_sprite1565(self):
+        # slice 1565: fn459c87 (@459c87-459c9a)
+        import struct as _st
+        t = assets.sprite_fn459c87
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(2.0), B(88.0), B(3.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st1_ret", B(2.0)))
+        r = t(B(2.0), B(6.0), B(88.0), B(3.0))
+        self.assertEqual(r["result_bits"], B(6.0))
+
+    def test_sprite1566(self):
+        # slice 1566: fn459c9b (@459c9b-459cba)
+        import struct as _st
+        t = assets.sprite_fn459c9b
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(2.0), B(99.0), B(88.0), B(77.0), B(6.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("quotient_ret", B(1.0 / 3.0)))
+        r = t(B(6.0), B(99.0), B(88.0), B(77.0), B(2.0))
+        self.assertEqual(r["result_bits"], B(3.0))
+
+    def test_sprite1567(self):
+        # slice 1567: fn459cbb (@459cbb-459cbf)
+        t = assets.sprite_fn459cbb
+        r = t()
+        self.assertEqual(r["branch"], "trap_int6")
+
+    def test_sprite1568(self):
+        # slice 1568: fn459cc0 (@459cc0-459cd9)
+        import struct as _st
+        t = assets.sprite_fn459cc0
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(2.0), B(99.0), B(88.0), B(77.0), B(6.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("quotient_ret", B(3.0)))
+        r = t(B(6.0), B(99.0), B(88.0), B(77.0), B(2.0))
+        self.assertEqual(r["result_bits"], B(1.0 / 3.0))
+
+    def test_sprite1569(self):
+        # slice 1569: fn459cda (@459cda-459cde)
+        t = assets.sprite_fn459cda
+        r = t()
+        self.assertEqual(r["branch"], "trap_int6")
+
+    def test_sprite1570(self):
+        # slice 1570: fn459cdf (@459cdf-459cfe)
+        import struct as _st
+        t = assets.sprite_fn459cdf
+        B = lambda x: _st.unpack("<Q", _st.pack("<d", x))[0]
+        r = t(B(6.0), B(99.0), B(88.0), B(77.0), B(2.0))
+        self.assertEqual((r["branch"], r["result_bits"]),
+                         ("st0_ret", B(6.0)))
+        r = t(B(2.0), B(99.0), B(88.0), B(77.0), B(6.0))
+        self.assertEqual(r["result_bits"], B(2.0))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
