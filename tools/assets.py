@@ -73999,6 +73999,398 @@ def _insert_fallback(nodes, node, headA, headB):
     return headA
 
 
+def sprite_fn458dc0(value_eax: int, base_ebx: int,
+                      out_edx: int) -> dict:
+    """Itoa458dc0 fn
+    @458dc0 (slice 1481;
+    after digit table
+    @458d9b data): push
+    ecx/esi/edi/ebp;
+    sub esp,28h; ebp=
+    edx out; edi=ebx
+    base; esi=edx;
+    dl=0; ecx=esp+1;
+    BYTE[esp]=dl (0
+    sentinel); loop:
+    ebx=&slot24;
+    slot24=edi base
+    (reset each iter);
+    edx=0; div slot
+    (eax=quot edx=rem);
+    slot24=eax quot;
+    al=table458d9bh
+    [edx] digit;
+    BYTE[ecx]=al;
+    eax=slot24 quot;
+    ecx++; eax!=0
+    loop; dec ecx;
+    copyloop: al=
+    BYTE[ecx];
+    BYTE[esi]=al;
+    esi++; al!=0
+    dec ecx loop;
+    eax=ebp out;
+    pops ret
+    (@458dc0-458e09).
+    table='0123456789
+    abc...z' @458d9b;
+    base>=2 contract."""
+
+    digits_table = b"0123456789abcdefghijklmnopqrstuvwxyz"
+    steps = ["divmod_loop"]
+    eax = value_eax & 0xFFFFFFFF
+    base = base_ebx & 0xFFFFFFFF
+    buf = bytearray(b"\x00")
+    while True:
+        quot, rem = divmod(eax, base)
+        buf.append(digits_table[rem])
+        eax = quot
+        if eax == 0:
+            break
+    steps.append("reverse_copy")
+    out = bytes(reversed(bytes(buf[1:]))) + b"\x00"
+    return {"steps": steps, "branch": "itoa_done",
+            "ret_eax": out_edx & 0xFFFFFFFF,
+            "out_bytes": out}
+
+
+def sprite_fn458e0a(value_eax: int, base_ebx: int,
+                     out_edx: int) -> dict:
+    """Itoa458e0a fn
+    @458e0a (slice 1482;
+    after fn458dc0 ret48
+    @458e09): push ecx;
+    ecx=edx out; cmp
+    ebx,0ah jne call;
+    test eax,eax jge
+    SIGNED call; neg
+    eax FULL wrap;
+    BYTE[edx]=2dh '-';
+    inc edx; call
+    458dc0 (1481)
+    SEAM inline itoa;
+    eax=ecx out; pop
+    ecx; ret
+    (@458e0a-458e24).
+    Sign only base10."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["sign_check"]
+    out = out_edx & 0xFFFFFFFF
+    val = value_eax & 0xFFFFFFFF
+    prefix = b""
+    if (base_ebx & 0xFFFFFFFF) == 10 and _s32(val) < 0:
+        val = (-val) & 0xFFFFFFFF
+        prefix = b"-"
+        steps.append("neg_sign_prefix")
+    steps.append("itoa458dc0_inline")
+    table = b"0123456789abcdefghijklmnopqrstuvwxyz"
+    base = base_ebx & 0xFFFFFFFF
+    buf = bytearray()
+    v = val
+    while True:
+        v, rem = divmod(v, base)
+        buf.append(table[rem])
+        if v == 0:
+            break
+    body = prefix + bytes(reversed(buf)) + b"\x00"
+    return {"steps": steps, "branch": "itoa_signed_done",
+            "ret_eax": out, "out_bytes": body}
+
+
+def sprite_fn458e25(seam_ret45a0cb: int) -> dict:
+    """Tail458e25 fn
+    @458e25 (slice 1483;
+    after fn458e0a ret
+    @458e24): push edx;
+    edx=1; fallthrough
+    @458e2b: eax=
+    45dcf0h; call
+    45a0cb SEAM; pop
+    edx; ret eax=seam
+    ret (@458e25-
+    458e36)."""
+
+    steps = ["seam45a0cb_call"]
+    return {"steps": steps, "branch": "tail_done",
+            "ret_eax": seam_ret45a0cb & 0xFFFFFFFF}
+
+
+def sprite_fn458e2b(seam_ret45a0cb: int) -> dict:
+    """Tail458e2b fn
+    @458e2b (slice 1484;
+    after push-variant
+    ret @458e24+2):
+    eax=45dcf0h; call
+    45a0cb SEAM; ret
+    eax=seam ret
+    (@458e2b-458e36).
+    No push edx (1483
+    entry @458e25 pushes
+    then falls here)."""
+
+    steps = ["seam45a0cb_call"]
+    return {"steps": steps, "branch": "tail_done",
+            "ret_eax": seam_ret45a0cb & 0xFFFFFFFF}
+
+
+def sprite_fn458e5c(value_eax: int, base_ebx: int,
+                     out_edx: int) -> dict:
+    """Itoa458e5c fn
+    @458e5c (slice 1485;
+    after digit table2
+    @458e37 data; TWIN
+    of fn458dc0 (1481)
+    with remainder-store
+    loop form): push
+    ecx/esi/edi/ebp;
+    sub esp,28h; ebp=
+    edx out; edi=ebx
+    base; esi=edx;
+    dl=0; ecx=esp+1;
+    BYTE[esp]=dl;
+    loop: ebx=&slot24;
+    slot24=edi base
+    reset; edx=0; div
+    slot (eax=quot
+    edx=rem); slot24=
+    edx REM stored;
+    edx=slot24 rem;
+    dl=table458e37h
+    [edx] digit;
+    BYTE[ecx]=dl;
+    ecx++; eax quot
+    !=0 loop; dec ecx;
+    reverse copy to
+    esi incl NUL;
+    eax=ebp out; pops
+    ret (@458e5c-
+    458ea5).
+    Table2 bytes are
+    identical to
+    table1 @458d9b."""
+
+    digits_table = b"0123456789abcdefghijklmnopqrstuvwxyz"
+    steps = ["divmod_loop"]
+    eax = value_eax & 0xFFFFFFFF
+    base = base_ebx & 0xFFFFFFFF
+    buf = bytearray(b"\x00")
+    while True:
+        quot, rem = divmod(eax, base)
+        buf.append(digits_table[rem])
+        eax = quot
+        if eax == 0:
+            break
+    steps.append("reverse_copy")
+    out = bytes(reversed(bytes(buf[1:]))) + b"\x00"
+    return {"steps": steps, "branch": "itoa_done",
+            "ret_eax": out_edx & 0xFFFFFFFF,
+            "out_bytes": out}
+
+
+def sprite_fn458ea6(value_eax: int, base_ebx: int,
+                     out_edx: int) -> dict:
+    """Itoa458ea6 fn
+    @458ea6 (slice 1486;
+    after fn458e5c ret
+    @458ea5; TWIN of
+    fn458e0a (1482) with
+    twin itoa 458e5c):
+    push ecx; ecx=edx
+    out; cmp ebx,10 jne
+    call; test eax jge
+    call; neg eax FULL
+    wrap; BYTE[edx]='-';
+    inc edx; call
+    458e5c (1485) SEAM
+    inline itoa; eax=
+    ecx out; pop ecx;
+    ret (@458ea6-458ec0).
+    Sign only base10."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["sign_check"]
+    out = out_edx & 0xFFFFFFFF
+    val = value_eax & 0xFFFFFFFF
+    prefix = b""
+    if (base_ebx & 0xFFFFFFFF) == 10 and _s32(val) < 0:
+        val = (-val) & 0xFFFFFFFF
+        prefix = b"-"
+        steps.append("neg_sign_prefix")
+    steps.append("itoa458e5c_inline")
+    table = b"0123456789abcdefghijklmnopqrstuvwxyz"
+    base = base_ebx & 0xFFFFFFFF
+    buf = bytearray()
+    v = val
+    while True:
+        v, rem = divmod(v, base)
+        buf.append(table[rem])
+        if v == 0:
+            break
+    body = prefix + bytes(reversed(buf)) + b"\x00"
+    return {"steps": steps, "branch": "itoa_signed_done",
+            "ret_eax": out, "out_bytes": body}
+
+
+def sprite_fn458ec1(mode_eax: int) -> dict:
+    """Mode458ec1 fn
+    @458ec1 (slice 1487;
+    after fn458ea6 ret
+    @458ec0): test al,1;
+    je @458ed3; [edx]=
+    80000000h; [ebx]=1;
+    jmp @458edf; @458ed3:
+    [edx]=c0000000h;
+    [ebx]=80h; @458edf:
+    test al,2 je skip;
+    or BYTE[ebx],2;
+    test al,4 je skip;
+    or BYTE[ebx],4;
+    ret (@458ec1-458eed).
+    eax preserved (test
+    only); ebx dword
+    stored before byte
+    ors."""
+
+    eax = mode_eax & 0xFFFFFFFF
+    al = eax & 0xFF
+    steps = ["test_bit0"]
+    if al & 1:
+        edx_v = 0x80000000
+        ebx_v = 1
+        branch = "bit0_set"
+    else:
+        edx_v = 0xC0000000
+        ebx_v = 0x80
+        branch = "bit0_clear"
+    if al & 2:
+        ebx_v |= 2
+        steps.append("or_ebx_2")
+    if al & 4:
+        ebx_v |= 4
+        steps.append("or_ebx_4")
+    steps.append("ret")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": eax,
+            "stores": {"edx": edx_v, "ebx": ebx_v}}
+
+
+def sprite_fn458eee(mode_eax: int) -> dict:
+    """Mode458eee fn
+    @458eee (slice 1488;
+    after fn458ec1 ret
+    @458eed): cmp eax,2
+    jne @458f00; [edx]=
+    c0000000h; [ebx]=80h;
+    ret; @458f00: cmp
+    eax,1 jne @458f0d;
+    [edx]=40000000h;
+    jmp @458ef9 ([ebx]=
+    80h ret); @458f0d:
+    [edx]=80000000h;
+    [ebx]=1; ret
+    (@458eee-458f19).
+    eax preserved."""
+
+    eax = mode_eax & 0xFFFFFFFF
+    steps = ["cmp_eax_2"]
+    if eax == 2:
+        edx_v, ebx_v, branch = 0xC0000000, 0x80, "eq2"
+    elif eax == 1:
+        edx_v, ebx_v, branch = 0x40000000, 0x80, "eq1"
+        steps.append("cmp_eax_1")
+    else:
+        edx_v, ebx_v, branch = 0x80000000, 1, "default"
+        steps.append("cmp_eax_1")
+    steps.append("ret")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": eax,
+            "stores": {"edx": edx_v, "ebx": ebx_v}}
+
+
+def sprite_fn458f1a(mode_eax: int) -> dict:
+    """Mode458f1a fn
+    @458f1a (slice 1489;
+    after fn458eee ret
+    @458f19): test eax;
+    je @458f23 ([edx]=3
+    ret); cmp eax,40h
+    jne @458f2a; fall
+    @458f23: [edx]=3;
+    ret; @458f2a: cmp
+    eax,20h jne @458f36;
+    [edx]=1; ret;
+    @458f36: cmp eax,30h
+    jne @458f42; [edx]=2;
+    ret; @458f42: [edx]=0;
+    ret (@458f1a-458f48).
+    eax preserved."""
+
+    eax = mode_eax & 0xFFFFFFFF
+    steps = ["test_eax"]
+    if eax == 0 or eax == 0x40:
+        edx_v, branch = 3, "zero_or_40"
+    elif eax == 0x20:
+        edx_v, branch = 1, "eq20"
+        steps.append("cmp_eax_20")
+    elif eax == 0x30:
+        edx_v, branch = 2, "eq30"
+        steps.append("cmp_eax_20")
+        steps.append("cmp_eax_30")
+    else:
+        edx_v, branch = 0, "default"
+        steps.append("cmp_eax_20")
+        steps.append("cmp_eax_30")
+    steps.append("ret")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": eax, "stores": {"edx": edx_v}}
+
+
+def sprite_fn458f49(index_eax: int, slot_edx: int,
+                     seam_ret45b58c: int) -> dict:
+    """Slot458f49 fn
+    @458f49 (slice 1490;
+    after fn458f1a ret
+    @458f48): push ebx/
+    ecx/edx; ebx=eax idx;
+    edx=eax; eax=
+    [472900] table; edx=
+    [eax+edx*4] slot;
+    eax=ebx; call
+    [4626b8] SEAM disc;
+    push edx slot; call
+    45b58c SEAM; cmp
+    eax,2 jne @458f7c;
+    eax=ebx; call
+    [4626bc] SEAM disc;
+    eax=1; pops ret 1;
+    @458f7c: eax=ebx;
+    call [4626bc] disc;
+    xor eax (0); pops
+    ret 0 (@458f49-
+    458f89)."""
+
+    steps = ["seam4626b8_call_disc",
+             "seam45b58c_call"]
+    seam = seam_ret45b58c & 0xFFFFFFFF
+    if seam == 2:
+        steps.append("seam4626bc_call_disc")
+        steps.append("ret1")
+        return {"steps": steps,
+                "branch": "seam_eq2_ret1",
+                "ret_eax": 1}
+    steps.append("seam4626bc_call_disc")
+    steps.append("ret0")
+    return {"steps": steps, "branch": "seam_ne2_ret0",
+            "ret_eax": 0}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

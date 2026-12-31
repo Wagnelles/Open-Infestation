@@ -33521,6 +33521,167 @@ green: assets 1527, engine 66, sdl 19,
 viewer 6, blk0 17 = 1637 OK (~18s).
 Frontier @458d9b.
 
+## 5g1363. Slice 1481 results (new tooling)
+
+Itoa458dc0
+@458dc0: divmod loop
+table@458d9b digits;
+reverse copy
+ret out ptr (@458dc0-
+458e09).
+Modelled: sprite_fn458dc0.
+Tests (NEW): targeted OK, assets
+1528/1528. Falsifier VERIFIED
+(diff-falsifier-s1481-max); 1481 CLOSED.
+
+## 5g1364. Slice 1482 results (new tooling)
+
+Itoa458e0a
+@458e0a: base==10 &&
+eax<0 SIGNED: neg
+wrap, [-] prefix
+inc out; 458dc0
+inline; ret out
+(@458e0a-458e24).
+Modelled: sprite_fn458e0a.
+Tests (NEW): targeted OK, assets
+1529/1529. Falsifier VERIFIED
+(diff-falsifier-s1482-max); 1482 CLOSED.
+
+## 5g1365. Slice 1483 results (new tooling)
+
+Tail458e25
+@458e25: push edx;
+edx=1; fallthrough
+@458e2b eax=45dcf0h
+call 45a0cb seam;
+pop edx; ret seam
+ret (@458e25-458e36).
+Modelled: sprite_fn458e25.
+Tests (NEW): targeted OK, assets
+1530/1530. Falsifier VERIFIED
+(diff-falsifier-s1483-max); 1483 CLOSED.
+
+## 5g1366. Slice 1484 results (new tooling)
+
+Tail458e2b
+@458e2b: eax=45dcf0h;
+call 45a0cb seam;
+ret seam ret
+(@458e2b-458e36). No push
+edx (1483 entry pushes
+then falls here).
+Modelled: sprite_fn458e2b.
+Tests (NEW): targeted OK, assets
+1531/1531. Falsifier VERIFIED
+(diff-falsifier-s1484-max); 1484 CLOSED.
+
+## 5g1367. Slice 1485 results (new tooling)
+
+Itoa458e5c
+@458e5c: TWIN of fn458dc0
+(1481); remainder-
+store loop form;
+table2@458e37 bytes =
+table1@458d9b; reverse
+copy ret out
+(@458e5c-458ea5).
+Modelled: sprite_fn458e5c.
+Tests (NEW): targeted OK, assets
+1532/1532. Falsifier VERIFIED
+(diff-falsifier-s1485-max); 1485 CLOSED.
+
+## 5g1368. Slice 1486 results (new tooling)
+
+Itoa458ea6
+@458ea6: TWIN of fn458e0a
+(1482) w/ itoa458e5c
+(1485); base10 &&
+eax<0 neg wrap [-]
+prefix; ret out
+(@458ea6-458ec0).
+Modelled: sprite_fn458ea6.
+Tests (NEW): targeted OK, assets
+1533/1533. Falsifier VERIFIED
+(diff-falsifier-s1486-max); 1486 CLOSED.
+
+## 5g1369. Slice 1487 results (new tooling)
+
+Mode458ec1
+@458ec1: test al,1;
+je even: [edx]=c0000000h
+[ebx]=80h; odd:
+[edx]=80000000h [ebx]=1;
+test al,2/4 or
+BYTE[ebx],2/4; ret
+(@458ec1-458eed).
+Modelled: sprite_fn458ec1.
+Tests (NEW): targeted OK, assets
+1534/1534. Falsifier VERIFIED
+(diff-falsifier-s1487-max); 1487 CLOSED.
+
+## 5g1370. Slice 1488 results (new tooling)
+
+Mode458eee
+@458eee: cmp eax,2;
+eq: [edx]=c0000000h
+[ebx]=80h ret; cmp
+eax,1 eq: [edx]=
+40000000h jmp [ebx]=
+80h ret; else [edx]=
+80000000h [ebx]=1 ret
+(@458eee-458f19).
+Modelled: sprite_fn458eee.
+Tests (NEW): targeted OK, assets
+1535/1535. Falsifier VERIFIED
+(diff-falsifier-s1488-max); 1488 CLOSED.
+
+## 5g1371. Slice 1489 results (new tooling)
+
+Mode458f1a
+@458f1a: test eax je
+[edx]=3; cmp eax,40h
+fall [edx]=3 ret;
+cmp eax,20h eq [edx]=1;
+cmp eax,30h eq
+[edx]=2; else [edx]=0
+ret (@458f1a-458f48).
+Modelled: sprite_fn458f1a.
+Tests (NEW): targeted OK, assets
+1536/1536. Falsifier VERIFIED
+(diff-falsifier-s1489-max); 1489 CLOSED.
+
+## 5g1372. Slice 1490 results (new tooling)
+
+Slot458f49
+@458f49: push ebx/ecx/edx;
+slot=[472900]+idx*4;
+[4626b8] disc;
+push slot 45b58c seam;
+cmp eax,2 eq1-path
+[4626bc] disc ret1;
+else [4626bc] disc
+ret0 (@458f49-458f89).
+Modelled: sprite_fn458f49.
+Tests (NEW): targeted OK, assets
+1537/1537. Falsifier VERIFIED
+(diff-falsifier-s1490-max); 1490 CLOSED.
+
+## 5g1373. Checkpoint slices 1481-1490 (new tooling)
+
+Window closes fn458dc0 itoa (1481),
+fn458e0a signed itoa (1482), fn458e25 (1483)
+and fn458e2b (1484) tail thunks, fn458e5c
+twin itoa (1485), fn458ea6 signed twin
+(1486), fn458ec1 (1487) / fn458eee (1488) /
+fn458f1a (1489) mode setters, fn458f49 slot
+seam (1490). All VERIFIED clean R1 (twin
+stream-diffs + agreement grids for 1485/1486).
+Parallel full-five green: assets 1537,
+engine 66, sdl 19, viewer 6, blk0 17 =
+1645 OK (~18s). Frontier @458f8a (modelled
+slice 586; twin re-model next).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
