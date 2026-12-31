@@ -57668,6 +57668,844 @@ def sprite_fn451dfa(entry_eax: int) -> dict:
             "ret_eax": entry_eax & 0xFFFFFFFF}
 
 
+def sprite_fn451e20(count_word: int,
+                    seam_alloc_result: int) -> dict:
+    """Clone-alloc fn
+    @451e20 (slice 1234;
+    after fn451dfa ret
+    @451e16 + pad bytes
+    @451e17-451e1f): push
+    ecx/edx/esi/edi;
+    esi=eax src; ecx=0;
+    cx=WORD[eax] count
+    PARTIAL (ecx was 0
+    -> zero-ext word);
+    shl ecx,2; add
+    ecx,2 size=
+    (word<<2)+2;
+    eax=ecx call 44dc20
+    SEAM alloc: edx=eax
+    FULL==0 je exit
+    @451e50 eax=edx=0
+    else edi=eax push
+    edi eax=ecx shr
+    ecx,2 rep movs
+    copy disc; pop edi;
+    exit: eax=edx
+    pops ret eax=
+    alloc KEPT
+    (@451e20-451e56)."""
+    steps = ["size_alloc"]
+    size = (((count_word & 0xFFFF) << 2) + 2) & 0xFFFFFFFF
+    steps.append("copy_disc_ret_alloc")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_alloc_result & 0xFFFFFFFF,
+            "alloc_size": size}
+
+
+def sprite_fn451e58(count_word: int, elems,
+                    rectset_out) -> dict:
+    """Rect-union fn
+    @451e58 (slice 1235;
+    after fn451e20 ret
+    @451e56 + nop
+    @451e57): push ebx/
+    ecx/esi/edi; edi=eax
+    array esi=edx outrect;
+    push 0; ebx=
+    sar([eax+2],16) disc
+    rectset args;
+    edx=sar([eax],16)
+    disc; ecx=0;
+    eax=esi call 44b0b0
+    SEAM rectset disc
+    (out init);
+    expand loop: eax=
+    edi+2 ebx=0; while
+    ebx<count WORD
+    UNSIGNED jb:
+    dx=WORD[eax] ex;
+    cx=WORD[esi] outx0;
+    dx>=cx SIGNED16
+    jge skip else
+    edx=cx-ex WORD;
+    outx1[esi+4]+=dx
+    WORD; outx0=ex;
+    skip: dy=WORD
+    [eax+2] ey vs
+    outy0[esi+2]
+    signed jge skip
+    else outy1+=
+    (outy0-ey) WORD;
+    outy0=ey;
+    edx=sar(out+2)
+    +movsx outx0;
+    ecx=movsx ex;
+    ecx<edx jl skip
+    else dx=ex-outx0
+    +1 WORD outx1=dx;
+    skip2: ecx=
+    sar(out dword)
+    outy0; edx=sar
+    (out+4) outx1
+    FRESH loads;
+    edx+=ecx; ecx=
+    sar(elem dword)
+    ey; ecx<edx jl
+    skip else dx=
+    ey-outy0+1 WORD
+    outy1=dx;
+    ebx++; eax+=4;
+    dx=count reload
+    jb loop; exit
+    eax=esi pops ret
+    eax=outrect KEPT
+    (ret_source esi)
+    (@451e58-451f1b).
+    elems contract:
+    len==count signed
+    WORD rects."""
+
+    def _s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    def _w(v):
+        return _s16(v)
+
+    steps = ["rectset_disc"]
+    out = [_s16(v) for v in rectset_out]
+    count = count_word & 0xFFFF
+    iters = 0
+    steps.append("expand_loop")
+    for i in range(count):
+        ex = _s16(elems[i][0])
+        ey = _s16(elems[i][1])
+        iters += 1
+        if ex < out[0]:
+            out[2] = _w(out[2] + _w(out[0] - ex))
+            out[0] = ex
+        if ey < out[1]:
+            out[3] = _w(out[3] + _w(out[1] - ey))
+            out[1] = ey
+        if ex >= out[3] + out[0]:
+            out[2] = _w(ex - out[0] + 1)
+        if ey >= out[2] + out[1]:
+            out[3] = _w(ey - out[1] + 1)
+    steps.append("done_ret_esi")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": None, "ret_source": "esi",
+            "rect": tuple(out), "iters": iters}
+
+
+def sprite_fn451f1c(count_word: int) -> dict:
+    """Elem-apply fn
+    @451f1c (slice 1236;
+    after fn451e58 ret
+    @451f1b): push ebx/
+    ecx/edx/esi/edi/ebp;
+    ebp=eax array; cmp
+    WORD[eax] count
+    UNSIGNED jae
+    proceed @451f2e
+    else xor eax pops
+    ret0 (count<3);
+    proceed: edi=eax+2
+    esi=1 ecx=edi+4;
+    loop: eax=ecx
+    cursor; ebx=
+    sar([edi],16) disc
+    arg; edx=movsx
+    WORD[edi] disc;
+    esi++callindex;
+    call 44afe4 SEAM
+    apply disc;
+    ecx+=4; edx=
+    count reload;
+    cmp esi,edx
+    UNSIGNED jb loop;
+    exit eax=ebp
+    pops ret eax=
+    array KEPT
+    (@451f1c-451f60).
+    Calls=count-1."""
+    steps = ["count_check"]
+    count = count_word & 0xFFFF
+    if count < 3:
+        steps.append("smallcount_zero_ret0")
+        return {"steps": steps, "branch": "zero_ret0",
+                "ret_eax": 0, "calls": 0}
+    steps.append("apply_loop_disc")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": None, "ret_source": "ebp",
+            "calls": count - 1}
+
+
+def sprite_fn451f64(count_word: int,
+                    insert_idx: int,
+                    seam_alloc_result: int) -> dict:
+    """Clone-insert fn
+    @451f64 (slice 1237;
+    after fn451f1c ret
+    @451f60 + lea pad
+    @451f61): push ebx/
+    ecx/esi/edi/ebp sub
+    esp,8; ebp=eax array;
+    ecx=edx insert FULL;
+    eax=0; ax=WORD
+    [ebp] count PARTIAL
+    (eax was 0 zero-ext);
+    shl eax,2; add
+    eax,0ah size CALL
+    44dc20 SEAM alloc:
+    edx=ebx=eax saved;
+    FULL==0 je exit
+    @452011 eax=alloc0
+    ret0; else eax=0;
+    ax=cx insert WORD
+    from ecx FULL low16;
+    [esp]=eax idx16;
+    shl eax,2;
+    [esp+4]=eax idx*4;
+    edi=edx; ecx=eax+0ah
+    copy1 disc whole;
+    eax=0 ecx=[esp] idx;
+    ax=count; eax-=ecx;
+    edi=[esp+4] idx4;
+    eax<<=2; esi=ebp+2;
+    ecx=eax-4; esi+=edi;
+    eax=edx+2; esi+=4;
+    eax+=edi; ebp=edi;
+    edi=eax+8 copy2
+    disc tail shift;
+    eax=ebp; WORD
+    [edx+eax+6]=0;
+    WORD[edx+eax+8]=0
+    elem-clear disc;
+    cx=WORD[edx]
+    newcount; inc ecx;
+    WORD[edx]=cx
+    store_count_inc
+    =(count+1)&FFFFh;
+    delayloop disc;
+    eax=ebx exit pops
+    ret eax=alloc KEPT
+    (@451f64-452019)."""
+    steps = ["size_alloc"]
+    size = (((count_word & 0xFFFF) << 2) + 10) & 0xFFFFFFFF
+    if (seam_alloc_result & 0xFFFFFFFF) == 0:
+        steps.append("allocfail_exit_ret0")
+        return {"steps": steps, "branch": "zero_ret0",
+                "ret_eax": 0, "alloc_size": size,
+                "store_count_inc": None,
+                "insert_off": None}
+    steps.append("copy_insert_disc")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_alloc_result & 0xFFFFFFFF,
+            "alloc_size": size,
+            "store_count_inc": (
+                (count_word & 0xFFFF) + 1) & 0xFFFF,
+            "insert_off": ((insert_idx & 0xFFFF) << 2)
+            & 0xFFFFFFFF}
+
+
+def sprite_fn45201c(count_word: int,
+                    insert_idx: int,
+                    seam_alloc_result: int) -> dict:
+    """Clone-remove fn
+    @45201c (slice 1238;
+    after fn451f64 ret
+    @452019 + pad
+    @45201a): push ebx/
+    ecx/esi/edi/ebp sub
+    esp,4; ebp=eax array;
+    [esp]=edx insert FULL
+    saved; eax=0;
+    ax=WORD[ebp] count
+    zero-ext; shl2;
+    add eax,2 size;
+    call 44dc20 SEAM
+    alloc: edx=ebx=eax;
+    FULL==0 je exit
+    @4520ae eax=ebx=0
+    ret0; else eax=0;
+    ax=WORD[esp] idx16
+    from saved FULL;
+    esi=ebp; shl eax,2;
+    edi=edx; ecx=eax+6
+    copy1 disc (prefix
+    incl header 6);
+    eax=0 ecx=0;
+    ax=[esp] idx16;
+    cx=WORD[ebp] count;
+    ebp+=2 src; ecx-=
+    eax count-idx;
+    edi=edx+2; ecx<<=2;
+    eax<<=2 idx4;
+    ecx-=4; esi=eax+ebp;
+    edi+=eax; esi+=4;
+    copy2 disc (tail
+    shift left);
+    cx=WORD[edx]
+    alloc-count copy;
+    dec ecx;
+    WORD[edx]=cx
+    store_count_dec
+    =(count-1)&FFFFh;
+    delayloop disc;
+    eax=ebx exit pops
+    ret eax=alloc KEPT
+    (@45201c-4520b6)."""
+    steps = ["size_alloc"]
+    size = (((count_word & 0xFFFF) << 2) + 2) & 0xFFFFFFFF
+    if (seam_alloc_result & 0xFFFFFFFF) == 0:
+        steps.append("allocfail_exit_ret0")
+        return {"steps": steps, "branch": "zero_ret0",
+                "ret_eax": 0, "alloc_size": size,
+                "store_count_dec": None,
+                "insert_off": None}
+    steps.append("copy_prefix_tail_disc")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_alloc_result & 0xFFFFFFFF,
+            "alloc_size": size,
+            "store_count_dec": (
+                (count_word & 0xFFFF) - 1) & 0xFFFF,
+            "insert_off": ((insert_idx & 0xFFFF) << 2)
+            & 0xFFFFFFFF}
+
+
+def sprite_fn4520b8(count_word: int, words,
+                    target_hi: int,
+                    target_lo_word: int) -> dict:
+    """Raster-hit fn
+    @4520b8 (slice 1239;
+    after fn45201c ret
+    @4520b6 + nop
+    @4520b7): push ebx/
+    ecx/esi/edi/ebp sub
+    esp,24h; edi=eax
+    array ecx=edx
+    target; ebx=1;
+    [esp+18h]=edi base;
+    eax=0 ax=WORD[edi]
+    count exp; [esp+10h]
+    =0 hits; [esp+1ch]=0
+    lap; [esp+0ch]=
+    count-1 idx_a;
+    check @4521d1:
+    eax=count; esi=lap
+    cmp SIGNED jg body
+    @4520e6 else exit
+    flag=(hits&1)!=0
+    eax=flag ret;
+    body: [esp+14h]=
+    sar([edi+idx_a*4])
+    Ahi; [esp+8]=
+    sar([base]) Whi;
+    [esp+4]=sar
+    ([edi+ebx*4+2]) Bhi;
+    eax=sar([edi+
+    idx_a*4+2]) Alo;
+    edx=sar([base+2])
+    Wlo; esi=sar
+    ([ecx]) Thi;
+    eax==edx je next
+    @4521a4;
+    flow: eax>Thi ->
+    @452132 (edx>Thi
+    next; eax<Thi
+    next); eax<=Thi:
+    edx>=Thi ->
+    @45213f interp
+    else @452132;
+    @45213f: esi=Thi;
+    edx!=esi jne
+    interp @45216a
+    else flag1=
+    (eax<esi) setl;
+    flag2=(esi>Bhi)
+    setg; flag1!=
+    flag2 jne next;
+    interp: esi=
+    Thi-eax; ebp=Ahi;
+    esi=(Whi-ebp)*
+    esi imul;
+    edx=Wlo-Alo DEN;
+    eax=esi sar31
+    idiv DEN trunc q;
+    edx=Ahi+q; eax2=
+    movsx WORD[ecx]
+    Tlo; edx<=eax2
+    jle next else
+    hits++ [esp+10h];
+    next @4521a4:
+    idx_a=lap; lap++;
+    ebx=(ebx+1)%
+    count idiv-rem;
+    base+=4; jmp check
+    (@4520b8-4521f4).
+    words = raw WORD
+    array (words[0]=
+    count; supply pad
+    words for B reads).
+    DEN==0 #DE trap
+    branch."""
+
+    def _s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    def _w_at(i):
+        return _s16(words[i])
+
+    steps = ["init_disc_rectset_none"]
+    count = count_word & 0xFFFF
+    thi = _s16(target_hi)
+    tlo = _s16(target_lo_word)
+    lap = 0
+    idx_a = count - 1
+    ebx = 1
+    base_dwords = 0
+    hits = 0
+    iters = 0
+    while count > lap:
+        steps.append("body_iter")
+        iters += 1
+        a_hi = _w_at(2 * idx_a + 1)
+        w_hi = _w_at(2 * base_dwords + 1)
+        b_hi = _w_at(2 * ebx + 2)
+        alo = _w_at(2 * idx_a + 2)
+        wlo = _w_at(2 * base_dwords + 2)
+        eax = alo
+        edx = wlo
+        hit = False
+        if eax != edx:
+            interp = False
+            if eax > thi:
+                if not (edx > thi or eax < thi):
+                    interp = True
+            elif edx >= thi:
+                interp = True
+            elif edx > thi or eax >= thi:
+                interp = True
+            # @452132 block (eax<=Thi and edx<Thi path):
+            # edx>Thi impossible here; eax<Thi -> next.
+            if interp and edx == thi:
+                flag1 = 1 if eax < thi else 0
+                flag2 = 1 if thi > b_hi else 0
+                if flag1 != flag2:
+                    interp = False
+            if interp:
+                steps.append("interp_check")
+                den = wlo - alo
+                if den == 0:
+                    steps.append("divzero_trap")
+                    return {"steps": steps,
+                            "branch": "divzero_trap",
+                            "ret_eax": None,
+                            "hits": hits,
+                            "iters": iters}
+                num = (w_hi - a_hi) * (thi - eax)
+                q = abs(num) // abs(den)
+                if (num < 0) != (den < 0):
+                    q = -q
+                if a_hi + q > tlo:
+                    hits += 1
+                    steps.append("hit_inc")
+        idx_a = lap
+        lap += 1
+        ebx = (ebx + 1) % count
+        base_dwords += 1
+    steps.append("exit_flag")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": 1 if (hits & 1) else 0,
+            "hits": hits, "iters": iters}
+
+
+def sprite_fn4521f5_head(f0c_byte: int,
+                         entry_ebx: int,
+                         entry_edx: int,
+                         f8: int,
+                         f0c_dword: int) -> dict:
+    """Stream2 HEAD
+    fn @4521f5 (slice
+    1240; after fn4520b8
+    ret @4521f4): push
+    esi/edi/ebp sub
+    esp,0ch; push eax
+    push edx saved disc;
+    ebp=ecx obj; eax=
+    [ecx+10h]; call
+    [4626b8h] SEAM
+    indirect-glob1 disc;
+    test BYTE[ecx+0ch]
+    f0c,2h BYTE jne
+    prodpath @45222c
+    else eax=4 call
+    45514d SEAM disc;
+    BYTE[ecx+0ch]|=
+    20h store_f0c;
+    eax=[ecx+10h]
+    call [4626bch]
+    SEAM disc; xor
+    eax jmp exit
+    @4523d4 ret0;
+    prodpath: imul
+    ebx,edx prod;
+    test FULL jne
+    @452243 else
+    eax=[ecx+10h] call
+    [4626bch] disc;
+    eax=ebx prod0
+    jmp exit ret0;
+    @452243: cmp
+    [ecx+8] f8 FULL
+    !=0 jne @452250
+    else eax=ebp call
+    4560a6 SEAM disc;
+    join: eax=
+    [ebp+0ch] f0cdword;
+    dl=BYTE f0c;
+    esi=0 [esp+0ch]=0
+    total slot;
+    eax&=30h flags30
+    stored [esp+8];
+    dl&=CFh;
+    BYTE[ebp+0ch]=dl
+    store_f0c=f0c&CFh;
+    test dl,40h je
+    direct @45234d
+    else loopcopy
+    @452272 (slice
+    1241) (@4521f5-
+    452272)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["flag2_check"]
+    f0c = f0c_byte & 0xFF
+    if (f0c & 0x2) == 0:
+        steps.append("flagclear_set20_ret0")
+        return {"steps": steps, "branch": "flagclear_ret0",
+                "ret_eax": 0,
+                "store_f0c": (f0c | 0x20) & 0xFF,
+                "prod": None, "flags30": None}
+    steps.append("imul_check")
+    prod = (_s32(entry_ebx)
+            * _s32(entry_edx)) & 0xFFFFFFFF
+    if prod == 0:
+        steps.append("prod0_glob2disc_ret0")
+        return {"steps": steps, "branch": "zero_ret0",
+                "ret_eax": 0, "store_f0c": None,
+                "prod": 0, "flags30": None}
+    steps.append("f8_check")
+    if (f8 & 0xFFFFFFFF) == 0:
+        steps.append("call4560a6_disc")
+    steps.append("mask_flags")
+    flags30 = f0c_dword & 0x30
+    store_f0c = f0c & 0xCF
+    if (store_f0c & 0x40) != 0:
+        branch = "loop_copy_path"
+    else:
+        branch = "direct_path"
+    steps.append(branch)
+    return {"steps": steps, "branch": branch,
+            "ret_eax": None, "store_f0c": store_f0c,
+            "prod": prod, "flags30": flags30}
+
+
+def sprite_fn4521f5_loopcopy(rem0: int, avail0: int,
+                              f14: int, f0d_byte: int,
+                              f0c_byte: int,
+                              refill_results) -> dict:
+    """Stream2 LOOPCOPY
+    fn4521f5 @452272
+    (slice 1241; after
+    head loop path;
+    [esp+10h]=rem prod
+    [esp+0ch]=total 0
+    [esp+4]=dst disc):
+    head @452276: avail
+    [ebp+4] FULL!=0 ->
+    copy @4522c0; ==0:
+    eax=rem cmp eax,
+    [ebp+14h] f14
+    UNSIGNED jb copy;
+    else refillblock
+    @452285 disc bl/bh
+    adjust; 45623b
+    SEAM refill:
+    eax FULL==-1 ->
+    f0c|=20h disc jmp
+    advance @452321
+    edx=res=-1;
+    eax FULL==0 ->
+    [4626b4h] SEAM disc
+    store [eax+4]=0ch
+    disc; f0c|=20h
+    jmp advance edx=0;
+    else advance edx=res;
+    copy: edx=f14-avail;
+    ecx=rem; edx<=ecx
+    UNSIGNED jbe keep
+    else edx=ecx
+    chunk=min(f14-avail,
+    rem) unsigned;
+    copy disc; avail+=
+    chunk [ebp+4];
+    f0d|=10h disc;
+    eax=avail cmp f14
+    je seam455c0c
+    @45231a disc;
+    f0d&4==0 je
+    advance else seam
+    disc fallthrough;
+    advance @452321:
+    dst+=edx disc;
+    total+=edx;
+    rem-=edx;
+    rem FULL==0 je
+    tailpart @4523a8
+    (slice 1242);
+    BYTE f0c&20h==0
+    je head else jmp
+    tailpart
+    (@452272-45234d)."""
+
+    def _u(v):
+        return v & 0xFFFFFFFF
+
+    steps = ["loop_head"]
+    rem = _u(rem0)
+    avail = _u(avail0)
+    f14v = _u(f14)
+    f0d = f0d_byte & 0xFF
+    f0c = f0c_byte & 0xFF
+    total = 0
+    ridx = 0
+    calls = 0
+    while True:
+        if avail == 0 and rem >= f14v:
+            steps.append("refillblock_disc")
+            res = _u(refill_results[ridx])
+            ridx += 1
+            calls += 1
+            if res == 0xFFFFFFFF or res == 0:
+                f0c |= 0x20
+                steps.append("refill_eof_set20")
+            edx = res
+        else:
+            steps.append("copy_chunk")
+            chunk = _u(f14v - avail)
+            if chunk > rem:
+                chunk = rem
+            avail = (avail + chunk) & 0xFFFFFFFF
+            edx = chunk
+            calls += 1
+            if avail == f14v or (f0d & 0x4) != 0:
+                steps.append("seam455c0c_disc")
+        steps.append("advance")
+        total = (total + edx) & 0xFFFFFFFF
+        rem = (rem - edx) & 0xFFFFFFFF
+        if rem == 0:
+            steps.append("tailpart_rem0")
+            return {"steps": steps, "branch": "tailpart",
+                    "ret_eax": None, "total": total,
+                    "rem": rem, "exit_reason": "rem0",
+                    "loop_calls": calls}
+        if (f0c & 0x20) != 0:
+            steps.append("tailpart_f0c20")
+            return {"steps": steps, "branch": "tailpart",
+                    "ret_eax": None, "total": total,
+                    "rem": rem, "exit_reason": "f0c20",
+                    "loop_calls": calls}
+
+
+def sprite_fn4521f5_directfinish(prod: int,
+                                  f0d_byte: int,
+                                  src_bytes,
+                                  f0c_byte_in: int,
+                                  f0c_dword_in: int,
+                                  flags30: int,
+                                  divisor: int) -> dict:
+    """Stream2 DIRECT+
+    FINISH fn4521f5
+    @45234d (slice 1242;
+    completes fn4521f5;
+    after head direct
+    path; ebp=obj):
+    cl=f0d; edi=0;
+    cl&4==0 je loop
+    @452368 else ch=
+    cl&FAh; al=ch|1;
+    edi=1; [ebp+0dh]=al
+    store_f0d1=
+    (f0d&FAh)|1;
+    loop: edx=dstslot
+    disc; eax=0 al=
+    BYTE[edx] src byte;
+    edx++ slot disc;
+    edx=ebp; call
+    4562e1 SEAM disc
+    (byte); BYTE f0c&
+    30h!=0 jne exitcheck
+    @45238f else
+    total[esp+0ch]++;
+    cmp ebx prod,
+    ecx total jne loop;
+    exitcheck: edi==0
+    je finish @4523a8
+    else dh=f0d&FAh;
+    bl=dh|4; [ebp+0dh]
+    =bl store_f0d=
+    (f0d&FAh)|4;
+    eax=ebp call
+    455c0c seam disc;
+    finish: BYTE f0c&
+    20h==0 je div
+    @4523b4 else
+    edx=0 [esp+0ch]=0
+    total=0 reset;
+    div: eax=flags30
+    [esp+8]; ecx=
+    [esp] saved arg0
+    divisor; ebx=
+    [ebp+0ch] f0cdword;
+    edx=0; ebx|=eax;
+    eax=[ebp+10h] disc;
+    [ebp+0ch]=ebx
+    store_f0cdword=
+    f0cdword|flags30;
+    call [4626bch]
+    SEAM disc; eax=
+    total; div ecx
+    UNSIGNED; exit
+    pops ret eax=q
+    (@45234d-4523da).
+    Divisor0=#DE."""
+
+    def _u(v):
+        return v & 0xFFFFFFFF
+
+    steps = ["f0d4_check"]
+    f0d = f0d_byte & 0xFF
+    edi_flag = (f0d & 0x4) != 0
+    store_f0d1 = None
+    if edi_flag:
+        store_f0d1 = (f0d & 0xFA) | 0x1
+        steps.append("store_f0d1_set_edi")
+    steps.append("direct_loop")
+    f0c = f0c_byte_in & 0xFF
+    total = 0
+    si = 0
+    while True:
+        _b = src_bytes[si]
+        si += 1
+        steps.append("consume_byte_disc")
+        if (f0c & 0x30) != 0:
+            steps.append("f0c30_exitcheck")
+            break
+        total = (total + 1) & 0xFFFFFFFF
+        if _u(prod) == total:
+            steps.append("count_done")
+            break
+    store_f0d = None
+    if edi_flag:
+        steps.append("exitcheck_store_f0d")
+        store_f0d = (f0d & 0xFA) | 0x4
+    steps.append("finish")
+    total_eff = total
+    if (f0c & 0x20) != 0:
+        steps.append("total_reset20")
+        total_eff = 0
+    store_f0c_dword = _u(f0c_dword_in | flags30)
+    steps.append("finish_div")
+    div = _u(divisor)
+    if div == 0:
+        steps.append("divzero_trap")
+        return {"steps": steps, "branch": "divzero_trap",
+                "ret_eax": None, "total": total_eff,
+                "store_f0d1": store_f0d1,
+                "store_f0d": store_f0d,
+                "store_f0c_dword": store_f0c_dword}
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": total_eff // div,
+            "total": total_eff,
+            "store_f0d1": store_f0d1,
+            "store_f0d": store_f0d,
+            "store_f0c_dword": store_f0c_dword}
+
+
+def sprite_fn4523db(data_bytes, mask2_set,
+                    mask32_set) -> dict:
+    """Atoi fn
+    @4523db (slice 1243;
+    after fn4521f5 ret
+    @4523da): push ebx/
+    ecx/edx; eax=ptr:
+    lead loop: dl=
+    BYTE[eax]+1 &FFh
+    index ctype
+    @45de98: dl&2==0
+    je sign @4523fc
+    else eax++ loop;
+    sign: cl=BYTE[eax]
+    dl=cl; cmp 2bh '+'
+    je consume
+    @45240a; cmp 2dh
+    '-' jne digits
+    @45240b; consume:
+    eax++;
+    digits loop: dl=
+    BYTE[eax]+1&FFh
+    ctype&20h==0 je
+    done @452437;
+    ebx=ebx*0ah;
+    edx=byte; ebx+=
+    edx; eax++; ebx-=
+    30h; jmp loop;
+    done: eax=0 al=cl;
+    cmp eax,2dh '-'
+    jne @452442 else
+    neg ebx; @452442:
+    eax=ebx; pops ret
+    (@4523db-452447).
+    data contract:
+    NUL-terminated
+    bytes incl term;
+    masks = ctype idx
+    sets ((b+1)&FF)."""
+
+    def _u(v):
+        return v & 0xFFFFFFFF
+
+    steps = ["lead_skip"]
+    idx = 0
+    while ((data_bytes[idx] + 1) & 0xFF) in mask2_set:
+        steps.append("skip_byte")
+        idx += 1
+    steps.append("sign_check")
+    cl = data_bytes[idx] & 0xFF
+    if cl == 0x2B or cl == 0x2D:
+        steps.append("consume_sign")
+        idx += 1
+    steps.append("digit_loop")
+    ebx = 0
+    while ((data_bytes[idx] + 1) & 0xFF) in mask32_set:
+        ebx = (ebx * 10 + (data_bytes[idx] & 0xFF)
+               - 0x30) & 0xFFFFFFFF
+        idx += 1
+        steps.append("digit_accum")
+    steps.append("done_neg_check")
+    if cl == 0x2D:
+        ebx = (-ebx) & 0xFFFFFFFF
+        steps.append("negate")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": ebx, "consumed": idx}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
