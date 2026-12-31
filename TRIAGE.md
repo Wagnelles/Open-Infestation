@@ -32471,6 +32471,168 @@ Parallel full-five green: assets 1462,
 engine 66, sdl 19, viewer 6, blk0 17 =
 1570 OK (~18s). Frontier @456b6e.
 
+## 5g1291. Slice 1416 results (new tooling)
+
+Parse456b6e head
+@456b6e: 459463 seam
+==0 tail-jmp 456a78
+(ah-clobber ret);
+[4628a0]=0; 456bdb
+parse seam; ah=[end]
+!=0 cont456e08 else
+[4628c3]=0 done
+(@456b6e-456bb7).
+Modelled: sprite_fn456b6e.
+Tests (NEW): targeted OK, assets
+1463/1463. Falsifier VERIFIED
+(diff-falsifier-s1416-max); 1416 CLOSED.
+
+## 5g1292. Slice 1417 results (new tooling)
+
+Atoi456bb7
+@456bb7: digits 30-39
+SIGNED jl/jg exit;
+val=val*10+digit FULL
+store [ecx]; ret end
+ptr (@456bb7-456bda).
+Modelled: sprite_fn456bb7.
+Tests (NEW): targeted OK, assets
+1464/1464. Falsifier VERIFIED
+(diff-falsifier-s1417-max); 1417 CLOSED.
+
+## 5g1293. Slice 1418 results (new tooling)
+
+Parse456bdb
+@456bdb: skip 1 leading
+colon; token scan
+stop 0/,/-/+digit;
+clamp 1eh copy dest;
+sign neg; digit-gate;
+n1:n2:n3 colon chain
+60*(60*n1+n2)+n3 FULL;
+[ebx] store; neg
+(@456bdb-456d03).
+Modelled: sprite_fn456bdb.
+Tests (NEW): targeted OK, assets
+1465/1465. Falsifier VERIFIED
+(diff-falsifier-s1418-max); 1418 CLOSED.
+
+## 5g1294. Slice 1419 results (new tooling)
+
+Date456d04
+@456d04: J flag1 / M
+flag0 prefixes; n1;
+mode1 [1ch]=n1 else
+[10h]=n1-1 dotted
+n2/n3 [1ch]=0; /t:t:t
+timepart stores
+(@456d04-456e07).
+Modelled: sprite_fn456d04.
+Tests (NEW): targeted OK, assets
+1466/1466. Falsifier VERIFIED
+(diff-falsifier-s1419-max); 1419 CLOSED.
+
+## 5g1295. Slice 1420 results (new tooling)
+
+Cont456b6e
+@456e08: [4628a0]=1; parse2
+seam [esp]; diff
+[46289c]; comma1->
+date1 seam, comma2->
+date2 seam; idiv
+trunc combine
+87c/878/874 stores;
+miss ret byte
+(@456e08-456ecc).
+Modelled: sprite_fn456b6e_cont.
+Tests (NEW): targeted OK, assets
+1467/1467. Falsifier VERIFIED
+(diff-falsifier-s1420-max); 1420 CLOSED. fn456b6e COMPLETE.
+
+## 5g1296. Slice 1421 results (new tooling)
+
+Gate456ed6
+@456ed6: arg [esp+4]
+ret4; ==0 f78 / ==1
+f90 via [4626b4] seam;
+==0 ret0; 456fd6 seam
+disc; edx 2|3 ret0
+else ret1 (@456ed6-
+456f2c).
+Modelled: sprite_fn456ed6.
+Tests (NEW): targeted OK, assets
+1468/1468. Falsifier VERIFIED
+(diff-falsifier-s1421-max); 1421 CLOSED.
+
+## 5g1297. Slice 1422 results (new tooling)
+
+Gate456f2f
+@456f2f: seam re-call per
+cmp; f78 2|3 pass
+else ret1; f90 2|3
+ret0 else ret1
+(@456f2f-456f6d).
+Modelled: sprite_fn456f2f.
+Tests (NEW): targeted OK, assets
+1469/1469. Falsifier VERIFIED
+(diff-falsifier-s1422-max); 1422 CLOSED.
+
+## 5g1298. Slice 1423 results (new tooling)
+
+Flag456f6e
+@456f6e: BYTE[462958]
+!=0 ret byte FULL;
+==0 45b496(456ed6,1)
+seam!=0 store 1;
+ret byte (@456f6e-
+456f9a).
+Modelled: sprite_fn456f6e.
+Tests (NEW): targeted OK, assets
+1470/1470. Falsifier VERIFIED
+(diff-falsifier-s1423-max); 1423 CLOSED.
+
+## 5g1299. Slice 1424 results (new tooling)
+
+Flag456f9a
+@456f9a: BYTE==0 ret1;
+!=0 45b496(456ed6,0)
+seam!=0 store 0;
+ret global==0 sete
+(@456f9a-456fd1).
+Modelled: sprite_fn456f9a.
+Tests (NEW): targeted OK, assets
+1471/1471. Falsifier VERIFIED
+(diff-falsifier-s1424-max); 1424 CLOSED.
+
+## 5g1300. Slice 1425 results (new tooling)
+
+Mode456fd6
+@456fd1 entry eax=1 fall
+through; mode slot
+[base+mode*8+58h]
+read; jb/jbe/cmpch
+unsigned dispatch;
+mode2 helper45700f
+field68; common slot
+1|2|3 gate456f2f
+(@456fd6-45713a).
+Modelled: sprite_fn456fd6.
+Tests (NEW): targeted OK, assets
+1472/1472. Falsifier VERIFIED
+(diff-falsifier-s1425-max); 1425 CLOSED.
+
+## 5g1301. Checkpoint slices 1416-1425 (new tooling)
+
+Window closes fn456b6e COMPLETE head+cont
+(1416/1420), fn456bb7 atoi (1417), fn456bdb
+timeparse (1418), fn456d04 dateparse (1419),
+fn456ed6 arg gate (1421), fn456f2f field gate
+(1422), fn456f6e/fn456f9a flag pair (1423/1424),
+fn456fd6 mode dispatch (1425). All clean R1.
+Parallel full-five green: assets 1472,
+engine 66, sdl 19, viewer 6, blk0 17 =
+1580 OK (~18s). Frontier @457056.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

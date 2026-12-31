@@ -69130,6 +69130,651 @@ def sprite_fn456a78(entry_eax: int, global_4628ea: int,
             "dest2": dest2}
 
 
+def sprite_fn456b6e(global_4628ea: int,
+                     seam_ret459463: int,
+                     seam_endptr456bdb: int,
+                     endptr_byte: int) -> dict:
+    """Parse456b6e fn
+    @456b6e (slice 1416;
+    after fn456a78 ret
+    @456b6d): eax=45daf8h
+    call 459463 SEAM;
+    test eax,eax je
+    456a78 TAIL (1415
+    fn, entry eax=0:
+    its ah-clobber makes
+    ret=(byte0<<8));
+    push ebx/ecx/edx/
+    esi/edi/ebp; sub
+    esp,4; edx=0; ebx=
+    462898h out slot;
+    [4628a0]=0; edx=
+    4628a4h dest; call
+    456bdb (1418) SEAM
+    parse (writes
+    [462898]+dest buf);
+    ecx=eax endptr;
+    ah=BYTE[eax]; test
+    ah,ah jne cont
+    @456e08 (1420);
+    ==0: BYTE [4628c3]
+    =0; jmp epilogue
+    @456ecc (add esp,4
+    pops ret eax=
+    endptr) (@456b6e-
+    456bb7 head)."""
+
+    steps = ["seam459463_call"]
+    if (seam_ret459463 & 0xFFFFFFFF) == 0:
+        steps.append("tail456a78")
+        return {"steps": steps, "branch": "tail_456a78",
+                "ret_eax": (global_4628ea & 0xFF) << 8,
+                "stores": {}}
+    steps.append("store_a0_zero_parse456bdb")
+    stores = {0x4628A0: 0}
+    endptr = seam_endptr456bdb & 0xFFFFFFFF
+    if (endptr_byte & 0xFF) != 0:
+        steps.append("cont_456e08")
+        return {"steps": steps, "branch": "cont_456e08",
+                "ret_eax": endptr, "stores": stores}
+    steps.append("done_empty")
+    return {"steps": steps, "branch": "done_empty",
+            "ret_eax": endptr, "stores": stores,
+            "byte_store_c3": 0}
+
+
+def sprite_fn456bb7(data) -> dict:
+    """Atoi456bb7 fn
+    @456bb7 (slice 1417;
+    between fn456b6e ret
+    jmp @456bb2 and
+    fn456bdb @456bdb):
+    push ebx/ecx; ecx=
+    edx out slot; ebx=0;
+    loop: edx=BYTE[eax]
+    zx; cmp edx,30h jl
+    SIGNED exit; cmp
+    edx,39h jg SIGNED
+    exit; ebx=ebx*10+
+    (edx-30h) FULL wrap
+    (imul/add chain);
+    eax++; repeat; exit:
+    [ecx]=ebx; pop;
+    ret eax=end ptr
+    (@456bb7-456bda).
+    data incl NUL."""
+
+    val = 0
+    idx = 0
+    n = len(data)
+    while idx < n:
+        b = data[idx] & 0xFF
+        if b < 0x30 or b > 0x39:
+            break
+        val = (val * 10 + (b - 0x30)) & 0xFFFFFFFF
+        idx += 1
+    steps = ["digit_loop"]
+    return {"steps": steps, "branch": "atoi_done",
+            "ret_eax": idx, "out_value": val}
+
+
+def sprite_fn456bdb(data, dest_edx: int) -> dict:
+    """Parse456bdb fn
+    @456bdb (slice 1418;
+    after fn456bb7 ret
+    @456bda): push
+    ecx/esi/edi/ebp; sub
+    esp,14h; ebp=eax
+    str; [esp+10h]=edx
+    dest; al=[ebp]; ==3ah
+    ':' inc ebp (skip 1
+    leading colon);
+    esi=ebp token start;
+    scan loop: dl=[ebp];
+    ==0/,/−/+ stop;
+    digit 30h..39h stop
+    (jl continue / jle
+    stop SIGNED); else
+    ebp++ continue;
+    len=ebp-esi clamp
+    >1eh SIGNED to 1eh;
+    memcpy dest len
+    bytes; dest[len]=0;
+    al=dl stop char;
+    '-' ecx=1 neg, ebp=
+    stop+1; '+' ebp=
+    stop+1; else ebp=
+    stop; BYTE[ebp]
+    digit-gate SIGNED
+    30h..39h else ret
+    ebp ([ebx] kept);
+    zero [esp+8/+4/+0];
+    456bb7 (1417) inline:
+    n1=[esp+8]; ':' ->
+    n2=[esp+4]; ':' ->
+    n3=[esp]; val=
+    60*(60*n1+n2)+n3
+    FULL; [ebx]=val
+    (ebx caller slot);
+    neg!=0 [ebx]=-val;
+    ret eax=ebp
+    (@456bdb-456d03).
+    data incl NUL."""
+
+    idx = 0
+    if idx < len(data) and (data[idx] & 0xFF) == 0x3A:
+        idx += 1
+    start = idx
+    stop = 0
+    while idx < len(data):
+        dl = data[idx] & 0xFF
+        if dl == 0 or dl == 0x2C or dl == 0x2D or dl == 0x2B:
+            stop = dl
+            break
+        if 0x30 <= dl <= 0x39:
+            stop = dl
+            break
+        idx += 1
+    else:
+        stop = 0
+    length = idx - start
+    if length > 0x1E:
+        length = 0x1E
+    dest = bytes(data[start:start + length])
+    steps = ["token_scan_copy"]
+    neg = 0
+    if stop == 0x2D:
+        neg = 1
+        idx += 1
+    elif stop == 0x2B:
+        idx += 1
+    cur = data[idx] & 0xFF if idx < len(data) else 0
+    if cur < 0x30 or cur > 0x39:
+        return {"steps": steps, "branch": "token_only",
+                "ret_eax": idx, "dest_bytes": dest,
+                "store_ebx": None}
+
+    def _atoi(i):
+        val = 0
+        while i < len(data):
+            b = data[i] & 0xFF
+            if b < 0x30 or b > 0x39:
+                break
+            val = (val * 10 + (b - 0x30)) & 0xFFFFFFFF
+            i += 1
+        return val, i
+
+    steps.append("num_parse_chain")
+    n1, idx = _atoi(idx)
+    n2 = 0
+    n3 = 0
+    if idx < len(data) and (data[idx] & 0xFF) == 0x3A:
+        n2, idx = _atoi(idx + 1)
+        if idx < len(data) and (data[idx] & 0xFF) == 0x3A:
+            n3, idx = _atoi(idx + 1)
+    val = (60 * ((60 * n1 + n2) & 0xFFFFFFFF)
+           + n3) & 0xFFFFFFFF
+    if neg:
+        val = (-val) & 0xFFFFFFFF
+        steps.append("negate_store")
+    return {"steps": steps, "branch": "parsed",
+            "ret_eax": idx, "dest_bytes": dest,
+            "store_ebx": val}
+
+
+def sprite_fn456d04(data) -> dict:
+    """Date456d04 fn
+    @456d04 (slice 1419;
+    after fn456bdb ret
+    @456d03): push
+    ebx/ecx/esi; sub
+    esp,10h; ebx=eax
+    str; ecx=edx struct;
+    esi=-1; al=[ebx];
+    ==4ah 'J': esi=1;
+    ebx+=esi (skip);
+    al=[ebx]; ==4dh 'M':
+    ebx++; esi=0;
+    [ecx+20h]=esi; call
+    456bb7 (1417)
+    inline n1; esi!=0
+    (J or none): mode1
+    [ecx+1ch]=n1 jmp
+    timepart; esi==0:
+    [ecx+10h]=n1-1;
+    '.' n2->[ecx+0ch];
+    '.' n3->[ecx+18h];
+    [ecx+1ch]=0 on
+    dotted exits;
+    @456d9b: [esp+8]=2,
+    [esp]=[esp+4]=0;
+    '/' t1->[esp+8];
+    ':' t2->[esp+4];
+    ':' t3->[esp];
+    stores [ecx]=t3,
+    [ecx+4]=t2,
+    [ecx+8]=t1;
+    ret eax=end ptr
+    (@456d04-456e07).
+    data incl NUL."""
+
+    def _atoi(i):
+        val = 0
+        while i < len(data):
+            b = data[i] & 0xFF
+            if b < 0x30 or b > 0x39:
+                break
+            val = (val * 10 + (b - 0x30)) & 0xFFFFFFFF
+            i += 1
+        return val, i
+
+    def _byte(i):
+        return data[i] & 0xFF if i < len(data) else 0
+
+    steps = ["prefix_parse"]
+    idx = 0
+    flag = 0xFFFFFFFF
+    if _byte(0) == 0x4A:
+        flag = 1
+        idx += 1
+        steps.append("j_prefix")
+    if _byte(idx) == 0x4D:
+        idx += 1
+        flag = 0
+        steps.append("m_prefix")
+    fields = {0x20: flag}
+    n1, idx = _atoi(idx)
+    if flag != 0:
+        fields[0x1C] = n1
+        steps.append("mode1_store")
+    else:
+        fields[0x10] = (n1 - 1) & 0xFFFFFFFF
+        steps.append("mode0_dotted")
+        if _byte(idx) == 0x2E:
+            n2, idx = _atoi(idx + 1)
+            fields[0x0C] = n2
+            if _byte(idx) == 0x2E:
+                n3, idx = _atoi(idx + 1)
+                fields[0x18] = n3
+        fields[0x1C] = 0
+    t1, t2, t3 = 2, 0, 0
+    steps.append("time_part")
+    if _byte(idx) == 0x2F:
+        t1, idx = _atoi(idx + 1)
+        if _byte(idx) == 0x3A:
+            t2, idx = _atoi(idx + 1)
+            if _byte(idx) == 0x3A:
+                t3, idx = _atoi(idx + 1)
+    fields[0x00] = t3
+    fields[0x04] = t2
+    fields[0x08] = t1
+    steps.append("stores_ret")
+    return {"steps": steps, "branch": "date_done",
+            "ret_eax": idx, "fields": fields}
+
+
+def sprite_fn456b6e_cont(endptr1: int, first_462898: int,
+                          parse2_value: int,
+                          byte_end2: int,
+                          date1_endptr: int,
+                          byte_at_cur2: int,
+                          g46287c: int, g462878: int,
+                          g462874: int) -> dict:
+    """Cont456b6e fn
+    @456e08 (slice 1420;
+    after head ah!=0 cut
+    @456bb2): ebx=1;
+    edx=4628c3h; eax=
+    [462898]; [4628a0]=1;
+    eax-=e10h; [esp]=eax
+    (adjusted local);
+    ebx=esp out slot;
+    eax=ecx endptr1;
+    call 456bdb (1418)
+    SEAM parse2 (store
+    overwrites [esp]);
+    ecx=[esp] parse2;
+    ebx=[462898]-ecx;
+    [46289c]=ebx diff;
+    ebx=BYTE[eax]
+    endptr2; edx=eax;
+    ==2ch ',': edx=
+    462850h; eax++;
+    call 456d04 (1419)
+    SEAM date1; edx=eax;
+    al=BYTE[edx];
+    ==2ch: eax=edx+1;
+    edx=462874h; call
+    456d04 SEAM date2;
+    combine: eax=diff
+    idiv e10h trunc ->
+    elo hours quot;
+    esi=[46287c]-quot;
+    diff idiv 3ch -> q1
+    rem r1(sec); q1 idiv
+    3ch -> q2 rem r2
+    (min); edi=[462878]
+    -r2; diff idiv 3ch
+    -> ebp=[462874]-r1;
+    stores 87c/878/874;
+    ret eax=q1; comma
+    miss -> epilogue
+    ret eax=BYTE[edx]
+    (@456e08-456ecc)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    def _tdiv(a, b):
+        q = abs(a) // b
+        return -q if a < 0 else q
+
+    steps = ["parse2_456bdb_call"]
+    stores = {0x4628A0: 1}
+    diff = (first_462898 - parse2_value) & 0xFFFFFFFF
+    stores[0x46289C] = diff
+    steps.append("store_diff")
+    if (byte_end2 & 0xFF) == 0x2C:
+        steps.append("date1_456d04_call")
+        cur_byte = byte_at_cur2 & 0xFF
+    else:
+        cur_byte = byte_end2 & 0xFF
+    if cur_byte != 0x2C:
+        steps.append("exit_byte")
+        return {"steps": steps, "branch": "exit_byte",
+                "ret_eax": cur_byte, "stores": stores}
+    steps.append("date2_456d04_call")
+    d = _s32(diff)
+    hours = _tdiv(d, 0xE10)
+    q1 = _tdiv(d, 0x3C)
+    r1 = d - q1 * 0x3C
+    q2 = _tdiv(q1, 0x3C)
+    r2 = q1 - q2 * 0x3C
+    stores[0x46287C] = (g46287c - hours) & 0xFFFFFFFF
+    stores[0x462878] = (g462878 - r2) & 0xFFFFFFFF
+    stores[0x462874] = (g462874 - r1) & 0xFFFFFFFF
+    steps.append("combine_stores")
+    return {"steps": steps, "branch": "combine_done",
+            "ret_eax": q1 & 0xFFFFFFFF, "stores": stores}
+
+
+def sprite_fn456ed6(arg_esp4: int,
+                     field78: int, field90: int) -> dict:
+    """Gate456ed6 fn
+    @456ed6 (slice 1421;
+    after fn456b6e ret
+    @456ed5): eax=
+    [esp+4] arg; test;
+    jbe UNSIGNED
+    @456ee8 (arg==0);
+    cmp eax,1 je
+    @456f06 (arg==1);
+    else eax=0 ret4;
+    arg0: call [4626b4]
+    SEAM base; edx=
+    [eax+78h] field78;
+    ==0 ret0; eax=4;
+    call 456fd6 SEAM
+    disc; arg1: call
+    [4626b4] SEAM; edx=
+    [eax+90h] field90;
+    ==0 ret0; eax=7
+    jmp same 456fd6
+    disc; @456f1d both:
+    edx==2||3 ret0
+    else eax=1 ret4
+    (@456ed6-456f2c)."""
+
+    steps = ["arg_dispatch"]
+    arg = arg_esp4 & 0xFFFFFFFF
+    if arg == 0:
+        steps.append("seam4626b4_call_f78")
+        edx = field78 & 0xFFFFFFFF
+        if edx == 0:
+            return {"steps": steps, "branch": "arg0_zero_f78",
+                    "ret_eax": 0}
+        steps.append("seam456fd6_call")
+        branch = "arg0_f78_23" if edx in (2, 3) else "arg0_f78_other"
+    elif arg == 1:
+        steps.append("seam4626b4_call_f90")
+        edx = field90 & 0xFFFFFFFF
+        if edx == 0:
+            return {"steps": steps, "branch": "arg1_zero_f90",
+                    "ret_eax": 0}
+        steps.append("seam456fd6_call")
+        branch = "arg1_f90_23" if edx in (2, 3) else "arg1_f90_other"
+    else:
+        return {"steps": steps, "branch": "arg_other",
+                "ret_eax": 0}
+    ret = 0 if edx in (2, 3) else 1
+    return {"steps": steps, "branch": branch,
+            "ret_eax": ret}
+
+
+def sprite_fn456f2f(f78_first: int, f78_second: int,
+                     f90_first: int, f90_second: int) -> dict:
+    """Gate456f2f fn
+    @456f2f (slice 1422;
+    after fn456ed6 ret4
+    @456f2c): call
+    [4626b4] SEAM; cmp
+    [eax+78h],2 je
+    @456f47; call seam
+    again; cmp [eax+
+    78h],3 jne ret1
+    @456f65; @456f47:
+    call seam; cmp
+    [eax+90h],2 je ret0
+    @456f6b; call seam;
+    cmp [eax+90h],3 je
+    ret0; else ret1
+    (@456f2f-456f6d).
+    Each cmp re-calls
+    the seam (base
+    re-fetched)."""
+
+    steps = ["seam_f78_first"]
+    if (f78_first & 0xFFFFFFFF) == 2:
+        steps.append("f78_pass_first")
+    else:
+        steps.append("seam_f78_second")
+        if (f78_second & 0xFFFFFFFF) != 3:
+            steps.append("ret1_early")
+            return {"steps": steps, "branch": "ret1_f78",
+                    "ret_eax": 1}
+        steps.append("f78_pass_second")
+    steps.append("seam_f90_first")
+    if (f90_first & 0xFFFFFFFF) == 2:
+        steps.append("ret0_f90_first")
+        return {"steps": steps, "branch": "ret0_f90",
+                "ret_eax": 0}
+    steps.append("seam_f90_second")
+    if (f90_second & 0xFFFFFFFF) == 3:
+        steps.append("ret0_f90_second")
+        return {"steps": steps, "branch": "ret0_f90",
+                "ret_eax": 0}
+    steps.append("ret1_late")
+    return {"steps": steps, "branch": "ret1_f90",
+            "ret_eax": 1}
+
+
+def sprite_fn456f6e(global_byte: int,
+                     seam_ret45b496: int) -> dict:
+    """Flag456f6e fn
+    @456f6e (slice 1423;
+    after fn456f2f ret
+    @456f6d): push
+    ecx/edx; cmp BYTE
+    [462958],0 jne
+    @456f90 readret;
+    push 1; push
+    456ed6h fnptr;
+    call 45b496 SEAM;
+    test eax,eax je
+    readret; BYTE
+    [462958]=1;
+    @456f90: eax=0;
+    al=BYTE[462958]
+    (FULL byte ret);
+    pop edx/ecx; ret
+    (@456f6e-456f9a)."""
+
+    g = global_byte & 0xFF
+    steps = ["byte_test"]
+    if g != 0:
+        steps.append("already_set")
+        return {"steps": steps, "branch": "already_set",
+                "ret_eax": g, "global_462958": g}
+    steps.append("seam45b496_call")
+    if (seam_ret45b496 & 0xFFFFFFFF) == 0:
+        steps.append("seam_zero")
+        return {"steps": steps, "branch": "seam_zero",
+                "ret_eax": 0, "global_462958": 0}
+    steps.append("set_one")
+    return {"steps": steps, "branch": "seam_set",
+            "ret_eax": 1, "global_462958": 1}
+
+
+def sprite_fn456f9a(global_byte: int,
+                     seam_ret45b496: int) -> dict:
+    """Flag456f9a fn
+    @456f9a (slice 1424;
+    after fn456f6e ret
+    @456f99): push
+    ecx/edx; cmp BYTE
+    [462958],0 je
+    @456fbd readret;
+    push 0; push
+    456ed6h fnptr;
+    call 45b496 SEAM;
+    test eax,eax je
+    readret; xor dl;
+    BYTE[462958]=dl
+    (store 0);
+    @456fbd: eax=0;
+    al=BYTE[462958];
+    test eax,eax;
+    sete al; and eax,
+    ffh (ret=global==0);
+    pop edx/ecx; ret
+    (@456f9a-456fd1)."""
+
+    g = global_byte & 0xFF
+    steps = ["byte_test"]
+    if g == 0:
+        steps.append("already_zero")
+        return {"steps": steps, "branch": "already_zero",
+                "ret_eax": 1, "global_462958": 0}
+    steps.append("seam45b496_call")
+    if (seam_ret45b496 & 0xFFFFFFFF) == 0:
+        steps.append("seam_zero_keep")
+        return {"steps": steps, "branch": "seam_zero_keep",
+                "ret_eax": 0, "global_462958": g}
+    steps.append("clear_zero")
+    return {"steps": steps, "branch": "seam_clear",
+            "ret_eax": 1, "global_462958": 0}
+
+
+def sprite_fn456fd6(entry_eax: int, slot58_value: int,
+                     field68_value: int,
+                     seam_ret456f2f: int) -> dict:
+    """Mode456fd6 fn
+    @456fd6 (slice 1425;
+    entry 456fd1 mov
+    eax,1 falls through;
+    after fn456f9a ret
+    @456fd0): push
+    ebx/ecx/edx; sub
+    esp,4; edx=eax mode;
+    ebx=edx; call
+    [4626b4] SEAM base;
+    eax=[eax+ebx*8+58h]
+    slot; [esp]=eax;
+    cmp edx,2 jb
+    @4570dd; jbe mode2
+    @4570e7; cmp edx,
+    ch jbe common
+    @4570fd (3..12);
+    else eax=-1 ret;
+    @4570dd: cmp edx,1
+    je @4570f3; jmp -1;
+    @4570f3: cmp eax
+    (SLOT),2 jne common;
+    ==2: call 458bd6
+    SEAM disc; fall
+    common; mode2:
+    eax=8ch call
+    45700f inline:
+    eax=[base+68h]
+    field68; in 1|2|3
+    ret-1 disc else
+    [base+68h]=2;
+    eax=2 call [esp]
+    slot SEAM disc;
+    jmp ret0 xor;
+    COMMON: ecx=slot;
+    1|2|3 skip store;
+    else [base+mode*8
+    +58h]=2; eax=mode
+    call [esp] SEAM;
+    call 456f2f SEAM
+    ret gate: !=0 ret0
+    else call 456f9a
+    SEAM ret0
+    (@456fd6-45713a)."""
+
+    mode = entry_eax & 0xFFFFFFFF
+    slot = slot58_value & 0xFFFFFFFF
+    steps = ["slot_read"]
+    stores = {}
+
+    def _common():
+        steps.append("common")
+        slot_store = None
+        if slot not in (1, 2, 3):
+            slot_store = 2
+            steps.append("store_slot2_call_slot")
+        steps.append("gate456f2f_call")
+        if (seam_ret456f2f & 0xFFFFFFFF) != 0:
+            return {"steps": steps,
+                    "branch": "common_gate_nonzero",
+                    "ret_eax": 0, "stores": stores,
+                    "slot58_store": slot_store}
+        steps.append("seam456f9a_call")
+        return {"steps": steps, "branch": "common_gate_zero",
+                "ret_eax": 0, "stores": stores,
+                "slot58_store": slot_store}
+
+    if mode < 2:
+        if mode == 1:
+            if slot == 2:
+                steps.append("seam458bd6_call")
+            return _common()
+        steps.append("ret_neg1_mode0")
+        return {"steps": steps, "branch": "ret_neg1",
+                "ret_eax": 0xFFFFFFFF, "stores": stores,
+                "slot58_store": None}
+    if mode == 2:
+        steps.append("helper45700f_call")
+        f68 = field68_value & 0xFFFFFFFF
+        if f68 in (1, 2, 3):
+            branch = "mode2_f68_in"
+        else:
+            stores["field68"] = 2
+            steps.append("helper_store68_call_slot")
+            branch = "mode2_f68_set"
+        return {"steps": steps, "branch": branch,
+                "ret_eax": 0, "stores": stores,
+                "slot58_store": None}
+    if mode <= 0xC:
+        return _common()
+    steps.append("ret_neg1_out_of_range")
+    return {"steps": steps, "branch": "ret_neg1",
+            "ret_eax": 0xFFFFFFFF, "stores": stores,
+            "slot58_store": None}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
