@@ -33996,6 +33996,37 @@ class TestPathfind410a08(unittest.TestCase):
                 (["jmp_iat_" + iat], "iat_tail_ret", 0xABC),
                 fn)
 
+    def test_sprite1711(self):
+        # slices 1711-1730: IAT jmp thunks batch
+        ROWS = [
+            ("sprite_fn45b3c4", "4732e8"),
+            ("sprite_fn45b3ca", "4732e0"),
+            ("sprite_fn45b3d0", "473294"),
+            ("sprite_fn45b3d6", "4732d0"),
+            ("sprite_fn45b3dc", "473144"),
+            ("sprite_fn45b3e2", "4732bc"),
+            ("sprite_fn45b3e8", "4732c0"),
+            ("sprite_fn45b3ee", "4731e4"),
+            ("sprite_fn45b3f4", "4732c4"),
+            ("sprite_fn45b3fa", "473308"),
+            ("sprite_fn45b400", "4734c8"),
+            ("sprite_fn45b406", "4734b8"),
+            ("sprite_fn45b40c", "4734ac"),
+            ("sprite_fn45b412", "4734f4"),
+            ("sprite_fn45b418", "473540"),
+            ("sprite_fn45b41e", "473560"),
+            ("sprite_fn45b424", "473568"),
+            ("sprite_fn45b42a", "473538"),
+            ("sprite_fn45b430", "4734e4"),
+            ("sprite_fn45b436", "473528"),
+        ]
+        for fn, iat in ROWS:
+            r = getattr(assets, fn)(0xABC)
+            self.assertEqual(
+                (r["steps"], r["branch"], r["ret_eax"]),
+                (["jmp_iat_" + iat], "iat_tail_ret", 0xABC),
+                fn)
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90
