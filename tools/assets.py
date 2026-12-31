@@ -79743,6 +79743,448 @@ def sprite_fn45a768(entry_eax: int,
             "ret_eax": r}
 
 
+def sprite_fn45a771(entry_eax: int,
+                      seam_45a7ab_ret: int) -> dict:
+    """SegAlloc45a771 fn
+    @45a771 (slice 1621;
+    after fn45a768 ret;
+    push ebx/ecx/esi;
+    sub 4): esi=eax;
+    ebx=edx; call
+    [4626D0h] disc lock;
+    eax=DS selector;
+    ecx=&local; edx=esi;
+    call 45a7ab SEAM;
+    test eax jne fail:
+    call [4626D8h] disc;
+    eax=0 ret. ==0:
+    call [4626D8h] disc;
+    eax=esi ret entry
+    (@45a771-45a948)."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs", "lock_seam_disc",
+             "call45a7ab_seam"]
+    if (seam_45a7ab_ret & M) != 0:
+        steps.append("unlock_fail_ret0")
+        return {"steps": steps, "branch": "alloc_fail_ret0",
+                "ret_eax": 0}
+    steps.append("unlock_ok_ret_entry")
+    return {"steps": steps, "branch": "alloc_ok_ret_entry",
+            "ret_eax": entry_eax & M}
+
+
+def sprite_fn45a7ab(selector_in: int, ds_in: int,
+                     out_addr: int, block_in: int,
+                     size_in: int, entry_esi_in: int,
+                     heap_in: dict, g462844_in: int,
+                     g472a65_in: int) -> dict:
+    """SegAlloc45a7ab fn
+    @45a7ab (slice 1622;
+    after fn45a771 call;
+    push esi/edi/ebp;
+    sub 0Ch; push eax
+    selector): edi=edx
+    block; eax=ebx+7
+    al&=FCh; eax<ebx ->
+    eax=-1; eax<0Ch ->
+    eax=0Ch (unsigned);
+    blk4=edi-4 saved;
+    edx=[edi-4] dl&=FEh;
+    size<=blocksize ->
+    split path @45a8d9.
+    Else loop @45a7e0:
+    ebx=blk4+edx;
+    eax-=edx; [ecx]=eax;
+    ebp=[ebx]; ebp==-1
+    -> ret 2; ebp&1 ->
+    ret 1; save prev/next
+    ([ebx+4]/[ebx+8]);
+    selector==ds walk
+    @45a822 + [esi+0Ch]
+    unlink if ==ebx;
+    ebp<[ecx] consume
+    (splice prev/next,
+    [blk4]+=ebp,
+    [esi+1Ch]--, byte=0;
+    ebp<[ecx] retry
+    @45a7e8 else ret0)
+    or ebp-[ecx]>=0Ch
+    split-node @45a88c
+    (new free block
+    linked, ret0).
+    Split path: rem=
+    blocksize-size<0Ch
+    ret0 else mark used
+    |1, new block rem|1,
+    walk2 @45a906,
+    [esi+18h]++, call
+    4543e4 disc, ret0
+    (@45a7ab-45a939).
+    Heap dict addr->word;
+    missing reads 0."""
+
+    M = 0xFFFFFFFF
+    heap = {k & M: v & M for k, v in heap_in.items()}
+    g65 = g472a65_in & 0xFF
+
+    def rd(a):
+        return heap.get(a & M, 0)
+
+    def wr(a, v):
+        heap[a & M] = v & M
+
+    steps = ["push_regs_frame"]
+    edi = block_in & M
+    ecx = out_addr & M
+    eax = (size_in + 7) & M
+    eax = (eax & 0xFFFFFF00) | ((eax & 0xFF) & 0xFC)
+    steps.append("round_size_min12")
+    if eax < (size_in & M):
+        eax = M
+    if eax < 0xC:
+        eax = 0xC
+    blk4 = (edi - 4) & M
+    edx = rd(blk4)
+    edx = (edx & 0xFFFFFF00) | ((edx & 0xFF) & 0xFE)
+    steps.append("load_block_size")
+    if eax <= edx:
+        steps.append("split_path")
+        rem = (edx - eax) & M
+        if rem < 0xC:
+            steps.append("split_consume_ret0")
+            return {"steps": steps, "branch": "split_consume",
+                    "ret_eax": 0, "heap_after": heap,
+                    "g462844": g462844_in & M, "g472a65": g65}
+        steps.append("split_mark_used")
+        ebx_sz = eax | 1
+        rem1 = (rem & 0xFFFFFF00) | ((rem & 0xFF) | 1)
+        wr(blk4, ebx_sz)
+        newblk = (blk4 + eax) & M
+        wr(newblk, rem1)
+        steps.append("walk2_insert_pos")
+        esi = entry_esi_in & M
+        if (ds_in & 0xFFFF) == (selector_in & 0xFFFF):
+            esi = g462844_in & M
+            while True:
+                ecx_n = rd(esi + 8)
+                if ecx_n == 0:
+                    break
+                if esi > edi:
+                    esi = ecx_n
+                    continue
+                if edi < ecx_n:
+                    break
+                esi = ecx_n
+        steps.append("count_inc_segcache_disc")
+        wr(esi + 0x18, rd(esi + 0x18) + 1)
+        return {"steps": steps, "branch": "split_done",
+                "ret_eax": 0, "heap_after": heap,
+                "g462844": g462844_in & M, "g472a65": g65}
+    steps.append("grow_loop")
+    ebx = blk4
+    first_iter = True
+    while True:
+        if first_iter:
+            eax = (eax - edx) & M
+            ebx = (ebx + edx) & M
+            first_iter = False
+        wr(ecx, eax)
+        steps.append("loop_head_store_rem")
+        ebp = rd(ebx)
+        if ebp == M:
+            steps.append("sentinel_ret2")
+            return {"steps": steps, "branch": "ret2_sentinel",
+                    "ret_eax": 2, "heap_after": heap,
+                    "g462844": g462844_in & M, "g472a65": g65}
+        if ebp & 1:
+            steps.append("inuse_ret1")
+            return {"steps": steps, "branch": "ret1_inuse",
+                    "ret_eax": 1, "heap_after": heap,
+                    "g462844": g462844_in & M, "g472a65": g65}
+        nxt = rd(ebx + 8)
+        prv = rd(ebx + 4)
+        steps.append("save_prev_next")
+        esi = entry_esi_in & M
+        if (ds_in & 0xFFFF) == (selector_in & 0xFFFF):
+            steps.append("walk_insert_pos")
+            esi = g462844_in & M
+            while True:
+                edx_n = rd(esi + 8)
+                if edx_n == 0:
+                    break
+                if esi > edi:
+                    esi = edx_n
+                    continue
+                if edi < edx_n:
+                    break
+                esi = edx_n
+        steps.append("tail_unlink_check")
+        if rd(esi + 0xC) == ebx:
+            steps.append("walk_unlink_tail")
+            wr(esi + 0xC, rd(ebx + 4))
+        rem_now = rd(ecx)
+        if ebp < rem_now:
+            steps.append("consume_splice")
+            wr(prv + 8, nxt)
+            wr(nxt + 4, prv)
+            wr(blk4, rd(blk4) + ebp)
+            wr(esi + 0x1C, rd(esi + 0x1C) - 1)
+            g65 = 0
+            if ebp < rd(ecx):
+                steps.append("consume_retry")
+                eax = (rd(ecx) - ebp) & M
+                ebx = (ebx + ebp) & M
+                edx = eax
+                continue
+            steps.append("consume_done")
+            return {"steps": steps, "branch": "consume_done",
+                    "ret_eax": 0, "heap_after": heap,
+                    "g462844": g462844_in & M, "g472a65": g65}
+        eax2 = (ebp - rem_now) & M
+        if eax2 < 0xC:
+            steps.append("consume_splice")
+            wr(prv + 8, nxt)
+            wr(nxt + 4, prv)
+            wr(blk4, rd(blk4) + ebp)
+            wr(esi + 0x1C, rd(esi + 0x1C) - 1)
+            g65 = 0
+            steps.append("consume_done")
+            return {"steps": steps, "branch": "consume_done",
+                    "ret_eax": 0, "heap_after": heap,
+                    "g462844": g462844_in & M, "g472a65": g65}
+        steps.append("split_node_link")
+        nb = (ebx + rem_now) & M
+        wr(nb, eax2)
+        wr(nb + 4, prv)
+        wr(nb + 8, nxt)
+        wr(prv + 8, nb)
+        wr(nxt + 4, nb)
+        wr(blk4, rd(blk4) + rem_now)
+        g65 = 0
+        return {"steps": steps, "branch": "split_done",
+                "ret_eax": 0, "heap_after": heap,
+                "g462844": g462844_in & M, "g472a65": g65}
+
+
+def sprite_fn45a949() -> dict:
+    """RetZero45a949 fn
+    @45a949 (slice 1623;
+    after fn45a7ab ret):
+    xor eax,eax; ret
+    (@45a949-45a94b)."""
+
+    return {"steps": ["xor_eax"], "branch": "ret_zero",
+            "ret_eax": 0}
+
+
+def sprite_fn45a94c(seam_ret: int) -> dict:
+    """IatThunk45a94c fn
+    @45a94c (slice 1624;
+    after fn45a949 ret):
+    call DWORD PTR
+    [462A08h] SEAM; ret
+    (@45a94c-45a952).
+    Ret = seam ret."""
+
+    steps = ["call_iat_462a08_seam"]
+    return {"steps": steps, "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45a953(seam_ret: int) -> dict:
+    """IatThunk45a953 fn
+    @45a953 (slice 1625;
+    after fn45a94c ret):
+    call DWORD PTR
+    [462A0Ch] SEAM; ret
+    (@45a953-45a959).
+    Ret = seam ret."""
+
+    steps = ["call_iat_462a0c_seam"]
+    return {"steps": steps, "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45a95a(seam_ret: int) -> dict:
+    """IatThunk45a95a fn
+    @45a95a (slice 1626;
+    after fn45a953 ret):
+    call DWORD PTR
+    [462A10h] SEAM; ret
+    (@45a95a-45a960).
+    Ret = seam ret."""
+
+    steps = ["call_iat_462a10_seam"]
+    return {"steps": steps, "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45a961(entry_eax: int, entry_edx: int,
+                     entry_ebx: int, heap_in: dict) -> dict:
+    """TripleSwap45a961 fn
+    @45a961 (slice 1627;
+    after fn45a95a ret;
+    push ecx/esi): eax!=0:
+    swap [eax]<->[462A08h];
+    edx!=0: swap [edx]->
+    [462A0Ch] (eax=[edx]);
+    ebx!=0: swap [ebx]->
+    [462A10h] (eax=[ebx]);
+    pop; ret eax=last
+    loaded ([ebx] if ebx
+    branch, elif [edx],
+    else entry eax)
+    (@45a961-45a99f).
+    Heap dict model."""
+
+    M = 0xFFFFFFFF
+    heap = {k & M: v & M for k, v in heap_in.items()}
+
+    def rd(a):
+        return heap.get(a & M, 0)
+
+    def wr(a, v):
+        heap[a & M] = v & M
+
+    steps = ["push_regs"]
+    eax = entry_eax & M
+    if eax != 0:
+        steps.append("swap_eax_462a08")
+        ecx = rd(eax)
+        esi = rd(0x462A08)
+        wr(0x462A08, ecx)
+        wr(eax, esi)
+    if (entry_edx & M) != 0:
+        steps.append("swap_edx_462a0c")
+        eax = rd(entry_edx)
+        ecx = rd(0x462A0C)
+        wr(0x462A0C, eax)
+        wr(entry_edx, ecx)
+    if (entry_ebx & M) != 0:
+        steps.append("swap_ebx_462a10")
+        eax = rd(entry_ebx)
+        edx = rd(0x462A10)
+        wr(0x462A10, eax)
+        wr(entry_ebx, edx)
+    steps.append("ret_last_loaded")
+    return {"steps": steps, "branch": "swap_done",
+            "ret_eax": eax, "heap_after": heap}
+
+
+def sprite_fn45a9a0(g462645_in: int, g4629ec_in: int,
+                     seam_status: int,
+                     seam_cmp_above: bool) -> dict:
+    """FpuProbe45a9a0 fn
+    @45a9a0 (slice 1628;
+    after fn45a961 ret;
+    sub esp,10h; store A=
+    4195835.0 B=3145727.0
+    doubles): eax=
+    BYTE[462645h]; eax<3
+    jl skip ret eax.
+    Else fld A, dup, fld
+    B, fxch, fdiv ->
+    A/B; fmulp -> B*(A/B);
+    fsubp -> residual
+    A-B*(A/B) (80-bit
+    SEAM via cmp bool);
+    fcomp [45DD7Ch]=1e-8;
+    jbe skip; else
+    BYTE[4629ECh]|=1.
+    add esp,10h; ret
+    (@45a9a0-45a9f4).
+    Ret: byte value on
+    skip paths, fnstsw
+    status (seam) on
+    probe path."""
+
+    steps = ["sub_frame_store_consts"]
+    b = g462645_in & 0xFF
+    if b < 3:
+        steps.append("lt3_skip_ret")
+        return {"steps": steps, "branch": "skip_lt3",
+                "ret_eax": b,
+                "stores": {"g4629ec": g4629ec_in & 0xFF}}
+    steps.append("fld_fdiv_fmulp_fsubp_seam")
+    if not seam_cmp_above:
+        steps.append("below_skip_ret")
+        return {"steps": steps, "branch": "skip_below",
+                "ret_eax": seam_status & 0xFFFF,
+                "stores": {"g4629ec": g4629ec_in & 0xFF}}
+    steps.append("set_flag_4629ec")
+    return {"steps": steps, "branch": "set_flag",
+            "ret_eax": seam_status & 0xFFFF,
+            "stores": {"g4629ec": (g4629ec_in | 1) & 0xFF}}
+
+
+def sprite_fn45a9f5(g462a14_in: int) -> dict:
+    """BreakChk45a9f5 fn
+    @45a9f5 (slice 1629;
+    after fn45a9a0 ret):
+    cmp BYTE[462A14h],0
+    je ret0; and edx,
+    0FFFFh; push edx;
+    push eax; int3 SEAM;
+    jmp over data bytes;
+    eax=1; add esp,8;
+    ret (@45a9f5-
+    45aa1a)."""
+
+    steps = ["cmp_global_byte"]
+    if (g462a14_in & 0xFF) == 0:
+        steps.append("je_ret0")
+        return {"steps": steps, "branch": "zero_ret0",
+                "ret_eax": 0}
+    steps.append("int3_seam_ret1")
+    return {"steps": steps, "branch": "break_ret1",
+            "ret_eax": 1}
+
+
+def sprite_fn45aa1b(out_addr: int, lo_in: int,
+                     hi_in: int) -> dict:
+    """InfNan45aa1b fn
+    @45aa1b (slice 1630;
+    after fn45a9f5 ret;
+    ret 0Ch; args out,
+    double lo/hi):
+    exp=((hi>>16)&7FF0h)
+    !=7FF0h -> ret0.
+    Else sign bit15 of
+    hi>>16: out[0]='-',
+    store at out+1.
+    mant = lo | (hi&
+    FFFFh) | ((hi>>16)
+    &0Fh) low; mant==0
+    -> dword [45DD84h]
+    'inf' stored; !=0 ->
+    [45DD88h] 'nan';
+    ret1 (@45aa1b-
+    45aaaa)."""
+
+    M = 0xFFFFFFFF
+    steps = ["exp_check"]
+    hi = hi_in & M
+    lo = lo_in & M
+    if ((hi >> 16) & 0x7FF0) != 0x7FF0:
+        steps.append("finite_ret0")
+        return {"steps": steps, "branch": "finite_ret0",
+                "ret_eax": 0, "out_dword": None,
+                "minus_written": False}
+    steps.append("inf_nan_path")
+    minus = bool(hi & 0x80000000)
+    if minus:
+        steps.append("sign_minus_write")
+    mant = (lo | (hi & 0xFFFF) |
+            ((hi >> 16) & 0xF))
+    const = 0x666E69 if mant == 0 else 0x6E616E
+    steps.append("store_inf_nan_str")
+    return {"steps": steps,
+            "branch": "inf_ret1" if mant == 0 else "nan_ret1",
+            "ret_eax": 1, "out_dword": const,
+            "minus_written": minus}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
