@@ -33265,6 +33265,175 @@ fn4582ba %[ (1465). Parallel full-five green:
 assets 1512, engine 66, sdl 19, viewer 6,
 blk0 17 = 1620 OK (~18s). Frontier @4583b4.
 
+## 5g1346. Slice 1466 results (new tooling)
+
+Float4583b4 head
+@4583b4: ws-skip
+getchar loop;
+flags&2/width0
+exits; sign; int
+digits (+word acc
+flags&10h); dot/frac
+cut @458525
+(@4583b4-458525).
+Modelled: sprite_fn4583b4_head.
+Tests (NEW): targeted OK, assets
+1513/1513. Falsifier DEFECT (frac-entry
+inc edi missing), delta VERIFIED;
+moved-inc pins added, delta2 VERIFIED
+(diff-falsifier-s1466-d2-max)); 1466 CLOSED.
+
+## 5g1347. Slice 1467 results (new tooling)
+
+Tail4583b4
+@458525: flags&10h
+reverse fracacc
+div10 (stays0);
+exp e/E/sign/digits
+invalid edi=0;
+epilogue convert
+int64/strtod/float
+(@458525-4586cb).
+Modelled: sprite_fn4583b4_tail.
+Tests (NEW): targeted OK, assets
+1514/1514. Falsifier VERIFIED
+(diff-falsifier-s1467-max); 1467 CLOSED.
+fn4583b4 COMPLETE.
+
+## 5g1348. Slice 1468 results (new tooling)
+
+Int4586cb head
+@4586cb: ws-skip;
+width dec; signmode
+sign; base auto
+0x/0/octal/hex16;
+cut digitloop
+(@4586cb-4587f6).
+Modelled: sprite_fn4586cb_head.
+Tests (NEW): targeted OK, assets
+1515/1515. Falsifier VERIFIED
+(diff-falsifier-s1468-max); 1468 CLOSED.
+
+## 5g1349. Slice 1469 results (new tooling)
+
+IntTail4586cb
+@4587f6: digitval4588bb
+inline; >=base
+endcheck colon&80h
+continue; negcheck
+sign; total+wsacc;
+store word/dword
+(@4587f6-4588bb).
+Modelled: sprite_fn4586cb_tail.
+Tests (NEW): targeted OK, assets
+1516/1516. Falsifier VERIFIED
+(diff-falsifier-s1469-max); 1469 CLOSED.
+fn4586cb COMPLETE.
+
+## 5g1350. Slice 1470 results (new tooling)
+
+Digit4588bb
+@4588bb: 30-39h digit
+sub30; else tolower
+452448 -> 61-66h
+sub57 else 10h
+(@4588bb-4588e1).
+Modelled: sprite_fn4588bb.
+Tests (NEW): targeted OK, assets
+1517/1517. Falsifier VERIFIED
+(diff-falsifier-s1470-max); 1470 CLOSED.
+
+## 5g1351. Slice 1471 results (new tooling)
+
+Next4588e2
+@4588e2: [c]=rem-1
+store always; rem
+==0 ret-1 (no
+getchar); 457cd7
+getchar; flags&2
+ret-1 else char
+(@4588e2-458907).
+Modelled: sprite_fn4588e2.
+Tests (NEW): targeted OK, assets
+1518/1518. Falsifier VERIFIED
+(diff-falsifier-s1471-max); 1471 CLOSED.
+
+## 5g1352. Slice 1472 results (new tooling)
+
+Mask458908
+@458908: fill44fa50
+zero32; stop-string
+loop or bits;
+ret last/entry
+(@458908-458945).
+Modelled: sprite_fn458908.
+Tests (NEW): targeted OK, assets
+1519/1519. Falsifier DEFECT (ret=c>>3
+not char), delta VERIFIED
+(diff-falsifier-s1472-d-max)); 1472 CLOSED.
+
+## 5g1353. Slice 1473 results (new tooling)
+
+Add458946
+@458946: dst/src pair
+copy; exp gates
+zero-src/dst;
+align mask; normalize
+458a21 inline;
+sign-or store
+(@458946-4589d5).
+Modelled: sprite_fn458946.
+Tests (NEW): targeted OK, assets
+1520/1520. Falsifier DEFECT (zero-path
+eax + rcr carry), delta VERIFIED
+(diff-falsifier-s1473-d-max)); 1473 CLOSED.
+
+## 5g1354. Slice 1474 results (new tooling)
+
+Norm458a21
+@458a21: esi sticky;
+zero ret; loopL
+shift-left adc;
+loopR shr/rcr
+adc chain; mask|exp
+(@458a21-458a71).
+Modelled: sprite_fn458a21.
+Tests (NEW): targeted OK, assets
+1521/1521. Falsifier VERIFIED
+(diff-falsifier-s1474-max); adc-carry
+pins added, delta VERIFIED
+(diff-falsifier-s1474-d-max)); 1474 CLOSED.
+
+## 5g1355. Slice 1475 results (new tooling)
+
+Hex4589d6
+@4589d6: v=v*10+
+(byte&0fh) loop;
+normalize458a21
+inline edi43300000h;
+store pair
+(@4589d6-458a20).
+Modelled: sprite_fn4589d6.
+Tests (NEW): targeted OK, assets
+1522/1522. Falsifier DEFECT (ff pin
+too weak), delta VERIFIED
+(diff-falsifier-s1475-d-max)); 1475 CLOSED.
+
+## 5g1356. Checkpoint slices 1466-1475 (new tooling)
+
+Window closes fn4583b4 float COMPLETE head/
+tail (1466 frac-inc DEFECT delta+delta2,
+1467), fn4586cb int COMPLETE head/tail
+(1468/1469), fn4588bb digitval (1470),
+fn4588e2 nextchar (1471), fn458908 mask-fill
+(1472 ret-idx DEFECT delta), fn458946
+add64 (1473 zeroeax+rcr DEFECT delta),
+fn458a21 normalize (1474 adc-pin delta),
+fn4589d6 hexacc (1475 ff-pin delta).
+Parallel full-five green: assets 1522,
+engine 66, sdl 19, viewer 6, blk0 17 =
+1630 OK (~18s). Frontier @458a72.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

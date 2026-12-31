@@ -72232,6 +72232,1173 @@ def sprite_fn4582ba(flags10_byte: int,
             "negate": negate, "cursor_after_scan": idx}
 
 
+def sprite_fn4583b4_head(flags10_byte: int,
+                           width_c: int,
+                           ctype_table: bytes,
+                           seam_first_rets,
+                           seam_next_rets) -> dict:
+    """Float4583b4 fn
+    @4583b4 (slice 1466;
+    after fn4582ba ret
+    @4583b3): push
+    ebx/ecx/esi/edi/es/
+    ebp; sub esp,6ch;
+    esi=eax state;
+    [esp+5ch]=edx va;
+    edi=0; ebx=esp buf;
+    [esp+60h]=0 wsacc;
+    wsloop: call
+    457cd7 (1455) SEAM
+    getchar; dl=al+1
+    ctype&2: [esp+60h]
+    ++ loop; flags&2
+    jne @458605 edi=0
+    epilogue (1467);
+    eax=[esi+ch] width;
+    [esi+ch]=eax-1;
+    eax==0 -> 4585fc
+    457cde disc epilogue;
+    eax==2bh'+'|2dh'-':
+    BYTE[ebx]=cl sign;
+    call 4588e2 SEAM
+    next; ebx++;
+    [esp+60h]=ws+1;
+    ==-1 epilogue;
+    gate: ctype&20h
+    digit or cl==2eh
+    '.' else 4585fc;
+    [esp+68h]=0;
+    intloop: digit:
+    ebp=1; BYTE[ebx]=
+    cl; flags&10h:
+    word[esp+6ah]=
+    word*10+(cl-30h)
+    &ffffh; call
+    4588e2; edi++;
+    ==-1 epilogue;
+    loop digit test;
+    ==2eh '.': BYTE
+    [ebx]=cl; call
+    next; ==-1
+    epilogue; ebp==0:
+    !digit -> 4585fc;
+    fracloop: digit:
+    edi++; BYTE[ebx]
+    =cl; call next;
+    ==-1 epilogue;
+    loop digit test;
+    @458525 CUT
+    reverse/exp block
+    (1467) (@4583b4-
+    458525 head cut).
+    first rets=457cd7
+    getchars; next
+    rets=4588e2."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    flags = flags10_byte & 0xFF
+    steps = ["ws_skip_loop"]
+    first_it = iter(seam_first_rets)
+    next_it = iter(seam_next_rets)
+    buf = []
+    ws = 0
+    ch = 0
+    while True:
+        ch = next(first_it) & 0xFFFFFFFF
+        steps.append("getchar457cd7_call")
+        ct = ctype_table[((ch & 0xFF) + 1) & 0xFF] & 0xFF
+        if (ct & 2) == 0:
+            break
+        ws += 1
+    state = {"flags10": flags, "buf": buf, "edi": 0,
+             "total_base": ws, "int_word": 0,
+             "width_new": None}
+    if flags & 2:
+        steps.append("flag2_epilogue_cut")
+        return {"steps": steps, "branch": "done_clean",
+                "state": state}
+    width_old = width_c & 0xFFFFFFFF
+    state["width_new"] = (width_old - 1) & 0xFFFFFFFF
+    steps.append("width_dec_store")
+    if width_old == 0:
+        steps.append("width0_cde_epilogue_cut")
+        return {"steps": steps, "branch": "done_width0",
+                "state": state}
+    cur = ch
+    if cur in (0x2B, 0x2D):
+        steps.append("sign_consume")
+        buf.append(cur & 0xFF)
+        nv = next(next_it) & 0xFFFFFFFF
+        state["total_base"] = ws + 1
+        if nv == 0xFFFFFFFF:
+            steps.append("sign_eof_epilogue_cut")
+            return {"steps": steps, "branch": "end_eof",
+                    "state": state}
+        cur = nv
+    steps.append("digit_gate")
+    ct = ctype_table[((cur & 0xFF) + 1) & 0xFF] & 0xFF
+    if (ct & 0x20) == 0 and cur != 0x2E:
+        steps.append("nodigits_cde_epilogue_cut")
+        return {"steps": steps, "branch": "done_nodigits",
+                "state": state}
+    int_word = 0
+    ebp = 0
+    edi = 0
+    steps.append("int_loop")
+    while (ctype_table[((cur & 0xFF) + 1) & 0xFF]
+           & 0x20) != 0:
+        ebp = 1
+        buf.append(cur & 0xFF)
+        if flags & 0x10:
+            int_word = (int_word * 10
+                        + ((cur & 0xFF) - 0x30)) & 0xFFFF
+        steps.append("next4588e2_call")
+        nv = next(next_it) & 0xFFFFFFFF
+        edi += 1
+        if nv == 0xFFFFFFFF:
+            state["edi"] = edi
+            state["int_word"] = int_word
+            steps.append("int_eof_epilogue_cut")
+            return {"steps": steps, "branch": "end_eof",
+                    "state": state}
+        cur = nv
+    state["edi"] = edi
+    state["int_word"] = int_word
+    if cur != 0x2E:
+        steps.append("to_exp_cut")
+        state["cur"] = cur
+        return {"steps": steps, "branch": "to_reverse_exp",
+                "state": state}
+    steps.append("dot_consume")
+    buf.append(cur & 0xFF)
+    nv = next(next_it) & 0xFFFFFFFF
+    steps.append("next4588e2_call")
+    if nv == 0xFFFFFFFF:
+        steps.append("frac_eof_epilogue_cut")
+        return {"steps": steps, "branch": "end_eof",
+                "state": state}
+    cur = nv
+    if ebp == 0:
+        steps.append("frac_digit_gate")
+        ct = ctype_table[((cur & 0xFF) + 1) & 0xFF] & 0xFF
+        if (ct & 0x20) == 0:
+            steps.append("nodigits_cde_epilogue_cut")
+            return {"steps": steps,
+                    "branch": "done_nodigits",
+                    "state": state}
+    edi += 1
+    steps.append("frac_entry_inc_edi")
+    steps.append("frac_loop")
+    while True:
+        ct = ctype_table[((cur & 0xFF) + 1) & 0xFF] & 0xFF
+        if (ct & 0x20) == 0:
+            break
+        edi += 1
+        buf.append(cur & 0xFF)
+        nv = next(next_it) & 0xFFFFFFFF
+        steps.append("next4588e2_call")
+        if nv == 0xFFFFFFFF:
+            state["edi"] = edi
+            steps.append("frac_eof_epilogue_cut")
+            return {"steps": steps, "branch": "end_eof",
+                    "state": state}
+        cur = nv
+    state["edi"] = edi
+    state["cur"] = cur
+    steps.append("to_reverse_exp")
+    return {"steps": steps, "branch": "to_reverse_exp",
+            "state": state}
+
+
+def sprite_fn4583b4_tail(head_branch: str,
+                           buf_in, edi_in: int,
+                           total_base: int,
+                           int_word: int,
+                           flags10_byte: int,
+                           cur_char: int,
+                           ctype_table: bytes,
+                           seam_next_rets,
+                           out50: int, out54: int,
+                           seam_ret459764: int) -> dict:
+    """Tail4583b4 fn
+    @458525 (slice 1467;
+    to_reverse_exp /
+    end_eof cut from
+    1466 head): flags
+    &10h reverse block:
+    ebp=bufend; fracacc
+    [esp+58h]=0; loop
+    ebp--; al=BYTE
+    [ebp]; ==2eh '.':
+    WORD[esp+68h]=
+    fracacc&ffffh
+    (fracacc stays 0:
+    div10 of 0 each
+    iter, digit byte
+    [esp+5ah] unused);
+    else fracacc//=10
+    UNSIGNED div;
+    @458565 ecx==-1
+    epilogue-convert;
+    flags&10h jne
+    4585fc (457cde
+    disc epilogue-
+    convert); 'e'/'E'
+    exp: append edi++;
+    fetch next; +-:
+    append edi++;
+    fetch; digits:
+    append edi++ fetch
+    loop; non-digit
+    edi=0 -> 4585fc;
+    EOF -> epilogue;
+    @4585fc 457cde
+    disc; epilogue
+    @458605: edi<=0
+    SIGNED ret edi;
+    edi+=total_base;
+    flags&1==0 ret
+    edi (no convert);
+    BYTE[ebx]=0 term;
+    flags&10h: buf[0]
+    ==2dh '-': neg
+    DWORD[esp+68h]
+    ((intword<<16)|
+    fracword); fetch
+    dest disc; stored
+    DWORD combined;
+    else call [462974]
+    SEAM strtod disc
+    out50/out54;
+    flags&20h|40h:
+    store pair dwords
+    else call 459764
+    SEAM store eax;
+    ret edi (@458525-
+    4586cb tail cut)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    flags = flags10_byte & 0xFF
+    buf = list(buf_in)
+    edi = edi_in
+    steps = ["tail_entry"]
+    nxt = iter(seam_next_rets)
+    cur = cur_char & 0xFFFFFFFF
+    branch = None
+
+    def _epilogue(br):
+        steps.append("epilogue_convert")
+        if _s32(edi) <= 0:
+            return {"steps": steps, "branch": br,
+                    "ret_eax": edi & 0xFFFFFFFF,
+                    "buf_final": buf, "stores": {},
+                    "term_added": False}
+        total = (edi + total_base) & 0xFFFFFFFF
+        if (flags & 1) == 0:
+            steps.append("noconvert_ret")
+            return {"steps": steps, "branch": br,
+                    "ret_eax": total, "buf_final": buf,
+                    "stores": {}, "term_added": False}
+        steps.append("term_byte_store_convert")
+        if flags & 0x10:
+            combined = ((int_word & 0xFFFF) << 16) \
+                | frac_word
+            if buf and buf[0] == 0x2D:
+                combined = (-combined) & 0xFFFFFFFF
+                steps.append("negate_combined")
+            return {"steps": steps, "branch": br,
+                    "ret_eax": total, "buf_final": buf,
+                    "stores": {"dest_dword": combined},
+                    "term_added": True}
+        steps.append("strtod462974_call")
+        if flags & 0x20 or flags & 0x40:
+            return {"steps": steps, "branch": br,
+                    "ret_eax": total, "buf_final": buf,
+                    "stores": {"dest_lo": out50
+                               & 0xFFFFFFFF,
+                               "dest_hi": out54
+                               & 0xFFFFFFFF},
+                    "term_added": True}
+        steps.append("float459764_call")
+        return {"steps": steps, "branch": br,
+               "ret_eax": total, "buf_final": buf,
+               "stores": {"dest_dword":
+                          seam_ret459764 & 0xFFFFFFFF},
+               "term_added": True}
+
+    frac_word = 0
+    if head_branch in ("done_clean", "done_width0",
+                       "done_nodigits"):
+        steps.append("head_zero_cde_epilogue")
+        return _epilogue("end_headzero")
+    if head_branch == "to_reverse_exp" \
+            and (flags & 0x10):
+        steps.append("reverse_frac_block")
+        fracacc = 0
+        i = len(buf)
+        while i > 0:
+            i -= 1
+            if buf[i] == 0x2E:
+                break
+            fracacc //= 10
+        frac_word = fracacc & 0xFFFF
+        if cur == 0xFFFFFFFF:
+            return _epilogue("end_eof_convert")
+        return _epilogue("end_after_reverse")
+    if head_branch == "end_eof":
+        return _epilogue("end_eof_convert")
+    if cur != 0x65 and cur != 0x45:
+        steps.append("exp_missing_cde")
+        return _epilogue("end_noexp")
+    steps.append("exp_consume")
+    buf.append(cur & 0xFF)
+    edi += 1
+    nv = next(nxt) & 0xFFFFFFFF
+    steps.append("next4588e2_call")
+    if nv == 0xFFFFFFFF:
+        return _epilogue("end_exp_eof")
+    if nv in (0x2B, 0x2D):
+        buf.append(nv & 0xFF)
+        edi += 1
+        steps.append("exp_sign_call")
+        nv = next(nxt) & 0xFFFFFFFF
+        steps.append("next4588e2_call")
+        if nv == 0xFFFFFFFF:
+            return _epilogue("end_exp_eof")
+    cur = nv
+    while True:
+        d = cur & 0xFF
+        if (ctype_table[(d + 1) & 0xFF] & 0x20) == 0:
+            break
+        edi += 1
+        buf.append(d)
+        nv = next(nxt) & 0xFFFFFFFF
+        steps.append("exp_digit_call")
+        if nv == 0xFFFFFFFF:
+            return _epilogue("end_exp_eof")
+        cur = nv
+    edi = 0
+    steps.append("exp_invalid_zero_edi")
+    return _epilogue("end_exp_invalid")
+
+
+def sprite_fn4586cb_head(flags10_byte: int,
+                          width_c: int,
+                          signmode_ecx: int,
+                          base_arg_ebx: int,
+                          ctype_table: bytes,
+                          seam_first_rets,
+                          seam_next_rets) -> dict:
+    """Int4586cb fn
+    @4586cb (slice 1468;
+    after fn4583b4 ret
+    @4586ca): push
+    esi/edi/es/ebp;
+    sub esp,10h; esi=
+    eax state; [esp+ch]
+    =edx va; [esp+4]=
+    ecx signmode; edx=
+    ebx basearg; edi=0
+    value; ecx=0 count;
+    [esp]=0 wsacc;
+    wsloop: call
+    457cd7 (1455) SEAM
+    getchar cur ebx;
+    ctype[(c+1)&ffh]
+    &2: [esp]++ loop;
+    flags&2 jne
+    @458843 negcheck
+    (1469, edi=0);
+    eax=[esi+ch] width;
+    [esi+ch]=eax-1;
+    eax==0 je 45883a
+    457cde disc negcheck;
+    eax=2bh; [esp+8]=
+    eax sign='+';
+    signmode==0 skip
+    sign consume;
+    ebx==2bh|2dh:
+    [esp]++; [esp+8]=
+    ebx; call 4588e2
+    SEAM next; ebx=eax;
+    ==-1 je negcheck;
+    basearg==0 auto:
+    ebx!=30h '0':
+    edx=0ah digitloop;
+    ==30h: ecx=1;
+    call next; ebx=nx;
+    ==-1 negcheck;
+    nx==78h'x'|58h'X':
+    call next; ebp=
+    [esp]+2; ecx=0;
+    [esp]=ebp; ebx=nx2;
+    ==-1 negcheck;
+    edx=10h digitloop;
+    else edx=8 digitloop
+    (ebx=peeked char);
+    basearg!=0:
+    ==10h && ebx==30h:
+    ecx=1 call next;
+    ebx=nx; ==-1
+    negcheck; nx x|X:
+    call next; [esp]+=2;
+    ecx=0; ebx=nx2;
+    ==-1 negcheck;
+    @4587f6 CUT digit
+    loop (1469)
+    (@4586cb-4587f6).
+    first rets=457cd7
+    getchars; next
+    rets=4588e2."""
+
+    steps = ["ws_skip_loop"]
+    flags = flags10_byte & 0xFF
+    first_it = iter(seam_first_rets)
+    next_it = iter(seam_next_rets)
+    wsacc = 0
+    while True:
+        ch = next(first_it) & 0xFFFFFFFF
+        steps.append("getchar457cd7_call")
+        ct = ctype_table[((ch & 0xFF) + 1) & 0xFF] & 0xFF
+        if (ct & 2) == 0:
+            break
+        wsacc += 1
+    state = {"flags10": flags, "wsacc": wsacc,
+             "count_ecx": 0, "value_edi": 0,
+             "sign_char": 0x2B, "width_new": None,
+             "base": None, "cur": ch & 0xFF}
+    if flags & 2:
+        steps.append("flag2_negcheck_cut")
+        return {"steps": steps, "branch": "done_clean",
+                "state": state}
+    width_old = width_c & 0xFFFFFFFF
+    state["width_new"] = (width_old - 1) & 0xFFFFFFFF
+    steps.append("width_dec_store")
+    if width_old == 0:
+        steps.append("width0_negcheck_cut")
+        return {"steps": steps, "branch": "done_width0",
+                "state": state}
+    cur = ch & 0xFF
+    steps.append("sign_check")
+    if (signmode_ecx & 0xFFFFFFFF) != 0 \
+            and cur in (0x2B, 0x2D):
+        steps.append("sign_consume")
+        wsacc += 1
+        state["wsacc"] = wsacc
+        state["sign_char"] = cur
+        nv = next(next_it) & 0xFFFFFFFF
+        steps.append("next4588e2_call")
+        if nv == 0xFFFFFFFF:
+            steps.append("sign_eof_negcheck_cut")
+            return {"steps": steps,
+                    "branch": "done_sign_eof",
+                    "state": state}
+        cur = nv & 0xFF
+        state["cur"] = cur
+    base = base_arg_ebx & 0xFFFFFFFF
+    count_ecx = 0
+    if base == 0:
+        steps.append("base_autodetect")
+        if cur != 0x30:
+            base = 0x0A
+        else:
+            count_ecx = 1
+            nv = next(next_it) & 0xFFFFFFFF
+            steps.append("next4588e2_call")
+            if nv == 0xFFFFFFFF:
+                state["count_ecx"] = count_ecx
+                steps.append("zero_eof_negcheck_cut")
+                return {"steps": steps,
+                        "branch": "done_eof_early",
+                        "state": state}
+            if (nv & 0xFF) in (0x78, 0x58):
+                steps.append("hex_prefix_consume")
+                nv2 = next(next_it) & 0xFFFFFFFF
+                steps.append("next4588e2_call")
+                wsacc += 2
+                state["wsacc"] = wsacc
+                count_ecx = 0
+                if nv2 == 0xFFFFFFFF:
+                    steps.append("hex_eof_negcheck_cut")
+                    state["count_ecx"] = count_ecx
+                    return {"steps": steps,
+                            "branch": "done_eof_early",
+                            "state": state}
+                cur = nv2 & 0xFF
+                base = 0x10
+            else:
+                cur = nv & 0xFF
+                base = 0x08
+    elif base == 0x10 and cur == 0x30:
+        steps.append("base16_zero_check")
+        count_ecx = 1
+        nv = next(next_it) & 0xFFFFFFFF
+        steps.append("next4588e2_call")
+        if nv == 0xFFFFFFFF:
+            state["count_ecx"] = count_ecx
+            steps.append("zero_eof_negcheck_cut")
+            return {"steps": steps,
+                    "branch": "done_eof_early",
+                    "state": state}
+        if (nv & 0xFF) in (0x78, 0x58):
+            steps.append("hex_prefix_consume")
+            nv2 = next(next_it) & 0xFFFFFFFF
+            steps.append("next4588e2_call")
+            wsacc += 2
+            state["wsacc"] = wsacc
+            count_ecx = 0
+            if nv2 == 0xFFFFFFFF:
+                steps.append("hex_eof_negcheck_cut")
+                state["count_ecx"] = count_ecx
+                return {"steps": steps,
+                        "branch": "done_eof_early",
+                        "state": state}
+            cur = nv2 & 0xFF
+        else:
+            cur = nv & 0xFF
+    state["base"] = base
+    state["cur"] = cur
+    state["count_ecx"] = count_ecx
+    steps.append("digitloop_ready")
+    return {"steps": steps, "branch": "digits_ready",
+            "state": state}
+
+
+def sprite_fn4586cb_tail(head_branch: str,
+                          flags10_byte: int,
+                          base: int, cur_char: int,
+                          count_ecx: int, wsacc: int,
+                          sign_char: int,
+                          seam_next_rets) -> dict:
+    """Int4586cb fn
+    @4587f6 (slice 1469;
+    digits_ready cut
+    from 1468; done_*
+    head branches land
+    @45883a/458843
+    negcheck directly):
+    negcheck @458843:
+    [esp+8]==2dh '-':
+    neg edi; ecx<=0
+    SIGNED ret ecx;
+    ecx+=wsacc [esp];
+    flags&1==0 ret ecx;
+    fetch dest disc
+    (far8 &4/ptr4 &8/
+    ptr4b else);
+    flags&10h WORD
+    [dest]=di else
+    DWORD[dest]=edi
+    (&20h test falls
+    through); ret ecx;
+    digitloop @4587f6:
+    eax=ebx cur; call
+    4588bb SEAM inline
+    digitval: 30..39h
+    -30h; else
+    tolower452448:
+    61..66h -57h else
+    10h; cmp eax,edx
+    base jge SIGNED
+    @458810 endcheck;
+    edi=edi*edx+eax;
+    inc ecx; call
+    4588e2 SEAM next;
+    ebx=nx; ==-1
+    negcheck; loop;
+    endcheck: ebx==
+    3ah ':' && flags
+    &80h: inc ecx;
+    call next; ebx=nx;
+    ==-1 negcheck;
+    digitval>=base
+    @45883a done;
+    edi=edi*edx+eax;
+    jmp endcheckloop;
+    else @45883a:
+    edx=esi eax=ebx
+    call 457cde SEAM
+    disc fallthrough
+    negcheck
+    (@4587f6-4588bb).
+    next rets=4588e2
+    fetches."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    def _digitval(c):
+        v = c & 0xFFFFFFFF
+        if 0x30 <= _s32(v) <= 0x39:
+            return (v - 0x30) & 0xFFFFFFFF
+        lv = v & 0xFF
+        if 0x41 <= lv <= 0x5A:
+            lv += 0x20
+        if 0x61 <= lv <= 0x66:
+            return lv - 0x57
+        return 0x10
+
+    flags = flags10_byte & 0xFF
+    steps = ["tail_entry"]
+    edi = 0
+    ecx = count_ecx & 0xFFFFFFFF
+    nxt = iter(seam_next_rets)
+    branch = None
+
+    def _negcheck(br):
+        steps.append("negcheck")
+        val = edi
+        if sign_char == 0x2D:
+            val = (-val) & 0xFFFFFFFF
+            steps.append("negate_value")
+        if _s32(ecx) <= 0:
+            steps.append("ret_ecx_le0")
+            return {"steps": steps, "branch": br,
+                    "ret_eax": ecx, "stores": {}}
+        total = (ecx + wsacc) & 0xFFFFFFFF
+        steps.append("total_add_wsacc")
+        if (flags & 1) == 0:
+            steps.append("ret_total_nostore")
+            return {"steps": steps, "branch": br,
+                    "ret_eax": total, "stores": {}}
+        steps.append("fetch_dest_store")
+        if flags & 0x10:
+            stores = {"dest_word": val & 0xFFFF}
+        else:
+            stores = {"dest_dword": val}
+        return {"steps": steps, "branch": br,
+                "ret_eax": total, "stores": stores}
+
+    if head_branch != "digits_ready":
+        return _negcheck("end_head_early")
+    steps.append("digit_loop")
+    cur = cur_char & 0xFFFFFFFF
+    base_v = base & 0xFFFFFFFF
+    while True:
+        dv = _digitval(cur)
+        if _s32(dv) >= _s32(base_v):
+            break
+        edi = (edi * base_v + dv) & 0xFFFFFFFF
+        ecx = (ecx + 1) & 0xFFFFFFFF
+        steps.append("next4588e2_call")
+        nv = next(nxt) & 0xFFFFFFFF
+        if nv == 0xFFFFFFFF:
+            return _negcheck("end_eof_negcheck")
+        cur = nv
+    steps.append("endcheck")
+    if (cur & 0xFF) == 0x3A and (flags & 0x80):
+        steps.append("colon_continue_loop")
+        while True:
+            ecx = (ecx + 1) & 0xFFFFFFFF
+            nv = next(nxt) & 0xFFFFFFFF
+            steps.append("next4588e2_call")
+            if nv == 0xFFFFFFFF:
+                return _negcheck("end_eof_negcheck")
+            cur = nv
+            dv = _digitval(cur)
+            if _s32(dv) >= _s32(base_v):
+                break
+            edi = (edi * base_v + dv) & 0xFFFFFFFF
+    steps.append("seam457cde_call")
+    return _negcheck("end_cde_negcheck")
+
+
+def sprite_fn4588bb(entry_eax: int) -> dict:
+    """Digit4588bb fn
+    @4588bb (slice 1470;
+    after fn4586cb ret
+    @4588ba): cmp eax,
+    30h jl SIGNED
+    @4588c9; cmp eax,
+    39h jg SIGNED
+    @4588c9; sub eax,
+    30h ret digit;
+    @4588c9: call
+    452448 (1244) SEAM
+    tolower32 inline
+    (low byte A-Z ->
+    +20h, upper kept);
+    cmp eax,61h jl
+    @4588dc; cmp eax,
+    66h jg @4588dc;
+    sub eax,57h ret
+    letter value;
+    @4588dc: eax=10h
+    ret sentinel
+    (@4588bb-4588e1)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    v = entry_eax & 0xFFFFFFFF
+    steps = ["digit_range_test"]
+    if 0x30 <= _s32(v) <= 0x39:
+        steps.append("digit_sub_ret")
+        return {"steps": steps, "branch": "digit",
+                "ret_eax": (v - 0x30) & 0xFFFFFFFF}
+    steps.append("tolower452448_call")
+    lo = v & 0xFF
+    if 0x41 <= lo <= 0x5A:
+        lo += 0x20
+    lv = (v & 0xFFFFFF00) | lo
+    if 0x61 <= _s32(lv) <= 0x66:
+        steps.append("letter_sub_ret")
+        return {"steps": steps, "branch": "letter",
+                "ret_eax": (lv - 0x57) & 0xFFFFFFFF}
+    steps.append("sentinel16_ret")
+    return {"steps": steps, "branch": "sentinel",
+            "ret_eax": 0x10}
+
+
+def sprite_fn4588e2(field_c_rem: int,
+                     flags10_byte: int,
+                     seam_getchar_ret: int) -> dict:
+    """Next4588e2 fn
+    @4588e2 (slice 1471;
+    after fn4588bb ret
+    @4588e1): push
+    ebx/edx; edx=eax
+    state; eax=[edx+
+    ch] rem; ebx=eax
+    -1; [edx+ch]=ebx
+    store dec ALWAYS;
+    test eax,eax je
+    @458900 eax=-1
+    ret (no getchar
+    call); eax=edx;
+    call 457cd7 (1455)
+    SEAM getchar;
+    BYTE[edx+10h]&2
+    je ret getchar;
+    !=0 @458900
+    eax=-1; pops ret
+    (@4588e2-458907).
+    field_c_new=rem-1
+    on ALL paths."""
+
+    steps = ["dec_store_test"]
+    rem = field_c_rem & 0xFFFFFFFF
+    new_field = (rem - 1) & 0xFFFFFFFF
+    if rem == 0:
+        steps.append("width0_neg1")
+        return {"steps": steps, "branch": "width0_neg1",
+                "ret_eax": 0xFFFFFFFF,
+                "field_c_new": new_field}
+    steps.append("getchar457cd7_call")
+    if flags10_byte & 2:
+        steps.append("flag2_neg1")
+        return {"steps": steps, "branch": "flag2_neg1",
+                "ret_eax": 0xFFFFFFFF,
+                "field_c_new": new_field}
+    steps.append("got_char_ret")
+    return {"steps": steps, "branch": "got_char",
+            "ret_eax": seam_getchar_ret & 0xFFFFFFFF,
+            "field_c_new": new_field}
+
+
+def sprite_fn458908(entry_eax: int, stop_bytes,
+                     bit_table8) -> dict:
+    """Mask458908 fn
+    @458908 (slice 1472;
+    after fn4588e2 ret
+    @458907): push
+    ebx/ecx/esi; esi=
+    eax mask; ecx=edx
+    stops; ebx=20h;
+    edx=0; call 44fa50
+    (1153) SEAM fill
+    zero 32b disc;
+    loop: dl=[ecx] c;
+    test dl,dl jne
+    body; done pops
+    ret eax=(last char
+    >>3 | entry if
+    empty); body:
+    eax=0 al=dl;
+    sar eax,3 idx;
+    dl&=7 edx&=ffh;
+    dl=bit_table[edx]
+    @45e014h; dh=
+    [esi+eax]; dh|=dl;
+    inc ecx; [esi+eax]
+    =dh; loop load
+    (@458908-458945).
+    No ']' stop (unlike
+    458277 scanset)."""
+
+    def _byte(i):
+        return stop_bytes[i] & 0xFF \
+            if 0 <= i < len(stop_bytes) else 0
+
+    steps = ["fill44fa50_zero"]
+    mask = [0] * 32
+    idx = 0
+    ret = entry_eax & 0xFFFFFFFF
+    steps.append("stop_loop")
+    while True:
+        c = _byte(idx)
+        if c == 0:
+            break
+        mask[c >> 3] |= bit_table8[c & 7] & 0xFF
+        ret = c >> 3
+        idx += 1
+    steps.append("ret_last_or_entry")
+    return {"steps": steps, "branch": "mask_done",
+            "ret_eax": ret, "mask": bytes(mask)}
+
+
+def sprite_fn458946(dst_lo: int, dst_hi: int,
+                     src_lo: int, src_hi: int) -> dict:
+    """Add458946 fn
+    @458946 (slice 1473;
+    after fn458908 ret
+    @458945): push
+    ebp/esi/edi/ecx/ebx;
+    esi=edx srcptr;
+    ebp=eax dstptr;
+    eax=[ebp] dstlo;
+    edx=[ebp+4] dsthi;
+    xchg esi,ebp (swap
+    ptrs); [ebp]=eax
+    [ebp+4]=edx (src:=
+    dst copy); ecx=
+    edx&7ff00000h;
+    ==0 je zero-src
+    @458971 (ebp=src);
+    cmp ecx,43300000h
+    jb @45897f;
+    xchg ebp,esi (back
+    dst); fallthrough
+    zero-dst @458971:
+    [ebp+4]=0 [ebp]=0
+    (target per path);
+    @45897f: edi=ecx;
+    ecx>>=14h; cx-=
+    3ffh; jb unsigned
+    zero-src; push edx
+    (dsthi save); eax=0;
+    edx=fff00000h;
+    cl>14h: sar edx,
+    15h; rcr eax,1;
+    cl-=15h; sar eax,
+    cl; else sar
+    edx,cl; [src+4 early]=src pair AND mask
+    (src[+4]&=edx,
+    src[0]&=eax);
+    not edx/eax; ebp=
+    esi(dentry); edx&=
+    [ebp+4]; eax&=
+    [ebp+0]; call
+    458a21 (1474) SEAM
+    inline normalize
+    (eax,edx,edi):
+    esiN=0|eax|ulus;
+    edx&fff00000h==0:
+    loopL edi-=100000h
+    (eax,eax)->(edx,edx)
+    adc x2 until
+    edx&fff00000h!=0;
+    else edx&ffe00000h
+    !=0 loopR edi+=
+    100000h shr edx;
+    rcr eax; rcr esiN;
+    until edx&ffe00000h
+    ==0; adc esiN,esiN;
+    adc eax,0; adc
+    edx,0; done:
+    edx&=fffffh;
+    edx|=edi; pop esi
+    (=saved dsthi);
+    edx!=0: esi&=
+    80000000h;
+    edx|=esi;
+    [dst+4]=edx
+    [dst+0]=eax ret
+    (@458946-4589d5).
+    Stored pair is
+    observable dst/src
+    slots; ret pair =
+    final eax/edx."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["load_dst_copy_src"]
+    eax = dst_lo & 0xFFFFFFFF
+    edx = dst_hi & 0xFFFFFFFF
+    s_lo = dst_lo & 0xFFFFFFFF
+    s_hi = dst_hi & 0xFFFFFFFF
+    d_lo = dst_lo & 0xFFFFFFFF
+    d_hi = dst_hi & 0xFFFFFFFF
+    ecx = edx & 0x7FF00000
+    if ecx == 0:
+        steps.append("zero_src")
+        return {"steps": steps, "branch": "zero_src",
+                "ret_pair": (0, edx),
+                "stores": {"src_lo": 0, "src_hi": 0,
+                           "dst_lo": d_lo,
+                           "dst_hi": d_hi}}
+    if ecx >= 0x43300000:
+        steps.append("zero_dst")
+        return {"steps": steps, "branch": "zero_dst",
+                "ret_pair": (0, edx),
+                "stores": {"src_lo": s_lo,
+                           "src_hi": s_hi,
+                           "dst_lo": 0, "dst_hi": 0}}
+    steps.append("align_mask")
+    edi = ecx
+    cx = ((ecx >> 0x14) - 0x3FF) & 0xFFFF
+    if (ecx >> 0x14) < 0x3FF:
+        steps.append("zero_src_exp_lt_bias")
+        return {"steps": steps, "branch": "zero_src",
+                "ret_pair": (0, edx),
+                "stores": {"src_lo": 0, "src_hi": 0,
+                           "dst_lo": d_lo,
+                           "dst_hi": d_hi}}
+    cl = cx & 0xFF
+    saved_dst_hi = edx
+    eax_m = 0
+    edx_m = 0xFFF00000
+    if cl > 0x14:
+        cf = (edx_m >> 20) & 1
+        edx_m = _s32(edx_m) >> 0x15 & 0xFFFFFFFF
+        eax_m = ((eax_m >> 1) | (cf << 31)) & 0xFFFFFFFF
+        cl2 = (cl - 0x15) & 0xFF
+        eax_m = (_s32(eax_m) >> (cl2 & 31)) & 0xFFFFFFFF
+    else:
+        edx_m = (_s32(edx_m) >> (cl & 31)) & 0xFFFFFFFF
+    s_hi = s_hi & edx_m
+    s_lo = s_lo & eax_m
+    steps.append("mask_src_and_dst")
+    edx_n = (~edx_m) & 0xFFFFFFFF
+    eax_n = (~eax_m) & 0xFFFFFFFF
+    edx_in = d_hi & edx_n
+    eax_in = d_lo & eax_n
+    steps.append("normalize458a21_inline")
+    esi_n = (eax_in | edx_in) & 0xFFFFFFFF
+    if esi_n == 0:
+        r_eax, r_edx, r_edi = eax_in, edx_in, edi
+    elif (edx_in & 0xFFF00000) == 0:
+        while True:
+            edi = (edi - 0x100000) & 0xFFFFFFFF
+            cf = (eax_in >> 31) & 1
+            eax_in = (eax_in << 1) & 0xFFFFFFFF
+            edx_in = ((edx_in << 1) & 0xFFFFFFFF) | cf
+            if (edx_in & 0xFFF00000) != 0:
+                break
+        r_eax, r_edx, r_edi = eax_in, edx_in, edi
+        r_edx = (r_edx & 0xFFFFF) | r_edi
+    else:
+        if (edx_in & 0xFFE00000) != 0:
+            cf = 0
+            while True:
+                edi = (edi + 0x100000) & 0xFFFFFFFF
+                cf_edx = edx_in & 1
+                edx_in >>= 1
+                cf_eax = eax_in & 1
+                eax_in = (eax_in >> 1) | (cf_edx << 31)
+                cf_esi = esi_n & 1
+                esi_n = (esi_n >> 1) | (cf_eax << 31)
+                cf = cf_esi
+                if (edx_in & 0xFFE00000) == 0:
+                    break
+            pre31 = (esi_n >> 31) & 1
+            esi_n = ((esi_n << 1) & 0xFFFFFFFF) | cf
+            eax_new = (eax_in + pre31) & 0xFFFFFFFF
+            edx_in = (edx_in + (1 if eax_new == 0
+                                and pre31 else 0)) \
+                & 0xFFFFFFFF
+            eax_in = eax_new
+            r_eax, r_edx, r_edi = eax_in, edx_in, edi
+        else:
+            r_eax, r_edx, r_edi = eax_in, edx_in, edi
+        r_edx = (r_edx & 0xFFFFF) | r_edi
+    steps.append("sign_or_store_dst")
+    r_edx2 = r_edx
+    if r_edx != 0:
+        r_edx2 = (r_edx | (saved_dst_hi & 0x80000000)) \
+            & 0xFFFFFFFF
+    return {"steps": steps, "branch": "added",
+            "ret_pair": (r_eax, r_edx2),
+            "stores": {"src_lo": s_lo, "src_hi": s_hi,
+                       "dst_lo": r_eax,
+                       "dst_hi": r_edx2}}
+
+
+def sprite_fn458a21(eax_in: int, edx_in: int,
+                     edi_in: int) -> dict:
+    """Norm458a21 fn
+    @458a21 (slice 1474;
+    after fn4589d6 ret
+    @458a20): esi=0;
+    esi|=eax; esi|=edx;
+    ==0 je ret regs
+    unchanged; edx&
+    fff00000h==0 loopL:
+    edi-=100000h;
+    eax+=eax (cf);
+    adc edx,edx;
+    edx&fff00000h==0
+    loop; jmp done;
+    edx&ffe00000h==0
+    je done; loopR:
+    edi+=100000h;
+    shr edx,1 (cf);
+    rcr eax,1 (cf);
+    rcr esi,1 (cf);
+    edx&ffe00000h!=0
+    loop; adc esi,esi
+    (cf from last rcr);
+    adc eax,0;
+    adc edx,0;
+    done: edx&=
+    fffffh; edx|=edi;
+    ret (eax,edx,edi)
+    (@458a21-458a71)."""
+
+    eax = eax_in & 0xFFFFFFFF
+    edx = edx_in & 0xFFFFFFFF
+    edi = edi_in & 0xFFFFFFFF
+    steps = ["sticky_or"]
+    esi = (eax | edx) & 0xFFFFFFFF
+    if esi == 0:
+        steps.append("zero_ret_unchanged")
+        return {"steps": steps, "branch": "zero_ret",
+                "ret_regs": (eax, edx, edi)}
+    if (edx & 0xFFF00000) == 0:
+        steps.append("loopL_shift_left")
+        while True:
+            edi = (edi - 0x100000) & 0xFFFFFFFF
+            cf = (eax >> 31) & 1
+            eax = (eax << 1) & 0xFFFFFFFF
+            edx = ((edx << 1) & 0xFFFFFFFF) | cf
+            if (edx & 0xFFF00000) != 0:
+                break
+    elif (edx & 0xFFE00000) != 0:
+        steps.append("loopR_shift_right")
+        cf = 0
+        while True:
+            edi = (edi + 0x100000) & 0xFFFFFFFF
+            cf_edx = edx & 1
+            edx >>= 1
+            cf_eax = eax & 1
+            eax = (eax >> 1) | (cf_edx << 31)
+            cf_esi = esi & 1
+            esi = (esi >> 1) | (cf_eax << 31)
+            cf = cf_esi
+            if (edx & 0xFFE00000) == 0:
+                break
+        pre31 = (esi >> 31) & 1
+        esi = ((esi << 1) & 0xFFFFFFFF) | cf
+        eax_new = (eax + pre31) & 0xFFFFFFFF
+        edx = (edx + (1 if eax_new == 0 and pre31
+                      else 0)) & 0xFFFFFFFF
+        eax = eax_new
+    steps.append("mask_or_exp")
+    edx = (edx & 0xFFFFF) | edi
+    return {"steps": steps, "branch": "normalized",
+            "ret_regs": (eax, edx, edi)}
+
+
+def sprite_fn4589d6(hex_bytes) -> dict:
+    """Hex4589d6 fn
+    @4589d6 (slice 1475;
+    after fn458a21 ret
+    @458a20): push
+    ebp/esi/edi/ecx/
+    ebx/edx; esi=eax
+    hexstr; edx=0 hi;
+    ecx=0 lo; eax=0;
+    loop: al=[esi];
+    ==0 je done;
+    edi=edx; ebx=ecx;
+    ecx+=ecx adc
+    edx,edx x2 (v<<2);
+    ecx+=ebx adc
+    edx,edi (v*5);
+    ecx+=ecx adc
+    edx,edx (v*10);
+    al&=0fh digit;
+    ecx+=eax adc
+    edx,0; esi++;
+    jmp loop; done:
+    eax=ecx lo;
+    edi=43300000h;
+    call 458a21 (1474)
+    SEAM inline
+    normalize; pop
+    ebp (dst ptr);
+    [ebp+4]=edx;
+    [ebp+0]=eax;
+    pops ret pair
+    (@4589d6-458a20).
+    hex incl NUL;
+    digit = byte&0fh
+    literal."""
+
+    steps = ["hex_accum_loop"]
+    lo = 0
+    hi = 0
+    idx = 0
+    while True:
+        b = hex_bytes[idx] & 0xFF \
+            if idx < len(hex_bytes) else 0
+        if b == 0:
+            break
+        v = ((hi << 32) | lo)
+        v = (v * 10 + (b & 0x0F)) & 0xFFFFFFFFFFFFFFFF
+        lo = v & 0xFFFFFFFF
+        hi = (v >> 32) & 0xFFFFFFFF
+        idx += 1
+    steps.append("normalize458a21_inline")
+    eax = lo
+    edx = hi
+    edi = 0x43300000
+    esi_n = (eax | edx) & 0xFFFFFFFF
+    if esi_n != 0:
+        if (edx & 0xFFF00000) == 0:
+            while True:
+                edi = (edi - 0x100000) & 0xFFFFFFFF
+                cf = (eax >> 31) & 1
+                eax = (eax << 1) & 0xFFFFFFFF
+                edx = ((edx << 1) & 0xFFFFFFFF) | cf
+                if (edx & 0xFFF00000) != 0:
+                    break
+        elif (edx & 0xFFE00000) != 0:
+            cf = 0
+            while True:
+                edi = (edi + 0x100000) & 0xFFFFFFFF
+                cf_edx = edx & 1
+                edx >>= 1
+                cf_eax = eax & 1
+                eax = (eax >> 1) | (cf_edx << 31)
+                cf_esi = esi_n & 1
+                esi_n = (esi_n >> 1) | (cf_eax << 31)
+                cf = cf_esi
+                if (edx & 0xFFE00000) == 0:
+                    break
+            pre31 = (esi_n >> 31) & 1
+            esi_n = ((esi_n << 1) & 0xFFFFFFFF) | cf
+            eax_new = (eax + pre31) & 0xFFFFFFFF
+            edx = (edx + (1 if eax_new == 0 and pre31
+                          else 0)) & 0xFFFFFFFF
+            eax = eax_new
+        edx = (edx & 0xFFFFF) | edi
+    steps.append("store_dst_pair")
+    return {"steps": steps, "branch": "hex_done",
+            "ret_pair": (eax, edx),
+            "stores": {"dst_lo": eax, "dst_hi": edx}}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
