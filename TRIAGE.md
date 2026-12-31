@@ -25320,6 +25320,181 @@ file at slicing completion, audit
 by owner before any integration.
 Next fn @44cc84 pending (1043+).
 
+## 5g881. Slice 1043 results (new tooling)
+
+Fn44cc84 HEAD @44cc84:
+saves/key byte lookup
+44e7e4 seam; repz cmpsb
+vs 44bb90h equal -> tail
+seam @44cda3; vs 44bb70h
+equal -> body seam
+@44cce4; else cmp3 seam
+@44cd4c (@44cc84-44cce4).
+Modelled: sprite_fn44cc84_head.
+Tests (NEW): targeted OK, assets
+1090/1090 (8.8s). Falsifier VERIFIED
+(diff-falsifier-s1043-max); 1043 CLOSED.
+
+## 5g882. Slice 1044 results (new tooling)
+
+Fn44cc84 BODY @44cce4:
+[esp+54h]=ebp entry ecx
+FULL test ==0 default
+45d498h; block0 copy16
+44bc70h fields 10h/44bb70h;
+block24 copy16 44bcd0h,
+IAT[473224h] seam inc ->
+field10, slot54 -> field14,
+ebx=2; jmp tail seam
+(@44cce4-44cda3). Modelled:
+sprite_fn44cc84_body.
+Tests (NEW): targeted OK, assets
+1091/1091 (8.8s). Falsifier VERIFIED
+(diff-falsifier-s1044-max); 1044 CLOSED.
+
+## 5g883. Slice 1045 results (new tooling)
+
+Fn44cc84 CMP3 @44cd4c:
+cmpsb vs 44bb60h equal ->
+block0 copy fields
+10h/44bb60h ebx=1 tail;
+differ -> block0 fields
+10h/strptr ebx=0 tail
+(@44cd4c-44cda3). Modelled:
+sprite_fn44cc84_cmp3.
+Tests (NEW): targeted OK, assets
+1092/1092 (8.6s). Falsifier VERIFIED
+(diff-falsifier-s1045-max); 1045 CLOSED.
+
+## 5g884. Slice 1046 results (new tooling)
+
+Fn44cc84 TAILHEAD @44cda3:
+vmethod[vt+38h] cmp
+8877001eh jne reporter1
+(45d4a4h) epilogue ret;
+IAT pair seam; vmethod38
+#2 SIGNED >=0 success
+seam @44ce82 else errtree
+seam @44ce11 (@44cda3-
+44ce82). Modelled:
+sprite_fn44cc84_tailhead.
+Tests (NEW): targeted OK, assets
+1093/1093 (8.6s). Falsifier VERIFIED
+(diff-falsifier-s1046-max); 1046 CLOSED.
+
+## 5g885. Slice 1047 results (new tooling)
+
+Fn44cc84 TAIL @44ce11:
+v38b==8877001eh reporter1
+(45d4dch) ret4 / ==78h
+reporter1 (45d514h) /
+==80070057h reporter1
+(45d554h) / else success
+stores [saved_edx]=esi,
+[saved_ebx]=local48 xor
+ret0 (@44ce11-44ce9a).
+Fn44cc84 COMPLETE.
+Modelled: sprite_fn44cc84_tailend.
+Tests (NEW): targeted OK, assets
+1094/1094. Falsifier VERIFIED
+(diff-falsifier-s1047-max); 1047 CLOSED.
+
+## 5g886. Slice 1048 results (new tooling)
+
+Fn44cea0 HEAD @44cea0:
+arg3 byte&1 test jne xor
+ret0; calloc 44dc6c seam
+(1,0dah) FULL test ==0
+reporter(2710h,handle)
+disc eax=1 ret10; else
+alloc seam @44ceeb
+(@44cea0-44ceeb). Modelled:
+sprite_fn44cea0_head.
+Tests (NEW): targeted OK, assets
+1095/1095 (8.7s). Falsifier VERIFIED
+(diff-falsifier-s1048-max + delta
+diff-falsifier-s1048-d-max); 1048 CLOSED.
+
+## 5g887. Slice 1049 results (new tooling)
+
+Fn44cea0 BODY @44ceeb:
+IAT 31ec/31f8 block seam;
+copy16 [arg1+8]; alloc[0]
+=block ptr; strlen
+[arg1+30h] seam copy ->
+alloc+4; call 44e2d8 disc;
+eax=1 ret10 (@44ceeb-
+44cf42). Fn44cea0
+COMPLETE. Modelled:
+sprite_fn44cea0_body.
+Tests (NEW): targeted OK, assets
+1096/1096 (9.1s). Falsifier VERIFIED
+(diff-falsifier-s1049-max); 1049 CLOSED.
+
+## 5g888. Slice 1050 results (new tooling)
+
+Fn44cf48 HEAD @44cf48:
+44e70c seam test ax WORD
+==0 register 44c178 disc;
+44fa50 fill disc; desc
+build seam; vmethod
+[vt+34h] SIGNED >=0 tail
+seam; ==80004005h
+reporter1 (45d594h) ret;
+else cmp tree seam
+(@44cf48-44d004). Modelled:
+sprite_fn44cf48_head.
+Tests (NEW): targeted OK, assets
+1097/1097 (9.5s). Falsifier VERIFIED
+(diff-falsifier-s1050-max + delta
+diff-falsifier-s1050-d-max); 1050 CLOSED.
+
+## 5g889. Slice 1051 results (new tooling)
+
+Fn44cf48 TAIL @44d004:
+SIGNED >=0 success store
+[ebp]=472184h xor ret0;
+==8877015eh reporter1
+(45d5fch); ==887700aah
+reporter1 (45d630h);
+else reporter1 (45d654h)
+all ret kept (@44d004-
+44d084). Fn44cf48
+COMPLETE. Modelled:
+sprite_fn44cf48_tail.
+Tests (NEW): targeted OK, assets
+1098/1098 (10.5s). Falsifier VERIFIED
+(diff-falsifier-s1051-max); 1051 CLOSED.
+
+## 5g890. Slice 1052 results (new tooling)
+
+Wrapper @44d088: push
+ecx/edx; eax=[4720a8h]
+push; edx=[eax] call
+[edx+10h] seam (no null
+gate); pops ret result
+(@44d088-44d097). Modelled:
+sprite_fn44d088. Tests
+(NEW): targeted OK, assets
+1099/1099 (8.6s). Falsifier VERIFIED
+(diff-falsifier-s1052-max); 1052 CLOSED.
+
+## 5g891. Checkpoint 1043-1052 (parallel full-five)
+
+Slices 1043-1052 verified & committed:
+fn44cc84 head+body+cmp3+tailhead+
+tailend (COMPLETE), fn44c790
+COMPLETE already, fn44cc04,
+fn44cc68, wrapper44d088.
+Suites (parallel, 24.9s): assets
+1099, engine 66, sdl 19, viewer 6,
+blk0 17 (1207 total) OK.
+Integration pause remains owner-
+direction: draft plan in SEPARATE
+file at slicing completion, audit
+by owner before any integration.
+Next fn @44d098 pending (1053+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

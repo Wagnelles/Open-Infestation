@@ -47675,6 +47675,404 @@ def sprite_fn44cc68(entry_eax: int,
             "lookup_key": entry_eax & 0xFF}
 
 
+def sprite_fn44cc84_head(entry_eax: int,
+                         seam_lookup_result: int,
+                         cmp_bb90_equal: bool,
+                         cmp_bb70_equal: bool,
+                         seam_tail_result: int,
+                         seam_body_result: int,
+                         seam_next_result: int) -> dict:
+    """Sprite fn @44cc84 HEAD
+    (slice 1043; after nop
+    pad @44cc83; entry
+    eax key/ebx/ecx/edx):
+    push esi/edi/ebp sub
+    esp,58h saves edx/ebx
+    ebp=ecx; edx=0 dl=al
+    key byte; eax=472158h
+    call 44e7e4 SEAM lookup;
+    edx=[eax] str ptr;
+    repz cmpsb 10h vs
+    44bb90h SEAM eq1: equal
+    eax=0 -> common tail
+    seam @44cda3 else sbb
+    idiom eax!=0; repz cmpsb
+    vs 44bb70h SEAM eq2:
+    equal eax=0 -> body seam
+    @44cce4 else jne cmp3
+    seam @44cd4c
+    (@44cc84-44cce4)."""
+    steps = ["lookup_save_key"]
+    if cmp_bb90_equal:
+        steps.append("cmp1_equal_tail_seam")
+        return {"steps": steps, "branch": "cmp1_eq_tail",
+                "ret_eax": seam_tail_result & 0xFFFFFFFF,
+                "lookup_key": entry_eax & 0xFF}
+    steps.append("cmp2_bb70")
+    if cmp_bb70_equal:
+        steps.append("cmp2_equal_body_seam")
+        return {"steps": steps, "branch": "cmp2_eq_body",
+                "ret_eax": seam_body_result & 0xFFFFFFFF,
+                "lookup_key": entry_eax & 0xFF}
+    steps.append("cmp3_next_seam")
+    return {"steps": steps, "branch": "cmp2_ne_next",
+            "ret_eax": seam_next_result & 0xFFFFFFFF,
+            "lookup_key": entry_eax & 0xFF}
+
+
+def sprite_fn44cc84_body(entry_ecx: int,
+                         seam_iat224_result: int,
+                         seam_tail_result: int) -> dict:
+    """Sprite fn44cc84 BODY
+    @44cce4 (slice 1044;
+    entry cmp2-equal, ebp=
+    entry ecx, ebx=0):
+    [esp+54h]=ebp FULL test
+    jne skip else [esp+54h]=
+    45d498h default str;
+    eax=ebx*3 edi=&local[0]
+    copy16 44bc70h seam;
+    [local+10h]=10h (edx),
+    [local+14h]=44bb70h;
+    ebx=1 ebp=(ebx*3)<<3=24
+    copy16 44bcd0h seam ->
+    local+24; esi=[esp+54h]
+    push call [473224h] IAT
+    SEAM; eax++; [local24+
+    14h]=esi; ebx=2;
+    [local24+10h]=eax;
+    jmp tail seam @44cda3
+    (@44cce4-44cda3)."""
+    steps = ["slot54_default_iat224"]
+    slot54 = entry_ecx & 0xFFFFFFFF
+    if slot54 == 0:
+        slot54 = 0x45D498
+    blk24_10 = (seam_iat224_result + 1) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "body_tail",
+            "ret_eax": seam_tail_result & 0xFFFFFFFF,
+            "slot54": slot54, "blk0_field10": 0x10,
+            "blk0_field14": 0x44BB70,
+            "blk24_field10": blk24_10,
+            "blk24_field14": slot54, "ebx_count": 2}
+
+
+def sprite_fn44cc84_cmp3(lookup_strptr: int,
+                         cmp_bb60_equal: bool,
+                         seam_tail_result: int) -> dict:
+    """Sprite fn44cc84 CMP3
+    @44cd4c (slice 1045;
+    entry cmp2-differ, edx=
+    lookup str ptr): ecx=10h
+    edi=44bb60h esi=edx
+    repz cmpsb SEAM eq3;
+    test eax jne @44cd8b
+    else copy16 44bc70h ->
+    local0, ebx=1,
+    [local+10h]=10h,
+    [local+14h]=44bb60h,
+    jmp tail @44cda3;
+    differ path: copy16,
+    [local+10h]=ecx(10h),
+    [local+14h]=edx strptr,
+    fallthrough tail
+    (@44cd4c-44cda3)."""
+    steps = ["cmp3_bb60"]
+    if cmp_bb60_equal:
+        steps.append("eq_block0_ebx1_tail")
+        return {"steps": steps, "branch": "cmp3_eq_tail",
+                "ret_eax": seam_tail_result & 0xFFFFFFFF,
+                "blk0_field10": 0x10, "blk0_field14": 0x44BB60,
+                "ebx_count": 1}
+    steps.append("ne_block0_tail")
+    return {"steps": steps, "branch": "cmp3_ne_tail",
+            "ret_eax": seam_tail_result & 0xFFFFFFFF,
+            "blk0_field10": 0x10,
+            "blk0_field14": lookup_strptr & 0xFFFFFFFF,
+            "ebx_count": 0}
+
+
+def sprite_fn44cc84_tailhead(seam_v38a_result: int,
+                             seam_rep_first: int,
+                             seam_31f8_result: int,
+                             seam_v38b_result: int,
+                             seam_next_result: int) -> dict:
+    """Sprite fn44cc84 TAILHEAD
+    @44cda3 (slice 1046;
+    entry any cmp path):
+    lea edx,[esp+48h] push
+    edx,0,ebx(count) push
+    eax=&local push eax obj
+    call [vt+38h] SEAM1;
+    cmp 8877001eh jne
+    reporter (45d4a4h,1,
+    handle) jmp epilogue
+    @44ce94 ret reporter
+    kept; equal: edi=
+    [esp+48h] local0 push
+    edi,42h call [4731ech]
+    IAT disc push eax call
+    [4731f8h] seam esi;
+    lea ecx,[esp+48h] push
+    ecx,eax(esi),ebx push
+    eax=&local2 push obj
+    call [vt+38h] SEAM2;
+    SIGNED test jge success
+    seam @44ce82 else cmp
+    tree seam @44ce11
+    (@44cda3-44ce82)."""
+    steps = ["vmethod38_first"]
+    if (seam_v38a_result & 0xFFFFFFFF) != 0x8877001E:
+        steps.append("reporter_first_epilogue")
+        return {"steps": steps, "branch": "rep_first_e94",
+                "ret_eax": seam_rep_first & 0xFFFFFFFF,
+                "reporter_code": 1}
+    steps.append("iat_pair_vmethod38_second")
+    if (seam_v38b_result & 0xFFFFFFFF) & 0x80000000:
+        steps.append("tree_next_seam")
+        return {"steps": steps, "branch": "errtree_next",
+                "ret_eax": seam_next_result & 0xFFFFFFFF,
+                "reporter_code": None}
+    steps.append("success_stores_seam")
+    return {"steps": steps, "branch": "success_next",
+            "ret_eax": seam_next_result & 0xFFFFFFFF,
+            "reporter_code": None}
+
+
+def sprite_fn44cc84_tailend(v38b_result: int,
+                         seam_rep_1e: int, seam_rep_78: int,
+                         seam_rep_57: int,
+                         saved_edx_outptr: int,
+                         saved_ebx_outptr: int,
+                         local48_value: int,
+                         seam_esi_result: int) -> dict:
+    """Sprite fn44cc84 TAIL
+    @44ce11 (slice 1047;
+    entry v38b<0 signed):
+    cmp 8877001eh jne next;
+    == reporter (45d4dch,1,
+    handle) ret4 kept;
+    cmp 88770078h jne next;
+    == reporter (45d514h,1)
+    ret4; cmp 80070057h
+    jne success; == reporter
+    (45d554h,1) ret4;
+    success @44ce82: eax=
+    [esp+4ch] saved edx
+    outptr store [eax]=esi
+    (31f8 result); edx=
+    [esp+50h] saved ebx
+    outptr eax=[esp+48h]
+    local48 store [edx]=eax;
+    xor eax epilogue ret4
+    (@44ce11-44ce9a approx,
+    ret @44ce99+4). Fn
+    COMPLETE."""
+    steps = ["errtree_cmps"]
+    v = v38b_result & 0xFFFFFFFF
+    if v == 0x8877001E:
+        steps.append("rep1e_ret4")
+        return {"steps": steps, "branch": "rep1e_ret4",
+                "ret_eax": seam_rep_1e & 0xFFFFFFFF,
+                "reporter_code": 1, "store_saved_edx": None,
+                "store_saved_ebx": None}
+    if v == 0x88770078:
+        steps.append("rep78_ret4")
+        return {"steps": steps, "branch": "rep78_ret4",
+                "ret_eax": seam_rep_78 & 0xFFFFFFFF,
+                "reporter_code": 1, "store_saved_edx": None,
+                "store_saved_ebx": None}
+    if v == 0x80070057:
+        steps.append("rep57_ret4")
+        return {"steps": steps, "branch": "rep57_ret4",
+                "ret_eax": seam_rep_57 & 0xFFFFFFFF,
+                "reporter_code": 1, "store_saved_edx": None,
+                "store_saved_ebx": None}
+    steps.append("success_stores_ret0")
+    return {"steps": steps, "branch": "success_ret0",
+            "ret_eax": 0, "reporter_code": None,
+            "store_saved_edx": seam_esi_result & 0xFFFFFFFF,
+            "store_saved_ebx": local48_value & 0xFFFFFFFF}
+
+
+def sprite_fn44cea0_head(arg3_byte: int,
+                         seam_calloc_result: int,
+                         seam_next_result: int) -> dict:
+    """Sprite fn @44cea0 HEAD
+    (slice 1048; after lea
+    pad @44ce9d): push
+    ebx/esi/edi/ebp; ebp=
+    arg1 [esp+14h]; test
+    BYTE arg3 [esp+1ch],1
+    jne xor eax jmp exit
+    @44cf3e ret0; edx=da h
+    eax=1 call 44dc6c SEAM
+    calloc; ebx=eax FULL
+    test jne alloc-next
+    seam @44ceeb else
+    reporter (2710h,handle)
+    disc eax=1 pops ret10
+    (@44cea0-44ceeb)."""
+    steps = ["arg3_bit0_gate"]
+    if arg3_byte & 1:
+        steps.append("flag_xor_ret0")
+        return {"steps": steps, "branch": "flag_ret0",
+                "ret_eax": 0}
+    steps.append("calloc44dc6c_call")
+    if (seam_calloc_result & 0xFFFFFFFF) == 0:
+        steps.append("allocfail_rep10000_ret1")
+        return {"steps": steps, "branch": "allocfail_ret1",
+                "ret_eax": 1}
+    steps.append("alloc_next_seam")
+    return {"steps": steps, "branch": "alloc_next",
+            "ret_eax": seam_next_result & 0xFFFFFFFF}
+
+
+def sprite_fn44cea0_body(seam_block_ptr: int,
+                         seam_strlen_len: int) -> dict:
+    """Sprite fn44cea0 BODY
+    @44ceeb (slice 1049;
+    entry alloc ok ebx=
+    alloc block, ebp=arg1):
+    push 10h,42h call
+    [4731ech] IAT disc;
+    push eax call [4731f8h]
+    IAT seam edi=block;
+    copy16 [ebp+8]->edi
+    seam; [ebx]=eax block
+    ptr store dword0;
+    strlen [ebp+30h] seam
+    (ecx=len+1 after
+    not/dec/inc); copy
+    str bytes -> alloc+4
+    seam; eax=472184h
+    edx=ebx call 44e2d8
+    SEAM disc; eax=1
+    epilogue ret10
+    (@44ceeb-44cf42). Fn
+    COMPLETE."""
+    steps = ["iat_block_copy16_store",
+             "str_copy_44e2d8_disc"]
+    return {"steps": steps, "branch": "alloc_body_ret1",
+            "ret_eax": 1,
+            "store_alloc_dword0": seam_block_ptr & 0xFFFFFFFF,
+            "copy16_bytes": 16,
+            "str_copy_len": seam_strlen_len & 0xFFFFFFFF}
+
+
+def sprite_fn44cf48_head(seam_e70c_result: int,
+                         seam_v34_result: int,
+                         seam_rep1_result: int,
+                         seam_next_result: int) -> dict:
+    """Sprite fn @44cf48 HEAD
+    (slice 1050; after lea
+    pad @44cf45): push
+    ebx/ecx/edx/esi/edi/ebp
+    sub esp,50h ebp=eax;
+    eax=472184h call 44e70c
+    SEAM; test ax,ax WORD je
+    edx=44c178h call 44e688
+    SEAM register-destroy;
+    ebx=50h eax=esp edx=0
+    call 44fa50 SEAM fill
+    disc; descriptor build
+    copy16 44bf60h seam +
+    fields seam; pushes
+    (91h,0,50h,44cea0h,
+    0,desc,obj) call
+    [vt+34h] SEAM; SIGNED
+    test jge tail seam
+    @44d072; cmp 80004005h
+    je reporter (45d594h,1,
+    handle) jmp epilogue
+    @44d07b ret kept; else
+    cmp tree seam
+    (@44cf48-44d004)."""
+    steps = ["e70c_word_test_maybe_register"]
+    if (seam_e70c_result & 0xFFFF) == 0:
+        steps.append("register_44c178_disc")
+    steps.append("fill_desc_vmethod34")
+    v = seam_v34_result & 0xFFFFFFFF
+    if v & 0x80000000:
+        steps.append("neg_cmp_first_code")
+        if v == 0x80004005:
+            steps.append("reporter_first_epilogue")
+            return {"steps": steps, "branch": "rep80004005_e94",
+                    "ret_eax": seam_rep1_result & 0xFFFFFFFF,
+                    "reporter_code": 1,
+                    "registered_destroy": (seam_e70c_result & 0xFFFF) == 0}
+        steps.append("tree_next_seam")
+        return {"steps": steps, "branch": "tree_next",
+                "ret_eax": seam_next_result & 0xFFFFFFFF,
+                "reporter_code": None,
+                "registered_destroy": (seam_e70c_result & 0xFFFF) == 0}
+    steps.append("tail_next_seam")
+    return {"steps": steps, "branch": "v34_next",
+            "ret_eax": seam_next_result & 0xFFFFFFFF,
+            "reporter_code": None,
+            "registered_destroy": (seam_e70c_result & 0xFFFF) == 0}
+
+
+def sprite_fn44cf48_tail(v34_result: int,
+                         seam_rep15e: int, seam_rep_aa: int,
+                         seam_rep_def: int) -> dict:
+    """Sprite fn44cf48 TAIL
+    @44d004 (slice 1051;
+    entry v34 result from
+    head): SIGNED >=0 ->
+    success @44d072:
+    [ebp+0]=472184h store,
+    xor eax ret0; <0 tree:
+    cmp 8877015eh jne next
+    reporter (45d5fch,1,
+    handle) own pops ret
+    kept; cmp 887700aah
+    jne default reporter
+    (45d630h,1) ret kept;
+    default reporter
+    (45d654h,1) ret kept
+    (@44d004-44d084). Fn
+    COMPLETE."""
+    steps = ["signed_gate"]
+    v = v34_result & 0xFFFFFFFF
+    if not (v & 0x80000000):
+        steps.append("success_store_xor_ret0")
+        return {"steps": steps, "branch": "success_ret0",
+                "ret_eax": 0, "reporter_code": None,
+                "store_field0": 0x472184}
+    steps.append("neg_tree_cmps")
+    if v == 0x8877015E:
+        steps.append("rep15e_ret")
+        return {"steps": steps, "branch": "rep15e_ret",
+                "ret_eax": seam_rep15e & 0xFFFFFFFF,
+                "reporter_code": 1, "store_field0": None}
+    if v == 0x887700AA:
+        steps.append("repaa_ret")
+        return {"steps": steps, "branch": "repaa_ret",
+                "ret_eax": seam_rep_aa & 0xFFFFFFFF,
+                "reporter_code": 1, "store_field0": None}
+    steps.append("repdef_ret")
+    return {"steps": steps, "branch": "repdef_ret",
+            "ret_eax": seam_rep_def & 0xFFFFFFFF,
+            "reporter_code": 1, "store_field0": None}
+
+
+def sprite_fn44d088(seam_v10_result: int) -> dict:
+    """Sprite wrapper fn
+    @44d088 (slice 1052;
+    after lea pad @44d085):
+    push ecx/edx; eax=
+    [4720a8h] obj push eax;
+    edx=[eax] vtable call
+    [edx+10h] SEAM (no obj
+    null gate in binary);
+    pop edx/ecx ret
+    eax=result (@44d088-
+    44d097)."""
+    steps = ["vmethod10_call"]
+    return {"steps": steps, "branch": "v10_ret",
+            "ret_eax": seam_v10_result & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
