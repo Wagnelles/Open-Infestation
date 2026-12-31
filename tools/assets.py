@@ -59504,6 +59504,463 @@ def sprite_fn4528f6_tailpart(days_edi: int,
             "secs_out": esi}
 
 
+def sprite_fn452a4a(seam_result: int) -> dict:
+    """Seamwrap fn
+    @452a4a (slice 1256;
+    after fn4528f6 ret
+    @452a49): call
+    DWORD [4626b4h]
+    SEAM indirect-glob;
+    add eax,0dah 218;
+    ret (@452a4a-
+    452a55).
+    eax entry arg to
+    seam disc itself."""
+    steps = ["call4626b4_add"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": (seam_result + 0xDA) & 0xFFFFFFFF}
+
+
+def sprite_fn452a56(g4726e4: int) -> dict:
+    """Global-get fn
+    @452a56 (slice 1257;
+    after fn452a4a ret
+    @452a55): mov eax,
+    [4726e4h] global;
+    ret (@452a56-
+    452a5b)."""
+    steps = ["load_global"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": g4726e4 & 0xFFFFFFFF}
+
+
+def sprite_fn452a66(arg0_eax: int,
+                    seam_init_result: int,
+                    seam_45774c_result: int,
+                    scan_buf,
+                    seam_454472_second_result: int,
+                    seam_ver_result: int,
+                    mask2_set) -> dict:
+    """Init fn
+    @452a66 (slice 1258;
+    after fn452a56 ret
+    @452a5b + jmps
+    @452a5c/452a61):
+    push ecx/esi sub
+    esp,104h; esi=eax
+    arg0; eax=edx call
+    4578f0 SEAM init:
+    [4726e0h]=esi;
+    [4726e4h]=eax;
+    eax FULL!=0 jne
+    main @452a98;
+    esi FULL==0 ->
+    push 1 call 45b4fc
+    SEAM disc fall main
+    else edx=0 jmp exit
+    @452b82 ret0;
+    main: 45774c SEAM
+    disc [462835h]=eax;
+    45b4f6 SEAM disc;
+    45b4f0 SEAM disc;
+    454472 SEAM disc
+    [462808h]=eax;
+    45b4ea SEAM disc;
+    ecx=0 454472 SEAM
+    disc-scansrc buf:
+    cl=BYTE buf0:
+    ==22h quote phase
+    @452ad9: idx++,
+    dl=byte==22h je
+    @452ae7 / dl==0
+    fall @452ae7:
+    BYTE==0 je store
+    @452b12 else idx++
+    jmp store;
+    else ws phase
+    @452aef: dl=
+    (byte+1)&FF ctype
+    &2!=0 je store-
+    loop @452b12;
+    BYTE==0 je store;
+    idx++ jmp wsloop;
+    store-loop @452b12:
+    ctype&2!=0 idx++
+    jmp store-loop
+    else [462804h]=
+    buf+idx scan_end;
+    esi!=0: 45b4f0
+    disc; 454472 SEAM
+    [46280ch]=eax;
+    45b4e4 SEAM ver:
+    ebx=eax; eax>>16
+    &FFFFh; WORD
+    [46283dh]=bx;
+    sar edx,8 BYTE
+    [46283bh]=dl;
+    al&0fh BYTE
+    [46283ch]=al;
+    edx=1 exit pops
+    ret eax=1 kept
+    (@452a66-452b8c).
+    mask2_set = ctype
+    idx ((b+1)&FF)
+    with bit1 set."""
+
+    def _u(v):
+        return v & 0xFFFFFFFF
+
+    steps = ["init_check"]
+    arg0 = _u(arg0_eax)
+    if _u(seam_init_result) == 0 and arg0 != 0:
+        steps.append("initfail_ret0")
+        return {"steps": steps, "branch": "initfail_ret0",
+                "ret_eax": 0, "stores": {}}
+    steps.append("main_seams_disc")
+    buf = scan_buf
+    idx = 0
+    if (buf[0] & 0xFF) == 0x22:
+        steps.append("quote_phase")
+        idx = 1
+        while True:
+            if (buf[idx] & 0xFF) == 0x22:
+                idx += 1
+                break
+            if (buf[idx] & 0xFF) == 0:
+                break
+            idx += 1
+    else:
+        steps.append("ws_phase_pre")
+        while True:
+            b = buf[idx] & 0xFF
+            if ((b + 1) & 0xFF) in mask2_set:
+                break
+            if b == 0:
+                break
+            idx += 1
+    steps.append("ws_skip_loop")
+    while ((buf[idx] & 0xFF) + 1 & 0xFF) in mask2_set:
+        if (buf[idx] & 0xFF) == 0:
+            break
+        idx += 1
+    # binary @452b12 loop tests ctype of current byte;
+    # NUL byte (idx at terminator) has ctype idx 1,
+    # handled by membership as supplied.
+    steps.append("stores_ver")
+    ver = _u(seam_ver_result)
+    stores = {
+        0x4726E0: arg0,
+        0x4726E4: _u(seam_init_result),
+        0x462835: _u(seam_45774c_result),
+        0x462804: idx,
+    }
+    if arg0 != 0:
+        stores[0x46280C] = _u(seam_454472_second_result)
+    stores[0x46283D] = ver & 0xFFFF
+    stores[0x46283B] = (ver >> 24) & 0xFF
+    stores[0x46283C] = (ver >> 16) & 0xF
+    return {"steps": steps, "branch": "done_ret1",
+            "ret_eax": 1, "stores": stores,
+            "scan_end": idx}
+
+
+def sprite_fn452b8d(seam_last_result: int) -> dict:
+    """Init2 fn
+    @452b8d (slice 1259;
+    after fn452a66 ret
+    @452b8c): push ebx/
+    ecx/esi/edi; esi=eax
+    edi=edx; push 0 call
+    45b4de SEAM disc:
+    ebx=eax; edx=edi;
+    eax=0; call 452a66
+    SEAM init (slice
+    1258 fn) disc;
+    eax=esi call 457539
+    SEAM disc; call
+    [4626f4h] SEAM disc;
+    eax=fs:8h seam-val;
+    esi=eax; call
+    [4626b4h] SEAM disc-
+    args; [eax]=esi
+    store disc;
+    eax=0xff call
+    457bc4 SEAM last;
+    pops ret eax=last
+    KEPT (@452b8d-
+    452bd2)."""
+    steps = ["seam_chain_disc"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_last_result & 0xFFFFFFFF}
+
+
+def sprite_fn452bd3(seam_last_result: int) -> dict:
+    """Init3 fn
+    @452bd3 (slice 1260;
+    after fn452b8d ret
+    @452bd2): ebx=eax;
+    call 457577 SEAM
+    disc; edx=0xffh;
+    eax=0; call 457c0f
+    SEAM disc; call
+    [4626f0h] SEAM disc;
+    push ebx call
+    45b4fc SEAM last;
+    NO ret @452bf1 (call
+    is 5B e8 0a890000 ends
+    @452bf2): FALL-THROUGH
+    into fn452bf2 prologue
+    @452bf2, eax=last KEPT
+    as next-segment input
+    (@452bd3-452bf2)."""
+    steps = ["seam_chain_disc"]
+    return {"steps": steps, "branch": "fallthrough_bf2",
+            "ret_eax": seam_last_result & 0xFFFFFFFF}
+
+
+def sprite_fn452bf2(entry_edx: int,
+                     seam_4565e7_result: int) -> dict:
+    """Gate fn
+    @452bf2 (slice 1261;
+    after fn452bd3 call
+    ends @452bf2):
+    push ebx/ecx/esi/edi;
+    edi=eax; esi=edx;
+    call 456b6e SEAM
+    disc; eax=63dfh;
+    ebx=[462898h] tz1;
+    edi=[edi] deref disc;
+    ecx=edx disc; edx=edi;
+    call 4568da SEAM disc;
+    eax=esi call 4565e7
+    SEAM gate: eax FULL
+    ==0 je skip @452c3c
+    else eax=63dfh;
+    ebx=tz1-[46289ch]
+    tz2; ecx=esi;
+    edx=edi; call 4568da
+    SEAM disc;
+    @452c3c: eax=esi
+    pops ret eax=
+    entry_edx KEPT
+    (@452bf2-452c42).
+    Fall-through entry
+    from fn452bd3 also
+    lands here (eax=
+    45b4fc result); ret
+    is entry-edx either
+    way."""
+    steps = ["seam456b6e_disc", "seam4568da_first_disc"]
+    if (seam_4565e7_result & 0xFFFFFFFF) == 0:
+        steps.append("skip_second")
+        branch = "skip_second"
+    else:
+        steps.append("seam4568da_second_disc")
+        branch = "do_second"
+    steps.append("ret_entry_edx")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": entry_edx & 0xFFFFFFFF}
+
+
+def sprite_fn452c43(seam_4626b4_result: int) -> dict:
+    """Wrap fn
+    @452c43 (slice 1262;
+    after fn452bf2 ret
+    @452c42): push ebx;
+    push edx; ebx=eax;
+    call [4626b4h] SEAM;
+    edx=eax+14h;
+    eax=ebx; call 452bf2
+    (slice 1261 fn; its
+    ret=entry edx per
+    slice 1261);
+    pop edx pop ebx ret
+    eax=edx-arg KEPT
+    (@452c43-452c59)."""
+    steps = ["call4626b4", "call452bf2_ret_edx"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": (seam_4626b4_result + 0x14) & 0xFFFFFFFF}
+
+
+def sprite_fn452c5a(entry_eax: int, ebx_base: int,
+                     edx_offset: int) -> dict:
+    """Digits2 fn
+    @452c5a (slice 1263;
+    after fn452c43 ret
+    @452c59): push ecx/
+    esi/edi sub esp,8;
+    edi=edx offset;
+    ecx=0ah; esi=esp;
+    cdq idiv ecx SIGNED
+    TRUNC by 10:
+    eax=q -> [esp];
+    edx=rem -> [esp+4];
+    dl=BYTE[esp] q&FF;
+    eax=ebx+edi dst;
+    dl+=30h;
+    [eax]=dl store;
+    bl=BYTE[esp+4]
+    rem&FF; bl+=30h;
+    [eax+1]=bl store;
+    add esp pops ret
+    eax=ebx+edi KEPT
+    (@452c5a-452c8c)."""
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["idiv10_trunc"]
+    a = _s32(entry_eax)
+    q = abs(a) // 10
+    if a < 0:
+        q = -q
+    rem = a - q * 10
+    dst = (ebx_base + edx_offset) & 0xFFFFFFFF
+    stores = {dst: ((q & 0xFF) + 0x30) & 0xFF,
+              (dst + 1) & 0xFFFFFFFF: ((rem & 0xFF) + 0x30) & 0xFF}
+    steps.append("stores_ret_dst")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": dst, "stores": stores}
+
+
+def sprite_fn452c8d(dst_base: int, f0: int, f4: int,
+                     f8: int, f0c: int, f10: int,
+                     f14: int, f18: int,
+                     m18_0: int, m18_1: int, m18_2: int,
+                     m10_0: int, m10_1: int, m10_2: int) -> dict:
+    """Datetime-fmt fn
+    @452c8d (slice 1264;
+    after fn452c5a ret
+    @452c8c): push ebx/
+    ecx/esi/edi sub8;
+    ecx=eax struct;
+    edi=edx dst buf;
+    eax=[ecx+18h] f18:
+    dl=BYTE[eax+45dfc0h]
+    ->[edi]; dl=BYTE
+    [eax+45dfc7h]->[edi+1];
+    al=BYTE[eax+45dfceh]
+    ->[edi+2]; [edi+3]=20h;
+    eax=[ecx+10h] f10:
+    dl=BYTE[eax+45df9c]
+    ->[edi+4]; dl=BYTE
+    [eax+45dfa8]->[edi+5];
+    al=BYTE[eax+45dfb4]
+    ->[edi+6]; [edi+7]=20h;
+    ebx=edi edx=8 eax=
+    [ecx+0ch] f0c call
+    452c5a digits2 (1263);
+    al=[edi+8] cmp 30h
+    '0' -> [edi+8]=20h;
+    [edi+0ah]=20h;
+    edx=0bh eax=[ecx+8]
+    f8 call digits2;
+    [edi+0dh]=3ah ':';
+    edx=0eh eax=[ecx+4]
+    f4 call digits2;
+    [edi+10h]=3ah;
+    edx=11h eax=[ecx]
+    f0 call digits2;
+    [edi+13h]=20h;
+    eax=[ecx+14h] f14
+    cdq idiv 64h 100
+    TRUNC: q->[esp]
+    r->[esp+4];
+    eax=q+13h 19;
+    edx=14h call digits2;
+    eax=r edx=16h
+    call digits2;
+    [edi+18h]=0ah;
+    eax=edi dst;
+    [edi+19h]=0;
+    ret eax=dst KEPT
+    (@452c8d-452d79).
+    Name bytes m18_*
+    =table bytes at
+    45dfc0/c7/ce+f18;
+    m10_* at 45df9c/
+    a8/b4+f10."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    def _dig2(buf, off, val):
+        a = _s32(val)
+        q = abs(a) // 10
+        if a < 0:
+            q = -q
+        rem = a - q * 10
+        buf[off] = ((q & 0xFF) + 0x30) & 0xFF
+        buf[off + 1] = ((rem & 0xFF) + 0x30) & 0xFF
+
+    steps = ["name18_stores", "name10_stores"]
+    buf = {}
+    buf[0] = m18_0 & 0xFF
+    buf[1] = m18_1 & 0xFF
+    buf[2] = m18_2 & 0xFF
+    buf[3] = 0x20
+    buf[4] = m10_0 & 0xFF
+    buf[5] = m10_1 & 0xFF
+    buf[6] = m10_2 & 0xFF
+    buf[7] = 0x20
+    steps.append("dig2_f0c")
+    _dig2(buf, 8, f0c)
+    if buf[8] == 0x30:
+        buf[8] = 0x20
+    buf[0x0A] = 0x20
+    steps.append("dig2_f8")
+    _dig2(buf, 0x0B, f8)
+    buf[0x0D] = 0x3A
+    steps.append("dig2_f4")
+    _dig2(buf, 0x0E, f4)
+    buf[0x10] = 0x3A
+    steps.append("dig2_f0")
+    _dig2(buf, 0x11, f0)
+    buf[0x13] = 0x20
+    steps.append("idiv100_century")
+    a = _s32(f14)
+    cq = abs(a) // 100
+    if a < 0:
+        cq = -cq
+    cr = a - cq * 100
+    steps.append("dig2_century_year")
+    _dig2(buf, 0x14, cq + 19)
+    steps.append("dig2_century_rem")
+    _dig2(buf, 0x16, cr)
+    buf[0x18] = 0x0A
+    buf[0x19] = 0
+    steps.append("ret_dst")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": dst_base & 0xFFFFFFFF,
+            "buf": buf}
+
+
+def sprite_fn452d7a(entry_edx: int) -> dict:
+    """Compose fn
+    @452d7a (slice 1265;
+    after fn452c8d ret
+    @452d79): push ebx
+    sub esp,24h;
+    ebx=edx dst;
+    edx=esp buf temp;
+    call 452bf2 (1261) disc
+    (eax entry struct,
+    edx buf); ret eax=buf
+    disc-threaded;
+    edx=ebx dst;
+    call 452c8d (1264)
+    fmt: eax=buf threaded,
+    edx=dst; its ret=
+    dst entry edx kept;
+    add esp pop ebx ret
+    eax=entry_edx KEPT
+    (@452d7a-452d92)."""
+    steps = ["call452bf2_disc", "call452c8d_ret_dst"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": entry_edx & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
