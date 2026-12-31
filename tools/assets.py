@@ -68330,6 +68330,806 @@ def sprite_fn4564ce(f20_mode: int, f1C_val: int,
             "quot7": quot, "rem7": rem, "sel": sel}
 
 
+def sprite_fn4565b3(a_idx: int, b_idx: int,
+                     seam_days_a: int,
+                     seam_days_b: int) -> dict:
+    """Cmp4565b3 fn
+    @4565b3 (slice 1406;
+    after fn4564ce ret
+    @4565b2): push
+    ecx/esi; ecx=edx b
+    struct; esi=[eax+10h]
+    a idx; cmp esi,
+    [edx+10h] b idx;
+    jle SIGNED @4565c7
+    else eax=1 ret1;
+    @4565c7 cmp esi,
+    [ecx+10h]; jl SIGNED
+    ret0 @4565e2;
+    >= equal: edx=ebx
+    year; call 4564ce
+    (1405) days(a) SEAM;
+    esi=eax; edx=ebx;
+    eax=ecx call 4564ce
+    days(b) SEAM;
+    cmp esi,eax; jg
+    SIGNED ret1 else
+    xor eax ret0
+    (@4565b3-4565e6)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["idx_cmp"]
+    a = _s32(a_idx)
+    b = _s32(b_idx)
+    if a > b:
+        steps.append("gt_idx_ret1")
+        return {"steps": steps, "branch": "gt_idx",
+                "ret_eax": 1}
+    if a < b:
+        steps.append("lt_idx_ret0")
+        return {"steps": steps, "branch": "lt_idx",
+                "ret_eax": 0}
+    steps.append("days_calls")
+    if _s32(seam_days_a) > _s32(seam_days_b):
+        steps.append("gt_days_ret1")
+        return {"steps": steps, "branch": "gt_days",
+                "ret_eax": 1}
+    steps.append("le_days_ret0")
+    return {"steps": steps, "branch": "le_days",
+            "ret_eax": 0}
+
+
+def sprite_fn4565e7_head(first_byte: int,
+                           seam_cmp4565b3: int,
+                           a_f10_idx: int, lo_f20_mode: int,
+                           lo_f10_idx: int,
+                           seam_divchk456493: int) -> dict:
+    """RangeHEAD4565e7 fn
+    @4565e7 (slice 1407;
+    after fn4565b3 ret
+    @4565e6): push
+    ebx/ecx/edx/esi/
+    edi/ebp; sub esp,1ch;
+    ecx=eax struct A;
+    eax=[4628e6h] global
+    str ptr; dl=BYTE[eax]
+    first byte; edi=0;
+    dl==0 je exit
+    @45689b (ret edi=0,
+    [A+20h]=0 store);
+    edx=462874h B; eax=
+    462850h C; ebx=
+    [ecx+14h] A year;
+    call 4565b3 (1406)
+    SEAM cmp(C,B,year);
+    [esp+14h]=eax cmp1;
+    eax==0: esi=C ebx=B
+    (lo=C) @456629 else
+    esi=B ebx=C (lo=B);
+    eax=[ecx+14h]+76ch;
+    ebp=[ecx+10h] A idx;
+    call 456493 (1404)
+    SEAM divchk; edx=eax;
+    lea eax,[ebp+ebp];
+    edx!=0 leap loads
+    [eax+45dff2h]/[eax+
+    45dff0h] else plain
+    [eax+45dfd8h]/[eax+
+    45dfd6h]; sar16 both;
+    edx-=eax monthlen
+    -> [esp+0ch];
+    edx=0; eax=[esi+20h]
+    lo mode; [esp+10h]=0
+    flag; eax!=0 jne
+    mode path @456737
+    (1408); ==0: eax=
+    [esi+10h] lo idx;
+    cmp ebp,eax jle
+    SIGNED @456695:
+    > edi=1 merge
+    @456770; jne merge
+    (edi0); == equal
+    compute bounds
+    @45669b (1408)
+    (@4565e7-456695).
+    lo_* = post-order
+    selected struct."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["enter"]
+    if (first_byte & 0xFF) == 0:
+        steps.append("early_exit0")
+        return {"steps": steps, "branch": "early_exit",
+                "ret_edi": 0, "cmp1": None,
+                "lo_is_b": None, "monthlen": None}
+    steps.append("cmp4565b3_call")
+    cmp1 = seam_cmp4565b3 & 0xFFFFFFFF
+    lo_is_b = cmp1 != 0
+    steps.append("order_lo_hi")
+    steps.append("divchk456493_call")
+    cum_leap = [365, 0, 31, 60, 91, 121, 152, 182, 213,
+                244, 274, 305, 335, 366]
+    cum_plain = [0, 0, 31, 59, 90, 120, 151, 181, 212,
+                 243, 273, 304, 334, 365]
+    cum = cum_leap if (seam_divchk456493 & 0xFFFFFFFF) != 0 \
+        else cum_plain
+    idx = a_f10_idx & 0xFFFFFFFF
+    monthlen = cum[idx + 2] - cum[idx + 1]
+    steps.append("monthlen_compute")
+    if (lo_f20_mode & 0xFFFFFFFF) != 0:
+        steps.append("mode_path")
+        return {"steps": steps, "branch": "mode_path",
+                "ret_edi": 0, "cmp1": cmp1,
+                "lo_is_b": lo_is_b, "monthlen": monthlen}
+    steps.append("idx_cmp")
+    a = _s32(idx)
+    lo = _s32(lo_f10_idx)
+    if a > lo:
+        steps.append("idx_gt_merge1")
+        return {"steps": steps, "branch": "merge",
+                "ret_edi": 1, "cmp1": cmp1,
+                "lo_is_b": lo_is_b, "monthlen": monthlen}
+    if a < lo:
+        steps.append("idx_lt_merge0")
+        return {"steps": steps, "branch": "merge",
+                "ret_edi": 0, "cmp1": cmp1,
+                "lo_is_b": lo_is_b, "monthlen": monthlen}
+    steps.append("idx_equal_compute")
+    return {"steps": steps, "branch": "equal_compute",
+            "ret_edi": 0, "cmp1": cmp1,
+            "lo_is_b": lo_is_b, "monthlen": monthlen}
+
+
+def sprite_fn4565e7_phasea(a_f18: int, lo_f18: int,
+                             a_fC: int, lo_fC: int,
+                             monthlen: int,
+                             lo_mode: int, lo_f1C: int,
+                             a_f1C: int,
+                             seam_divchk456493: int) -> dict:
+    """RangeA4565e7 fn
+    @456695-45676c (slice
+    1408; phase A equal/
+    mode paths from head
+    1407): MODE!=0
+    @456737: edx=lo_f1C;
+    mode==1: call 456493
+    (A year+1900) SEAM;
+    !=0: eax=[45dfdah]
+    sar16 (=59); edx>59
+    SIGNED inc edx;
+    dec edx (mode1 only);
+    cmp edx,A_f1C: jg
+    SIGNED merge edi0;
+    edi=1; cmp jne merge
+    edi1; == flag=edi;
+    MODE==0 equal idx
+    @45669b: edx=A_f18+7
+    -lo_f18; idiv7 trunc
+    rem1; bound1=A_fC-
+    rem1->[esp]; edx=
+    A_f18+6-lo_f18;
+    idiv7 rem2; bound2=
+    A_fC-1-rem2->[esp+8];
+    lo_fC==5: t=monthlen
+    -7; t>=bound1 jge
+    SIGNED merge edi0;
+    t<bound2 jl merge
+    edi1; else flag=edi1;
+    lo_fC!=5: t=7*(lo_fC
+    -1)+1; t>bound1 jg
+    merge edi0; t<=
+    bound2 jle merge
+    edi1; else flag=edi1
+    (@456695-45676c).
+    merge @456770: flag
+    [esp+10h]==0 skip
+    4568aa call (1409)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    def _rem7(num):
+        q = abs(num) // 7
+        if num < 0:
+            q = -q
+        return num - q * 7
+
+    steps = ["phasea"]
+    if (lo_mode & 0xFFFFFFFF) != 0:
+        steps.append("mode_path")
+        edx = _s32(lo_f1C)
+        if (lo_mode & 0xFFFFFFFF) == 1:
+            steps.append("divchk456493_call")
+            if (seam_divchk456493 & 0xFFFFFFFF) != 0:
+                if edx > 59:
+                    edx += 1
+                    steps.append("inc_lim")
+            edx -= 1
+            steps.append("dec_edx")
+        a1c = _s32(a_f1C)
+        if edx > a1c:
+            steps.append("merge_edi0")
+            return {"steps": steps, "branch": "merge",
+                    "edi_out": 0, "flag_out": 0}
+        if edx != a1c:
+            steps.append("merge_edi1")
+            return {"steps": steps, "branch": "merge",
+                    "edi_out": 1, "flag_out": 0}
+        steps.append("flag_set_edi1")
+        return {"steps": steps, "branch": "flag_set",
+                "edi_out": 1, "flag_out": 1}
+    steps.append("equal_bounds")
+    rem1 = _rem7(_s32(a_f18) + 7 - _s32(lo_f18))
+    bound1 = _s32(a_fC) - rem1
+    rem2 = _rem7(_s32(a_f18) + 6 - _s32(lo_f18))
+    bound2 = _s32(a_fC) - 1 - rem2
+    steps.append("bounds_computed")
+    if (lo_fC & 0xFFFFFFFF) == 5:
+        steps.append("fc5_test")
+        t = monthlen - 7
+        if t >= bound1:
+            steps.append("merge_edi0")
+            return {"steps": steps, "branch": "merge",
+                    "edi_out": 0, "flag_out": 0}
+        if t < bound2:
+            steps.append("merge_edi1")
+            return {"steps": steps, "branch": "merge",
+                    "edi_out": 1, "flag_out": 0}
+        steps.append("flag_set_edi1")
+        return {"steps": steps, "branch": "flag_set",
+                "edi_out": 1, "flag_out": 1}
+    steps.append("fcn5_test")
+    t = 7 * (_s32(lo_fC) - 1) + 1
+    if t > bound1:
+        steps.append("merge_edi0")
+        return {"steps": steps, "branch": "merge",
+                "edi_out": 0, "flag_out": 0}
+    if t <= bound2:
+        steps.append("merge_edi1")
+        return {"steps": steps, "branch": "merge",
+                "edi_out": 1, "flag_out": 0}
+    steps.append("flag_set_edi1")
+    return {"steps": steps, "branch": "flag_set",
+            "edi_out": 1, "flag_out": 1}
+
+
+def sprite_fn4565e7_tail(edi_in: int, flag_in: int,
+                          cmp1: int, a_idx: int,
+                          hi_mode: int, hi_idx: int,
+                          a_f18: int, hi_f18: int,
+                          a_fC: int, hi_fC: int,
+                          monthlen: int, hi_f1C: int,
+                          a_f1C: int,
+                          seam_divchk456493: int,
+                          seam_cmp_lo4568aa: int,
+                          seam_cmp_hi4568aa: int) -> dict:
+    """RangeTAIL4565e7 fn
+    @456770-45689b (slice
+    1409; merge+phaseB):
+    cmp [esp+10h] flag,0
+    je @45678d; !=0:
+    edx=esi lo eax=ecx A
+    call 4568aa (1406 is
+    4565b3; 4568aa next
+    slice) SEAM; sete al
+    edi=(ret==0);
+    @45678d edi!=0 jne
+    phaseB @4567a4 else
+    edx=cmp1 [esp+14h]:
+    ==0 je exit (ret0)
+    else edi=cmp1 exit;
+    PHASEB: eax=[ebx+20h]
+    hi mode; esi=0;
+    mode!=0 jne modeB
+    @456847; ==0: eax=
+    [ebx+10h] hi idx;
+    cmp A idx,eax jle
+    @4567bf: > edi=0
+    tail @456880; jne
+    tail (edi kept);
+    ==equal: bounds like
+    phaseA (1408) with
+    hi fields, edi=0;
+    hi_fC==5: t=month-7;
+    t>=boundB1 jge ->
+    edi=1 tail; boundB2
+    >t jg tail edi0 else
+    esi=1 tail; hi_fC!=5:
+    t=7(fC-1)+1; t>bound
+    B1 jg edi1 tail;
+    boundB2>=t jge tail
+    edi0 else esi1;
+    MODEB @456847: edx=
+    hi_f1C; mode==1:
+    456493 seam!=0 lim59
+    inc-if->; dec; cmp
+    edx,A_f1C: jg tail
+    (edi kept); edi=0;
+    jne tail; == esi1;
+    TAIL @456880: esi!=0
+    edx=ebx hi eax=ecx
+    call 4568aa SEAM;
+    edi=eax FULL;
+    eax=cmp1; ==0 je
+    exit; edi=cmp1-edi;
+    EXIT @45689b: eax=edi
+    [ecx+20h]=edi store
+    ret (@456770-45689b)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    def _rem7(num):
+        q = abs(num) // 7
+        if num < 0:
+            q = -q
+        return num - q * 7
+
+    steps = ["merge"]
+    edi = edi_in & 0xFFFFFFFF
+    if (flag_in & 0xFFFFFFFF) != 0:
+        steps.append("cmp_lo4568aa_sete")
+        edi = 1 if (seam_cmp_lo4568aa & 0xFFFFFFFF) == 0 else 0
+    steps.append("edi_test")
+    if edi == 0:
+        if (cmp1 & 0xFFFFFFFF) == 0:
+            steps.append("exit0")
+            return {"steps": steps, "branch": "exit0",
+                    "ret_eax": 0, "store20": 0}
+        steps.append("exit_cmp1")
+        return {"steps": steps, "branch": "exit_cmp1",
+                "ret_eax": cmp1 & 0xFFFFFFFF,
+                "store20": cmp1 & 0xFFFFFFFF}
+    steps.append("phaseB")
+    esi = 0
+    ai = _s32(a_idx)
+    if (hi_mode & 0xFFFFFFFF) == 0:
+        hi = _s32(hi_idx)
+        if ai > hi:
+            steps.append("idx_gt_edi0_tail")
+            edi = 0
+        elif ai != hi:
+            steps.append("idx_lt_tail")
+        else:
+            steps.append("equal_boundsB")
+            rem1 = _rem7(_s32(a_f18) + 7 - _s32(hi_f18))
+            bound1 = _s32(a_fC) - rem1
+            rem2 = _rem7(_s32(a_f18) + 6 - _s32(hi_f18))
+            bound2 = _s32(a_fC) - 1 - rem2
+            edi = 0
+            if (hi_fC & 0xFFFFFFFF) == 5:
+                steps.append("fc5B_test")
+                t = monthlen - 7
+                if t >= bound1:
+                    edi = 1
+                    steps.append("edi1_tail")
+                elif bound2 > t:
+                    steps.append("tail_edi0")
+                else:
+                    esi = 1
+                    steps.append("esi1_tail")
+            else:
+                steps.append("fcn5B_test")
+                t = 7 * (_s32(hi_fC) - 1) + 1
+                if t > bound1:
+                    edi = 1
+                    steps.append("edi1_tail")
+                elif bound2 >= t:
+                    steps.append("tail_edi0")
+                else:
+                    esi = 1
+                    steps.append("esi1_tail")
+    else:
+        steps.append("modeB_path")
+        edx = _s32(hi_f1C)
+        if (hi_mode & 0xFFFFFFFF) == 1:
+            steps.append("divchk456493_call")
+            if (seam_divchk456493 & 0xFFFFFFFF) != 0:
+                if edx > 59:
+                    edx += 1
+            edx -= 1
+            steps.append("dec_edx")
+        a1c = _s32(a_f1C)
+        if edx > a1c:
+            steps.append("gt_tail_edi_kept")
+        else:
+            edi = 0
+            if edx != a1c:
+                steps.append("ne_tail_edi0")
+            else:
+                esi = 1
+                steps.append("eq_esi1_tail")
+    steps.append("tail880")
+    if esi != 0:
+        steps.append("cmp_hi4568aa_call")
+        edi = seam_cmp_hi4568aa & 0xFFFFFFFF
+    c1 = cmp1 & 0xFFFFFFFF
+    if c1 == 0:
+        steps.append("exit_edi")
+        return {"steps": steps, "branch": "phaseB_ret",
+                "ret_eax": edi, "store20": edi}
+    edi = (c1 - edi) & 0xFFFFFFFF
+    steps.append("exit_cmp1_minus_edi")
+    return {"steps": steps, "branch": "phaseB_ret",
+            "ret_eax": edi, "store20": edi}
+
+
+def sprite_fn4568aa(a_f8: int, b_f8: int,
+                     a_f4: int, b_f4: int,
+                     a_f0: int, b_f0: int) -> dict:
+    """Cmp4568aa fn
+    @4568aa (slice 1410;
+    after fn4565e7 ret
+    @4568a9): ecx=[eax+8]
+    a8; esi=[edx+8] b8;
+    ebx=0; cmp ecx,esi
+    jl SIGNED @4568ce
+    ebx=1; jne ret0;
+    ==: ecx=[eax+4] a4;
+    ebp=[edx+4] b4; cmp
+    jl ebx=1; jne ret0;
+    ==: eax=[eax] a0;
+    cmp eax,[edx] b0;
+    jge SIGNED ret0
+    else ebx=1; ret eax=
+    ebx (@4568aa-4568d9).
+    Lexicographic signed
+    [8],[4],[0]: ret1 iff
+    a<b any deciding
+    field else 0."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["cmp_f8"]
+    if _s32(a_f8) < _s32(b_f8):
+        steps.append("lt_f8_ret1")
+        return {"steps": steps, "branch": "lt_f8",
+                "ret_eax": 1}
+    if _s32(a_f8) != _s32(b_f8):
+        steps.append("gt_f8_ret0")
+        return {"steps": steps, "branch": "gt_f8",
+                "ret_eax": 0}
+    steps.append("cmp_f4")
+    if _s32(a_f4) < _s32(b_f4):
+        steps.append("lt_f4_ret1")
+        return {"steps": steps, "branch": "lt_f4",
+                "ret_eax": 1}
+    if _s32(a_f4) != _s32(b_f4):
+        steps.append("gt_f4_ret0")
+        return {"steps": steps, "branch": "gt_f4",
+                "ret_eax": 0}
+    steps.append("cmp_f0")
+    if _s32(a_f0) < _s32(b_f0):
+        steps.append("lt_f0_ret1")
+        return {"steps": steps, "branch": "lt_f0",
+                "ret_eax": 1}
+    steps.append("ge_f0_ret0")
+    return {"steps": steps, "branch": "ge_f0",
+            "ret_eax": 0}
+
+
+def sprite_fn4568da(days_base: int, total_seconds: int,
+                     count_ebx: int, out_ptr: int,
+                     seam_divchk_list) -> dict:
+    """Timesplit4568da fn
+    @4568da (slice 1411;
+    after fn4568aa ret
+    @4568d9): push
+    esi/edi/ebp; edi=eax
+    days base; esi=edx
+    total secs; eax=ebx
+    count; cmp edx,
+    a8c0h jae UNSIGNED
+    @456907; ebx<=0
+    SIGNED jle @456907;
+    else esi=edx+15180h
+    -ebx; div 15180h U:
+    edi+=quot; edi--;
+    jmp split @456916;
+    @456907: ebx=15180h;
+    esi-=eax count; div:
+    edi+=quot;
+    @456916: ebx=15180h;
+    eax=esi div -> rem
+    secs-of-day; /0e10h
+    hours->[ecx+8];
+    rem%%3600 /3ch
+    mins->[ecx+4];
+    rem%%60 secs->[ecx];
+    ebx=16eh; eax=edi div
+    -> quot years edx
+    saved; eax=quot*73
+    (*8+1 *8+1) *5=365q
+    via shl/add chain;
+    ebx=edi-365q;
+    quot>0 U: ebx-=
+    (quot-1)>>2 U;
+    eax=edx+76ch call
+    456493 (1404) SEAM1;
+    eax+=16dh; loop
+    @45698d: ebx<eax U
+    exit else edx++;
+    ebx-=eax loop (eax
+    fixed);
+    esi=45dfd8h plain;
+    [ecx+14h]=edx year;
+    eax=edx+76ch call
+    456493 SEAM2; !=0
+    esi=45dff2h leap;
+    ebp=1fh; eax=ebx div
+    -> month est; edx=
+    [esi+eax*2] sar16
+    cum[m+1]; ebx>=edx
+    U inc eax month;
+    [ecx+10h]=eax;
+    eax=movsx WORD
+    [esi+eax*2] cum[m];
+    ebx-=eax; ebx++;
+    [ecx+0ch]=ebx day;
+    eax=edi+1 div7 U:
+    [ecx+18h]=edx rem
+    weekday; eax=ecx
+    pops ret out ptr
+    (@4568da-4569ee).
+    Tables 1405 cum."""
+
+    steps = ["days_adjust"]
+    edi = days_base & 0xFFFFFFFF
+    total = total_seconds & 0xFFFFFFFF
+    cnt = count_ebx & 0xFFFFFFFF
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    if total < 0xA8C0 and _s32(cnt) > 0:
+        steps.append("adjust_path")
+        esi = (total + 0x15180 - cnt) & 0xFFFFFFFF
+        edi = (edi + esi // 0x15180) & 0xFFFFFFFF
+        edi = (edi - 1) & 0xFFFFFFFF
+    else:
+        steps.append("direct_path")
+        esi = (total - cnt) & 0xFFFFFFFF
+        edi = (edi + esi // 0x15180) & 0xFFFFFFFF
+    rem_day = esi % 0x15180
+    hours = rem_day // 0xE10
+    rem_h = rem_day % 0xE10
+    minutes = rem_h // 0x3C
+    seconds = rem_h % 0x3C
+    steps.append("time_split")
+    q = edi // 0x16E
+    ebx = (edi - 365 * q) & 0xFFFFFFFF
+    if q > 0:
+        ebx = (ebx - ((q - 1) >> 2)) & 0xFFFFFFFF
+    steps.append("divchk1_call")
+    year_span = (seam_divchk_list[0] & 0xFFFFFFFF) + 0x16D
+    steps.append("year_loop")
+    while not (ebx < year_span):
+        q = (q + 1) & 0xFFFFFFFF
+        ebx = (ebx - year_span) & 0xFFFFFFFF
+        steps.append("year_iter")
+    cum_leap = [365, 0, 31, 60, 91, 121, 152, 182, 213,
+                244, 274, 305, 335, 366]
+    cum_plain = [0, 0, 31, 59, 90, 120, 151, 181, 212,
+                 243, 273, 304, 334, 365]
+    steps.append("divchk2_call")
+    cum = cum_leap if (seam_divchk_list[1] & 0xFFFFFFFF) != 0 \
+        else cum_plain
+    month = ebx // 0x1F
+    if ebx >= cum[month + 2]:
+        month += 1
+    day = (ebx - cum[month + 1] + 1) & 0xFFFFFFFF
+    wday = (edi + 1) % 7
+    steps.append("stores_ret_out")
+    return {"steps": steps, "branch": "split_done",
+            "ret_eax": out_ptr & 0xFFFFFFFF,
+            "stores": {0x00: seconds, 0x04: minutes,
+                       0x08: hours, 0x0C: day,
+                       0x10: month, 0x14: q,
+                       0x18: wday, 0x1C: ebx},
+            "days_total": edi}
+
+
+def sprite_fn4569ef(out_ptr: int,
+                     in_first_dword: int) -> dict:
+    """Wrap4569ef fn
+    @4569ef (slice 1412;
+    after fn4568da ret
+    @4569ee): push
+    ebx/ecx; [edx+20h]=0
+    store mode field;
+    ecx=edx out struct;
+    eax=[eax] input first
+    dword; ebx=0; edx=
+    eax first; eax=
+    63dfh days base;
+    call 4568da (1411)
+    SEAM timesplit disc
+    ret (=out ptr);
+    pop ecx/ebx ret
+    (@4569ef-456a0c)."""
+
+    steps = ["store20_zero", "timesplit4568da_call"]
+    return {"steps": steps, "branch": "wrap_ret",
+            "ret_eax": out_ptr & 0xFFFFFFFF,
+            "store20": 0}
+
+
+def sprite_fn456a0d(entry_eax: int,
+                     seam_4626b4: int) -> dict:
+    """Wrap456a0d fn
+    @456a0d (slice 1413;
+    after fn4569ef ret
+    @456a0c): push
+    ebx/edx; ebx=eax;
+    call [4626b4h] SEAM
+    (errno/base fnptr);
+    edx=eax+14h out
+    struct ptr; eax=ebx;
+    call 4569ef (1412)
+    SEAM disc ret (=
+    out ptr); pop
+    edx/ebx ret
+    (@456a0d-456a23)."""
+
+    steps = ["seam4626b4_call", "call4569ef_disc"]
+    return {"steps": steps, "branch": "wrap_ret",
+            "ret_eax": (seam_4626b4 + 0x14) & 0xFFFFFFFF}
+
+
+def sprite_fn456a24(entry_eax: int, global_4628ea: int) -> dict:
+    """Toggle456a24 fn
+    @456a24 (slice 1414;
+    after fn456a0d ret
+    @456a23): push
+    ebx/ecx/edx; edx=eax
+    arg; eax=[4628ea]
+    dword g; cl=BYTE
+    [4628ea]; eax&=1
+    old bit0; cl&=feh;
+    ebx=eax; BYTE
+    [4628ea]=cl (byte
+    store keeps upper
+    bytes); not ebx;
+    ecx=[4628ea] reload;
+    ebx&=1 (~old bit0);
+    or ecx,ebx -> bit0
+    inverted; [4628ea]=
+    ecx; test edx,edx
+    setne dl; ch=BYTE
+    [4628ea] (NEW byte0);
+    edx&=1 (arg!=0 FULL);
+    ch&=fdh; BYTE
+    [4628ea]=ch (ch reg
+    half -> BASE addr:
+    byte0 = new byte0
+    & fd, byte1 kept);
+    edx+=edx; or
+    [4628ea],edx (bit1=
+    arg!=0); pop ret
+    eax=g&1 old bit0
+    (@456a24-456a77)."""
+
+    g = global_4628ea & 0xFFFFFFFF
+    old_bit0 = g & 1
+    byte0 = ((g & 0xFF) & 0xFE) | (1 - old_bit0)
+    fin_byte0 = (byte0 & 0xFD) | (2 if (entry_eax & 0xFFFFFFFF) != 0 else 0)
+    new_g = (g & 0xFFFFFF00) | fin_byte0
+    steps = ["toggle_bit0", "set_bit1_from_arg"]
+    return {"steps": steps, "branch": "toggle_done",
+            "ret_eax": old_bit0, "global_4628ea": new_g}
+
+
+def sprite_fn456a78(entry_eax: int, global_4628ea: int,
+                     seam_ret45b49c: int,
+                     buf0: int, buf54: int, bufA8: int,
+                     str1_words, str2_words) -> dict:
+    """Init456a78 fn
+    @456a78 (slice 1415;
+    after fn456a24 ret
+    @456a77): push
+    ebx/ecx/edx/esi; sub
+    esp,ach; ah=BYTE
+    [4628ea]; test ah,1
+    je @456a96 proceed;
+    test ah,2 jne exit
+    @456b63 (bit0&&bit1
+    -> early exit, eax
+    bits8-15 = ah byte);
+    @456a96:
+    dh=BYTE[4628ea];
+    or dh,2; BYTE
+    [4628ea]=dh (set
+    bit1, byte store);
+    push esp; call
+    45b49c IAT SEAM
+    (fills 0xAC buffer);
+    cmp eax,1 jb exit
+    (0); jbe @456aed
+    (1: [4628a0]=0);
+    cmp eax,2 jne exit;
+    ==2: [4628a0]=1;
+    [46289c]=-(bufA8
+    *60) (shl4-sub-shl2,
+    neg; double store
+    final negated);
+    @456af5 both:
+    [462898]=(buf54+
+    buf0)*60; copy loop1
+    esp+4 WORDs ->
+    [4628a4], loop2
+    esp+58h -> [4628c3]:
+    prev bl init 20h;
+    per WORD unit (cmp
+    0 exit): copy low
+    byte iff prev low
+    byte==20h; prev=low
+    byte; NUL store;
+    exit ret eax=
+    4628c3h+len(dest2)
+    (inc eax per copy)
+    (@456a78-456b6d)."""
+
+    def _copy_words(units):
+        out = bytearray()
+        prev = 0x20
+        for u in units:
+            w = u & 0xFFFF
+            if w == 0:
+                break
+            if prev == 0x20:
+                out.append(w & 0xFF)
+            prev = w & 0xFF
+        return bytes(out)
+
+    g = global_4628ea & 0xFFFFFFFF
+    ah = g & 0xFF
+    steps = ["gate_test"]
+    if (ah & 1) and (ah & 2):
+        steps.append("early_exit")
+        return {"steps": steps, "branch": "exit_early",
+                "ret_eax": ((entry_eax & 0xFFFF00FF)
+                            | ((g & 0xFF) << 8)),
+                "global_4628ea": g, "stores": {}}
+    g2 = (g & 0xFFFFFF00) | ((g & 0xFF) | 2)
+    steps.append("seam45b49c_call")
+    r = seam_ret45b49c & 0xFFFFFFFF
+    if r == 0 or r > 2:
+        steps.append("seam_exit")
+        return {"steps": steps, "branch": "exit_seam",
+                "ret_eax": r, "global_4628ea": g2,
+                "stores": {}}
+    stores = {}
+    if r == 1:
+        stores[0x4628A0] = 0
+        steps.append("store_a0_zero")
+    else:
+        stores[0x4628A0] = 1
+        stores[0x46289C] = (-(((bufA8 & 0xFFFFFFFF) * 60)
+                               & 0xFFFFFFFF)) & 0xFFFFFFFF
+        steps.append("store_a0_one_scale_neg")
+    total = ((buf54 & 0xFFFFFFFF)
+             + (buf0 & 0xFFFFFFFF)) & 0xFFFFFFFF
+    stores[0x462898] = (total * 60) & 0xFFFFFFFF
+    steps.append("store_898_then_copies")
+    dest2 = _copy_words(str2_words)
+    return {"steps": steps, "branch": "done",
+            "ret_eax": (0x4628C3 + len(dest2)) & 0xFFFFFFFF,
+            "global_4628ea": g2, "stores": stores,
+            "dest1": _copy_words(str1_words),
+            "dest2": dest2}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

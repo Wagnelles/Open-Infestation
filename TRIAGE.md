@@ -32277,6 +32277,200 @@ engine 66, sdl 19, viewer 6, blk0 17 = 1560.
 Gates: TECHNICAL PASS | INTEGRATION PASS |
 SEMANTIC PASS | FALSIFICATION PASS.
 
+## 5g1280. Slice 1406 results (new tooling)
+
+Cmp4565b3
+@4565b3: idx a>b jle
+signed else ret1;
+a<b signed ret0;
+equal: days4564ce
+both, a>b signed
+ret1 else ret0
+(@4565b3-4565e6).
+Modelled: sprite_fn4565b3.
+Tests (NEW): targeted OK, assets
+1453/1453. Falsifier VERIFIED
+(diff-falsifier-s1406-max); 1406 CLOSED.
+
+## 5g1281. Slice 1407 results (new tooling)
+
+RangeHEAD4565e7
+@4565e7: [4628e6h] first
+byte==0 early exit0;
+cmp4565b3 order
+esi/ebx lo/hi;
+divchk456493 + cum
+tables monthlen;
+lo.mode!=0 modepath;
+idx cmp signed:
+> merge1 < merge0
+== equal compute
+(@4565e7-456695).
+Modelled: sprite_fn4565e7_head.
+Tests (NEW): targeted OK, assets
+1454/1454. Falsifier VERIFIED
+(diff-falsifier-s1407-max); 1407 CLOSED.
+
+## 5g1282. Slice 1408 results (new tooling)
+
+RangeA4565e7
+@456695 phaseA: mode
+path (456493 lim59
+inc/dec) or equal
+bounds idiv7 rem1/
+rem2; fC5: t=month-7
+>=b1 merge0 <b2
+merge1 else flag;
+fC!=5: t=7(fC-1)+1
+>b1 merge0 <=b2
+merge1 else flag
+(@456695-45676c).
+Modelled: sprite_fn4565e7_phasea.
+Tests (NEW): targeted OK, assets
+1455/1455. Falsifier DEFECT (lim59 not 60),
+delta VERIFIED (diff-falsifier-s1408-d-max));
+1408 CLOSED.
+
+## 5g1283. Slice 1409 results (new tooling)
+
+RangeTAIL4565e7
+@456770: flag!=0 sete
+4568aa(lo); edi==0
+cmp1 exit; phaseB hi:
+mode0 boundsB mirror
+1408, modeB lim59
+inc/dec; tail880
+esi->4568aa(hi) edi;
+cmp1-edi ret
+(@456770-45689b).
+Modelled: sprite_fn4565e7_tail.
+Tests (NEW): targeted OK, assets
+1456/1456. Falsifier VERIFIED
+(diff-falsifier-s1409-max); fcn5/modeN
+pins added, delta VERIFIED
+(diff-falsifier-s1409-d-max));
+1409 CLOSED.
+
+## 5g1284. Slice 1410 results (new tooling)
+
+Cmp4568aa
+@4568aa: lexicographic
+signed [8],[4],[0]:
+lt any deciding
+field ret1 else ret0
+(@4568aa-4568d9).
+Modelled: sprite_fn4568aa.
+Tests (NEW): targeted OK, assets
+1457/1457. Falsifier VERIFIED
+(diff-falsifier-s1410-max); gt-branch
+pins added, delta VERIFIED
+(diff-falsifier-s1410-d-max));
+1410 CLOSED.
+
+## 5g1285. Slice 1411 results (new tooling)
+
+Timesplit4568da
+@4568da: total<a8c0h U
+&& count>0 S adjust
++15180h-count div U;
+else total-count div;
+time split /e10h /3ch;
+years div16eh, 365q
+-(q-1)>>2 adj; loop
+365+divchk1 span;
+month est /1fh cum
+tables; day/wday
+ret out ptr
+(@4568da-4569ee).
+Modelled: sprite_fn4568da.
+Tests (NEW): targeted OK, assets
+1458/1458. Falsifier DEFECT (cum off-by-one
++ missing [1ch] store), delta VERIFIED (diff-falsifier-s1411-d-max));
+1411 CLOSED.
+
+## 5g1286. Slice 1412 results (new tooling)
+
+Wrap4569ef
+@4569ef: [edx+20h]=0;
+ecx=edx out; eax=
+[eax] first; edx=
+first eax=63dfh;
+4568da timesplit seam
+disc ret out ptr
+(@4569ef-456a0c).
+Modelled: sprite_fn4569ef.
+Tests (NEW): targeted OK, assets
+1459/1459. Falsifier VERIFIED
+(diff-falsifier-s1412-max); 1412 CLOSED.
+
+## 5g1287. Slice 1413 results (new tooling)
+
+Wrap456a0d
+@456a0d: ebx=eax; call
+[4626b4] seam; edx=
+eax+14h out struct;
+eax=ebx; call 4569ef
+(1412) seam disc ret
+out ptr; pop ret
+(@456a0d-456a23).
+Modelled: sprite_fn456a0d.
+Tests (NEW): targeted OK, assets
+1460/1460. Falsifier VERIFIED
+(diff-falsifier-s1413-max); 1413 CLOSED.
+
+## 5g1288. Slice 1414 results (new tooling)
+
+Toggle456a24
+@456a24: [4628ea] g dword:
+bit0 <- ~old bit0
+(byte store + reload or);
+byte0 <- new byte0
+&fdh; bit1 <- arg!=0
+FULL test edx; ret
+eax=old bit0
+(@456a24-456a77).
+Modelled: sprite_fn456a24.
+Tests (NEW): targeted OK, assets
+1461/1461. Falsifier DEFECT (ch store to
+base byte0, not byte1), delta VERIFIED
+(diff-falsifier-s1414-d-max)); 1414 CLOSED.
+
+## 5g1289. Slice 1415 results (new tooling)
+
+Init456a78
+@456a78: ah byte0 gate
+bit0&&bit1 exit; set
+bit1 byte store; 45b49c
+IAT seam ret 0/>2
+exit, 1:[4628a0]=0,
+2:[4628a0]=1 +neg60*
+bufA8; [462898]=60*
+(buf54+buf0); wide
+copy loops prev-space
+ret 4628c3h+len2
+(@456a78-456b6d).
+Modelled: sprite_fn456a78.
+Tests (NEW): targeted OK, assets
+1462/1462. Falsifier DEFECT (ah clobber +
+inc-eax rets), delta VERIFIED
+(diff-falsifier-s1415-d-max); 1415 CLOSED. fn456a78 COMPLETE.
+
+## 5g1290. Checkpoint slices 1406-1415 (new tooling)
+
+Window closes fn4565b3 cmp (1406), fn4565e7
+COMPLETE head/phaseA/tail (1407-1409; lim59
+sar16[45dfda] DEFECT delta, fcn5/mode pin
+delta), fn4568aa lexicographic cmp (1410;
+gt-pin delta), fn4568da timesplit (1411;
+cum off-by-one + [1ch] DEFECT delta), fn4569ef
+wrap (1412 clean), fn456a0d wrap (1413 clean),
+fn456a24 [4628ea] toggles (1414; ch-store to
+base byte0 DEFECT delta), fn456a78 COMPLETE
+(1415; ah-clobber + inc-eax ret DEFECT delta).
+Parallel full-five green: assets 1462,
+engine 66, sdl 19, viewer 6, blk0 17 =
+1570 OK (~18s). Frontier @456b6e.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
