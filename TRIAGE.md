@@ -34482,6 +34482,160 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1695
 green (~19s timed).
 
+## 5g1429. Slice 1541 results (new tooling)
+
+LdivStub459ac1
+@459ac1: table[7]; fdivp
+st,st0 (de f0 self-
+pop -> ST1); add
+esp,2Ch; ret
+(@459ac1-459ac6).
+Modelled: sprite_fn459ac1.
+Tests (NEW): targeted OK, assets
+1588/1588. Falsifier VERIFIED
+(diff-falsifier-s1541-max); 1541 CLOSED.
+
+## 5g1430. Slice 1542 results (new tooling)
+
+LdivWrap459ac7
+@459ac7: table[8]; fstp
+temps, call 459978
+core seam (ST1/ST0),
+fld+fxch ret
+(@459ac7-459ae2).
+Modelled: sprite_fn459ac7.
+Tests (NEW): targeted OK, assets
+1589/1589. Falsifier VERIFIED
+(diff-falsifier-s1542-max); 1542 CLOSED.
+
+## 5g1431. Slice 1543 results (new tooling)
+
+LdivStub459ae3
+@459ae3: table[9]; add
+esp,2Ch; int 6 trap
+(@459ae3-459ae7).
+Modelled: sprite_fn459ae3.
+Tests (NEW): targeted OK, assets
+1590/1590. Falsifier VERIFIED
+(diff-falsifier-s1543-max); 1543 CLOSED.
+
+## 5g1432. Slice 1544 results (new tooling)
+
+LdivWrap459ae8
+@459ae8: table[10]; fstp
+temps, call 459978
+core seam (ST0/ST1),
+fld+fxch ret
+(@459ae8-459afd).
+Modelled: sprite_fn459ae8.
+Tests (NEW): targeted OK, assets
+1591/1591. Falsifier VERIFIED
+(diff-falsifier-s1544-max); 1544 CLOSED.
+
+## 5g1433. Slice 1545 results (new tooling)
+
+LdivStub459afe
+@459afe: table[11]; add
+esp,2Ch; int 6 trap
+(@459afe-459b02).
+Modelled: sprite_fn459afe.
+Tests (NEW): targeted OK, assets
+1592/1592. Falsifier VERIFIED
+(diff-falsifier-s1545-max); 1545 CLOSED.
+
+## 5g1434. Slice 1546 results (new tooling)
+
+LdivWrap459b03
+@459b03: table[12]; fxch
+st1, temps, call
+459978 below, fld old
+ST0 ret (@459b03-
+459b1e).
+Modelled: sprite_fn459b03.
+Tests (NEW): targeted OK, assets
+1593/1593. Falsifier VERIFIED
+(diff-falsifier-s1546-max); 1546 CLOSED.
+
+## 5g1435. Slice 1547 results (new tooling)
+
+LdivWrap459b1f
+@459b1f: table[13]; fstp
+temps, call 459978
+core seam (ST0/ST1)
+direct ret
+(@459b1f-459b2e).
+Modelled: sprite_fn459b1f.
+Tests (NEW): targeted OK, assets
+1594/1594. Falsifier VERIFIED
+(diff-falsifier-s1547-max); 1547 CLOSED.
+
+## 5g1436. Slice 1548 results (new tooling)
+
+LdivWrap459b2f
+@459b2f: table[14]; fstp
+temps, call 459978
+below, fld old ST0
+ret (@459b2f-
+459b42).
+Modelled: sprite_fn459b2f.
+Tests (NEW): targeted OK, assets
+1595/1595. Falsifier VERIFIED
+(diff-falsifier-s1548-max); 1548 CLOSED.
+
+## 5g1437. Slice 1549 results (new tooling)
+
+LdivWrap459b43
+@459b43: table[15]; fstp
+temps, call 459978
+core seam (ST1/ST0)
+direct ret
+(@459b43-459b52).
+Modelled: sprite_fn459b43.
+Tests (NEW): targeted OK, assets
+1596/1596. Falsifier VERIFIED
+(diff-falsifier-s1549-max); 1549 CLOSED.
+
+## 5g1438. Slice 1550 results (new tooling)
+
+LdivWrap459b53
+@459b53: table[16]; fstp
+c, fxch st1, dup
+temps, call 459978
+(C/A), fxch/fld/
+fxch st2 ret
+(@459b53-459b72).
+Modelled: sprite_fn459b53.
+Tests (NEW): targeted OK, assets
+1597/1597. Falsifier VERIFIED
+(diff-falsifier-s1550-max); 1550 CLOSED.
+
+## 5g1439. Checkpoint slices 1541-1550 (new tooling)
+
+Ten slices VERIFIED + closed:
+1541 fn459ac1 DE F0
+FDIVP self-pop stub;
+1542 fn459ac7 wrapper
+(ST1/ST0, fxch ret);
+1543 fn459ae3 int6 stub;
+1544 fn459ae8 wrapper
+(ST0/ST1, fxch ret);
+1545 fn459afe int6 stub;
+1546 fn459b03 wrapper
+(fxch, old ST0 ret);
+1547 fn459b1f wrapper
+(ST0/ST1 direct ret);
+1548 fn459b2f wrapper
+(fld old ST0 ret);
+1549 fn459b43 wrapper
+(ST1/ST0 direct ret);
+1550 fn459b53 wrapper
+(3-operand C/A, fxch2
+ret).
+Parallel full-five: assets
+1597, engine 66, sdl 19,
+viewer 6, blk0 17 = 1705
+green (~19s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
