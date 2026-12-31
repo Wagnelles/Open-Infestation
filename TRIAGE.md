@@ -36787,6 +36787,51 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1824
 green (~20s timed).
 
+## 5g1579. Slices 1791-1793 results (new tooling)
+
+IAT jmp thunk batch:
+45b5a4, 45b5aa, 45b5b0.
+Each: jmp [IAT] tail
+6B FF25; 1 test method
+pins all (batch-of-10,
+owner-approved).
+Modelled: sprite_fn45b5a4, sprite_fn45b5aa, sprite_fn45b5b0.
+Tests (NEW): targeted OK, assets
+1717/1717. Falsifier VERIFIED (3 parallel
+per-stub: diff-falsifier-s1791-max, diff-falsifier-s1792-max, diff-falsifier-s1793-max);
+1791-1793 CLOSED.
+
+## 5g1580. Checkpoint slices 1791-1793 (new tooling)
+
+Batch of 3 IAT jmp
+thunks VERIFIED by 3
+parallel per-stub
+falsifiers (own bytes +
+own scoped mutant each):
+45b5a4/45b5aa/45b5b0.
+Parallel full-five: assets
+1717, engine 66, sdl 19,
+viewer 6, blk0 17 = 1825
+green (~20s timed).
+
+## 5g1581. Slicing complete: Integration Pause
+
+BEGTEXT exhausted at
+45b600 (last insn
+45b5b0 jmp [47357c];
+trailing 74B zero pad
+verified). Slices
+1-1793 modelled +
+falsifier-verified.
+INTEGRATION PAUSE per
+owner order: draft
+INTEGRATION_PLAN_DRAFT.md
+(workspace root, separate
+from TRIAGE); goal cap
+set near current rounds;
+NO integration work until
+owner audits/approves.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

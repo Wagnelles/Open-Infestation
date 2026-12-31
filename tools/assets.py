@@ -83051,6 +83051,42 @@ def sprite_fn45b59e(seam_ret: int) -> dict:
             "ret_eax": seam_ret & 0xFFFFFFFF}
 
 
+def sprite_fn45b5a4(seam_ret: int) -> dict:
+    """IatJmp45b5a4 fn
+    @45b5a4 (slice 1791):
+    jmp DWORD PTR
+    [4734d8h] tail-jump
+    (@45b5a4-45b5a9)."""
+
+    return {"steps": ["jmp_iat_4734d8"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b5aa(seam_ret: int) -> dict:
+    """IatJmp45b5aa fn
+    @45b5aa (slice 1792):
+    jmp DWORD PTR
+    [4734bch] tail-jump
+    (@45b5aa-45b5af)."""
+
+    return {"steps": ["jmp_iat_4734bc"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b5b0(seam_ret: int) -> dict:
+    """IatJmp45b5b0 fn
+    @45b5b0 (slice 1793):
+    jmp DWORD PTR
+    [47357ch] tail-jump
+    (@45b5b0-45b5b5)."""
+
+    return {"steps": ["jmp_iat_47357c"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
