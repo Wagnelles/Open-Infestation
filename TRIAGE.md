@@ -33846,6 +33846,159 @@ stack-probe twin (1500). All VERIFIED
 assets 1547, engine 66, sdl 19, viewer 6,
 blk0 17 = 1655 OK (~18s). Frontier @459177.
 
+## 5g1385. Slice 1501 results (new tooling)
+
+Store459177
+@459177: [4629f4]=8000h;
+ret entry eax
+(@459177-459181).
+Modelled: sprite_fn459177.
+Tests (NEW): targeted OK, assets
+1548/1548. Falsifier VERIFIED
+(diff-falsifier-s1501-max); 1501 CLOSED.
+
+## 5g1386. Slice 1502 results (new tooling)
+
+Format459182
+@459182: [edi+ch]=0;
+spec dl tree (E/e/G/g
+ebp1 dl-2 for G/g,
+F/f ebp0, else exit);
+va+=8 save dbl;
+f8==-1->6; 45a448 seam
+disc; star/space post;
+45926c disc; f8=-1
+ret (@459182-45926b).
+Modelled: sprite_fn459182.
+Tests (NEW): targeted OK, assets
+1549/1549. Falsifier VERIFIED
+(diff-falsifier-s1502-max); 1502 CLOSED.
+
+## 5g1387. Slice 1503 results (new tooling)
+
+Adjust45926c
+@45926c: state14&1 ret;
+scan e/E/NUL; G/g
+backtrack over 0s;
+dot stop; copy-shift
+tail incl NUL
+(@45926c-4592ca).
+Modelled: sprite_fn45926c.
+Tests (NEW): targeted OK, assets
+1550/1550. Falsifier VERIFIED
+(diff-falsifier-s1503-max); 1503 CLOSED.
+
+## 5g1388. Slice 1504 results (new tooling)
+
+Strtod4592cb
+@4592cb: TWIN re-model of
+slice 622 sibling_store;
+ebx=edx out; edx=0;
+call 453d99 seam;
+fstp [ebx] qword
+(@4592cb-4592d8).
+Modelled: sprite_fn4592cb.
+Tests (NEW): targeted OK, assets
+1551/1551. Falsifier VERIFIED
+(diff-falsifier-s1504-max); 1504 CLOSED.
+
+## 5g1389. Slice 1505 results (new tooling)
+
+Bare4592d9
+@4592d9: ret; eax
+preserved (@4592d9).
+Modelled: sprite_fn4592d9.
+Tests (NEW): targeted OK, assets
+1552/1552. Falsifier VERIFIED
+(diff-falsifier-s1505-max); 1505 CLOSED.
+
+## 5g1390. Slice 1506 results (new tooling)
+
+Fpu4592da
+@4592da: push ax; finit;
+fld1/fldz/fdivp +inf;
+fld/fchs/fcompp;
+fnstsw ax; al=2/3 by
+sahf je; finit fldcw
+xchg pop ax ret
+(@4592da-459300).
+Modelled: sprite_fn4592da.
+Tests (NEW): targeted OK, assets
+1553/1553. Falsifier VERIFIED
+(diff-falsifier-s1506-max); 1506 CLOSED.
+
+## 5g1391. Slice 1507 results (new tooling)
+
+SegIns459301
+@459301: walk [462844]
+jb U stop prev; link
+prev/next/head;
+fields zero+ptrs;
+[new+2ch]=size-2ch;
+[new+size]=-1; ret
+new+2ch (@459301-459374).
+Modelled: sprite_fn459301.
+Tests (NEW): targeted OK, assets
+1554/1554. Falsifier VERIFIED
+(diff-falsifier-s1507-max); 1507 CLOSED.
+
+## 5g1392. Slice 1508 results (new tooling)
+
+Stack459375
+@459375: gates 4629fc/
+462800; 459416 seam;
+45b43c alloc seam;
+size-4 wrap/38h
+checks; 459301 disc;
+fields; 4543e4 disc;
+ret1 (@459375-459404).
+Modelled: sprite_fn459375.
+Tests (NEW): targeted OK, assets
+1555/1555. Falsifier VERIFIED
+(diff-falsifier-s1508-max); 1508 CLOSED.
+
+## 5g1393. Slice 1509 results (new tooling)
+
+Wrap459405
+@459405: push edx;
+edx=eax; 45a6a3 disc;
+eax=edx; 459375 seam;
+pop edx; ret seam
+(@459405-459415).
+Modelled: sprite_fn459405.
+Tests (NEW): targeted OK, assets
+1556/1556. Falsifier VERIFIED
+(diff-falsifier-s1509-max); 1509 CLOSED.
+
+## 5g1394. Slice 1510 results (new tooling)
+
+Sizefix459416
+@459416: eax=[slot]+0bh
+and al,f8h; 0 ret0;
+store; +3ch jae U;
+cap [4629f4] clamp
+al&feh; +fffh jb U
+ret0; page-mask
+setne (@459416-45945f).
+Modelled: sprite_fn459416.
+Tests (NEW): targeted OK, assets
+1557/1557. Falsifier VERIFIED
+(diff-falsifier-s1510-max); 1510 CLOSED.
+
+## 5g1395. Checkpoint slices 1501-1510 (new tooling)
+
+Window closes fn459177 store (1501),
+fn459182 formatter (1502), fn45926c
+adjuster (1503), fn4592cb strtod twin
+(1504), fn4592d9 bare ret (1505), fn4592da
+FPU inf-detect (1506), fn459301 seg-insert
+(1507), fn459375 stack-guard (1508),
+fn459405 wrap (1509), fn459416 sizefix
+(1510). All VERIFIED clean R1.
+Parallel full-five green: assets 1557,
+engine 66, sdl 19, viewer 6, blk0 17 =
+1665 OK (~22s). Frontier @459460.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
