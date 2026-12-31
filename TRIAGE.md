@@ -25495,6 +25495,182 @@ file at slicing completion, audit
 by owner before any integration.
 Next fn @44d098 pending (1053+).
 
+## 5g892. Slice 1053 results (new tooling)
+
+Fn44d098 HEAD @44d098:
+obj==0 reporter1 jmp
+epilogue @44d250; session
+fill44fa50 disc + stores
+2040h/50h/4/47219ch; IAT
+seam pair; vmethod[vt+60h]
+SIGNED >=0 tail seam else
+tree seam (@44d098-
+44d159). Modelled:
+sprite_fn44d098_head.
+Tests (NEW): targeted OK, assets
+1100/1100 (9.2s). Falsifier VERIFIED
+(diff-falsifier-s1053-max); 1053 CLOSED.
+
+## 5g893. Slice 1054 results (new tooling)
+
+Fn44d098 TAIL @44d159:
+SIGNED >=0: ==15eh retry
+seam @44d13a else
+[4720b4h]=1 xor ret0;
+UNSIGNED tree: repC set
+{aa,118,140,78,80070057}
+/05/f0/15e-retry/def
+reporters ret kept
+(@44d159-44d258). Fn44d098
+COMPLETE. Modelled:
+sprite_fn44d098_tail.
+Tests (NEW): targeted OK, assets
+1101/1101 (8.7s). Falsifier VERIFIED
+(diff-falsifier-s1054-max); 1054 CLOSED.
+
+## 5g894. Slice 1055 results (new tooling)
+
+Gate @44d25c: [4720a8h] &&
+[4720b0h] both !=0 ->
+eax=1 ret else xor ret0
+(@44d25c-44d276). Modelled:
+sprite_fn44d25c. Tests
+(NEW): targeted OK, assets
+1102/1102 (8.3s). Falsifier VERIFIED
+(diff-falsifier-s1055-max); 1055 CLOSED.
+
+## 5g895. Slice 1056 results (new tooling)
+
+Fn44d278 HEAD @44d278:
+edi=100h iff dx WORD!=0;
+ecx FULL!=0 fill+454472
+stores local8/localc;
+vmethod[vt+18h] seam +
+4543e4 disc; edx SIGNED
+>=0 tail seam else tree
+seam (@44d278-44d2ef).
+Modelled: sprite_fn44d278_head.
+Tests (NEW): targeted OK, assets
+1103/1103 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1056-max); 1056 CLOSED.
+
+## 5g896. Slice 1057 results (new tooling)
+
+Fn44d278 TAIL @44d2ef:
+SIGNED >=0 success stores
+[4720b0h]=local10,
+[4720b4h]=entry-edx WORD
+(xor/mov ax,si), xor ret0;
+<0: ==28h rep1
+(45d738h) epilogue / ==3ch
+rep1 (45d758h) / ==aah
+rep1 (45d77ch) / else
+repdef (45d79ch) all ret
+kept (@44d2ef-44d393).
+Fn44d278 COMPLETE. Modelled:
+sprite_fn44d278_tail.
+Tests (NEW): targeted OK, assets
+1104/1104 (9.3s). Falsifier VERIFIED
+(diff-falsifier-s1057-max defects +
+delta diff-falsifier-s1057-d-max);
+1057 CLOSED.
+
+## 5g897. Slice 1058 results (new tooling)
+
+Wrapper @44d39c: push edx;
+edx=1; call 44d278 seam
+(entry regs pass-through);
+pop edx ret result
+(@44d39c-44d3a8). Modelled:
+sprite_fn44d39c. Tests
+(NEW): targeted OK, assets
+1105/1105 (10.9s). Falsifier VERIFIED
+(diff-falsifier-s1058-max); 1058 CLOSED.
+
+## 5g898. Slice 1059 results (new tooling)
+
+Fn44d3ac HEAD @44d3ac:
+obj==0 reporter1 jmp
+epilogue @44d4cc; fill
+session disc + stores
+50h/2000h + copy16;
+vmethod[vt+60h] SIGNED
+>=0 or ==15eh success
+seam @44d4b7 else tree
+seam (@44d3ac-44d433).
+Modelled: sprite_fn44d3ac_head.
+Tests (NEW): targeted OK, assets
+1106/1106 (10.9s). Falsifier VERIFIED
+(diff-falsifier-s1059-max); 1059 CLOSED.
+
+## 5g899. Slice 1060 results (new tooling)
+
+Fn44d3ac TAIL @44d433:
+==15e retry seam @44d409;
+SIGNED >=0 call 44d278
+seam ret kept (@44d4b7);
+<0 tree: ==05 rep (45d7c8)
+/==f0 rep (45d7f0) /==118
+rep (45d820) /else repdef
+(45d724) all ret kept
+(@44d433-44d4d1). Fn44d3ac
+COMPLETE. Modelled:
+sprite_fn44d3ac_tail.
+Tests (NEW): targeted OK, assets
+1107/1107 (8.3s). Falsifier VERIFIED
+(diff-falsifier-s1060-max); 1060 CLOSED.
+
+## 5g900. Slice 1061 results (new tooling)
+
+Wrapper @44d4d4: ebx=edx
+saved; edx=entry-eax low
+BYTE zero-ext; lookup
+44e7e4 [472184h] seam +
+double deref obj; edx
+restored; call 44d3ac
+seam; pop ret result
+(@44d4d4-44d4f1). Modelled:
+sprite_fn44d4d4. Tests
+(NEW): targeted OK, assets
+1108/1108 (9.0s). Falsifier VERIFIED
+(diff-falsifier-s1061-max); 1061 CLOSED.
+
+## 5g901. Slice 1062 results (new tooling)
+
+Create fn44d4f4 COMPLETE:
+cmp453cd7 pair (45d850h/
+45d858h vs [arg2+8]) ==0
+ret1; calloc 44dc6c
+(18h,1) fail reporter
+2710h disc ret1; body
+IAT-copy stores [blk+10h],
+454472 [blk+14h], copy16+
+44e2d8 disc ret1 ret18h
+(@44d4f4-44d5b1). Modelled:
+sprite_fn44d4f4. Tests
+(NEW): targeted OK, assets
+1109/1109 (10.0s). Falsifier VERIFIED
+(diff-falsifier-s1062-max); 1062 CLOSED.
+
+## 5g902. Checkpoint 1053-1062 (parallel full-five)
+
+Slices 1053-1062 verified & committed:
+fn44d098 head+tail (COMPLETE),
+gate44d25c, fn44d278 head+tail
+(COMPLETE; delta-fixed success
+store/xor), wrapper44d39c,
+fn44d3ac head+tail (COMPLETE),
+wrapper44d4d4, fn44d4f4 create
+(COMPLETE). Suites (parallel,
+27.2s): assets 1109, engine 66,
+sdl 19, viewer 6, blk0 17 (1217
+total) OK. Integration pause
+remains owner-direction: draft
+plan in SEPARATE file at slicing
+completion, audit by owner before
+any integration. Next fn @44d5b4
+pending (1063+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
