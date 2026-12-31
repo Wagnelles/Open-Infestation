@@ -29632,6 +29632,208 @@ slicing completion. Next:
 fn452d93 wrap2 @452d93
 (1266+).
 
+## 5g1126. Slice 1266 results (new tooling)
+
+Wrap2-452d93
+@452d93: call 452c43
+(1262) disc-thread;
+[4626b4h] seam;
+edx=seam+38h eax=ebx
+call 452c8d (1264)
+ret=entry-edx kept
+(@452d93-452dae).
+Modelled: sprite_fn452d93.
+Tests (NEW): targeted OK, assets
+1313/1313 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1266-max); 1266 CLOSED.
+
+## 5g1127. Slice 1267 results (new tooling)
+
+Stackwrap452daf
+@452daf: push ebx/edx
+sub4; eax=&arg2
+ebx=esp edx=arg1
+[esp]=&arg2 eax=arg0
+call 455fd5 seam
+args disc; ret seam
+kept (@452daf-452dcf).
+Modelled: sprite_fn452daf.
+Tests (NEW): targeted OK, assets
+1314/1314 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1267-max); 1267 CLOSED.
+
+## 5g1128. Slice 1268 results (new tooling)
+
+Regstore452dd0
+@452dd0: edx=45dab0h
+eax=462774h call
+44ab90 seam;
+[4726fch]=eax store;
+xor eax ret0
+(@452dd0-452de8).
+Modelled: sprite_fn452dd0.
+Tests (NEW): targeted OK, assets
+1315/1315 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1268-max); 1268 CLOSED.
+
+## 5g1129. Slice 1269 results (new tooling)
+
+Dispatch452de9
+@452de9: WORD[4627a4h]
+==0 init store+call
+452dd0 disc; byte0:
+'a' ret0; 'r' 452e58
+seam ret; 'w'+'f'
+edx7d00 else edx0
+4530d4 seam ret;
+else reporter44abe0
+disc ret0 shared
+(@452de9-452e53).
+Modelled: sprite_fn452de9.
+Tests (NEW): targeted OK, assets
+1316/1316 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1269-max); 1269 CLOSED.
+
+## 5g1130. Slice 1270 results (new tooling)
+
+Zerostub452e54
+@452e54: xor eax,eax;
+ret; nop pad
+(@452e57). Modelled:
+sprite_fn452e54.
+Tests (NEW): targeted OK, assets
+1317/1317 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1270-max); 1270 CLOSED.
+
+## 5g1131. Slice 1271 results (new tooling)
+
+LoadHEAD452e58
+@452e58: 453af0 seam
+obj==0 reporter1
+ret0; 44e02e seam
+[obj]=res ==0
+reporter2715 ret0;
+44dc20 alloc
+[obj+28h] ==0
+reporter2710+44ec90
+disc ret0; [obj+38h]
+BYTE=1; 451bfb seam
+!=1 or hdr!=BLK0
+cleanup+reporter2717
+ret0 else body1
+(@452e58-452f3e).
+Modelled: sprite_fn452e58_head.
+Tests (NEW): targeted OK, assets
+1318/1318 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1271-max); 1271 CLOSED.
+
+## 5g1132. Slice 1272 results (new tooling)
+
+LoadBODY1-452e58
+@452f3e: ebx=[esp+6]
+hdr6 FULL==0 je
+body3 @45301d;
+4554ac seam disc;
+451bfb seam2 !=1
+cleanup453214 +
+reporter2717 ret0;
+==1 je body2entry
+@453004 (@452f3e-
+452f9e). Modelled:
+sprite_fn452e58_body1.
+Tests (NEW): targeted OK, assets
+1319/1319 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1272-max); 1272 CLOSED.
+
+## 5g1133. Slice 1273 results (new tooling)
+
+LoadBODY2-452e58
+@453004: cmp [esi+1ch]
+0 ja loop unsigned
+else eax=esi ret;
+loop 451bfb !=1
+fail2; 44e310 ax==0
+WORD fail2 (453214+
+reporter2717 ret0);
+dec [esi+1ch]-=0ah
+cmp0 ja loop else
+ret obj (@452f9e-
+45301c loop+exits).
+Modelled: sprite_fn452e58_body2.
+Tests (NEW): targeted OK, assets
+1320/1320 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1273-max); 1273 CLOSED.
+
+## 5g1134. Slice 1274 results (new tooling)
+
+LoadBODY3-452e58
+@45301d loop: 451bfb
+!=1 fail3 (453214+
+reporter2717 ret0);
+magic==20444e45h
+END je done ret obj;
+455cf6 seam disc;
+44e310 ax==0 WORD
+fail4 reporter2710
+ret0; else 4554ac
+disc loop (@45301d-
+4530cf). Fn452e58
+COMPLETE (s1271-1274).
+Modelled: sprite_fn452e58_body3.
+Tests (NEW): targeted OK, assets
+1321/1321 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1274-max); 1274 CLOSED.
+Fn452e58 COMPLETE (s1271-1274).
+
+## 5g1135. Slice 1275 results (new tooling)
+
+SaveHEAD4530d4
+@4530d4: 453af0 seam
+obj==0 reporter1
+ret0; 44e02e seam
+[obj]=res ==0
+reporter2715 ret0;
+edi(mode)!=0:
+457c5e seam !=0
+reporter5 ret0;
+44dc6c calloc
+[obj+2ch] ==0
+reporter2710+44ec90
+disc ret0;
+[obj+38h] BYTE=2;
+4521f5 stream2 !=1
+cleanup453214+rep2716
+ret0 else ret obj
+(@4530d4-453211).
+Modelled: sprite_fn4530d4.
+Tests (NEW): targeted OK, assets
+1322/1322 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1275-max); 1275 CLOSED.
+
+## 5g1136. Checkpoint 1266-1275 (parallel full-five)
+
+Slices 1266-1275 verified &
+committed: fn452d93
+wrap2 (1266), fn452daf
+stackwrap (1267),
+fn452dd0 regstore
+(1268), fn452de9 dispatch
+(1269), fn452e54
+zerostub (1270),
+fn452e58 load head+
+body1+body2+body3
+(1271-1274 COMPLETE),
+fn4530d4 save-head
+(1275). Suites (parallel,
+18.5s): assets 1322, engine 66,
+sdl 19, viewer 6, blk0 17
+(1430 total) OK. Integration
+pause remains owner-direction:
+draft plan in SEPARATE file at
+slicing completion. Next:
+fn453214 cleanup @453214
+(1276+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
