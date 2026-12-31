@@ -62705,6 +62705,548 @@ def sprite_fn4540ac(buf_bytes, cursor_off: int, end_off: int,
             "copied": copied}
 
 
+def sprite_fn45418c(write_off: int, end_off: int,
+                     used_fC: int, count10_f10: int,
+                     count_ebx: int, src_bytes,
+                     reporter_seam: int) -> dict:
+    """Ringwrite45418c fn
+    @45418c (slice 1316;
+    after fn4540ac ret
+    @454188 + lea pad):
+    push ecx/esi/edi/ebp
+    sub4; ecx=ebx+2;
+    esi=[eax+0ch] used;
+    cmp ecx,esi jbe U
+    proceed else push
+    271eh/[4728e8h] call
+    44abe0 reporter;
+    ecx=eax seam ret;
+    proceed: edi=used-
+    ecx(count+2) store
+    [eax+0ch]; ebp=
+    [eax+10h]+1 store
+    f10; BYTE[[eax]]=
+    bl count low byte;
+    [eax] writeptr++;
+    >u end wrap base;
+    store; ecx=(ebx>>8)
+    &ffh via [esp] local;
+    BYTE[[eax]]=cl high
+    byte; writeptr++
+    wrap; edi=base;
+    loop: [eax]=ptr;
+    dec ebx; cmp -1 jne
+    copy BYTE[edx] ->
+    BYTE[[eax]]; ptr++
+    wrap to edi base;
+    store; (dec BEFORE
+    each copy: exactly
+    count payload bytes);
+    exit xor ecx ret0
+    (@45418c-454223).
+    Ring offsets rel
+    base; wrap nxt>u
+    end -> 0. src
+    contract len>=count.
+    Fail ret=reporter
+    seam KEPT."""
+
+    steps = ["space_check"]
+    seam = reporter_seam & 0xFFFFFFFF
+    count = count_ebx & 0xFFFFFFFF
+    used = used_fC & 0xFFFFFFFF
+    if ((count + 2) & 0xFFFFFFFF) > used:
+        steps.append("spacefail_reporter271e_ret")
+        return {"steps": steps,
+                "branch": "spacefail_ret_reporter",
+                "ret_eax": seam, "stores": {}}
+    steps.append("write_header_payload")
+    end = end_off & 0xFFFFFFFF
+    off = write_off & 0xFFFFFFFF
+    written = []
+    for byte in (count & 0xFF, (count >> 8) & 0xFF):
+        written.append(byte)
+        nxt = (off + 1) & 0xFFFFFFFF
+        off = 0 if nxt > end else nxt
+    for i in range(count):
+        written.append(src_bytes[i] & 0xFF)
+        nxt = (off + 1) & 0xFFFFFFFF
+        off = 0 if nxt > end else nxt
+    steps.append("done_ret0")
+    return {"steps": steps, "branch": "written_ret0",
+            "ret_eax": 0,
+            "stores": {"fC": (used - count - 2) & 0xFFFFFFFF,
+                       "f10": (count10_f10 + 1) & 0xFFFFFFFF,
+                       "write": off},
+            "written": written}
+
+
+def sprite_fn454224(write_off: int, end_off: int,
+                     used_fC: int, reporter_seam: int) -> dict:
+    """Flush454224 fn
+    @454224 (slice 1317;
+    after fn45418c ret
+    @454223): push all;
+    cmp [eax+0ch] used,
+    2 jae UNSIGNED
+    proceed else push
+    271eh/[4728e8h] call
+    44abe0 reporter;
+    jmp epilogue ret
+    eax=reporter KEPT;
+    body: edx=[eax]
+    writeptr; ecx=used;
+    esi=[eax+14h] end;
+    ebx=0; [4728e4h]=
+    edx GLOBAL store
+    writeptr; [4728e0h]
+    =0 GLOBAL store;
+    edx=[eax]; ecx-=2;
+    edx++; [eax+0ch]=
+    ecx store used-2;
+    cmp edx,esi jbe U
+    keep else edx=base;
+    [eax]=edx store;
+    edx++; cmp edx,end
+    jbe keep else base;
+    [eax]=edx store;
+    xor eax ret0
+    (@454224-454283).
+    Ring offsets rel
+    base; wrap nxt>u
+    end -> 0."""
+
+    steps = ["used_ge2_check"]
+    seam = reporter_seam & 0xFFFFFFFF
+    used = used_fC & 0xFFFFFFFF
+    end = end_off & 0xFFFFFFFF
+    off = write_off & 0xFFFFFFFF
+    if used < 2:
+        steps.append("short_reporter271e_ret")
+        return {"steps": steps,
+                "branch": "short_ret_reporter",
+                "ret_eax": seam, "stores": {}}
+    steps.append("advance2_globals_ret0")
+    stores = {0x4728E4: off, 0x4728E0: 0,
+              "fC": (used - 2) & 0xFFFFFFFF}
+    for _ in range(2):
+        nxt = (off + 1) & 0xFFFFFFFF
+        off = 0 if nxt > end else nxt
+    stores["write"] = off
+    return {"steps": steps, "branch": "advanced_ret0",
+            "ret_eax": 0, "stores": stores}
+
+
+def sprite_fn454284(write_off: int, end_off: int,
+                     used_fC: int, glob_4728e0: int,
+                     count_ebx: int, src_bytes,
+                     reporter_seam: int) -> dict:
+    """Rawwrite454284 fn
+    @454284 (slice 1318;
+    after fn454224 ret
+    @454283): push
+    ecx/esi/edi/ebp;
+    ecx=[eax+0ch] used;
+    cmp ebx,ecx jbe U
+    proceed else push
+    271eh/[4728e8h] call
+    44abe0 reporter;
+    ecx=eax seam ret;
+    proceed: edi=
+    [4728e0h] glob;
+    esi=used; edi+=ebx
+    -> [4728e0h]=edi
+    store glob+count;
+    esi-=ebx -> [eax+
+    0ch]=esi store
+    used-count; edi=
+    base; loop dec
+    ebx BEFORE copy
+    (cmp -1): BYTE[edx]
+    -> BYTE[write] src
+    byte, write++ wrap
+    >u end ->base edi,
+    store [eax]; exactly
+    count bytes; exit
+    xor ecx ret0
+    (@454284-4542e4).
+    No header bytes
+    (cf 1316). Offsets
+    rel base. src
+    contract len>=count."""
+
+    steps = ["space_check"]
+    seam = reporter_seam & 0xFFFFFFFF
+    count = count_ebx & 0xFFFFFFFF
+    used = used_fC & 0xFFFFFFFF
+    if count > used:
+        steps.append("spacefail_reporter271e_ret")
+        return {"steps": steps,
+                "branch": "spacefail_ret_reporter",
+                "ret_eax": seam, "stores": {}}
+    steps.append("write_payload_ret0")
+    end = end_off & 0xFFFFFFFF
+    off = write_off & 0xFFFFFFFF
+    written = []
+    for i in range(count):
+        written.append(src_bytes[i] & 0xFF)
+        nxt = (off + 1) & 0xFFFFFFFF
+        off = 0 if nxt > end else nxt
+    return {"steps": steps, "branch": "written_ret0",
+            "ret_eax": 0,
+            "stores": {0x4728E0: (glob_4728e0 + count)
+                                    & 0xFFFFFFFF,
+                       "fC": (used - count) & 0xFFFFFFFF,
+                       "write": off},
+            "written": written}
+
+
+def sprite_fn4542e8(write_g_e4: int, glob_e0: int,
+                     end_off: int, f10_count: int,
+                     reporter_seam: int) -> dict:
+    """Commit4542e8 fn
+    @4542e8 (slice 1319;
+    after fn454284 ret
+    @4542e4 + lea pad):
+    push ebx/edx/esi/ebp;
+    edx=[4728e4h] g_e4
+    writeptr; edx FULL
+    ==0 jne @45430e else
+    push 271ch/[4728e8h]
+    call 44abe0 reporter;
+    edx=eax jmp ret
+    eax=edx seam KEPT;
+    @45430e: [4728e0h]
+    g_e0 FULL==0 jne
+    @454333 else push
+    271dh reporter;
+    edx=eax; eax=edx
+    pops ret seam KEPT
+    (no stores either
+    reporter path);
+    body @454333: bl=
+    BYTE[g_e0] lo;
+    BYTE[edx]=bl at
+    writeptr; edx++
+    >u end wrap base;
+    ebx=g_e0>>8 &ffh
+    hi; esi=0; BYTE
+    [edx]=bl hi;
+    [4728e4h]=0 store;
+    ebp=[eax+10h];
+    [4728e0h]=0 store;
+    ebp++; edx=0;
+    [eax+10h]=ebp store
+    f10+1; ret eax=0
+    (@4542e8-454372).
+    Offsets rel base;
+    g_e4 param is the
+    ring write offset
+    (stored by 1317)."""
+
+    steps = ["gate_e4_test"]
+    seam = reporter_seam & 0xFFFFFFFF
+    if (write_g_e4 & 0xFFFFFFFF) == 0:
+        steps.append("nogate_reporter271c_ret")
+        return {"steps": steps,
+                "branch": "nogate_ret_reporter",
+                "ret_eax": seam, "stores": {}}
+    steps.append("gate_e0_test")
+    if (glob_e0 & 0xFFFFFFFF) == 0:
+        steps.append("zerocount_reporter271d_ret")
+        return {"steps": steps,
+                "branch": "zerocount_ret_reporter",
+                "ret_eax": seam, "stores": {}}
+    steps.append("commit_header_ret0")
+    end = end_off & 0xFFFFFFFF
+    off = write_g_e4 & 0xFFFFFFFF
+    written = []
+    for byte in (glob_e0 & 0xFF, (glob_e0 >> 8) & 0xFF):
+        written.append(byte)
+        nxt = (off + 1) & 0xFFFFFFFF
+        off = 0 if nxt > end else nxt
+    return {"steps": steps, "branch": "committed_ret0",
+            "ret_eax": 0,
+            "stores": {0x4728E4: 0, 0x4728E0: 0,
+                       "f10": (f10_count + 1) & 0xFFFFFFFF},
+            "written": written}
+
+
+def sprite_fn454374(entry_eax: int, write_off: int,
+                     end_off: int, used_fC: int,
+                     glob_4728e4: int, glob_4728e0: int) -> dict:
+    """Rollback454374 fn
+    @454374 (slice 1320;
+    after fn4542e8 ret
+    @454372 + nop pad):
+    push ebx/ecx/edx/esi;
+    edx=[4728e0h] g_e0;
+    cmp [4728e4h] g_e4,
+    0 je @4543b0 (store
+    [4728e0h]=edx same;
+    ret eax=entry KEPT);
+    else edx+=2; ecx=
+    base; loop @45438d:
+    edx--; cmp -1 je
+    done @4543a8; esi=
+    [eax+0ch]+1; ebx=
+    [eax] writeptr;
+    esi store used++;
+    ebx--; cmp ebx,ecx
+    base jae U keep
+    else ebx=[eax+14h]
+    end; [eax]=ebx store
+    writeptr; jmp loop
+    (bodies = g_e0+2:
+    dec values g_e0+1
+    ..0, exit at -1);
+    done: [4728e4h]=0
+    store; @4543b0:
+    [4728e0h]=edx store
+    (0xffffffff final);
+    pops ret eax=entry
+    KEPT FULL always
+    (@454374-4543ba).
+    Offsets rel base;
+    write dec <u base
+    in offsets == off==0
+    -> end_off."""
+
+    steps = ["gate_e4_test"]
+    ret = entry_eax & 0xFFFFFFFF
+    if (glob_4728e4 & 0xFFFFFFFF) == 0:
+        steps.append("nogate_store_e0_keep_ret")
+        return {"steps": steps, "branch": "nogate_keep_ret",
+                "ret_eax": ret,
+                "stores": {0x4728E0: glob_4728e0
+                                        & 0xFFFFFFFF}}
+    steps.append("rollback_loop_ret_entry")
+    end = end_off & 0xFFFFFFFF
+    off = write_off & 0xFFFFFFFF
+    iters = (glob_4728e0 & 0xFFFFFFFF) + 2
+    for _ in range(iters):
+        off = end if off == 0 else (off - 1) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "rolled_keep_ret",
+            "ret_eax": ret,
+            "stores": {0x4728E4: 0, 0x4728E0: 0xFFFFFFFF,
+                       "fC": (used_fC + iters) & 0xFFFFFFFF,
+                       "write": off}}
+
+
+def sprite_fn4543bc(f8_size: int, fC_used: int) -> dict:
+    """Free4543bc fn
+    @4543bc (slice 1321;
+    after fn454374 ret
+    @4543ba + nop pad):
+    push edx; edx=eax;
+    eax=[eax+8h] size;
+    sub eax,[edx+0ch]
+    used; pop edx; ret
+    eax=(size-used) FULL
+    (@4543bc-4543c6)."""
+
+    steps = ["sub_f8_minus_fC"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": (f8_size - fC_used) & 0xFFFFFFFF}
+
+
+def sprite_fn4543c8(f10_count: int) -> dict:
+    """Count4543c8 fn
+    @4543c8 (slice 1322;
+    after fn4543bc ret
+    @4543c6 + nop pad):
+    eax=[eax+10h]; ret
+    eax=f10 KEPT FULL
+    (@4543c8-4543cb)."""
+
+    steps = ["load_f10_ret"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": f10_count & 0xFFFFFFFF}
+
+
+def sprite_fn4543cc(entry_eax: int, f8_size: int) -> dict:
+    """Reset4543cc fn
+    @4543cc (slice 1323;
+    after fn4543c8 ret
+    @4543cb): push edx;
+    edx=eax+18h base;
+    [eax+10h]=0 f10;
+    [eax+4]=edx write=
+    base; [eax]=edx
+    read=base; edx=
+    [eax+8h] size;
+    [eax+0ch]=edx used=
+    size; pop edx; ret
+    eax=entry KEPT FULL
+    (@4543cc-4543e3).
+    Stores obj-relative
+    offsets with base
+    value entry+18h."""
+
+    steps = ["reset_fields_ret_entry"]
+    entry = entry_eax & 0xFFFFFFFF
+    base = (entry + 0x18) & 0xFFFFFFFF
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": entry,
+            "stores": {0x10: 0, 0x04: base, 0x00: base,
+                       0x0C: f8_size & 0xFFFFFFFF}}
+
+
+def sprite_fn4543e4(entry_eax: int, cached_node,
+                     nodes_list, g_462848: int,
+                     g_46284c: int, seam_unlock: int) -> dict:
+    """Segcache4543e4 fn
+    @4543e4 (slice 1324;
+    after fn4543cc ret
+    @4543e3): push all;
+    esi=eax; eax FULL
+    ==0 je epilogue ret
+    eax=0; call
+    [4626d0h] SEAM disc
+    (lock); ecx=
+    [4728ech] cached
+    node; ecx!=0 && ecx
+    <=u esi && esi<
+    [ecx+8h] end jb HIT
+    @454426 else walk
+    ecx=[462844h] first:
+    loop: ebx=[ecx+8h];
+    ebx==0 -> @454426
+    MISS with ecx=last
+    node (no range check
+    on sentinel); cmp
+    ecx,esi ja next
+    (ecx>u esi); cmp esi,
+    ebx jb HIT; next:
+    ecx=[ecx+8h] node
+    ptr advance; loop;
+    @454426 common:
+    call 458c90 SEAM
+    (eax=entry, ebx=node,
+    edx=ds&ffffh disc);
+    ebp=[462848h];
+    [4728ech]=ecx STORE
+    cache=node; cmp ecx,
+    ebp jae U skip
+    (node>=g848); eax=
+    [46284ch]; edx=
+    [ecx+14h] f14;
+    cmp edx,eax jbe U
+    skip (f14<=g84c);
+    [46284ch]=edx STORE
+    f14; xor ah,ah;
+    BYTE[472a64h]=0
+    store; call
+    [4626d8h] SEAM disc
+    (unlock); pops ret
+    eax=unlock seam KEPT
+    (@4543e4-454471).
+    Nodes (ptr,end,f14)
+    tuples; cached tuple
+    or None; walk list
+    ends sentinel end==0
+    or hit (contract)."""
+
+    steps = ["entry_test"]
+    entry = entry_eax & 0xFFFFFFFF
+    if entry == 0:
+        steps.append("null_ret0")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": 0, "stores": {}}
+    steps.append("lock4626d0_disc")
+    node = None
+    hit = False
+    if cached_node is not None:
+        cptr, cend, _cf14 = cached_node
+        cptr &= 0xFFFFFFFF
+        cend &= 0xFFFFFFFF
+        if cptr != 0 and cptr <= entry and entry < cend:
+            node = cached_node
+            hit = True
+            steps.append("cache_hit")
+    if node is None:
+        steps.append("list_walk")
+        for cand in nodes_list:
+            cptr, cend, _cf14 = cand
+            cend &= 0xFFFFFFFF
+            if cend == 0:
+                node = cand
+                steps.append("list_miss_sentinel")
+                break
+            if (cptr & 0xFFFFFFFF) <= entry < cend:
+                node = cand
+                hit = True
+                steps.append("list_hit")
+                break
+    steps.append("seam458c90_disc_cache_store")
+    nptr, _nend, nf14 = node
+    nptr &= 0xFFFFFFFF
+    nf14 &= 0xFFFFFFFF
+    stores = {0x4728EC: nptr}
+    if nptr < (g_462848 & 0xFFFFFFFF):
+        if nf14 > (g_46284c & 0xFFFFFFFF):
+            stores[0x46284C] = nf14
+            steps.append("g84c_update")
+    stores[0x472A64] = 0
+    steps.append("unlock4626d8_ret")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_unlock & 0xFFFFFFFF,
+            "stores": stores, "node": nptr, "hit": hit}
+
+
+def sprite_fn454472(src_bytes, seam_alloc: int) -> dict:
+    """Strdup454472 fn
+    @454472 (slice 1325;
+    after fn4543e4 ret
+    @454471): push
+    ecx/edx/esi/edi;
+    esi=edi=eax src;
+    push es; mov es,ds;
+    ecx=0 dec -1; eax=0;
+    repnz scasb es:[edi]
+    scan NUL; not ecx;
+    dec ecx; pop es;
+    inc ecx size=len+1
+    (ecx=-1 start, count
+    down incl terminator
+    byte); eax=ecx;
+    call 4563a4 alloc
+    SEAM (eax=size arg);
+    edx=eax alloc kept;
+    eax FULL==0 je
+    @4544b0 ret0; else
+    edi=eax dst; push es
+    setup; eax=ecx;
+    shr ecx,2 dwords;
+    repnz movs dword;
+    cl=al&3 bytes;
+    repnz movs byte;
+    pop edi/es; @4544b0:
+    eax=edx alloc KEPT
+    FULL pops ret
+    (@454472-4544b6).
+    src contract:
+    NUL-terminated,
+    terminator in len."""
+
+    steps = ["strlen_scan"]
+    size = 0
+    for b in src_bytes:
+        size += 1
+        if (b & 0xFF) == 0:
+            break
+    steps.append("alloc_call")
+    alloc = seam_alloc & 0xFFFFFFFF
+    if alloc == 0:
+        steps.append("allocfail_ret0")
+        return {"steps": steps, "branch": "allocfail_ret0",
+                "ret_eax": 0, "size": size}
+    steps.append("copy_ret_alloc")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": alloc, "size": size,
+            "copied": [b & 0xFF for b in src_bytes[:size]]}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

@@ -30647,6 +30647,205 @@ SEPARATE file at slicing
 completion. Next: fn45418c
 ring-write @45418c (1316+).
 
+## 5g1181. Slice 1316 results (new tooling)
+
+Ringwrite45418c
+@45418c: ebx+2 >used
+U -> reporter271e
+ret seam; else
+used-=count+2,
+f10++ stores; write
+count lo, count hi
+(shr8&ff via local),
+then count payload
+bytes (dec BEFORE
+each copy), wrap
+adv; ret0
+(@45418c-454223).
+Modelled: sprite_fn45418c.
+Tests (NEW): targeted OK, assets
+1363/1363 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1316-max; hi-byte pin
+added mid-audit); 1316 CLOSED.
+
+## 5g1182. Slice 1317 results (new tooling)
+
+Flush454224
+@454224: used<2 U ->
+reporter271e ret
+seam; else globals
+[4728e4h]=writeptr,
+[4728e0h]=0 stores;
+used-=2 store; adv
+writeptr x2 wrap;
+ret0 (@454224-
+454283). Modelled:
+sprite_fn454224.
+Tests (NEW): targeted OK, assets
+1364/1364 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1317-max); 1317 CLOSED.
+
+## 5g1183. Slice 1318 results (new tooling)
+
+Rawwrite454284
+@454284: count>used
+U -> reporter271e
+ret seam; else
+[4728e0h]+=count,
+used-=count stores;
+count payload bytes
+(dec BEFORE copy),
+wrap adv; ret0
+(@454284-4542e4).
+Modelled: sprite_fn454284.
+Tests (NEW): targeted OK, assets
+1365/1365 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1318-max); 1318 CLOSED.
+
+## 5g1184. Slice 1319 results (new tooling)
+
+Commit4542e8
+@4542e8: [4728e4h]==0
+-> reporter271c ret
+seam; [4728e0h]==0
+-> reporter271d ret
+seam; else write
+glob lo+hi at g_e4
+ptr (wrap), clear
+both globals, f10++,
+ret0 (@4542e8-
+454372). Modelled:
+sprite_fn4542e8.
+Tests (NEW): targeted OK, assets
+1366/1366 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1319-max); both-zero
+gate-order pin added, delta
+VERIFIED (diff-falsifier-s1319-d-max));
+1319 CLOSED.
+
+## 5g1185. Slice 1320 results (new tooling)
+
+Rollback454374
+@454374: [4728e4h]==0
+-> ret entry KEPT,
+[4728e0h] unchanged
+store; else loop
+g_e0+2: used++,
+write-- wrap (<base
+U ->end); clear
+[4728e4h],
+[4728e0h]=ffffffffh;
+ret entry KEPT FULL
+(@454374-4543ba).
+Modelled: sprite_fn454374.
+Tests (NEW): targeted OK, assets
+1367/1367 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1320-max); 1320 CLOSED.
+
+## 5g1186. Slice 1321 results (new tooling)
+
+Free4543bc
+@4543bc: eax=[eax+8h]
+size; sub eax,
+[edx+0ch] used; ret
+eax=(size-used) FULL
+(@4543bc-4543c6).
+Modelled: sprite_fn4543bc.
+Tests (NEW): targeted OK, assets
+1368/1368 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1321-max); 1321 CLOSED.
+
+## 5g1187. Slice 1322 results (new tooling)
+
+Count4543c8
+@4543c8: eax=[eax+10h]
+ret eax=f10 KEPT
+FULL (@4543c8-
+4543cb). Modelled:
+sprite_fn4543c8.
+Tests (NEW): targeted OK, assets
+1369/1369 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1322-max); 1322 CLOSED.
+
+## 5g1188. Slice 1323 results (new tooling)
+
+Reset4543cc
+@4543cc: edx=eax+18h
+base; [eax+10h]=0,
+[eax+4]=base write,
+[eax]=base read,
+[eax+0ch]=[eax+8h]
+used=size; ret entry
+KEPT (@4543cc-
+4543e3). Modelled:
+sprite_fn4543cc.
+Tests (NEW): targeted OK, assets
+1370/1370 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1323-max); 1323 CLOSED.
+
+## 5g1189. Slice 1324 results (new tooling)
+
+Segcache4543e4
+@4543e4: eax FULL==0
+ret0; [4626d0h] lock
+disc; cache hit
+(node<=U entry<U end)
+else list walk
+(sentinel end==0 /
+first-range-hit);
+458c90 disc;
+[4728ech]=node store;
+node<U [462848h] &&
+f14>U [46284ch] ->
+store; [472a64h]=0;
+[4626d8h] unlock
+seam ret KEPT
+(@4543e4-454471).
+Modelled: sprite_fn4543e4.
+Tests (NEW): targeted OK, assets
+1371/1371 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1324-max; boundary pins
+added mid-audit); 1324 CLOSED.
+
+## 5g1190. Slice 1325 results (new tooling)
+
+Strdup454472
+@454472: repnz scasb
+strlen+1 size;
+4563a4 alloc seam;
+==0 ret0; else copy
+(dwords shr2 + bytes
+&3); ret alloc KEPT
+(@454472-4544b6).
+Modelled: sprite_fn454472.
+Tests (NEW): targeted OK, assets
+1372/1372 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1325-max); 1325 CLOSED.
+
+## 5g1191. Checkpoint 1316-1325 (parallel full-five)
+
+Slices 1316-1325 verified &
+committed: fn45418c
+ring-write (1316), fn454224
+flush (1317), fn454284
+raw-write (1318), fn4542e8
+commit (1319, gate-pin delta),
+fn454374 rollback (1320),
+fn4543bc free (1321),
+fn4543c8 count (1322),
+fn4543cc reset (1323),
+fn4543e4 segcache (1324),
+fn454472 strdup (1325).
+Suites (parallel, 18.3s):
+assets 1372, engine 66, sdl 19,
+viewer 6, blk0 17 (1480 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion. Next: fn4544b7
+stackwrap @4544b7 (1326+),
+then fn45456a formatter.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
