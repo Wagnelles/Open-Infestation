@@ -28092,6 +28092,199 @@ before any integration. Next:
 fn450a40 field-test
 @450a40 (1193+).
 
+## 5g1046. Slice 1193 results (new tooling)
+
+Field-test450a40
+@450a40: WORD==0 xor
+ret0; eax FULL==0
+xor; field idx*4
+FULL==0 xor; vt24
+[edx+24h] seam
+FULL!=0 xor; BYTE
+&5==0 xor else
+ret1 (@450a40-
+450a81). Modelled:
+sprite_fn450a40.
+Tests (NEW): targeted OK, assets
+1240/1240 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1193-max); 1193 CLOSED.
+
+## 5g1047. Slice 1194 results (new tooling)
+
+Scale-div450a84
+@450a84: vt14 seam
+disc; ecx=WORD out
+zero-ext * dword out
+imul divisor;
+eax=1000*f28
+(shl/sub/shl/add/
+shl chain) div
+UNSIGNED ecx;
+div0=#DE trap
+(@450a84-450aca).
+Modelled: sprite_fn450a84.
+Tests (NEW): targeted OK, assets
+1241/1241 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1194-max); 1194 CLOSED.
+
+## 5g1048. Slice 1195 results (new tooling)
+
+Global-call450acc
+@450acc: WORD==0 exit
+ret=entry kept;
+eax floor -10000
+clamp then >0 xor0
+signed; push arg;
+[4726d4h] vt3c
+[ebx+3ch] seam ret
+kept (@450acc-
+450afb). Modelled:
+sprite_fn450acc.
+Tests (NEW): targeted OK, assets
+1242/1242 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1195-max); 1195 CLOSED.
+
+## 5g1049. Slice 1196 results (new tooling)
+
+Global-get450afc
+@450afc: WORD==0 xor
+ret0; else vt18
+[ebx+18h] seam on
+[4726d4h] out-slot;
+ret=out dword
+(@450afc-450b27).
+Modelled: sprite_fn450afc.
+Tests (NEW): targeted OK, assets
+1243/1243 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1196-max); 1196 CLOSED.
+
+## 5g1050. Slice 1197 results (new tooling)
+
+F20-getter450b28
+@450b28: eax FULL==0
+xor ret0; WORD==0
+xor ret0; else
+eax=[eax+20h] ret
+(@450b28-450b3c).
+Modelled: sprite_fn450b28.
+Tests (NEW): targeted OK, assets
+1244/1244 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1197-max); 1197 CLOSED.
+
+## 5g1051. Slice 1198 results (new tooling)
+
+Field-release450b40
+@450b40: WORD==0 exit
+ret=entry; eax FULL
+==0 exit; edx signed
+range [0,8) checked;
+field FULL==0 exit
+entry; vt48 seam
+disc vt34 seam ret
+kept (@450b40-
+450b79). Modelled:
+sprite_fn450b40.
+Tests (NEW): targeted OK, assets
+1245/1245 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1198-max); 1198 CLOSED.
+
+## 5g1052. Slice 1199 results (new tooling)
+
+Validate HEAD450b7c
+@450b7c: eax FULL==0
+xor exit; [eax+30h]
+!=98070510h xor;
+f20 signed>=8 xor;
+f24/f2c/f28 FULL==0
+xor; vt2c [edx+2ch]
+seam FULL!=0 xor;
+else body (@450b7c-
+450c23). Modelled:
+sprite_fn450b7c_head.
+Tests (NEW): targeted OK, assets
+1246/1246 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1199-max); 1199 CLOSED.
+
+## 5g1053. Slice 1200 results (new tooling)
+
+Validate BODY450b7c
+@450c23: n=min_u(f28,
+16); repz cmpsb
+f24str vs buf;
+equal eax0 hit:
+vt4c [edx+4ch] seam
+disc ret1; unequal
+delayloop xor ret0
+(@450c23-450c8e).
+Fn450b7c COMPLETE
+(s1199-1200). Modelled:
+sprite_fn450b7c_body.
+Tests (NEW): targeted OK, assets
+1247/1247 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1200-max); 1200 CLOSED.
+Fn450b7c COMPLETE (s1199-1200).
+
+## 5g1054. Slice 1201 results (new tooling)
+
+Create2 HEAD450c90
+@450c90: WORD==0 xor
+exit0; eax FULL==0
+xor; 44dc20 seam
+alloc FULL==0 exit0
+kept; 44fa50 seam
+fill disc; WORD
+stores ebx&1/ebx&2;
+4513a4 seam FULL!=0
+free disc xor ret0;
+else body (@450c90-
+450d19). Modelled:
+sprite_fn450c90_head.
+Tests (NEW): targeted OK, assets
+1248/1248 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1201-max); 1201 CLOSED.
+
+## 5g1055. Slice 1202 results (new tooling)
+
+Create2 BODY1-450c90
+@450d19: WORD[obj]==1
+WORD else cleanupA
+seams disc frees xor
+ret0; mainpath disc
+calls; 473120 seam
+FULL!=0 cleanupB
+frees xor ret0; else
+body2 (@450d19-
+450dcd). Modelled:
+sprite_fn450c90_body1.
+Tests (NEW): targeted OK, assets
+1249/1249 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1202-max); 1202 CLOSED.
+
+## 5g1056. Checkpoint 1193-1202 (parallel full-five)
+
+Slices 1193-1202 verified &
+committed: fn450a40
+field-test, fn450a84
+scale-div, fn450acc
+global-call, fn450afc
+global-get, fn450b28
+f20-getter, fn450b40
+field-release, fn450b7c
+validate head+body
+(COMPLETE), fn450c90
+create2 head+body1
+(fn in progress).
+Suites (parallel, 18.0s):
+assets 1249, engine 66, sdl 19,
+viewer 6, blk0 17 (1357 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn450c90 body2 @450dcd
+(1203+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
