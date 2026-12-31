@@ -33682,6 +33682,170 @@ engine 66, sdl 19, viewer 6, blk0 17 =
 1645 OK (~18s). Frontier @458f8a (modelled
 slice 586; twin re-model next).
 
+## 5g1374. Slice 1491 results (new tooling)
+
+Flags458f8a
+@458f8a: TWIN re-model of
+slice 586 stream_flags_
+458f8a; fd>=count[46297c]
+U ret0; fd>3 SIGNED
+direct flags dword;
+fd<=3 byte1&40 init:
+458f49 seam, err |=20
+(@458f8a-458fde).
+Modelled: sprite_fn458f8a.
+Tests (NEW): targeted OK, assets
+1538/1538. Falsifier VERIFIED
+(diff-falsifier-s1491-max); 1491 CLOSED.
+
+## 5g1375. Slice 1492 results (new tooling)
+
+Flags458fdf
+@458fdf: TWIN re-model of
+slice 586 flags_set;
+or dh,40h (|=4000h);
+[4629d0]+fd*4 = edx;
+ret table base
+(@458fdf-458ff3).
+Modelled: sprite_fn458fdf.
+Tests (NEW): targeted OK, assets
+1539/1539. Falsifier VERIFIED
+(diff-falsifier-s1492-max); 1492 CLOSED.
+
+## 5g1376. Slice 1493 results (new tooling)
+
+Lseek458ff4
+@458ff4: TWIN re-model of
+slice 581 lseek_cur;
+handle=[472900]+fd*4;
+[4626b8] disc; 45b4b4
+seam; -1: 453fe8 disc;
+[4626bc] disc; ret seam
+(@458ff4-459030).
+Modelled: sprite_fn458ff4.
+Tests (NEW): targeted OK, assets
+1540/1540. Falsifier VERIFIED
+(diff-falsifier-s1493-max); 1493 CLOSED.
+
+## 5g1377. Slice 1494 results (new tooling)
+
+Pool459031
+@459031: ah=[462471]&f8
+(eax ah clobbered);
+[462471]=(g&f8)|4;
+walk [462430+1ah*k+ch];
+alloc8 4563a4 seam
+(retry once; both-fail
+45a0cb disc, link 0);
+link [4728f0]; [4726dc]=0
+(@459031-4590a7).
+Modelled: sprite_fn459031.
+Tests (NEW): targeted OK, assets
+1541/1541. Falsifier VERIFIED
+(diff-falsifier-s1494-max); 1494 CLOSED.
+
+## 5g1378. Slice 1495 results (new tooling)
+
+Tail4590a8
+@4590a8: xor eax; call
+4590b9 walk disc;
+jmp 45544c tail;
+ret 45544c ret
+(@4590a8-4590b3).
+Modelled: sprite_fn4590a8.
+Tests (NEW): targeted OK, assets
+1542/1542. Falsifier VERIFIED
+(diff-falsifier-s1495-max); 1495 CLOSED.
+
+## 5g1379. Slice 1496 results (new tooling)
+
+Walk4590b4
+@4590b4: eax=3 fallthrough
+4590b9 body; esi=
+46247eh; walk [4728f0]:
+byte&40/8 call 44eccf
+edx=1; pool<esi skip;
+pool>=46247eh edx=1;
+else edx=0; inc count
+(@4590b4-459110).
+Modelled: sprite_fn4590b4.
+Tests (NEW): targeted OK, assets
+1543/1543. Falsifier VERIFIED
+(diff-falsifier-s1496-max); 1496 CLOSED.
+
+## 5g1380. Slice 1497 results (new tooling)
+
+Walk4590b9
+@4590b9: esi=462430h+
+1ah*in; walk [4728f0]:
+byte&40/8 call 44eccf
+edx=1; pool<esi U skip;
+pool>=46247eh edx=1;
+in-range edx=0; inc
+count ret (@4590b9-459110).
+Modelled: sprite_fn4590b9.
+Tests (NEW): targeted OK, assets
+1544/1544. Falsifier VERIFIED
+(diff-falsifier-s1497-max); stride pin-gap delta2 VERIFIED
+(diff-falsifier-s1497-d2-max)); 1497 CLOSED.
+
+## 5g1381. Slice 1498 results (new tooling)
+
+Getch459111
+@459111: ebx=[462824];
+call 45a1f3 seam;
+==-1 ret; g!=0 ret;
+g==0: 45a269 disc;
+ret seam (@459111-
+459132).
+Modelled: sprite_fn459111.
+Tests (NEW): targeted OK, assets
+1545/1545. Falsifier VERIFIED
+(diff-falsifier-s1498-max); 1498 CLOSED.
+
+## 5g1382. Slice 1499 results (new tooling)
+
+SizeAdd459133
+@459133: TWIN re-model of
+slice 472 size_global_
+add; edx=eax;
+[4629d4]+=edx store;
+ret new (@459133-
+459147).
+Modelled: sprite_fn459133.
+Tests (NEW): targeted OK, assets
+1546/1546. Falsifier VERIFIED
+(diff-falsifier-s1499-max); 1499 CLOSED.
+
+## 5g1383. Slice 1500 results (new tooling)
+
+Stack459148
+@459148: TWIN re-model of
+slice 709 stack_probe;
+F=fs:[8]; cmp F,W
+jbe grow store W=F;
+ret esp-4-F
+(@459148-459176).
+Modelled: sprite_fn459148.
+Tests (NEW): targeted OK, assets
+1547/1547. Falsifier VERIFIED
+(diff-falsifier-s1500-max); 1500 CLOSED.
+
+## 5g1384. Checkpoint slices 1491-1500 (new tooling)
+
+Window closes fn458f8a flags twin (1491),
+fn458fdf set twin (1492), fn458ff4 lseek
+twin (1493), fn459031 pool-init (1494),
+fn4590a8 tail (1495), fn4590b4 eax=3 walk
+entry (1496), fn4590b9 walk (1497 stride
+pin-gap delta2), fn459111 getch (1498),
+fn459133 size-add twin (1499), fn459148
+stack-probe twin (1500). All VERIFIED
+(1497 pin-gap delta2; twin grids vs slices
+586/581/472/709). Parallel full-five green:
+assets 1547, engine 66, sdl 19, viewer 6,
+blk0 17 = 1655 OK (~18s). Frontier @459177.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
