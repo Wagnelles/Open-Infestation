@@ -35623,6 +35623,226 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1765
 green (~27s timed).
 
+## 5g1506. Slice 1611 results (new tooling)
+
+SignFmt45a2d1
+@45a2d1: buf=eax,
+value=edx, width=ecx,
+flags=ebx; sign +/-,
+digits 3/2/1 by
+mag>=100/10, eax=
+flags or 2/3, ebp=
+eax+1>width ret;
+digits>eax ret;
+sign+zero pads+
+idiv digits, ret ebp
+(@45a2d1-45a373).
+Modelled: sprite_fn45a2d1.
+Tests (NEW): targeted OK, assets
+1658/1658. Falsifier VERIFIED
+(diff-falsifier-s1611-max); 1611 CLOSED.
+
+## 5g1507. Slice 1612 results (new tooling)
+
+FloatTail45a374
+@45a374: out=eax,
+src=edx, frac=ecx,
+count=ebx(esi);
+frac==0&count<=0:
+'0.' ret; else copy
+src<=count to NUL,
+pad '0', '.', frac
+zero pads/copy/pads;
+shared epilogue
+@372 ret (@45a374-
+45a3d5).
+Modelled: sprite_fn45a374.
+Tests (NEW): targeted OK, assets
+1659/1659. Falsifier VERIFIED
+(diff-falsifier-s1612-max); 1612 CLOSED.
+
+## 5g1508. Slice 1613 results (new tooling)
+
+ReversePad45a3d7
+@45a3d7: buf=eax,
+src_len=edx, dst_len
+=ebx; equal -> ret;
+save buf[1]; desc
+copy src->dst end
+(ebx-=src_len);
+buf[0]'.' -> '0' at
+ebx-1; sign+saved.
+-> '0'+sign shift;
+fill ' ' x ebx via
+44fa50 seam; ret buf
+(@45a3d7-45a447).
+Modelled: sprite_fn45a3d7.
+Tests (NEW): targeted OK, assets
+1660/1660. Falsifier VERIFIED
+(diff-falsifier-s1613-max); 1613 CLOSED.
+
+## 5g1509. Slice 1614 results (new tooling)
+
+FloatHead45a448
+@45a448: ch=cl save;
+call 45aa1b SEAM
+(double->local str);
+ret!=0: copy local
+to out (store while
+esi<edi) jmp final
+pad @45a665 branch
+seam_copy. ret==0:
+cl=[ebp+18h]; !='G'
+dispatch; 'G': fabs
+zero->F prec=0;
+exp seams: exp<-4
+or ebx<=exp->'E';
+else fcomp adj,
+ebx-=exp, 'F' prec=0
+(@45a448-45a4fc).
+Modelled: sprite_fn45a448_head.
+Tests (NEW): targeted OK, assets
+1661/1661. Falsifier VERIFIED
+(diff-falsifier-s1614-max); 1614 CLOSED.
+
+## 5g1510. Slice 1615 results (new tooling)
+
+FloatTail45a448
+@45a4fd: seam_copy ->
+final pad @45a665;
+dispatch: 'E' early
+star checks; esi by
+prec; scale seam
+458ab3 unless zero/
+E/prec0; 45ab59 seam
+out18/out1c/local;
+sign '-'/'+'; 'E':
+45a374 + arg14 +
+45a2d1 exp suffix;
+'F': guard+45a374;
+final: >edi star
+fill '*' else 45a3d7
+pad (@45a4fd-45a67f).
+Modelled: sprite_fn45a448_tail.
+Tests (NEW): targeted OK, assets
+1662/1662. Falsifier DEFECT (esi offset fix); delta VERIFIED
+(diff-falsifier-delta-1615-max); 1615 CLOSED.
+
+## 5g1511. Slice 1616 results (new tooling)
+
+LockSwap45a682
+@45a682: ebx=eax;
+call [4626d0] disc;
+edx=[4629fc];
+[4629fc]=ebx; call
+[4626d8] disc;
+eax=edx ret old
+(@45a682-45a6a2).
+Modelled: sprite_fn45a682.
+Tests (NEW): targeted OK, assets
+1663/1663. Falsifier VERIFIED
+(diff-falsifier-s1616-max); 1616 CLOSED.
+
+## 5g1512. Slice 1617 results (new tooling)
+
+ListWalk45a6a3
+@45a6a3: lock disc;
+eax=[462844] head;
+loop @45a757: node
+ecx=[eax]-2Ch vs
+esi=[[eax+24h]];
+equal -> call 45a715
+SEAM disc; eax=
+[eax+8] next; NULL
+-> unlock disc,
+ret 0 (@45a6a3-
+45a767).
+Modelled: sprite_fn45a6a3.
+Tests (NEW): targeted OK, assets
+1664/1664. Falsifier VERIFIED
+(diff-falsifier-s1617-max); 1617 CLOSED.
+
+## 5g1513. Slice 1618 results (new tooling)
+
+FreeNode45a6b7
+@45a6b7: ebx=eax,
+esi=[eax+8]; push
+8000h,0,eax; call
+45b41e SEAM; ret0
+-> ret -1; else
+ebx==[462848]:
+esi!=0->[462848]=esi
+else [46284c]=0,
+[462848]=[462844];
+ebx==[4728ec] ->
+clear; ret 0
+(@45a6b7-45a714).
+Modelled: sprite_fn45a6b7.
+Tests (NEW): targeted OK, assets
+1665/1665. Falsifier VERIFIED
+(diff-falsifier-s1618-max); 1618 CLOSED.
+
+## 5g1514. Slice 1619 results (new tooling)
+
+Unlink45a715
+@45a715: ebx=[eax+4],
+edx=[eax+8]; call
+45a6b7 SEAM; eax!=0
+-> ret seam, no
+stores; prev==0 ->
+[462844]=next else
+[prev+8]=next;
+next!=0 ->
+[next+4]=prev; ret 0
+(@45a715-45a73e).
+Modelled: sprite_fn45a715.
+Tests (NEW): targeted OK, assets
+1666/1666. Falsifier VERIFIED
+(diff-falsifier-s1619-max); 1619 CLOSED.
+
+## 5g1515. Slice 1620 results (new tooling)
+
+ContainerOf45a768
+@45a768: eax=
+[eax-4]; and al,
+0FEh (low byte);
+sub eax,4; ret
+(@45a768-45a770).
+Modelled: sprite_fn45a768.
+Tests (NEW): targeted OK, assets
+1667/1667. Falsifier VERIFIED
+(diff-falsifier-s1620-max); 1620 CLOSED.
+
+## 5g1516. Checkpoint slices 1611-1620 (new tooling)
+
+Ten slices VERIFIED + closed:
+1611 fn45a2d1 signed fmt
+(sign/pads/idiv digits);
+1612 fn45a374 float tail
+(copy/pad/dot loops);
+1613 fn45a3d7 reverse-pad
+(desc copy + space fill);
+1614 fn45a448 float head
+(45aa1b seam + G select);
+1615 fn45a448 float tail
+(E/F dispatch, star fill;
+delta: esi=cursor offset
+not cur-prec, arg18 key);
+1616 fn45a682 lock swap
+([4629fc] old ret);
+1617 fn45a6a3 list walk
+(unlink matches);
+1618 fn45a6b7 free node
+(tail/head updates);
+1619 fn45a715 unlink
+(splice prev/next);
+1620 fn45a768 container-of
+(and al,0FEh; sub 4).
+Parallel full-five: assets
+1667, engine 66, sdl 19,
+viewer 6, blk0 17 = 1768
+green (~27s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

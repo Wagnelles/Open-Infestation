@@ -79066,6 +79066,683 @@ def sprite_fn45a2cb(entry_eax: int) -> dict:
             "stores": {"g4629f8": entry_eax & 0xFFFFFFFF}}
 
 
+def sprite_fn45a2d1(value_in: int, width_in: int,
+                     flags_in: int) -> dict:
+    """SignFmt45a2d1 fn
+    @45a2d1 (slice 1611;
+    after fn45a2cb ret;
+    entry eax=buf(edi),
+    edx=value(esi),
+    ecx=width([esp]),
+    ebx=flags(eax)):
+    sign cl='-' (neg esi)
+    or '+'; digits/div:
+    mag>=100 -> 3/100,
+    >=10 -> 2/10, else
+    1/1 (signed cmps);
+    eax=flags!=0?flags:
+    (digits==3?3:2);
+    ebp=eax+1>width ->
+    ret ebp no write;
+    digits>eax -> ret
+    digits+1 no write;
+    else write sign,
+    (eax-digits) '0'
+    pads, then digits by
+    trunc idiv loop
+    (divisor //=10 until
+    0); ret ebp
+    (@45a2d1-45a373).
+    INT_MIN neg wraps:
+    mag stays negative,
+    1-digit path."""
+
+    M = 0xFFFFFFFF
+
+    def s32(x):
+        x &= M
+        return x - 0x100000000 if x & 0x80000000 else x
+
+    def tdiv(a, b):
+        q = abs(a) // abs(b)
+        return q if (a < 0) == (b < 0) else -q
+
+    steps = ["push_regs_save_width"]
+    v = s32(value_in)
+    if v < 0:
+        steps.append("sign_minus_negate")
+        sign = 0x2D
+        mag = s32(-v)
+    else:
+        steps.append("sign_plus")
+        sign = 0x2B
+        mag = v
+    if mag >= 100:
+        digits, div = 3, 100
+    elif mag >= 10:
+        digits, div = 2, 10
+    else:
+        digits, div = 1, 1
+    steps.append("digit_count_select")
+    fl = s32(flags_in)
+    eax = fl if fl != 0 else (3 if digits == 3 else 2)
+    ebp = eax + 1
+    if ebp > s32(width_in):
+        steps.append("too_wide_ret")
+        return {"steps": steps, "branch": "too_wide_ret",
+                "ret_eax": ebp & M, "written": b""}
+    if digits > eax:
+        steps.append("digits_gt_ret")
+        return {"steps": steps, "branch": "digits_gt_ret",
+                "ret_eax": (digits + 1) & M, "written": b""}
+    steps.append("write_sign_pad_digits")
+    out = bytearray([sign])
+    a = eax
+    while a > digits:
+        a -= 1
+        out.append(0x30)
+    cur, d = mag, div
+    while True:
+        q = tdiv(cur, d)
+        out.append((q + 0x30) & 0xFF)
+        cur -= q * d
+        d = tdiv(d, 10)
+        if d == 0:
+            break
+    steps.append("ret_len")
+    return {"steps": steps, "branch": "written",
+            "ret_eax": ebp & M, "written": bytes(out)}
+
+
+def sprite_fn45a374(src: bytes, count_in: int,
+                     frac_in: int) -> dict:
+    """FloatTail45a374 fn
+    @45a374 (slice 1612;
+    after fn45a2d1 ret;
+    entry eax=out,
+    edx=src, ecx=frac,
+    ebx=count(esi)):
+    ecx==0 and ebx<=0:
+    write '0.'; ret.
+    Else loopA copy src
+    <=esi chars to NUL;
+    loopB pad '0' while
+    esi>0; write '.';
+    loopC while ecx>0
+    and esi!=0: esi++,
+    write '0', ecx--;
+    loopD copy src <=ecx
+    chars; loopE pad
+    '0' while ecx>0;
+    exits via shared
+    epilogue @45a372
+    (pop esi; ret) with
+    eax=out+len.
+    Model ret_eax=len."""
+
+    def s32(x):
+        x &= 0xFFFFFFFF
+        return x - 0x100000000 if x & 0x80000000 else x
+
+    steps = ["push_esi_count"]
+    esi = s32(count_in)
+    ecx = s32(frac_in)
+    def byte_at(i):
+        return src[i] if 0 <= i < len(src) else 0
+    if ecx == 0 and esi <= 0:
+        steps.append("zero_dot_ret")
+        return {"steps": steps, "branch": "zero_dot_ret",
+                "ret_eax": 2, "written": b"0."}
+    steps.append("copy_pad_dot_loops")
+    out = bytearray()
+    idx = 0
+    while esi > 0:
+        bl = byte_at(idx)
+        if bl == 0:
+            break
+        idx += 1
+        esi -= 1
+        out.append(bl)
+    while esi > 0:
+        esi -= 1
+        out.append(0x30)
+    out.append(0x2E)
+    while ecx > 0 and esi != 0:
+        esi += 1
+        out.append(0x30)
+        ecx -= 1
+    while ecx > 0:
+        bh = byte_at(idx)
+        if bh == 0:
+            break
+        idx += 1
+        out.append(bh)
+        ecx -= 1
+    while ecx > 0:
+        ecx -= 1
+        out.append(0x30)
+    steps.append("shared_epilogue_ret")
+    return {"steps": steps, "branch": "main_ret",
+            "ret_eax": len(out), "written": bytes(out)}
+
+
+def sprite_fn45a3d7(buf_addr: int, buf_in: bytes,
+                     src_len_in: int, dst_len_in: int) -> dict:
+    """ReversePad45a3d7 fn
+    @45a3d7 (slice 1613;
+    after fn45a374 jmp
+    region; entry eax=
+    buf(edi), edx=src
+    len(esi), ebx=dst
+    len): cmp edx,ebx
+    je epilogue ret
+    (noop). Else save
+    buf[1]; descending
+    copy buf[esi-1..0]
+    -> buf[ebx-1..]
+    (ebx-=esi0); buf[0]
+    '.': ebx--, buf[ebx]
+    ='0'; buf[0] '+'/'-'
+    and saved=='.':
+    buf[ebx]='0', ebx--,
+    buf[ebx]=buf[0];
+    edx=20h; eax=edi;
+    call 44fa50 SEAM
+    fill (memset buf,
+    ' ' x ebx); ret
+    eax=edi (@45a3d7-
+    45a447)."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs_frame"]
+    buf = bytearray(buf_in)
+    esi = src_len_in & M
+    ebx = dst_len_in & M
+    if esi == ebx:
+        steps.append("noop_ret")
+        return {"steps": steps, "branch": "noop_ret",
+                "ret_eax": buf_addr & M,
+                "buf_after": bytes(buf), "filled_count": 0}
+    steps.append("save_second_char")
+    saved = buf[1] if len(buf) > 1 else 0
+    steps.append("reverse_copy_descending")
+    while esi > 0:
+        buf[ebx - 1] = buf[esi - 1]
+        esi -= 1
+        ebx -= 1
+    branch = "fill_only"
+    if buf[0:1] == b".":
+        steps.append("dot_zero_special")
+        ebx -= 1
+        buf[ebx] = 0x30
+        branch = "dot_special"
+    elif buf[0:1] in (b"+", b"-") and saved == 0x2E:
+        steps.append("sign_dot_special")
+        buf[ebx] = 0x30
+        ebx -= 1
+        buf[ebx] = buf[0]
+        branch = "sign_dot_special"
+    steps.append("fill_spaces_seam")
+    filled = ebx
+    for i in range(filled):
+        buf[i] = 0x20
+    return {"steps": steps, "branch": branch,
+            "ret_eax": buf_addr & M,
+            "buf_after": bytes(buf), "filled_count": filled}
+
+
+def sprite_fn45a448_head(entry_cl: int, arg18_byte: int,
+                          prec_c_in: int, ebx_in: int,
+                          width_edi: int, double_bits: int,
+                          seam_45aa1b_ret: int,
+                          seam_local_str: bytes,
+                          seam_exp_int: int,
+                          seam_cmp_ja: bool) -> dict:
+    """FloatHead45a448 fn
+    @45a448 (slice 1614;
+    to dispatch @45a4fd
+    cut from 1615 tail;
+    ret 14h; entry eax=
+    out[ebp-ch], edx=
+    double*, ecx cl=fmt?
+    ch=flags save,
+    ebx=prec-ish):
+    push local+double hi/
+    lo; call 45aa1b SEAM
+    -> local str; ret!=0:
+    copy local->out while
+    esi<edi stored, to
+    NUL, jmp final pad
+    (@45a665) branch
+    seam_copy. ret==0:
+    cl=[ebp+18h]; eax=
+    zero-ext cl; !=47h
+    'G' -> dispatch.
+    'G': fabs double;
+    abs==0 -> cl='F',
+    [ebp+ch]=0 dispatch.
+    Else log10 chain
+    SEAMS (45aaf5/
+    45ab1d/451dfa fistp)
+    -> exp int; exp<-4
+    or ebx<=exp -> cl=
+    'E' dispatch; else
+    fcomp ja? exp++ if
+    not ja; ebx-=exp;
+    exp<0 -> ebx--;
+    esi=0; cl='F';
+    [ebp+ch]=0 dispatch
+    (@45a448-45a4fc)."""
+
+    M = 0xFFFFFFFF
+
+    def s32(x):
+        x &= M
+        return x - 0x100000000 if x & 0x80000000 else x
+
+    steps = ["save_out_ch", "call45aa1b_seam"]
+    ch_byte = entry_cl & 0xFF
+    prec_c = prec_c_in & M
+    ebx = ebx_in & M
+    if (seam_45aa1b_ret & M) != 0:
+        steps.append("copy_local_to_out")
+        out = bytearray()
+        esi = 0
+        while True:
+            dh = seam_local_str[esi] if esi < len(
+                seam_local_str) else 0
+            if dh == 0:
+                break
+            if s32(esi) < s32(width_edi):
+                out.append(dh)
+            esi += 1
+        steps.append("jmp_final_pad")
+        return {"steps": steps, "branch": "seam_copy",
+                "fmt_char": arg18_byte & 0xFF,
+                "prec_c_out": prec_c, "ebx_out": ebx,
+                "ch_byte": ch_byte,
+                "out_prefix": bytes(out),
+                "copy_count": esi}
+    steps.append("fmt_byte_load")
+    fmt = arg18_byte & 0xFF
+    if fmt != 0x47:
+        steps.append("dispatch_fmt")
+        return {"steps": steps, "branch": "dispatch",
+                "fmt_char": fmt, "prec_c_out": prec_c,
+                "ebx_out": ebx, "ch_byte": ch_byte,
+                "out_prefix": b"", "copy_count": 0}
+    steps.append("g_fabs_zero_test")
+    if (double_bits & 0x7FFFFFFFFFFFFFFF) == 0:
+        steps.append("g_zero_f_dispatch")
+        return {"steps": steps, "branch": "dispatch",
+                "fmt_char": 0x46, "prec_c_out": 0,
+                "ebx_out": ebx, "ch_byte": ch_byte,
+                "out_prefix": b"", "copy_count": 0}
+    steps.append("g_log10_exp_seams")
+    exp = s32(seam_exp_int)
+    if exp < -4 or not (s32(ebx) > exp):
+        steps.append("g_e_dispatch")
+        return {"steps": steps, "branch": "dispatch",
+                "fmt_char": 0x45, "prec_c_out": prec_c,
+                "ebx_out": ebx, "ch_byte": ch_byte,
+                "out_prefix": b"", "copy_count": 0}
+    steps.append("g_fcomp_adjust")
+    if not seam_cmp_ja:
+        exp += 1
+    ebx = (ebx - (exp & M)) & M
+    if exp < 0:
+        ebx = (ebx - 1) & M
+    steps.append("g_f_dispatch")
+    return {"steps": steps, "branch": "dispatch",
+            "fmt_char": 0x46, "prec_c_out": 0,
+            "ebx_out": ebx, "ch_byte": ch_byte,
+            "out_prefix": b"", "copy_count": 0}
+
+
+def sprite_fn45a448_tail(head_branch: str, fmt_char: int,
+                          arg18_byte: int,
+                          prec_c: int, ebx_head: int,
+                          ch_byte: int, double_bits: int,
+                          width_edi: int, arg10_in: int,
+                          arg14_byte: int, out_addr: int,
+                          buf_in: bytes, copy_count: int,
+                          seam_local_str: bytes,
+                          seam_out18: int, seam_out1c: int,
+                          seam_scaled_bits: int) -> dict:
+    """FloatTail45a448 fn
+    @45a4fd (slice 1615;
+    dispatch to final pad
+    @45a665, ret 14h):
+    seam_copy: esi=count;
+    >edi star-fill '*'
+    else 45a3d7 pad.
+    dispatch: fmt 'E'
+    early star checks
+    (-ebx>=prec or
+    ebx+2<=prec star);
+    esi=ebx (arg18E&prec>0:
+    ebx+1; arg18E&prec<0:
+    ebx+prec); scale
+    458ab3 SEAM unless
+    zero/E/prec0 (scaled
+    bits seam param);
+    45ab59 SEAM -> out18
+    sign, out1c exp,
+    local digits; sign
+    '-'/' +' at buf[0]
+    per out18/ch; 'E':
+    45a374(local, prec,
+    esi-prec) at cursor,
+    optional arg14 byte,
+    exp-=prec unless
+    zero, 45a2d1(exp,
+    edi-esi, arg10);
+    'F': guard edi<
+    out1c+1+esi+cur ->
+    esi=edi+1 star;
+    else 45a374(local,
+    out1c, esi), esi=
+    cursor offset;
+    final: esi>edi star
+    else 45a3d7(out,
+    esi, edi) ret out
+    (@45a4fd-45a67f)."""
+
+    M = 0xFFFFFFFF
+
+    def s32(x):
+        x &= M
+        return x - 0x100000000 if x & 0x80000000 else x
+
+    steps = ["tail_dispatch"]
+    buf = bytearray(buf_in)
+    edi = s32(width_edi)
+    prec = s32(prec_c)
+    ebx = ebx_head & M
+
+    def star_fill(branch):
+        steps.append("star_fill")
+        for i in range(edi):
+            buf[i] = 0x2A
+        return {"steps": steps, "branch": branch,
+                "ret_eax": out_addr & M,
+                "buf_after": bytes(buf)}
+
+    def final_pad(esi_v):
+        esi_v = s32(esi_v)
+        if esi_v > edi:
+            return star_fill("final_star_fill")
+        steps.append("final_pad_45a3d7")
+        r = sprite_fn45a3d7(out_addr, bytes(buf),
+                            esi_v & M, width_edi & M)
+        return {"steps": steps, "branch": "final_pad",
+                "ret_eax": out_addr & M,
+                "buf_after": r["buf_after"],
+                "filled_count": r["filled_count"]}
+
+    if head_branch == "seam_copy":
+        steps.append("seam_copy_final")
+        return final_pad(copy_count)
+    fmt = fmt_char & 0xFF
+    if fmt == 0x45:
+        steps.append("e_star_checks")
+        if s32(-s32(ebx)) >= prec:
+            return star_fill("e_star_fill")
+        if not (s32(ebx) + 2 > prec):
+            return star_fill("e_star_fill")
+    steps.append("esi_prec_adjust")
+    esi = s32(ebx)
+    if (arg18_byte & 0xFF) == 0x45:
+        if prec > 0:
+            esi = s32(ebx) + 1
+        elif prec < 0:
+            esi = s32(ebx) + prec
+    steps.append("scale_and_convert_seams")
+    cur_bits = double_bits & 0xFFFFFFFFFFFFFFFF
+    if (cur_bits & 0x7FFFFFFFFFFFFFFF) != 0 \
+            and fmt != 0x45 and prec != 0:
+        cur_bits = seam_scaled_bits & 0xFFFFFFFFFFFFFFFF
+    out18 = seam_out18 & M
+    exp1c = s32(seam_out1c)
+    cur = 0
+    if out18 != 0:
+        steps.append("write_minus_sign")
+        buf[0] = 0x2D
+        cur = 1
+    elif ch_byte != 0:
+        steps.append("write_plus_sign")
+        buf[0] = 0x2B
+        cur = 1
+    if fmt == 0x45:
+        steps.append("e_convert_45a374")
+        ecx = s32(esi - prec)
+        if edi < ecx:
+            return final_pad(edi + 1)
+        r374 = sprite_fn45a374(seam_local_str, prec_c & M,
+                               ecx & M)
+        w = r374["written"]
+        buf[cur:cur + len(w)] = w
+        cur += len(w)
+        esi2 = s32(cur)
+        if arg14_byte != 0 and esi2 < edi:
+            steps.append("append_arg14_byte")
+            buf[cur] = arg14_byte & 0xFF
+            cur += 1
+            esi2 += 1
+        if (cur_bits & 0x7FFFFFFFFFFFFFFF) != 0:
+            exp1c -= prec
+        steps.append("exp_suffix_45a2d1")
+        r2d1 = sprite_fn45a2d1(exp1c & M,
+                               (edi - esi2) & M, arg10_in)
+        w2 = r2d1["written"]
+        if w2:
+            buf[cur:cur + len(w2)] = w2
+            cur += len(w2)
+        esi_total = s32(esi2 + s32(r2d1["ret_eax"]))
+        return final_pad(esi_total)
+    steps.append("f_guard_45a374")
+    guard = s32(exp1c + 1 + esi + cur)
+    if edi < guard:
+        return final_pad(edi + 1)
+    r374 = sprite_fn45a374(seam_local_str, exp1c & M,
+                           esi & M)
+    w = r374["written"]
+    buf[cur:cur + len(w)] = w
+    cur += len(w)
+    return final_pad(s32(cur))
+
+
+def sprite_fn45a682(entry_eax: int, g4629fc_in: int) -> dict:
+    """LockSwap45a682 fn
+    @45a682 (slice 1616;
+    after fn45a448 ret;
+    push ebx/edx):
+    ebx=eax; call
+    [4626D0h] disc lock;
+    edx=[4629FCh];
+    [4629FCh]=ebx;
+    call [4626D8h] disc
+    unlock; eax=edx;
+    pop; ret (@45a682-
+    45a6a2). Ret=old
+    global, store=entry."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs", "lock_seam_disc",
+             "swap_global", "unlock_seam_disc"]
+    return {"steps": steps, "branch": "swap_ret_old",
+            "ret_eax": g4629fc_in & M,
+            "stores": {"g4629fc": entry_eax & M}}
+
+
+def sprite_fn45a6a3(head_in: int, nexts, field0s,
+                     deref24s, seam_unlink_rets) -> dict:
+    """ListWalk45a6a3 fn
+    @45a6a3 (slice 1617;
+    after fn45a682 ret;
+    push ebx/ecx/edx/
+    esi): call [4626D0h]
+    disc lock; eax=
+    [462844h] head;
+    jmp 45a757 loop:
+    eax==0 -> call
+    [4626D8h] disc unlock;
+    eax=0; pop; ret.
+    else @45a73f: ecx=
+    [eax]; edx=[eax+24h];
+    ecx-=2Ch; esi=[edx];
+    ebx=[eax+8]; ecx!=esi
+    -> eax=ebx loop;
+    ==: call 45a715
+    SEAM (unlink, ret
+    discarded); eax=ebx
+    loop. Chain lists
+    parallel per node,
+    nexts terminator 0
+    excluded (@45a6a3-
+    45a767)."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs", "lock_seam_disc"]
+    unlink_calls = 0
+    cur = head_in & M
+    i = 0
+    seam_iter = iter(seam_unlink_rets)
+    while cur != 0:
+        steps.append("walk_node")
+        if ((field0s[i] - 0x2C) & M) == (deref24s[i] & M):
+            steps.append("call_unlink_seam_disc")
+            next(seam_iter)
+            unlink_calls += 1
+        cur = nexts[i] & M
+        i += 1
+    steps.append("unlock_seam_ret0")
+    return {"steps": steps, "branch": "walk_done",
+            "ret_eax": 0, "unlink_calls": unlink_calls}
+
+
+def sprite_fn45a6b7(entry_eax: int, next_in: int,
+                     g462848_in: int, g462844_in: int,
+                     g46284c_in: int, g4728ec_in: int,
+                     seam_45b41e_ret: int) -> dict:
+    """FreeNode45a6b7 fn
+    @45a6b7 (slice 1618;
+    after fn45a6a3 jmp
+    region; push regs):
+    ebx=eax; push 8000h,
+    0, eax; esi=[eax+8];
+    call 45b41e SEAM;
+    ret==0 -> eax=-1
+    ret (no stores).
+    !=0: ebx==[462848h]:
+    esi!=0 -> [462848h]
+    =esi; esi==0 ->
+    eax=[462844h],
+    [46284Ch]=0,
+    [462848h]=eax;
+    ebx==[4728ECh] ->
+    [4728ECh]=0;
+    eax=0 ret (@45a6b7-
+    45a714)."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs", "call45b41e_seam"]
+    entry = entry_eax & M
+    nxt = next_in & M
+    stores = {"g462848": g462848_in & M,
+              "g462844": g462844_in & M,
+              "g46284c": g46284c_in & M,
+              "g4728ec": g4728ec_in & M}
+    if (seam_45b41e_ret & M) == 0:
+        steps.append("free_fail_ret_minus1")
+        return {"steps": steps, "branch": "free_fail",
+                "ret_eax": M, "stores": stores}
+    steps.append("check_462848")
+    if entry == (g462848_in & M):
+        if nxt != 0:
+            steps.append("tail_advance")
+            stores["g462848"] = nxt
+        else:
+            steps.append("tail_to_head")
+            stores["g46284c"] = 0
+            stores["g462848"] = g462844_in & M
+    steps.append("check_4728ec")
+    if entry == (g4728ec_in & M):
+        stores["g4728ec"] = 0
+    steps.append("ret_zero")
+    return {"steps": steps, "branch": "free_done",
+            "ret_eax": 0, "stores": stores}
+
+
+def sprite_fn45a715(entry_eax: int, prev_in: int,
+                     next_in: int, g462844_in: int,
+                     prev_next_in: int, next_prev_in: int,
+                     seam_45a6b7_ret: int) -> dict:
+    """Unlink45a715 fn
+    @45a715 (slice 1619;
+    after fn45a6b7 ret;
+    push ebx/edx):
+    ebx=[eax+4] prev;
+    edx=[eax+8] next;
+    call 45a6b7 (eax=
+    node); test eax
+    jne ret (eax=seam,
+    no stores); ebx==0
+    -> [462844]=edx
+    else [ebx+8]=edx;
+    edx!=0 -> [edx+4]
+    =ebx; pop; ret
+    (@45a715-45a73e)."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs", "load_prev_next",
+             "call45a6b7_seam"]
+    prev = prev_in & M
+    nxt = next_in & M
+    stores = {"g462844": g462844_in & M,
+              "prev_next": prev_next_in & M,
+              "next_prev": next_prev_in & M}
+    if (seam_45a6b7_ret & M) != 0:
+        steps.append("fail_ret_seam")
+        return {"steps": steps, "branch": "unlink_fail_ret",
+                "ret_eax": seam_45a6b7_ret & M,
+                "stores": stores}
+    steps.append("unlink_splice")
+    if prev == 0:
+        stores["g462844"] = nxt
+    else:
+        stores["prev_next"] = nxt
+    if nxt != 0:
+        stores["next_prev"] = prev
+    steps.append("ret_zero")
+    return {"steps": steps, "branch": "unlink_done",
+            "ret_eax": 0, "stores": stores}
+
+
+def sprite_fn45a768(entry_eax: int,
+                     dword_minus4_in: int) -> dict:
+    """ContainerOf45a768 fn
+    @45a768 (slice 1620;
+    after fn45a715 ret):
+    mov eax,[eax-4];
+    and al,0FEh (LOW
+    byte only); sub
+    eax,4; ret
+    (@45a768-45a770).
+    Ret = ((dword &
+    FFFFFF00h) |
+    (dword&0FFh)&0FEh)
+    -4 & FFFFFFFFh."""
+
+    M = 0xFFFFFFFF
+    steps = ["load_dword_minus4", "and_al_fe",
+             "sub_eax_4"]
+    d = dword_minus4_in & M
+    r = (((d & 0xFFFFFF00) | ((d & 0xFF) & 0xFE)) - 4) & M
+    return {"steps": steps, "branch": "container_of",
+            "ret_eax": r}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
