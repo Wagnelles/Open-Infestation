@@ -54389,6 +54389,568 @@ def sprite_fn4507b0(entry_eax: int, entry_edx: int,
             "call_ecx": 0}
 
 
+def sprite_fn4507c4(entry_eax: int,
+                    seam_call_result: int) -> dict:
+    """Call-wrap3 fn
+    @4507c4 (slice 1183;
+    after fn4507b0 ret
+    @4507c2 + nop
+    @4507c3): push ebx/
+    ecx/edx; ecx=0;
+    ebx=0; edx=0; eax
+    KEPT entry; call
+    450940 SEAM; pops
+    ret eax=call KEPT
+    (@4507c4-4507d5)."""
+    steps = ["arg_setup_call"]
+    return {"steps": steps, "branch": "call_ret",
+            "ret_eax": seam_call_result & 0xFFFFFFFF,
+            "call_eax": entry_eax & 0xFFFFFFFF,
+            "call_edx": 0, "call_ebx": 0, "call_ecx": 0}
+
+
+def sprite_fn4507d8_head(entry_eax: int,
+                         seam_450940_result: int,
+                         seam_reporter_result: int,
+                         g_w462414: int, f20: int) -> dict:
+    """Lookup-LOOP HEAD
+    fn @4507d8 (slice
+    1184; after fn4507c4
+    ret @4507d5 + pad
+    @4507d6): push ebx/
+    ecx/edx/esi; esi=eax;
+    test eax FULL jne
+    body @4507fb else
+    push 2712h edx=
+    [4726cch] push edx
+    call 44abe0 SEAM
+    reporter: pops ret
+    eax=reporter KEPT;
+    body: ecx=0 ebx=0
+    edx=0 call 450940
+    SEAM (eax=esi entry):
+    test FULL jne exit
+    @45082f eax=call
+    KEPT; ==0: test esi
+    FULL je ebx0=0
+    @450818; cmp WORD
+    [462414h] WORD jne
+    ebx0=[esi+20h] f20
+    @45081c else fall
+    ebx0=0; loop-entry
+    @45081f (@4507d8-
+    45081f). Body loop
+    @45081f is slice
+    1185. NOTE esi==0
+    test is dead here
+    (entry!=0 passed
+    first gate) modelled
+    faithfully."""
+    steps = ["entry_gate"]
+    if (entry_eax & 0xFFFFFFFF) == 0:
+        steps.append("null_reporter_ret")
+        return {"steps": steps, "branch": "null_reporter_ret",
+                "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                "ebx0": None}
+    steps.append("call940_check")
+    if (seam_450940_result & 0xFFFFFFFF) != 0:
+        steps.append("call940_ret")
+        return {"steps": steps, "branch": "call940_ret",
+                "ret_eax": seam_450940_result & 0xFFFFFFFF,
+                "ebx0": None}
+    steps.append("select_ebx0")
+    if (g_w462414 & 0xFFFF) != 0:
+        ebx0 = f20 & 0xFFFFFFFF
+    else:
+        ebx0 = 0
+    steps.append("continue_loop")
+    return {"steps": steps, "branch": "continue_loop",
+            "ret_eax": None, "ebx0": ebx0}
+
+
+def sprite_fn4507d8_body(seam_loop_results) -> dict:
+    """Lookup-LOOP BODY
+    fn4507d8 @45081f
+    (slice 1185;
+    completes fn4507d8;
+    after head join
+    @45081f; ebx=ebx0
+    esi=entry): loop:
+    edx=ebx eax=esi
+    call 450a40 SEAM:
+    test ax WORD jne
+    loop @45081f;
+    ax==0 xor eax
+    pops ret0
+    (@45081f-450833).
+    Exit @45082f pops
+    ret (head call940
+    path modelled in
+    slice 1184)."""
+    steps = ["loop_seam"]
+    calls = 0
+    idx = 0
+    while True:
+        res = seam_loop_results[idx] & 0xFFFFFFFF
+        idx += 1
+        calls += 1
+        if (res & 0xFFFF) == 0:
+            break
+    steps.append("loop_done_ret0")
+    return {"steps": steps, "branch": "loop_done_ret0",
+            "ret_eax": 0, "loop_calls": calls}
+
+
+def sprite_fn450834(entry_eax: int, entry_edx: int,
+                    seam_call_result: int) -> dict:
+    """Call-wrap4 fn
+    @450834 (slice 1186;
+    after fn4507d8 ret
+    @450833): push ebx;
+    push ecx; ebx=edx;
+    ecx=0; edx=0; eax
+    KEPT entry; call
+    450940 SEAM; pop
+    ecx; pop ebx; ret
+    eax=call KEPT
+    (@450834-450843)."""
+    steps = ["arg_setup_call"]
+    return {"steps": steps, "branch": "call_ret",
+            "ret_eax": seam_call_result & 0xFFFFFFFF,
+            "call_eax": entry_eax & 0xFFFFFFFF,
+            "call_edx": 0,
+            "call_ebx": entry_edx & 0xFFFFFFFF,
+            "call_ecx": 0}
+
+
+def sprite_fn450844_head(f20: int, fields,
+                         seam_results, seam_out_bytes) -> dict:
+    """Ring-scan HEAD
+    fn @450844 (slice
+    1187; after fn450834
+    ret @450843): push
+    ebx/ecx/edx/esi/
+    edi/ebp sub esp,0ch;
+    ebp=eax; ebx=
+    [eax+20h] f20
+    START; edx=edi=0;
+    [esp+8]=0 found,
+    [esp+4]=0 foundidx;
+    loop @45085e:
+    ebx++ cmp ebx,8
+    signed jl keep else
+    ebx=0 wrap; esi=
+    [ebp+ebx*4] field:
+    FULL==0 next;
+    else edx=esp push
+    edx eax=[esi] push
+    esi call [eax+24h]
+    SEAM vt24: eax FULL
+    !=0 [esp]=0 out0
+    else out=seam byte;
+    test BYTE[esp],5h
+    BYTE jne next;
+    fallthrough: found
+    [esp+8]=esi
+    [esp+4]=ebx FOUND
+    jmp @450896; next:
+    edi++ cmp edi,8
+    jl loop; exhausted
+    fall @450896
+    (@450844-450896).
+    Body @450896 is
+    slice 1188."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["ring_init"]
+    ebx = _s32(f20)
+    edi = 0
+    calls = 0
+    found = None
+    found_idx = None
+    first_idx = None
+    while edi < 8:
+        steps.append("ring_advance")
+        ebx += 1
+        if ebx >= 8:
+            ebx = 0
+        if first_idx is None:
+            first_idx = ebx
+        field = fields[ebx] & 0xFFFFFFFF
+        if field == 0:
+            steps.append("field_zero_next")
+            edi += 1
+            continue
+        steps.append("vt24_seam")
+        res = seam_results[calls] & 0xFFFFFFFF
+        if res != 0:
+            out = 0
+        else:
+            out = seam_out_bytes[calls] & 0xFF
+        calls += 1
+        if (out & 0x5) != 0:
+            steps.append("byte5_next")
+            edi += 1
+            continue
+        steps.append("found_store")
+        found = field
+        found_idx = ebx
+        break
+    if found is not None:
+        branch = "found"
+    else:
+        branch = "notfound"
+    steps.append("continue_body")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": None, "found_ptr": found,
+            "found_idx": found_idx, "first_idx": first_idx,
+            "seam_calls": calls}
+
+
+def sprite_fn450844_body(found_ptr_in: int,
+                         found_idx_in: int, f20: int,
+                         fields, seam_vt24b_result: int,
+                         seam_vt24b_out: int,
+                         seam_vt50_result: int,
+                         seam_draw_result: int) -> dict:
+    """Ring-scan BODY
+    fn450844 @450896
+    (slice 1188;
+    completes fn450844;
+    after head join
+    @450896; slots
+    [esp+4]=foundidx
+    [esp+8]=foundptr):
+    cmp foundptr FULL
+    jne common @4508dd
+    else PHASE2:
+    eax=[ebp+20h] f20
+    ebx=0 edx=0; loop:
+    eax++ wrap>=8->0;
+    cmp 0,[ebp+eax*4]
+    jne exitA @4508b8;
+    ==0 ebx++ cmp8 jl
+    loop fall exitA;
+    exitA: ebx=field
+    FULL==0 je common
+    else push ebx
+    [esp+8]=eax idx-
+    slot(=orig+4);
+    call [eax+48h]
+    SEAM disc; push0
+    push ebx [esp+10h]
+    =ebx ptr-slot
+    (=orig+8); call
+    [eax+34h] SEAM
+    disc fall common;
+    COMMON: vt24
+    [eax+24h] on
+    foundptr SEAM:
+    FULL!=0 out=0 else
+    out=byte; test
+    BYTE[esp],2 je
+    done @450929;
+    else vt50 [eax+50h]
+    SEAM: FULL!=0
+    clear @450923
+    foundptr=0; ==0
+    ebx=[ebp+28h]
+    edx=[ebp+24h] disc
+    call 4504b4 SEAM
+    draw: ax WORD!=0
+    done else clear;
+    done: [ebp+20h]=
+    foundidx store;
+    eax=foundptr ret
+    (@450896-45093d)."""
+
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["found_check"]
+    found_ptr = found_ptr_in & 0xFFFFFFFF
+    found_idx = found_idx_in & 0xFFFFFFFF
+    phase2_ran = False
+    p2_idx = None
+    if found_ptr == 0:
+        steps.append("phase2_scan")
+        phase2_ran = True
+        eax = _s32(f20)
+        count = 0
+        while True:
+            eax += 1
+            if eax >= 8:
+                eax = 0
+            if (fields[eax] & 0xFFFFFFFF) != 0:
+                p2_idx = eax
+                break
+            count += 1
+            if count >= 8:
+                p2_idx = eax
+                break
+        if (fields[p2_idx] & 0xFFFFFFFF) != 0:
+            steps.append("phase2_store_slots")
+            found_ptr = fields[p2_idx] & 0xFFFFFFFF
+            found_idx = p2_idx & 0xFFFFFFFF
+    steps.append("common_vt24b")
+    if (seam_vt24b_result & 0xFFFFFFFF) != 0:
+        out = 0
+    else:
+        out = seam_vt24b_out & 0xFF
+    cleared = False
+    if (out & 0x2) != 0:
+        steps.append("vt50_check")
+        if (seam_vt50_result & 0xFFFFFFFF) != 0:
+            steps.append("vt50_clear")
+            found_ptr = 0
+            cleared = True
+        else:
+            steps.append("draw4504b4_check")
+            if (seam_draw_result & 0xFFFF) == 0:
+                steps.append("drawfail_clear")
+                found_ptr = 0
+                cleared = True
+    steps.append("tail_store_ret")
+    return {"steps": steps, "branch": "body_ret",
+            "ret_eax": found_ptr, "store_f20": found_idx,
+            "phase2_ran": phase2_ran, "p2_idx": p2_idx,
+            "cleared": cleared}
+
+
+def sprite_fn450940(entry_eax: int, entry_edx: int,
+                    entry_ebx: int, g_w462414: int,
+                    seam_reporter1: int,
+                    seam_450844_result: int,
+                    seam_vt30_result: int,
+                    seam_reporter2: int) -> dict:
+    """Lookup-USE fn
+    @450940 (slice 1189;
+    wrappers seam target;
+    after fn450844 ret
+    @45093d + pad
+    @45093e): push esi;
+    cmp WORD[462414h]
+    WORD==0 xor eax
+    ret0 notready;
+    test eax FULL jne
+    use @450969 else
+    reporter(2712h,
+    [4726cch]) SEAM:
+    pops ret eax=
+    reporter KEPT;
+    use: call 450844
+    SEAM (s1187-1188):
+    esi=eax test FULL
+    je failrep @4509a6
+    reporter(1,45da20h,
+    [4726cch]) SEAM ret
+    reporter KEPT;
+    ecx=[esi] test dx
+    WORD setne flag
+    (edx&FFFFh)!=0;
+    push flag/0/0/esi
+    call [ecx+30h]
+    SEAM vt30: eax
+    signed<0 jl failrep;
+    cmp ebx,FFFFD8F0h
+    signed jge keep
+    else ebx=FFFFD8F0h
+    clamp -10000;
+    push ebx eax=[esi]
+    push esi call
+    [eax+3ch] SEAM
+    vt3c disc xor eax
+    ret0 (@450940-
+    4509be)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["ready_check"]
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_ret0")
+        return {"steps": steps, "branch": "notready_ret0",
+                "ret_eax": 0, "flag": None,
+                "ebx_clamped": None}
+    if (entry_eax & 0xFFFFFFFF) == 0:
+        steps.append("null_reporter_ret")
+        return {"steps": steps, "branch": "null_reporter_ret",
+                "ret_eax": seam_reporter1 & 0xFFFFFFFF,
+                "flag": None, "ebx_clamped": None}
+    steps.append("call450844_check")
+    if (seam_450844_result & 0xFFFFFFFF) == 0:
+        steps.append("notfound_reporter_ret")
+        return {"steps": steps,
+                "branch": "notfound_reporter_ret",
+                "ret_eax": seam_reporter2 & 0xFFFFFFFF,
+                "flag": None, "ebx_clamped": None}
+    steps.append("vt30_check")
+    flag = 1 if (entry_edx & 0xFFFF) != 0 else 0
+    if _s32(seam_vt30_result) < 0:
+        steps.append("neg_reporter_ret")
+        return {"steps": steps, "branch": "neg_reporter_ret",
+                "ret_eax": seam_reporter2 & 0xFFFFFFFF,
+                "flag": flag, "ebx_clamped": None}
+    steps.append("clamp_ebx_vt3c")
+    ebx = _s32(entry_ebx)
+    if ebx < -10000:
+        ebx = -10000
+    return {"steps": steps, "branch": "clamped_ret0",
+            "ret_eax": 0, "flag": flag,
+            "ebx_clamped": ebx & 0xFFFFFFFF}
+
+
+def sprite_fn4509c0(entry_eax: int, g_w462414: int,
+                    fields, seam_vt34_results) -> dict:
+    """Release-all fn
+    @4509c0 (slice 1190;
+    after fn450940 ret
+    @4509bd + pad
+    @4509be): push ebx/
+    ecx/edx/esi; cmp
+    WORD[462414h]
+    WORD==0 je exit
+    @4509f6 eax=entry
+    KEPT; test eax
+    FULL==0 je exit
+    eax=entry==0 KEPT;
+    ebx=eax esi=eax+20h;
+    loop: edx=[ebx]
+    FULL==0 next else
+    eax=edx push eax
+    edx=[edx] call
+    [edx+48h] SEAM
+    disc; push 0
+    eax=[ebx] push eax
+    edx=[eax] call
+    [edx+34h] SEAM
+    vt34; add ebx,4
+    cmp ebx,esi jne
+    loop; exit pops
+    ret eax=LAST vt34
+    seam if any field
+    released else
+    entry KEPT
+    (@4509c0-4509fa).
+    fields = 8 DWORDs."""
+    steps = ["ready_entry_gates"]
+    ret = entry_eax & 0xFFFFFFFF
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_exit_ret_entry")
+        return {"steps": steps, "branch": "notready_ret",
+                "ret_eax": ret, "released": []}
+    if ret == 0:
+        steps.append("null_exit_ret_entry")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": ret, "released": []}
+    steps.append("release_loop")
+    released = []
+    calls = 0
+    for idx in range(8):
+        if (fields[idx] & 0xFFFFFFFF) != 0:
+            steps.append("release_field")
+            released.append(idx)
+            ret = seam_vt34_results[calls] & 0xFFFFFFFF
+            calls += 1
+    steps.append("exit_ret")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": ret, "released": released}
+
+
+def sprite_fn4509fc(entry_eax: int, entry_edx: int,
+                    entry_ebx: int, g_w462414: int,
+                    seam_vt3c_result: int) -> dict:
+    """Field-call fn
+    @4509fc (slice 1191;
+    after fn4509c0 ret
+    @4509fa + nop
+    @4509fb): push ecx;
+    cmp WORD[462414h]
+    WORD==0 je exit
+    @450a22 eax=entry
+    KEPT; test eax
+    FULL==0 je exit
+    eax=0 KEPT; cmp
+    ebx,FFFFD8F0h
+    signed jge keep
+    else ebx=FFFFD8F0h
+    clamp -10000;
+    push ebx eax=
+    [eax+edx*4] field;
+    push eax edx=[eax]
+    call [edx+3ch]
+    SEAM vt3c: pop
+    ecx ret eax=seam
+    KEPT (@4509fc-
+    450a23)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["ready_entry_gates"]
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_exit_ret_entry")
+        return {"steps": steps, "branch": "notready_ret",
+                "ret_eax": entry_eax & 0xFFFFFFFF,
+                "ebx_clamped": None}
+    if (entry_eax & 0xFFFFFFFF) == 0:
+        steps.append("null_exit_ret0")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": 0, "ebx_clamped": None}
+    steps.append("clamp_ebx_call")
+    ebx = _s32(entry_ebx)
+    if ebx < -10000:
+        ebx = -10000
+    return {"steps": steps, "branch": "call_ret",
+            "ret_eax": seam_vt3c_result & 0xFFFFFFFF,
+            "ebx_clamped": ebx & 0xFFFFFFFF}
+
+
+def sprite_fn450a24(entry_eax: int, entry_edx: int,
+                    entry_ebx: int, g_w462414: int,
+                    seam_vt40_result: int) -> dict:
+    """Field-call2 fn
+    @450a24 (slice 1192;
+    after fn4509fc ret
+    @450a23): push ecx;
+    cmp WORD[462414h]
+    WORD==0 je exit
+    @450a3d eax=entry
+    KEPT; test eax
+    FULL==0 je exit
+    eax=0 KEPT; push
+    ebx eax=[eax+
+    edx*4] field; push
+    eax edx=[eax] call
+    [edx+40h] SEAM
+    vt40 (2 stack args
+    ebx/field, ret8):
+    pop ecx ret
+    eax=seam KEPT
+    (@450a24-450a3e)."""
+    steps = ["ready_entry_gates"]
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_exit_ret_entry")
+        return {"steps": steps, "branch": "notready_ret",
+                "ret_eax": entry_eax & 0xFFFFFFFF,
+                "call_ebx": None}
+    if (entry_eax & 0xFFFFFFFF) == 0:
+        steps.append("null_exit_ret0")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": 0, "call_ebx": None}
+    steps.append("call_vt40")
+    return {"steps": steps, "branch": "call_ret",
+            "ret_eax": seam_vt40_result & 0xFFFFFFFF,
+            "call_ebx": entry_ebx & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

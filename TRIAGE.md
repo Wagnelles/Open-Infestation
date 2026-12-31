@@ -27902,6 +27902,196 @@ before any integration. Next:
 fn4507c4 wrap3 @4507c4
 (1183+).
 
+## 5g1035. Slice 1183 results (new tooling)
+
+Call-wrap3-4507c4
+@4507c4: ecx=0 ebx=0
+edx=0 eax kept;
+call 450940 seam;
+ret call kept
+(@4507c4-4507d5).
+Modelled: sprite_fn4507c4.
+Tests (NEW): targeted OK, assets
+1230/1230 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1183-max); 1183 CLOSED.
+
+## 5g1036. Slice 1184 results (new tooling)
+
+Lookup-LOOP HEAD4507d8
+@4507d8: eax FULL==0
+reporter seam ret
+kept; 450940 seam
+FULL!=0 ret kept;
+==0 WORD[462414h]
+gate ebx0=f20/0;
+loop-entry @45081f
+(@4507d8-45081f).
+Modelled: sprite_fn4507d8_head.
+Tests (NEW): targeted OK, assets
+1231/1231 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1184-max); 1184 CLOSED.
+
+## 5g1037. Slice 1185 results (new tooling)
+
+Lookup-LOOP BODY4507d8
+@45081f: edx=ebx
+eax=esi call 450a40
+seam; ax WORD!=0
+loop; ax==0 xor
+ret0 (@45081f-
+450833). Fn4507d8
+COMPLETE (s1184-1185).
+Modelled: sprite_fn4507d8_body.
+Tests (NEW): targeted OK, assets
+1232/1232 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1185-max); 1185 CLOSED.
+Fn4507d8 COMPLETE (s1184-1185).
+
+## 5g1038. Slice 1186 results (new tooling)
+
+Call-wrap4-450834
+@450834: ebx=edx
+ecx=0 edx=0 eax kept;
+call 450940 seam;
+ret call kept
+(@450834-450843).
+Modelled: sprite_fn450834.
+Tests (NEW): targeted OK, assets
+1233/1233 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1186-max); 1186 CLOSED.
+
+## 5g1039. Slice 1187 results (new tooling)
+
+Ring-scan HEAD450844
+@450844: ebx=[eax+
+20h] start; 8-ring:
+ebx++ wrap>=8 signed
+to 0; field FULL==0
+next; vt24 [eax+24h]
+seam BYTE out&5!=0
+next else found
+store edi<8 (@450844-
+450896). Modelled:
+sprite_fn450844_head.
+Tests (NEW): targeted OK, assets
+1234/1234 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1187-max); 1187 CLOSED.
+
+## 5g1040. Slice 1188 results (new tooling)
+
+Ring-scan BODY450844
+@450896: found!=0 skip
+phase2 zero-ring scan
+(f20+1 wrap, count8);
+nonzero field slots
+overwrite idx/ptr;
+common vt24 seam
+BYTE&2 je done;
+vt50 seam!=0 clear;
+4504b4 seam WORD==0
+clear; [ebp+20h]=idx
+ret=ptr (@450896-
+45093d). Fn450844
+COMPLETE (s1187-1188).
+Modelled: sprite_fn450844_body.
+Tests (NEW): targeted OK, assets
+1235/1235 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1188-max); 1188 CLOSED.
+Fn450844 COMPLETE (s1187-1188).
+
+## 5g1041. Slice 1189 results (new tooling)
+
+Lookup-USE450940
+@450940: WORD==0
+xor ret0; eax FULL
+==0 reporter seam
+ret kept; 450844
+seam==0 reporter2
+ret kept; flag=
+(edx WORD!=0);
+vt30 [ecx+30h] seam
+signed<0 reporter2
+ret kept; ebx floor
+-10000 clamp signed;
+vt3c seam disc xor
+ret0 (@450940-
+4509be). Modelled:
+sprite_fn450940.
+Tests (NEW): targeted OK, assets
+1236/1236 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1189-max); 1189 CLOSED.
+
+## 5g1042. Slice 1190 results (new tooling)
+
+Release-all4509c0
+@4509c0: WORD==0 exit
+ret=entry kept; eax
+FULL==0 exit ret
+entry; 8-field loop
+vt48 seam disc +
+vt34 seam disc;
+ret=last vt34/entry
+(@4509c0-4509fa).
+Modelled: sprite_fn4509c0.
+Tests (NEW): targeted OK, assets
+1237/1237 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1190-max); 1190 CLOSED.
+
+## 5g1043. Slice 1191 results (new tooling)
+
+Field-call4509fc
+@4509fc: WORD==0 exit
+ret=entry kept; eax
+FULL==0 exit ret0;
+ebx floor -10000
+clamp signed; field
+[eax+edx*4] vt3c
+[edx+3ch] seam ret
+kept (@4509fc-
+450a23). Modelled:
+sprite_fn4509fc.
+Tests (NEW): targeted OK, assets
+1238/1238 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s1191-max); 1191 CLOSED.
+
+## 5g1044. Slice 1192 results (new tooling)
+
+Field-call2-450a24
+@450a24: WORD==0 exit
+ret=entry kept; eax
+FULL==0 exit ret0;
+field [eax+edx*4]
+vt40 [edx+40h] seam
+ret kept (@450a24-
+450a3e). Modelled:
+sprite_fn450a24.
+Tests (NEW): targeted OK, assets
+1239/1239 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1192-max); 1192 CLOSED.
+
+## 5g1045. Checkpoint 1183-1192 (parallel full-five)
+
+Slices 1183-1192 verified &
+committed: fn4507c4 wrap3,
+fn4507d8 head+body
+(COMPLETE), fn450834
+wrap4, fn450844 ring
+head+body (COMPLETE),
+fn450940 lookup-use,
+fn4509c0 release-all,
+fn4509fc field-call,
+fn450a24 field-call2.
+Suites (parallel, 18.0s):
+assets 1239, engine 66, sdl 19,
+viewer 6, blk0 17 (1347 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn450a40 field-test
+@450a40 (1193+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
