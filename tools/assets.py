@@ -64678,6 +64678,578 @@ def sprite_fn454c47_chardef(spec_byte: int, is_char: bool,
             "state0": True, "va_adv": 0}
 
 
+def sprite_fn454c47_string(spec_byte: int, flags_byte: int,
+                             prec_field: int, va_off: int,
+                             va_seg: int, src_bytes) -> dict:
+    """FmtSTRING454c47 fn
+    @454e83 (slice 1346;
+    s/S body): dl=
+    flags&80h F3: !=0:
+    va+=8 store edi;
+    ecx=[va-8] off;
+    dx=WORD[va-4] seg;
+    ecx==0 && dx==0 je
+    fallback @454eac
+    (eax=ds, ecx=
+    [esp+4] zeroed
+    local empty src);
+    else es=dx far
+    @454eea; F3==0:
+    flags&40h: !=0:
+    va+=4; ecx=
+    [va-4]; ecx==0 ->
+    fallback; else
+    eax=ds jmp
+    es=eax (DS near);
+    ==0: va+=4;
+    ecx=[va-4];
+    ecx!=0 -> DS near;
+    ==0 -> fallback;
+    COMMON @454eea:
+    bl=flags&f9h;
+    ebp=0; [esp]=ebp
+    STATE=0 store;
+    al=spec; [flags]=
+    bl store;
+    spec=='S'(53h):
+    bl&20h F1: !=0:
+    ax=WORD es:[ecx]
+    wide first unit;
+    ecx+=2; eax=unit
+    zx jmp epilogue;
+    ==0: al=BYTE
+    es:[ecx]; ecx++;
+    eax=byte jmp
+    epilogue;
+    spec 's' else:
+    bl&20h: !=0:
+    call 454aca
+    (1337 wstrnlen
+    eax=ecx ebx=prec
+    edx=es) eax=len;
+    ==0: jmp @454e28
+    call 454aa6
+    (1336 strnlen)
+    eax=len; epilogue
+    @45507e (@454e83-
+    45507e segment).
+    ret_pre = eax at
+    epilogue entry."""
+
+    steps = ["string_va_pull"]
+    flags = flags_byte & 0xFF
+    spec = spec_byte & 0xFF
+    prec = prec_field & 0xFFFFFFFF
+    if flags & 0x80:
+        va_adv = 8
+        null_src = (va_off & 0xFFFFFFFF) == 0 \
+            and (va_seg & 0xFFFF) == 0
+        seg_from_va = not null_src
+        steps.append("far_pull8")
+    elif flags & 0x40:
+        va_adv = 4
+        null_src = (va_off & 0xFFFFFFFF) == 0
+        seg_from_va = False
+        steps.append("near40_pull4")
+    else:
+        va_adv = 4
+        null_src = (va_off & 0xFFFFFFFF) == 0
+        seg_from_va = False
+        steps.append("near_pull4")
+    if null_src:
+        steps.append("fallback_empty_src")
+        src = [0, 0]
+        src_mode = "fallback_empty"
+    else:
+        src = src_bytes
+        src_mode = "far" if (flags & 0x80) else "near"
+    flags_after = flags & 0xF9
+    steps.append("state0_flags_store")
+    if spec == 0x53:
+        steps.append("spec_S_first")
+        if flags_after & 0x20:
+            ret_pre = (src[0] & 0xFF) | ((src[1] & 0xFF) << 8)
+            steps.append("wide_first_unit")
+        else:
+            ret_pre = src[0] & 0xFF
+            steps.append("narrow_first_byte")
+    elif flags_after & 0x20:
+        steps.append("wide_strnlen_454aca")
+        ret_pre = 0
+        while ret_pre != prec:
+            unit = (src[2 * ret_pre] & 0xFF) \
+                | ((src[2 * ret_pre + 1] & 0xFF) << 8)
+            if unit == 0:
+                break
+            ret_pre += 1
+    else:
+        steps.append("narrow_strnlen_454aa6")
+        ret_pre = 0
+        while ret_pre != prec:
+            if (src[ret_pre] & 0xFF) == 0:
+                break
+            ret_pre += 1
+    return {"steps": steps, "branch": "string_done",
+            "src_mode": src_mode, "va_adv": va_adv,
+            "seg_from_va": seg_from_va,
+            "flags_after": flags_after,
+            "ret_pre": ret_pre}
+
+
+def sprite_fn454c47_pointer(spec_byte: int, flags_byte: int,
+                             width_field: int, va_ptr: int,
+                             va_seg: int) -> dict:
+    """FmtPTR454c47 fn
+    @454f92 (slice 1347;
+    p/P body): cmp
+    [esi+4] width,0
+    jne @454fb6 else
+    flags&80h: !=0 ->
+    [esi+4]=0dh width
+    store (far width13);
+    ==0 -> [esi+4]=8
+    width store;
+    @454fb6: BYTE[esi+
+    14h]&=0f9h flags
+    store; ebx=[eax]
+    va; ebx+=4 store;
+    dl=flags&80h saved
+    [esp+8]; ebp=
+    [ebx-4] ptr FULL;
+    saved!=0 FAR:
+    ebx+=4 store va
+    (second pull);
+    edx=edi buf; eax=
+    [ebx-4]&ffffh seg
+    word; ebx=4; call
+    454aed (1338)
+    zerofill disc;
+    ebx=8; edx=edi+5;
+    eax=ebp offset;
+    [edi+4]=3ah ':'
+    STORE colon;
+    jmp @45500a;
+    saved==0 NEAR:
+    ebx=8; edx=edi;
+    eax=ebp;
+    @45500a: call
+    454aed zerofill
+    disc (off or seg-
+    shifted); eax=0
+    al=spec; cmp 50h
+    'P' jne @454e1f
+    (strnlen tail, skip
+    truncate); ==:
+    eax=edi; call
+    455130 upcase;
+    jmp @454e1f
+    (@454f92-455024
+    segment)."""
+
+    steps = ["pointer_entry"]
+    flags = flags_byte & 0xFF
+    spec = spec_byte & 0xFF
+    if (width_field & 0xFFFFFFFF) == 0:
+        width_store = 0x0D if (flags & 0x80) else 8
+        steps.append("width_default_store")
+    else:
+        width_store = None
+    steps.append("flags_f9_store_pull_ptr")
+    far_form = bool(flags & 0x80)
+    if far_form:
+        steps.append("far_seg_pull_colon")
+        va_adv = 8
+        seg_value = va_seg & 0xFFFF
+    else:
+        steps.append("near_pull")
+        va_adv = 4
+        seg_value = None
+    steps.append("zerofill454aed_disc")
+    upcase = (spec == 0x50)
+    if upcase:
+        steps.append("upcase455130")
+    return {"steps": steps, "branch": "pointer_done",
+            "width_store": width_store,
+            "flags_after": flags & 0xF9,
+            "far_form": far_form, "va_adv": va_adv,
+            "seg_value": seg_value, "upcase": upcase}
+
+
+def sprite_fn454c47_epilogue(state_nonzero: bool,
+                               first_char: int, flags_byte: int,
+                               fill_byte: int, spec_byte: int,
+                               len_eax: int, prec_field: int,
+                               width_field: int,
+                               pad_field_c: int) -> dict:
+    """FmtEPI454c47 fn
+    @45507e (slice 1348;
+    epilogue entry eax=
+    len/firstchar, ecx=
+    buf, [esp]=state):
+    cmp [esp],0 je
+    @4550d3 SKIP sign
+    extract (state0:
+    char/default/string
+    paths); dl=BYTE
+    es:[ecx] first char:
+    ==2dh '-' ->
+    [esi+17h]=2dh
+    prefix store; ecx++;
+    eax-- len; jmp
+    @4550bc; flags&2h
+    -> [esi+17h]=20h
+    store jmp; flags&4h
+    -> [esi+17h]=2bh
+    '+' store; else
+    je @4550c0 SKIPS
+    @4550bc term store
+    (prefix unchanged 0,
+    term18 NOT stored);
+    @4550bc (only -,sp,+):
+    [esi+18h]
+    =0 term store;
+    edx=prec[esi+8h];
+    cmp eax,edx jle
+    SIGNED -> @4550cc:
+    ebx=edx-eax prec-
+    len -> [esi+0ch]
+    pad store; else
+    [esi+8h]=eax prec=
+    len store; jmp
+    @4550d3;
+    @4550d3: dl=fill
+    [esi+16h]; cmp 2ah
+    '*' jne @4550ea;
+    =='*': dl=flags;
+    [esi+17h]=0 prefix
+    CLEAR store;
+    dl&=0f9h; [flags]=
+    dl store;
+    @4550ea: ebx=prec;
+    ebx==-1 je ->
+    @4550f6; cmp
+    eax,ebx jge SIGNED
+    keep @455103;
+    @4550f6: dl=spec;
+    cmp 63h 'c' je keep;
+    [esi+8h]=eax prec=
+    len store;
+    @455103: ebx=-1;
+    eax=&[esi+17h];
+    call 454aa6 prefix
+    strlen disc-add;
+    ebp=prec; edx=pad;
+    eax+=ebp+edx;
+    ebx=width; eax+=
+    edx... ebx-=eax ->
+    [esi+4h]=width-
+    (prefixlen+prec+
+    pad) FULL store;
+    eax=ecx pops ret
+    (@45507e-45512f).
+    ret_eax modelled as
+    caller buf symbolic
+    0 (ecx disc)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["epilogue_entry"]
+    flags = flags_byte & 0xFF
+    spec = spec_byte & 0xFF
+    length = len_eax & 0xFFFFFFFF
+    prec = prec_field & 0xFFFFFFFF
+    pad = pad_field_c & 0xFFFFFFFF
+    prefix17 = 0
+    term18 = False
+    if state_nonzero:
+        steps.append("sign_extract")
+        if (first_char & 0xFF) == 0x2D:
+            prefix17 = 0x2D
+            length = (length - 1) & 0xFFFFFFFF
+            steps.append("minus_prefix_len_dec")
+            term18 = True
+            steps.append("term18_store")
+        elif flags & 0x02:
+            prefix17 = 0x20
+            steps.append("space_prefix")
+            term18 = True
+            steps.append("term18_store")
+        elif flags & 0x04:
+            prefix17 = 0x2B
+            steps.append("plus_prefix")
+            term18 = True
+            steps.append("term18_store")
+        # else: je @4550c0 skips @4550bc term store (no prefix)
+        if _s32(length) <= _s32(prec):
+            pad = (prec - length) & 0xFFFFFFFF
+            steps.append("pad_prec_minus_len")
+        else:
+            prec = length
+            steps.append("prec_store_len")
+    steps.append("fill_star_check")
+    if (fill_byte & 0xFF) == 0x2A:
+        prefix17 = 0
+        flags = flags & 0xF9
+        steps.append("fill_star_clear_prefix_flags")
+    steps.append("prec_finalize")
+    if prec == 0xFFFFFFFF or _s32(length) < _s32(prec):
+        if spec != 0x63:
+            prec = length
+            steps.append("prec_store_len_final")
+    prefix_len = 1 if prefix17 != 0 else 0
+    width_rem = (width_field - (prefix_len + prec + pad)) \
+        & 0xFFFFFFFF
+    steps.append("width_remaining_store")
+    return {"steps": steps, "branch": "epilogue_done",
+            "prefix17": prefix17, "term18_store": term18,
+            "flags_after": flags, "prec_final": prec,
+            "pad_c": pad, "width_remaining": width_rem,
+            "ret_eax": 0}
+
+
+def sprite_fn455130(buf_bytes, entry_eax: int) -> dict:
+    """Upcase455130 fn
+    @455130 (slice 1349;
+    after fn454c47 ret
+    @45512f): push edx;
+    edx=eax ptr; loop
+    @455133: BYTE[edx]
+    ==0 je done @455146;
+    eax=0 al=BYTE[edx]
+    zx; call 453d1e
+    (slice 1305 toupper
+    FULL signed range
+    61h..7ah -> -20h);
+    BYTE[edx]=al store
+    converted; edx++;
+    jmp loop; done:
+    pop edx; ret eax =
+    last toupper FULL
+    result, or entry
+    eax if empty string
+    (no call made)
+    (@455130-455147).
+    buf contract:
+    NUL-terminated."""
+
+    steps = ["scan_loop"]
+    out = []
+    ret = entry_eax & 0xFFFFFFFF
+    for b in buf_bytes:
+        c = b & 0xFF
+        if c == 0:
+            break
+        steps.append("toupper453d1e_disc")
+        if 0x61 <= c <= 0x7A:
+            c = (c - 0x20) & 0xFF
+        ret = c
+        out.append(c)
+    steps.append("done_ret")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": ret, "out_bytes": out}
+
+
+def sprite_fn45514d(code_eax: int, seam_base: int) -> dict:
+    """Errno45514d fn
+    @45514d (slice 1350;
+    after fn455130 ret
+    @455147): push edx;
+    edx=eax code; call
+    [4626b4h] SEAM
+    (eax=errno base);
+    [eax+4]=edx STORE
+    code at base+4;
+    pop edx; ret eax=
+    seam base KEPT FULL
+    (@45514d-45515a).
+    Store key rel base."""
+
+    steps = ["seam4626b4_call_store4"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_base & 0xFFFFFFFF,
+            "stores": {0x04: code_eax & 0xFFFFFFFF}}
+
+
+def sprite_fn455148(seam_base: int) -> dict:
+    """ErrnoD455148 fn
+    @455148 (slice 1350;
+    after fn455130 ret
+    @455147, BEFORE
+    45514d): eax=0dh
+    then FALL-THROUGH
+    into 45514d core:
+    code forced 0x0D,
+    ret=seam base KEPT
+    (@455148-45515a)."""
+
+    steps = ["code0d_fallthrough_store4"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_base & 0xFFFFFFFF,
+            "stores": {0x04: 0x0D}}
+
+
+def sprite_fn45515b(seam_base: int) -> dict:
+    """ErrnoE45515b fn
+    @45515b (slice 1351;
+    after fn45514d ret
+    @45515a): eax=0eh;
+    jmp 45514d core
+    (1350): code forced
+    0x0E store [base+4];
+    ret seam base KEPT
+    (@45515b-455162)."""
+
+    steps = ["code0e_jmp_store4"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_base & 0xFFFFFFFF,
+            "stores": {0x04: 0x0E}}
+
+
+def sprite_fn455162(seam_base: int) -> dict:
+    """Errno9455162 fn
+    @455162 (slice 1352;
+    after fn45515b jmp
+    @455160): eax=9;
+    call 45514d (1350)
+    core disc ret;
+    eax=0ffffffffh;
+    ret (@455162-455171).
+    Store [base+4]=9
+    at seam base (disc
+    for ret); ret -1."""
+
+    steps = ["code9_call45514d_disc_neg1"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": 0xFFFFFFFF,
+            "stores": {0x04: 9}}
+
+
+def sprite_fn455172(code_eax: int, seam_base: int) -> dict:
+    """Errno455172 fn
+    @455172 (slice 1353;
+    after fn455162 ret
+    @455171): push edx;
+    edx=eax code; call
+    [4626b4h] SEAM
+    (eax=base); [eax+8]
+    =edx STORE code at
+    base+8; pop edx;
+    ret eax=seam base
+    KEPT FULL (@455172-
+    45517f). Twin of
+    1350 +4 store."""
+
+    steps = ["seam4626b4_call_store8"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_base & 0xFFFFFFFF,
+            "stores": {0x08: code_eax & 0xFFFFFFFF}}
+
+
+def sprite_fn455180(seam_4551a4: int) -> dict:
+    """Fopenwrap455180 fn
+    @455180 (slice 1354;
+    after fn455172 ret
+    @45517f): push ebx/
+    edx; eax=&arg
+    ([esp+14h]+4-4);
+    push eax arg; push
+    0; edx=[esp+18h]
+    arg2; push edx; ebx=
+    [esp+18h] arg2;
+    push ebx; call
+    4551a4 fopen-core
+    SEAM; add esp,10h
+    (4 pushes cleaned);
+    pops ret eax=seam
+    KEPT FULL (@455180-
+    4551a3). Stackwrap
+    twin shape 1267."""
+
+    steps = ["seam4551a4_kept"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_4551a4 & 0xFFFFFFFF}
+
+
+def sprite_fn4551a4_head(seam_4575c6: int, mode_arg1: int,
+                          g_462704: int,
+                          seam_453cd7: int) -> dict:
+    """FopenHEAD4551a4 fn
+    @4551a4 (slice 1355;
+    after fn455180 ret
+    @4551a3): push
+    ebx/ecx/edx/esi/edi/
+    ebp sub0ch; ebp=
+    [esp+28h] arg0 fname;
+    call 4575c6 SEAM;
+    eax FULL!=0 je
+    proceed else eax=0bh
+    call 45514d (1350)
+    errno disc; eax=
+    0ffffffffh jmp
+    epilogue @455351
+    ret -1 (initfail);
+    proceed @4551ce:
+    esi=[esp+2ch] arg1
+    mode; ebx=&[esp+8];
+    esi&=7 mode7;
+    edx=&[esp+4];
+    eax=esi; call
+    458eee SEAM disc;
+    edx=esp; eax=
+    [esp+30h] arg2;
+    call 458f1a SEAM
+    disc; edx=
+    [462704h] global;
+    ebx=80h; edx==0 je
+    @455233 mode23;
+    eax=ebp fname;
+    edx=45daf4h const
+    cmpstr; call 453cd7
+    (1304) SEAM; eax
+    FULL!=0 jne @455233;
+    ==0 stdin path:
+    call 457783 disc;
+    call [4626c0h] disc;
+    push -1,eax,0 args;
+    edx=2000h; ebx=eax;
+    call [462704h] disc;
+    add esp,0ch; jmp
+    @455301 stdin merge
+    (@4551a4-455233).
+    HEAD returns
+    initfail / mode23 /
+    stdin_path branches;
+    body slices continue
+    @455233 / @455301."""
+
+    steps = ["entry_seam4575c6"]
+    if (seam_4575c6 & 0xFFFFFFFF) != 0:
+        steps.append("errno45514d_disc_ret_minus1")
+        return {"steps": steps,
+                "branch": "initfail_ret_minus1",
+                "ret_eax": 0xFFFFFFFF,
+                "stores": {0x04: 0x0B},
+                "mode7": mode_arg1 & 7}
+    steps.append("mode_parse_seams_disc")
+    mode7 = mode_arg1 & 7
+    steps.append("stdin_check")
+    if (g_462704 & 0xFFFFFFFF) == 0:
+        steps.append("no_global_mode23")
+        return {"steps": steps, "branch": "to_mode23",
+                "ret_eax": mode7, "mode7": mode7,
+                "stores": {}}
+    if (seam_453cd7 & 0xFFFFFFFF) != 0:
+        steps.append("strcmp_nonzero_mode23")
+        return {"steps": steps, "branch": "to_mode23",
+                "ret_eax": mode7, "mode7": mode7,
+                "stores": {}}
+    steps.append("stdin_path_calls_disc")
+    return {"steps": steps, "branch": "stdin_path",
+            "ret_eax": mode7, "mode7": mode7, "stores": {}}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

@@ -31233,6 +31233,180 @@ fn454c47 string @454e83
 (1346), pointer/float/
 epilogue after.
 
+## 5g1214. Slice 1346 results (new tooling)
+
+FmtSTRING454c47
+@454e83: far&80h va+8
+(null off+seg ->
+empty fallback) /
+near40h/else va+4
+(null -> empty);
+state0 flags&=f9h;
+S first unit/byte,
+s strnlen/wstrnlen
+(@454e83-45507e).
+Modelled: sprite_fn454c47_string.
+Tests (NEW): targeted OK, assets
+1393/1393. Falsifier VERIFIED
+(diff-falsifier-s1346-max); S-wide pin added, delta
+VERIFIED (diff-falsifier-s1346-d-max));
+1346 CLOSED.
+
+## 5g1215. Slice 1347 results (new tooling)
+
+FmtPTR454c47
+@454f92: width0 ->
+far D else 8 store;
+flags&=f9h; pull ptr;
+far&80h: pull seg
+WORD, colon store,
+zerofill seg/off;
+P -> upcase
+(@454f92-455024).
+Modelled: sprite_fn454c47_pointer.
+Tests (NEW): targeted OK, assets
+1394/1394 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1347-max; seg-mask pin
+added mid-audit); 1347 CLOSED.
+
+## 5g1216. Slice 1348 results (new tooling)
+
+FmtEPI454c47
+@45507e: state0 skip;
+sign extract (-/ /+)
++18h=0; prec/pad
+update (jle signed);
+fill* clear prefix;
+prec finalize (c keep);
+width remaining store
+(@45507e-45512f).
+Modelled: sprite_fn454c47_epilogue.
+Tests (NEW): targeted OK, assets
+1395/1395. Falsifier DEFECT (term18 else)
+fixed model+test, delta
+VERIFIED (diff-falsifier-s1348-d-max));
+1348 CLOSED.
+
+## 5g1217. Slice 1349 results (new tooling)
+
+Upcase455130
+@455130: loop BYTE
+==0 done; 453d1e
+toupper FULL store
+back; ret last conv
+or entry if empty
+(@455130-455147).
+Modelled: sprite_fn455130.
+Tests (NEW): targeted OK, assets
+1396/1396 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1349-max); 1349 CLOSED.
+
+## 5g1218. Slice 1350 results (new tooling)
+
+Errno455148+45514d
+@455148: eax=0dh fall-
+through core @45514d:
+edx=eax; [4626b4h]
+seam base; [base+4]
+=code store; ret base
+KEPT (@455148-45515a).
+Modelled: sprite_fn455148,
+sprite_fn45514d.
+Tests (NEW): targeted OK, assets
+1397/1397 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1350-max); 1350 CLOSED.
+
+## 5g1219. Slice 1351 results (new tooling)
+
+ErrnoE45515b
+@45515b: eax=0eh;
+jmp 45514d (1350)
+core: [base+4]=0eh
+store; ret base KEPT
+(@45515b-455162).
+Modelled: sprite_fn45515b.
+Tests (NEW): targeted OK, assets
+1398/1398 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1351-max); 1351 CLOSED.
+
+## 5g1220. Slice 1352 results (new tooling)
+
+Errno9455162
+@455162: eax=9; call
+45514d (1350) disc;
+eax=ffffffffh ret
+(@455162-455171).
+Modelled: sprite_fn455162.
+Tests (NEW): targeted OK, assets
+1399/1399 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1352-max); 1352 CLOSED.
+
+## 5g1221. Slice 1353 results (new tooling)
+
+Errno455172
+@455172: edx=eax;
+[4626b4h] seam;
+[base+8]=code store;
+ret base KEPT
+(@455172-45517f).
+Modelled: sprite_fn455172.
+Tests (NEW): targeted OK, assets
+1400/1400 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1353-max; mask pin added
+mid-audit); 1353 CLOSED.
+
+## 5g1222. Slice 1354 results (new tooling)
+
+Fopenwrap455180
+@455180: stack args
+pushed (arg ptr,0,arg,
+arg); 4551a4 fopen-
+core seam; ret seam
+KEPT (@455180-4551a3).
+Modelled: sprite_fn455180.
+Tests (NEW): targeted OK, assets
+1401/1401 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1354-max); 1354 CLOSED.
+
+## 5g1223. Slice 1355 results (new tooling)
+
+FopenHEAD4551a4
+@4551a4: 4575c6 seam
+!=0 errno0bh ret-1;
+mode&7 parse seams
+disc; [462704h]==0
+or strcmp(453cd7)!=0
+-> mode23; else stdin
+path calls disc
+(@4551a4-455233).
+Modelled: sprite_fn4551a4_head.
+Tests (NEW): targeted OK, assets
+1402/1402 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1355-max); 1355 CLOSED.
+
+## 5g1224. Checkpoint 1346-1355 (parallel full-five)
+
+Slices 1346-1355 verified &
+committed: fn454c47 string
+(1346, S-wide pin delta),
+pointer (1347), epilogue
+(1348, term18 DEFECT delta),
+fn455130 upcase (1349),
+errno setters 455148/
+45514d/45515b/455162/
+455172 (1350-1353),
+fn455180 wrapper (1354),
+fn4551a4 fopen head
+(1355). Suites (parallel,
+18.3s): assets 1402, engine
+66, sdl 19, viewer 6, blk0 17
+(1510 total) OK. Integration
+pause remains owner-direction:
+draft plan SEPARATE file at
+slicing completion. Next:
+fn4551a4 access @455233
+(1356), open/epilogue after.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
