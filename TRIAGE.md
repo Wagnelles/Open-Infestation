@@ -36760,6 +36760,33 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1823
 green (~21s timed).
 
+## 5g1577. Slices 1771-1790 results (new tooling)
+
+IAT jmp thunk batch:
+45b52c, 45b532, 45b538, 45b53e, 45b544, 45b54a, 45b550, 45b556, 45b55c, 45b562, 45b568, 45b56e, 45b574, 45b57a, 45b580, 45b586, 45b58c, 45b592, 45b598, 45b59e.
+Each: jmp [IAT] tail
+6B FF25; 1 test method
+pins all (batch-of-10,
+owner-approved).
+Modelled: sprite_fn45b52c, sprite_fn45b532, sprite_fn45b538, sprite_fn45b53e, sprite_fn45b544, sprite_fn45b54a, sprite_fn45b550, sprite_fn45b556, sprite_fn45b55c, sprite_fn45b562, sprite_fn45b568, sprite_fn45b56e, sprite_fn45b574, sprite_fn45b57a, sprite_fn45b580, sprite_fn45b586, sprite_fn45b58c, sprite_fn45b592, sprite_fn45b598, sprite_fn45b59e.
+Tests (NEW): targeted OK, assets
+1716/1716. Falsifier VERIFIED (20 parallel
+per-stub: diff-falsifier-s1771-max, diff-falsifier-s1772-max, diff-falsifier-s1773-max, diff-falsifier-s1774-max, diff-falsifier-s1775-max, diff-falsifier-s1776-max, diff-falsifier-s1777-max, diff-falsifier-s1778-max, diff-falsifier-s1779-max, diff-falsifier-s1780-max, diff-falsifier-s1781-max, diff-falsifier-s1782-max, diff-falsifier-s1783-max, diff-falsifier-s1784-max, diff-falsifier-s1785-max, diff-falsifier-s1786-max, diff-falsifier-s1787-max, diff-falsifier-s1788-max, diff-falsifier-s1789-max, diff-falsifier-s1790-max);
+1771-1790 CLOSED.
+
+## 5g1578. Checkpoint slices 1771-1790 (new tooling)
+
+Batch of 20 IAT jmp
+thunks VERIFIED by 20
+parallel per-stub
+falsifiers (own bytes +
+own scoped mutant each):
+45b52c/45b532/45b538/45b53e/45b544/45b54a/45b550/45b556/45b55c/45b562/45b568/45b56e/45b574/45b57a/45b580/45b586/45b58c/45b592/45b598/45b59e.
+Parallel full-five: assets
+1716, engine 66, sdl 19,
+viewer 6, blk0 17 = 1824
+green (~20s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
