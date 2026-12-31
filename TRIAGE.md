@@ -35428,6 +35428,201 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1755
 green (~23s timed).
 
+## 5g1495. Slice 1601 results (new tooling)
+
+FdivHelp459f64
+@459f64: float arg [esp+4],
+ret 4; exp==7F800000h
+fdiv direct; fnstsw
+PC!=0 fld+call 459f2b;
+PC==0 fxch-save path;
+all ST0/float(arg)
+(@459f64-459fad).
+Modelled: sprite_fn459f64.
+Tests (NEW): targeted OK, assets
+1648/1648. Falsifier VERIFIED
+(diff-falsifier-s1601-max); 1601 CLOSED.
+
+## 5g1496. Slice 1602 results (new tooling)
+
+FdivHelp459fb0
+@459fb0: DOUBLE twin of
+1601; arg QWORD
+[esp+8], ret 8; hi
+exp==7FF00000h fdiv
+direct; fnstsw PC
+fld+call 459f2b;
+PC==0 fxch-save path;
+all ST0/arg double
+(@459fb0-459ff9).
+Modelled: sprite_fn459fb0.
+Tests (NEW): targeted OK, assets
+1649/1649. Falsifier VERIFIED
+(diff-falsifier-s1602-max); 1602 CLOSED.
+
+## 5g1497. Slice 1603 results (new tooling)
+
+FdivHelp459ffc
+@459ffc: FLOAT REVERSED
+twin of 1601; arg
+float [esp+4], ret 4;
+exp je 45a040 fdivr
+direct; fnstsw PC
+fld+call 459f3e;
+PC==0 fxch-save path;
+all float(arg)/ST0
+(@459ffc-45a045).
+Modelled: sprite_fn459ffc.
+Tests (NEW): targeted OK, assets
+1650/1650. Falsifier VERIFIED
+(diff-falsifier-s1603-max); 1603 CLOSED.
+
+## 5g1498. Slice 1604 results (new tooling)
+
+FdivHelp45a048
+@45a048: DOUBLE REVERSED
+twin of 1603; arg
+QWORD [esp+8], ret 8;
+hi exp je 45a08c fdivr
+direct; fnstsw PC
+fld+call 459f3e;
+PC==0 fxch-save path;
+all arg/ST0 double
+(@45a048-45a091).
+Modelled: sprite_fn45a048.
+Tests (NEW): targeted OK, assets
+1651/1651. Falsifier VERIFIED
+(diff-falsifier-s1604-max); 1604 CLOSED.
+
+## 5g1499. Slice 1605 results (new tooling)
+
+StrLenCall45a094
+@45a094: entry eax=char*,
+edx=context; strlen
+loop into ebx (inc
+via jne re-entry);
+push 0,&local,len,str,
+[472900]+8; call
+45b4a2 SEAM; eax=esi;
+jmp 452bd3 SEAM tail
+(@45a094-45a0c6).
+Modelled: sprite_fn45a094.
+Tests (NEW): targeted OK, assets
+1652/1652. Falsifier VERIFIED
+(diff-falsifier-s1605-max); 1605 CLOSED.
+
+## 5g1500. Slice 1606 results (new tooling)
+
+GateWrap45a0cb
+@45a0cb: push ebx/ecx;
+ebx=eax, ecx=edx,
+edx=ds; call 45a9f5
+SEAM; test eax jne
+end (ret first);
+else edx=ecx, eax=ebx,
+call 45a094 SEAM;
+pop; ret
+(@45a0cb-45a0e7).
+Modelled: sprite_fn45a0cb.
+Tests (NEW): targeted OK, assets
+1653/1653. Falsifier VERIFIED
+(diff-falsifier-s1606-max); 1606 CLOSED.
+
+## 5g1501. Slice 1607 results (new tooling)
+
+ModeMach45a0e8
+@45a0e8: mode=[4629f0];
+mode1: g74--, stores,
+ret g70; mode2:
+mode=([472a74]!=0),
+ret [472a6c]; init
+loop: 45b436/459517
+SEAMs, g74=word8-1,
+g70=byte_e, byte11&1
+or g70==0 -> g6c=
+word_c,g70=0,mode=2,
+ret 0; else mode by
+g74 (@45a0e8-45a1f2).
+Modelled: sprite_fn45a0e8.
+Tests (NEW): targeted OK, assets
+1654/1654. Falsifier VERIFIED
+(diff-falsifier-s1607-max); 1607 CLOSED.
+
+## 5g1502. Slice 1608 results (new tooling)
+
+AllocOnce45a1f3
+@45a1f3: [462824]!=0 ->
+clear it, ret orig
+cached eax; ==0 and
+[462730]!=0 -> calls
+[4626fc] disc +
+[462730] SEAM ret;
+else alloc path:
+4595ac, disc calls,
+45a0e8 SEAM (1607)
+ret (@45a1f3-45a268).
+Modelled: sprite_fn45a1f3.
+Tests (NEW): targeted OK, assets
+1655/1655. Falsifier VERIFIED
+(diff-falsifier-s1608-max); 1608 CLOSED.
+
+## 5g1503. Slice 1609 results (new tooling)
+
+AllocWrap45a269
+@45a269: ebx=eax,
+edx=[462738], BYTE
+[esp+4]=bl; !=0:
+[4626fc]+[462738]
+disc calls; ==0:
+[4626b8] disc,
+4595b7, 45b424 disc,
+[4626bc] disc; end:
+eax=ebx ret (entry)
+(@45a269-45a2ca).
+Modelled: sprite_fn45a269.
+Tests (NEW): targeted OK, assets
+1656/1656. Falsifier VERIFIED
+(diff-falsifier-s1609-max); 1609 CLOSED.
+
+## 5g1504. Slice 1610 results (new tooling)
+
+StoreGlob45a2cb
+@45a2cb: mov
+[4629f8],eax; ret
+(@45a2cb-45a2d0).
+Modelled: sprite_fn45a2cb.
+Tests (NEW): targeted OK, assets
+1657/1657. Falsifier VERIFIED
+(diff-falsifier-s1610-max); 1610 CLOSED.
+
+## 5g1505. Checkpoint slices 1601-1610 (new tooling)
+
+Ten slices VERIFIED + closed:
+1601 fn459f64 float helper
+(ST0/float(arg), ret4);
+1602 fn459fb0 double helper
+(ST0/arg, ret8);
+1603 fn459ffc float reversed
+(float(arg)/ST0, fdivr);
+1604 fn45a048 double reversed
+(arg/ST0, fdivr);
+1605 fn45a094 strlen seam
+(tail jmp 452bd3);
+1606 fn45a0cb gate wrapper
+(45a9f5 else 45a094);
+1607 fn45a0e8 mode machine
+(mode 0/1/2 + init loop);
+1608 fn45a1f3 alloc-once
+(cached [462824] ret);
+1609 fn45a269 alloc wrapper
+(entry ret both paths);
+1610 fn45a2cb global store
+([4629f8]=eax).
+Parallel full-five: assets
+1657, engine 66, sdl 19,
+viewer 6, blk0 17 = 1765
+green (~27s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

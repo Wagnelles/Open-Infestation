@@ -78539,6 +78539,533 @@ def sprite_fn459f51(st0_bits: int,
                 "<Q", _st.pack("<d", r))[0]}
 
 
+def sprite_fn459f64(arg_bits: int, st0_bits: int,
+                     st1_bits: int,
+                     pc_nonzero: bool) -> dict:
+    """FdivHelp459f64 fn
+    @459f64 (slice 1601;
+    after fn459f51 ret;
+    float arg at caller
+    [esp+4], ret 4):
+    push eax; eax=arg;
+    eax&7F800000h ==
+    7F800000h (inf/nan)
+    je 459fa8 direct:
+    fdiv dword arg
+    (ST0/=arg) ret4.
+    Else fnstsw ax;
+    eax&3800h (PC!=0):
+    fld dword arg; call
+    459f2b (1598 core:
+    Q=ST0/arg widened);
+    pop eax ret4.
+    PC==0 @459f8b:
+    fxch st1; sub
+    esp,0Ch; fstp [esp]
+    (=ST1 saved); fld
+    dword arg; call
+    459f2b; fld [esp];
+    fxch st1; add
+    esp,0Ch; pop eax
+    ret4. All paths:
+    result = ST0/float
+    arg (double SEAM)
+    (@459f64-459fad).
+    pc_nonzero abstracts
+    fnstsw status word."""
+
+    import struct as _st
+    steps = ["push_eax_arg_load"]
+    arg = _st.unpack("<f", _st.pack(
+        "<I", arg_bits & 0xFFFFFFFF))[0]
+    d0 = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = d0 / arg
+    except ZeroDivisionError:
+        r = float("inf") if d0 != 0 else float("nan")
+        if d0 < 0:
+            r = -r
+    if (arg_bits & 0x7F800000) == 0x7F800000:
+        steps.append("fdiv_direct")
+        branch = "fdiv_direct"
+    elif pc_nonzero:
+        steps.append("fld_call459f2b_core")
+        branch = "core_path"
+    else:
+        steps.append("fxch_path_call459f2b")
+        branch = "fxch_path"
+    steps.append("pop_eax_ret4")
+    return {"steps": steps, "branch": branch,
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459fb0(arg_bits: int, st0_bits: int,
+                     st1_bits: int,
+                     pc_nonzero: bool) -> dict:
+    """FdivHelp459fb0 fn
+    @459fb0 (slice 1602;
+    after fn459f64 ret;
+    DOUBLE-arg twin of
+    slice 1601; arg
+    QWORD at caller
+    [esp+8], ret 8):
+    push eax; eax=
+    [esp+0Ch] arg hi;
+    eax&7FF00000h ==
+    7FF00000h je 459ff4
+    direct fdiv qword
+    arg ret8. Else
+    fnstsw ax; eax&
+    3800h: PC!=0: fld
+    qword arg; call
+    459f2b (1598 core
+    Q=ST0/arg); pop
+    eax ret8. PC==0
+    @459fd7: fxch st1;
+    sub esp,0Ch; fstp
+    [esp]; fld qword
+    [esp+14h]; call
+    459f2b; fld [esp];
+    fxch st1; add
+    esp,0Ch; pop eax
+    ret8. All paths:
+    result = ST0/arg
+    double (@459fb0-
+    459ff4+)."""
+
+    import struct as _st
+    steps = ["push_eax_arg_load"]
+    arg = _st.unpack("<d", _st.pack(
+        "<Q", arg_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    d0 = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = d0 / arg
+    except ZeroDivisionError:
+        r = float("inf") if d0 != 0 else float("nan")
+        if d0 < 0:
+            r = -r
+    if (arg_bits >> 52) & 0x7FF == 0x7FF:
+        steps.append("fdiv_direct")
+        branch = "fdiv_direct"
+    elif pc_nonzero:
+        steps.append("fld_call459f2b_core")
+        branch = "core_path"
+    else:
+        steps.append("fxch_path_call459f2b")
+        branch = "fxch_path"
+    steps.append("pop_eax_ret8")
+    return {"steps": steps, "branch": branch,
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459ffc(arg_bits: int, st0_bits: int,
+                     st1_bits: int,
+                     pc_nonzero: bool) -> dict:
+    """FdivHelp459ffc fn
+    @459ffc (slice 1603;
+    after fn459fb0 ret;
+    FLOAT-arg REVERSED
+    twin of slice 1601;
+    arg float at caller
+    [esp+4], ret 4):
+    push eax; eax=arg;
+    eax&7F800000h ==
+    7F800000h je 45a040
+    direct: fdivr dword
+    arg (ST0=arg/ST0)
+    ret4. Else fnstsw
+    ax; eax&3800h:
+    PC!=0: fld dword
+    arg; call 459f3e
+    (1599 core: Q=
+    arg/ST0); pop eax
+    ret4. PC==0
+    @45a023: fxch st1;
+    sub esp,0Ch; fstp
+    [esp]; fld dword
+    arg; call 459f3e;
+    fld [esp]; fxch
+    st1; add esp,0Ch;
+    pop eax ret4.
+    All paths: result =
+    float(arg)/ST0
+    (@459ffc-45a045)."""
+
+    import struct as _st
+    steps = ["push_eax_arg_load"]
+    arg = _st.unpack("<f", _st.pack(
+        "<I", arg_bits & 0xFFFFFFFF))[0]
+    d0 = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = arg / d0
+    except ZeroDivisionError:
+        r = float("inf") if arg != 0 else float("nan")
+        if arg < 0:
+            r = -r
+    if (arg_bits & 0x7F800000) == 0x7F800000:
+        steps.append("fdivr_direct")
+        branch = "fdivr_direct"
+    elif pc_nonzero:
+        steps.append("fld_call459f3e_core")
+        branch = "core_path"
+    else:
+        steps.append("fxch_path_call459f3e")
+        branch = "fxch_path"
+    steps.append("pop_eax_ret4")
+    return {"steps": steps, "branch": branch,
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn45a048(arg_bits: int, st0_bits: int,
+                     st1_bits: int,
+                     pc_nonzero: bool) -> dict:
+    """FdivHelp45a048 fn
+    @45a048 (slice 1604;
+    after fn459ffc ret;
+    DOUBLE-arg REVERSED
+    twin of slice 1603;
+    arg QWORD at caller
+    [esp+8], ret 8):
+    push eax; eax=
+    [esp+0Ch] arg hi;
+    eax&7FF00000h ==
+    7FF00000h je 45a08c
+    direct: fdivr
+    qword arg
+    (ST0=arg/ST0) ret8.
+    Else fnstsw ax;
+    eax&3800h: PC!=0:
+    fld qword arg; call
+    459f3e (1599 core:
+    Q=arg/ST0); pop
+    eax ret8. PC==0
+    @45a06f: fxch st1;
+    sub esp,0Ch; fstp
+    [esp]; fld qword
+    arg; call 459f3e;
+    fld [esp]; fxch
+    st1; add esp,0Ch;
+    pop eax ret8.
+    All paths: result =
+    arg/ST0
+    (@45a048-45a091)."""
+
+    import struct as _st
+    steps = ["push_eax_arg_load"]
+    arg = _st.unpack("<d", _st.pack(
+        "<Q", arg_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    d0 = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = arg / d0
+    except ZeroDivisionError:
+        r = float("inf") if arg != 0 else float("nan")
+        if arg < 0:
+            r = -r
+    if (arg_bits >> 52) & 0x7FF == 0x7FF:
+        steps.append("fdivr_direct")
+        branch = "fdivr_direct"
+    elif pc_nonzero:
+        steps.append("fld_call459f3e_core")
+        branch = "core_path"
+    else:
+        steps.append("fxch_path_call459f3e")
+        branch = "fxch_path"
+    steps.append("pop_eax_ret8")
+    return {"steps": steps, "branch": branch,
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn45a094(arg_str: bytes, entry_edx: int,
+                     field8_472900: int,
+                     seam_ret452bd3: int) -> dict:
+    """StrLenCall45a094 fn
+    @45a094 (slice 1605;
+    after fn45a048 ret;
+    entry eax=char*,
+    edx=context): pushes
+    ebx/ecx/esi/edi;
+    sub esp,4; edi=eax
+    str; esi=edx; ebx=0;
+    loop: cl=[eax];
+    eax++; cl!=0: ebx++
+    repeat (strlen into
+    ebx, NUL via inc
+    ebx AFTER test-path
+    @45a0a3 re-entry);
+    push 0; lea eax,
+    [esp+4] &local;
+    push eax; push ebx
+    (len); eax=
+    ds:[472900]; push
+    edi (str); edx=
+    [eax+8]; push edx;
+    call 45b4a2 SEAM
+    (disc); eax=esi
+    (orig edx); jmp
+    452bd3 SEAM tail
+    (@45a094-45a0c6).
+    Ret = tail seam."""
+
+    steps = ["push_regs", "strlen_count"]
+    n = 0
+    for b in arg_str:
+        if b == 0:
+            break
+        n += 1
+    steps.append("call45b4a2_seam_push_len")
+    steps.append("tail_jmp452bd3")
+    return {"steps": steps, "branch": "strlen_tail",
+            "str_len": n, "field8": field8_472900 & 0xFFFFFFFF,
+            "ret_eax": seam_ret452bd3 & 0xFFFFFFFF}
+
+
+def sprite_fn45a0cb(entry_eax: int, entry_edx: int,
+                     seam_ret45a9f5: int,
+                     seam_ret45a094: int) -> dict:
+    """GateWrap45a0cb fn
+    @45a0cb (slice 1606;
+    after fn45a094 jmp
+    @45a0c6): push ebx/
+    ecx; ebx=eax; ecx=
+    edx; edx=ds (selector
+    0x23-ish immediate
+    via mov edx,ds);
+    call 45a9f5 SEAM;
+    test eax jne end
+    (ret seam ret);
+    else edx=ecx;
+    eax=ebx; call
+    45a094 SEAM (slice
+    1605); end: pop
+    ecx/ebx; ret
+    (@45a0cb-45a0e7).
+    Ret = first seam if
+    nonzero else second."""
+
+    steps = ["push_regs_save", "call45a9f5_seam"]
+    if (seam_ret45a9f5 & 0xFFFFFFFF) != 0:
+        steps.append("ret_first_seam")
+        return {"steps": steps, "branch": "first_seam_ret",
+                "ret_eax": seam_ret45a9f5 & 0xFFFFFFFF}
+    steps.append("call45a094_seam")
+    return {"steps": steps, "branch": "second_seam_ret",
+            "ret_eax": seam_ret45a094 & 0xFFFFFFFF}
+
+
+def sprite_fn45a0e8(entry_eax: int, mode_in: int,
+                     g74_in: int, g70_in: int,
+                     g6c_in: int,
+                     seam436_rets, seam517_rets,
+                     out_word8: int, out_byte_e: int,
+                     out_byte_11: int,
+                     out_word_c: int) -> dict:
+    """ModeMach45a0e8 fn
+    @45a0e8 (slice 1607;
+    after fn45a0cb ret;
+    mode=[4629f0]):
+    push regs; sub 18h;
+    ebx=entry_eax.
+    mode<1 jb init;
+    mode==1 @45a104:
+    g74-- stored;
+    g70==0 -> mode=2;
+    elif new g74==0 ->
+    mode=0; ret g70
+    (via @45a131).
+    mode==2 @45a13b:
+    mode=([472a74]!=0);
+    ret [472a6c].
+    Else init loop
+    @45a159: call
+    45b436 SEAM (arg
+    ebx,1,&local);
+    ret0 -> ret -1;
+    call 459517 SEAM;
+    ret0 -> retry loop;
+    g74=word8-1;
+    g70=byte_e;
+    byte11&1 or
+    g70==0 -> @45a1a6:
+    g6c=word_c; g70=0;
+    mode=2; ret 0.
+    g70!=0: g74==0 ->
+    ret g70; else
+    mode=1; ret g70
+    (@45a0e8-45a1f2).
+    Seam lists consumed
+    per call/iteration."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs", "mode_dispatch"]
+    mode = mode_in & M
+    g74 = g74_in & M
+    g70 = g70_in & M
+    g6c = g6c_in & M
+    stores = {"mode": mode, "g74": g74, "g70": g70,
+              "g6c": g6c}
+    if mode == 1:
+        steps.append("mode1_decrement")
+        g74 = (g74 - 1) & M
+        stores["g74"] = g74
+        if g70 == 0:
+            mode = 2
+            stores["mode"] = mode
+        elif g74 == 0:
+            mode = 0
+            stores["mode"] = mode
+        steps.append("ret_g70")
+        return {"steps": steps, "branch": "mode1_ret",
+                "ret_eax": g70, "stores": stores}
+    if mode == 2:
+        steps.append("mode2_setne")
+        mode = 1 if g74 != 0 else 0
+        stores["mode"] = mode
+        steps.append("ret_g6c")
+        return {"steps": steps, "branch": "mode2_ret",
+                "ret_eax": g6c, "stores": stores}
+    steps.append("init_loop")
+    s436 = iter(seam436_rets)
+    s517 = iter(seam517_rets)
+    while True:
+        steps.append("call45b436_seam")
+        if (next(s436) & M) == 0:
+            steps.append("ret_minus1")
+            return {"steps": steps, "branch": "init_fail",
+                    "ret_eax": 0xFFFFFFFF, "stores": stores}
+        steps.append("call459517_seam")
+        if (next(s517) & M) != 0:
+            break
+        steps.append("retry_init")
+    g74 = ((out_word8 & 0xFFFF) - 1) & M
+    g70 = out_byte_e & 0xFF
+    stores["g74"] = g74
+    stores["g70"] = g70
+    if (out_byte_11 & 1) or g70 == 0:
+        steps.append("init_set_mode2_zero")
+        g6c = out_word_c & 0xFFFF
+        g70 = 0
+        mode = 2
+        stores["g6c"] = g6c
+        stores["g70"] = g70
+        stores["mode"] = mode
+        return {"steps": steps, "branch": "init_done",
+                "ret_eax": 0, "stores": stores}
+    steps.append("init_check_g74")
+    if g74 != 0:
+        mode = 1
+        stores["mode"] = mode
+    return {"steps": steps, "branch": "init_done",
+            "ret_eax": g70, "stores": stores}
+
+
+def sprite_fn45a1f3(g462824_in: int, g462730_in: int,
+                     seam462730_ret: int,
+                     seam45a0e8_ret: int) -> dict:
+    """AllocOnce45a1f3 fn
+    @45a1f3 (slice 1608;
+    after fn45a0e8 ret;
+    push regs; sub 4):
+    eax=[462824]; !=0:
+    esi=0; [462824]=0;
+    ret eax (orig
+    cached value, via
+    epilogue skip of
+    mov eax,esi).
+    ==0 @45a20d: cmp
+    [462730],0 !=0:
+    call [4626fc] disc;
+    call [462730] SEAM;
+    esi=eax; ret esi.
+    ==0 @45a226: call
+    [4626b8] disc; call
+    4595ac -> ebx; calls
+    45b430/45b42a disc;
+    eax=ebx; call
+    45a0e8 SEAM (1607);
+    esi=eax; call
+    45b42a disc; xor
+    eax; call [4626bc]
+    disc; eax=esi; ret
+    (@45a1f3-45a268).
+    Disc seams abstracted
+    (ret values unused)."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs", "load_cached_462824"]
+    g = g462824_in & M
+    if g != 0:
+        steps.append("clear_cached_ret_orig")
+        return {"steps": steps, "branch": "cached_ret",
+                "ret_eax": g, "stores": {"g462824": 0}}
+    steps.append("check_ptr_462730")
+    if (g462730_in & M) != 0:
+        steps.append("call4626fc_disc_call462730_seam")
+        return {"steps": steps, "branch": "ptr_seam_ret",
+                "ret_eax": seam462730_ret & M, "stores": {}}
+    steps.append("alloc_path_calls")
+    return {"steps": steps, "branch": "alloc_path",
+            "ret_eax": seam45a0e8_ret & M, "stores": {}}
+
+
+def sprite_fn45a269(entry_eax: int, g462738_in: int) -> dict:
+    """AllocWrap45a269 fn
+    @45a269 (slice 1609;
+    after fn45a1f3 ret;
+    push ebx/ecx/edx;
+    sub 8): ebx=eax;
+    edx=[462738]; BYTE
+    [esp+4]=bl; test edx
+    !=0: eax=1; edx=ebx;
+    call [4626fc] disc;
+    call [462738] disc;
+    jmp end eax=ebx ret.
+    ==0 @45a294: eax=1;
+    call [4626b8] disc;
+    call 4595b7 SEAM;
+    pushes (0,&byte,&1...
+    ) call 45b424 disc;
+    eax=1; call [4626bc]
+    disc; end: eax=ebx;
+    add esp,8; pop;
+    ret (@45a269-
+    45a2ca). Both paths
+    ret = entry eax."""
+
+    M = 0xFFFFFFFF
+    steps = ["push_regs", "save_entry_byte"]
+    if (g462738_in & M) != 0:
+        steps.append("ptr_path_disc_calls")
+        branch = "ptr_path"
+    else:
+        steps.append("alloc_path_disc_calls")
+        branch = "alloc_path"
+    steps.append("restore_entry_ret")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": entry_eax & M}
+
+
+def sprite_fn45a2cb(entry_eax: int) -> dict:
+    """StoreGlob45a2cb fn
+    @45a2cb (slice 1610;
+    after fn45a269 ret):
+    mov [4629F8h],eax;
+    ret (@45a2cb-
+    45a2d0). Stores entry
+    eax to global."""
+
+    steps = ["store_global_4629f8"]
+    return {"steps": steps, "branch": "store_global",
+            "stores": {"g4629f8": entry_eax & 0xFFFFFFFF}}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
