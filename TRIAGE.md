@@ -32103,6 +32103,180 @@ engine 66, sdl 19, viewer 6, blk0 17 = 1550.
 Gates: TECHNICAL PASS | INTEGRATION PASS |
 SEMANTIC PASS | FALSIFICATION PASS.
 
+## 5g1269. Slice 1396 results (new tooling)
+
+FpuChk4561b5
+@4561b5: [462645h]!=0 ->
+[4629d8h]=4561ach
+[4629dch]=4561b1h;
+ax=WORD[4629e0h];
+4592da seam ret
+(@4561b5-4561e5).
+Modelled: sprite_fn4561b5.
+Tests (NEW): targeted OK, assets
+1443/1443. Falsifier VERIFIED
+(diff-falsifier-s1396-max); 1396 CLOSED.
+
+## 5g1270. Slice 1397 results (new tooling)
+
+Tail4561e6
+@4561e6: [462645h]!=0
+-> jmp 4561b5 (1396);
+else ret entry kept
+(@4561e6-4561ef).
+Modelled: sprite_fn4561e6.
+Tests (NEW): targeted OK, assets
+1444/1444. Falsifier VERIFIED
+(diff-falsifier-s1397-max); 1397 CLOSED.
+
+## 5g1271. Slice 1398 results (new tooling)
+
+FpuInit4561f0
+@4561f0: ah=[462644h]
+clobbers eax>>8;
+!=0 early ret;
+[462645h]=0; fninit/
+fnstcw; (cw>>8)==3
+-> 4561b5 chain,
+dl=dh=seam-al else 0;
+[462830h]==0 stores
+644/645 (@4561f0-45623a).
+Modelled: sprite_fn4561f0.
+Tests (NEW): targeted OK, assets
+1445/1445. Falsifier VERIFIED
+(diff-falsifier-s1398-max); dl/dh=seam-al
+DEFECT delta VERIFIED
+(diff-falsifier-s1398-d-max));
+1398 CLOSED.
+
+## 5g1272. Slice 1399 results (new tooling)
+
+Ret45623a
+@45623a: bare ret;
+eax=entry kept
+(@45623a-45623b).
+Modelled: sprite_fn45623a.
+Tests (NEW): targeted OK, assets
+1446/1446. Falsifier VERIFIED
+(diff-falsifier-s1399-max); 1399 CLOSED.
+
+## 5g1273. Slice 1400 results (new tooling)
+
+Write45623b
+@45623b: lock; 458f8a
+flags&80h -> 45b4b4
+-1 disc ret-1 else
+fall; [462728h] chain
+via ret; direct
+45b4a2==0 disc,
+short errno12 ret out
+(@45623b-4562e0).
+Modelled: sprite_fn45623b.
+Tests (NEW): targeted OK, assets
+1447/1447. Falsifier VERIFIED
+(diff-falsifier-s1400-max); 1400 CLOSED.
+
+## 5g1274. Slice 1401 results (new tooling)
+
+Fputc4562e1
+@4562e1: flagsC&2==0
+errno4 ret-1; cap0
+4560a6 disc; LF(0ah
+FULL) text CR write
++preflush; main store
+mask/full flush455c0c
+seam!=0 ret-1 else
+ret zx char
+(@4562e1-4563a3).
+Modelled: sprite_fn4562e1.
+Tests (NEW): targeted OK, assets
+1448/1448. Falsifier VERIFIED
+(diff-falsifier-s1401-max); 1401 CLOSED.
+
+## 5g1275. Slice 1402 results (new tooling)
+
+AllocHEAD4563a4
+@4563a4: size0/>ffffffd4h
+U ret0; edi=(size+3)
+WORD&fffch; lock disc;
+want=max(edi,0ch);
+want<=max U headwalk
+(store max=0) else
+cache!=0 walk cache
+else headwalk
+(@4563a4-456441).
+Modelled: sprite_fn4563a4_head.
+Tests (NEW): targeted OK, assets
+1449/1449. Falsifier VERIFIED
+(diff-falsifier-s1402-max); 1402 CLOSED.
+
+## 5g1276. Slice 1403 results (new tooling)
+
+AllocWALK4563a4
+@45640d: per node cache
+store, 458be8 heap
+seam!=0 unlock ret;
+==0 maxupdate from
+[node+14h] U; next;
+exhausted: retryflag
+459405/459460 growth
+seams retry/done
+(@45640d-456474).
+Modelled: sprite_fn4563a4_walk.
+Tests (NEW): targeted OK, assets
+1450/1450. Falsifier VERIFIED
+(diff-falsifier-s1403-max); 1403 CLOSED.
+
+## 5g1277. Slice 1404 results (new tooling)
+
+DivChk456493
+@456493: bl&3!=0 ret0;
+idiv100 trunc rem:
+!=0 ret1; ==0 idiv400
+rem==0 ret1 else ret0
+(@456493-4564cd).
+Modelled: sprite_fn456493.
+Tests (NEW): targeted OK, assets
+1451/1451. Falsifier VERIFIED
+(diff-falsifier-s1404-max); 1404 CLOSED.
+
+## 5g1278. Slice 1405 results (new tooling)
+
+Days4564ce
+@4564ce: [eax+20h]==1
+ret [1ch]-1, !=0 ret
+[1ch]; ==0 divchk456493
+(edx+76ch) leap table
+@45dff0 else @45dfd6
+cumdiff monthlen;
+mktime4528f6 disc;
+idiv7 trunc; fC==5
+sel4/3 vs monthlen
+else sel=fC-1; ret
+7*sel+wday+rem
+(@4564ce-4565b2).
+Modelled: sprite_fn4564ce.
+Tests (NEW): targeted OK, assets
+1452/1452. Falsifier VERIFIED
+(diff-falsifier-s1405-max); 1405 CLOSED.
+
+## 5g1279. Checkpoint slices 1396-1405 (new tooling)
+
+Checkpoint contents:
+- fn4561b5 fpu-check (1396), fn4561e6 tail
+(1397), fn4561f0 fpu-init (1398,
+seam-al DEFECT delta)
+- fn45623a ret stub (1399), fn45623b write
+(1400), fn4562e1 fputc (1401)
+- fn4563a4 tiered alloc head (1402) +
+walk (1403) — fn4563a4 COMPLETE
+- fn456493 divchk (1404), fn4564ce days
+(1405)
+Parallel full-five OK: assets 1452,
+engine 66, sdl 19, viewer 6, blk0 17 = 1560.
+Gates: TECHNICAL PASS | INTEGRATION PASS |
+SEMANTIC PASS | FALSIFICATION PASS.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
