@@ -30245,6 +30245,191 @@ SEPARATE file at slicing
 completion. Next: fn453b2c
 hexname @453b2c (1296+).
 
+## 5g1159. Slice 1296 results (new tooling)
+
+Hexname453b2c
+@453b2c: [esp]=eax val;
+copy 4 LE bytes ->
+[4728d0h] glob;
+BYTE[4728d4h]=0;
+ret 4728d0h (@453b2c-
+453b5e). Modelled:
+sprite_fn453b2c.
+Tests (NEW): targeted OK, assets
+1343/1343 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1296-max); 1296 CLOSED.
+
+## 5g1160. Slice 1297 results (new tooling)
+
+Findflag453b60
+@453b60: eax+=4 disc;
+44e9a8 seam; test ax
+WORD setne al;
+xor ah,ah; ret
+(seam&ffff0000h)|al
+(@453b60-453b70).
+Modelled: sprite_fn453b60.
+Tests (NEW): targeted OK, assets
+1344/1344 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1297-max); 1297 CLOSED.
+
+## 5g1161. Slice 1298 results (new tooling)
+
+Memmove453b71
+@453b71: ecx=ebx count;
+cmp edx,eax je end
+(dst==src no-op);
+jae forward src>=dst
+U; edi=edx+ebx cmp
+edi,eax jbe forward
+end<=dst; else
+backward desc bytes
+(WORD shr/adc + BYTE
+tail); forward DWORD
+shr2 + BYTE&3 asc;
+ret dst (@453b71-
+453bbd). Modelled:
+sprite_fn453b71.
+Tests (NEW): targeted OK, assets
+1345/1345 (7.4s). Falsifier DEFECT pin-gap
+(copy-path ret asserts added), delta
+VERIFIED (diff-falsifier-s1298-d-max));
+1298 CLOSED.
+
+## 5g1162. Slice 1299 results (new tooling)
+
+Getc453bbe
+@453bbe: ebx=[obj+8]
+cursor; edx=zx BYTE
+[ebx] FULL==0 (byte
+0) eof: BYTE[obj+
+10h]|=2 store ret -1;
+else [obj+8]=ebx+1
+store ret byte zx
+(@453bbe-453be6).
+Modelled: sprite_fn453bbe.
+Tests (NEW): targeted OK, assets
+1346/1346 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1299-max); 1299 CLOSED.
+
+## 5g1163. Slice 1300 results (new tooling)
+
+Cursordec453be7
+@453be7: dec DWORD
+[edx+8] f8 store;
+ret entry eax kept
+(@453be7-453bea).
+Modelled: sprite_fn453be7.
+Tests (NEW): targeted OK, assets
+1347/1347 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1300-max); 1300 CLOSED.
+
+## 5g1164. Slice 1301 results (new tooling)
+
+Streaminit453beb
+@453beb: ecx=453bbeh
+getc fnptr, esi=
+453be7h dec fnptr;
+[esp+8]=eax obj;
+eax=esp [esp]=getc
+[esp+4]=dec disc
+vtable local;
+call 457ce6 seam;
+ret seam kept FULL
+(@453beb-453c11).
+Modelled: sprite_fn453beb.
+Tests (NEW): targeted OK, assets
+1348/1348 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1301-max); 1301 CLOSED.
+
+## 5g1165. Slice 1302 results (new tooling)
+
+Stackwrap2-453c12
+@453c12: push ebx/edx
+sub4; eax=&arg2
+ebx=esp edx=arg1
+[esp]=&arg2 eax=arg0
+call 453beb (1301)
+seam args disc;
+ret seam kept FULL
+(@453c12-453c32).
+Modelled: sprite_fn453c12.
+Tests (NEW): targeted OK, assets
+1349/1349 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1302-max); 1302 CLOSED.
+
+## 5g1166. Slice 1303 results (new tooling)
+
+Trimscan453c33
+@453c33: eax==0 ->
+[4626b4h] seam f10
+==0 xor ret0; else
+458908 fill disc;
+scan: byte==0 xor
+ret0; masked test
+esp[b>>3]&mask8[b&7]
+==0 found; phase2:
+byte0 glob10=0 ret
+base; masked term
+BYTE=0 glob10=ptr+1
+ret base (@453c33-
+453cd6). Modelled:
+sprite_fn453c33.
+Tests (NEW): targeted OK, assets
+1350/1350 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1303-max); 1303 CLOSED.
+
+## 5g1167. Slice 1304 results (new tooling)
+
+Strcasecmp453cd7
+@453cd7: fold A-Z +20h
+both bytes (zx cmp
+41h/5ah signed==U);
+fold!= or both NUL
+exit diff=fold1-fold2
+FULL (@453cd7-
+453d1d). Modelled:
+sprite_fn453cd7.
+Tests (NEW): targeted OK, assets
+1351/1351 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1304-max); 1304 CLOSED.
+
+## 5g1168. Slice 1305 results (new tooling)
+
+Toupper453d1e
+@453d1e: cmp eax,61h jl
+ret SIGNED; cmp eax
+7ah jg ret SIGNED;
+eax-=20h ret
+(@453d1e-453d2b).
+Modelled: sprite_fn453d1e.
+Tests (NEW): targeted OK, assets
+1352/1352 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1305-max); 1305 CLOSED.
+
+## 5g1169. Checkpoint 1296-1305 (parallel full-five)
+
+Slices 1296-1305 verified &
+committed: fn453b2c hexname
+(1296), fn453b60 findflag
+(1297), fn453b71 memmove
+(1298 ret-pin delta-fixed),
+fn453bbe getc (1299),
+fn453be7 cursordec (1300),
+fn453beb streaminit (1301),
+fn453c12 stackwrap2 (1302),
+fn453c33 trimscan (1303),
+fn453cd7 strcasecmp (1304),
+fn453d1e toupper (1305).
+Suites (parallel, 18.3s):
+assets 1352, engine 66, sdl 19,
+viewer 6, blk0 17 (1460 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion. Next: fn453d2c
+atoi2 @453d2c (1306+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
