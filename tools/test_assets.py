@@ -28461,6 +28461,278 @@ class TestPathfind410a08(unittest.TestCase):
                           r["count_out"]),
                          ("char_ret", 0x1A, 0xFFFFFFFF))
 
+    def test_sprite1366(self):
+        # slice 1366: fn455670 (@455670-45569e)
+        t = assets.sprite_fn455670
+        r = t(5, 0x41, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["count_out"]),
+                         ("inner0_ret", 0xFFFFFFFF, 5))
+        r = t(5, 0x41, 1)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["count_out"]),
+                         ("char_ret", 0x41, 4))
+        r = t(0, 0x1A, 0x8000)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["count_out"]),
+                         ("char_ret", 0x1A, 0xFFFFFFFF))
+        r = t(5, 0x141, 7)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("char_ret", 0x41))
+
+    def test_sprite1367(self):
+        # slice 1367: fn45569f (@45569f-45574a)
+        t = assets.sprite_fn45569f
+        r = t(0x1000, 0x00, 0x2404, 0, 0x100, 0x41, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["flags_c_out"], r["count_out"],
+                          r["base_out"]),
+                         ("getch_ok_ret1", 1, 0x2400, 1,
+                          0x1000))
+        self.assertNotIn("prep45606b_disc", r["steps"])
+        r = t(0x1000, 0x00, 0x2404, 0, 0x100, 0xFFFFFFFF, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["flags_c_out"], r["count_out"]),
+                         ("getch_eof_ret0", 0, 0x2410, 0))
+        r = t(0x1000, 0x26, 0x2404, 0x777, 0x100, 0, 0x55)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["flags_c_out"], r["count_out"]),
+                         ("read_pos", 0x55, 0x2400, 0x55))
+        self.assertIn("prep45606b_disc", r["steps"])
+        r = t(0x1000, 0x04, 0x00, 0x777, 0x100, 0, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["flags_c_out"], r["count_out"]),
+                         ("read_zero", 0, 0x10, 0))
+        r = t(0x1000, 0xFF, 0xFF, 0x777, 0x100, 0,
+              0xFFFFFFFF)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["flags_c_out"], r["count_out"]),
+                         ("read_neg", 0, 0xFB, 0))
+        r = t(0, 0x00, 0xFF, 0x777, 0x100, 0, 3)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["count_out"], r["base_out"]),
+                         ("read_pos", 3, 3, 0))
+        self.assertIn("prep4560a6_disc", r["steps"])
+
+    def test_sprite1368(self):
+        # slice 1368: fn45574b (@45574b-455770)
+        t = assets.sprite_fn45574b
+        r = t(0xEE, 5, b"ABCDE", b"abcde")
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["esi_out"], r["edi_out"]),
+                         ("swap_ret", 0x44434245, b"abcde",
+                          b"ABCDE"))
+        r = t(0xEE, 4, b"WXYZ", b"wxyz")
+        self.assertEqual((r["ret_eax"], r["esi_out"],
+                          r["edi_out"]),
+                         (0x5A595857, b"wxyz", b"WXYZ"))
+        r = t(0x12345678, 0, b"", b"")
+        self.assertEqual((r["ret_eax"], r["esi_out"],
+                          r["edi_out"]),
+                         (0x12345678, b"", b""))
+        r = t(0x12345678, 3, b"pqr", b"PQR")
+        self.assertEqual((r["ret_eax"], r["esi_out"],
+                          r["edi_out"]),
+                         (0x12345672, b"PQR", b"pqr"))
+
+    def test_sprite1369(self):
+        # slice 1369: fn455771 (@455771-4557c8)
+        t = assets.sprite_fn455771
+        r = t(10, 20, 30, [1, -1])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["calls"]),
+                         ("pathA_ret_a", 10, 2))
+        r = t(10, 20, 30, [1, 1, -1])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["calls"]),
+                         ("pathA_ret_c", 30, 3))
+        r = t(10, 20, 30, [1, 1, 1])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["calls"]),
+                         ("pathA_ret_b", 20, 3))
+        r = t(10, 20, 30, [0, 0])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["calls"]),
+                         ("pathB_ret_a", 10, 2))
+        r = t(10, 20, 30, [-1, -1, 1])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["calls"]),
+                         ("pathB_ret_c", 30, 3))
+        r = t(10, 20, 30, [-1, -1, 0])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["calls"]),
+                         ("pathB_ret_b", 20, 3))
+        r = t(10, 20, 30, [1, 0, 5])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["calls"]),
+                         ("pathA_ret_a", 10, 2))
+        r = t(10, 20, 30, [0, 0, 9])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["calls"]),
+                         ("pathB_ret_a", 10, 2))
+        r = t(10, 20, 30, [1, 1, 0])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["calls"]),
+                         ("pathA_ret_c", 30, 3))
+
+    def test_sprite1370(self):
+        # slice 1370: fn4557c9 head (@4557c9-4558ad)
+        t = assets.sprite_fn4557c9_head
+        r = t(0x1000, 4, 0x5000, 5, 4)
+        self.assertEqual((r["branch"], r["mode"],
+                          r["size3"], r["size2"],
+                          r["step18"], r["limit34"]),
+                         ("insertion_setup", 0, 12, 8, 12,
+                          0x5014))
+        r = t(0x1001, 4, 0x5000, 0x20, 4)
+        self.assertEqual((r["branch"], r["mode"]),
+                         ("pivot_path", 2))
+        r = t(0x1000, 8, 0x5000, 1, 8)
+        self.assertEqual((r["branch"], r["mode"],
+                          r["size3"]),
+                         ("pop_or_exit", 1, 24))
+        r = t(0x1000, 4, 0x5000, 0, 4)
+        self.assertEqual(r["branch"], "pop_or_exit")
+        r = t(0x1000, 4, 0x5000, 0x10, 4)
+        self.assertEqual(r["branch"], "pivot_path")
+        r = t(0x1000, 4, 0x5000, 0xFFFFFFFF, 4)
+        self.assertEqual((r["branch"], r["mode"]),
+                         ("pivot_path", 0))
+        r = t(0x1000, 0x10000, 0x5000, 0x20, 4)
+        self.assertEqual((r["branch"], r["mode"]),
+                         ("pivot_path", 1))
+        r = t(0x1000, 0x80000004, 0x5000, 0x20, 4)
+        self.assertEqual((r["branch"], r["mode"]),
+                         ("pivot_path", 1))
+
+    def test_sprite1371(self):
+        # slice 1371: fn4557c9 insert (@455829-4558ad)
+        t = assets.sprite_fn4557c9_insert
+        r = t([30, 10], 0, [1])
+        self.assertEqual((r["branch"], r["elems_out"],
+                          r["cmps_used"]),
+                         ("insert_done", [10, 30], 1))
+        r = t([10, 30], 0, [0])
+        self.assertEqual((r["elems_out"], r["cmps_used"]),
+                         ([10, 30], 1))
+        r = t([30, 20, 10], 0, [1, 1, 1])
+        self.assertEqual((r["elems_out"], r["cmps_used"]),
+                         ([10, 20, 30], 3))
+        r = t([30, 10], 2, [1])
+        self.assertEqual((r["elems_out"], r["cmps_used"]),
+                         ([10, 30], 1))
+        r = t([], 0, [])
+        self.assertEqual((r["elems_out"], r["cmps_used"]),
+                         ([], 0))
+        r = t([5, 4, 3, 2, 1], 1,
+              [-1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+        self.assertEqual((r["elems_out"], r["cmps_used"]),
+                         ([1, 2, 3, 4, 5], 11))
+
+    def test_sprite1372(self):
+        # slice 1372: fn4557c9 pivot (@4558dc-45599c)
+        t = assets.sprite_fn4557c9_pivot
+        r = t(16, [])
+        self.assertEqual((r["branch"], r["pivot_idx"],
+                          r["cmps_used"]),
+                         ("plain_mid", 8, 0))
+        r = t(29, [1, -1])
+        self.assertEqual((r["branch"], r["pivot_idx"],
+                          r["cmps_used"]),
+                         ("plain_mid", 14, 0))
+        r = t(30, [1, -1])
+        self.assertEqual((r["branch"], r["pivot_idx"],
+                          r["cmps_used"]),
+                         ("med3_last", 0, 2))
+        r = t(42, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+        self.assertEqual((r["branch"], r["pivot_idx"],
+                          r["cmps_used"]),
+                         ("med3_last", 21, 3))
+        r = t(43, [1, 1, 1, 1, -1, 0, -1, 1, 1, 1, 1])
+        self.assertEqual((r["branch"], r["pivot_idx"],
+                          r["cmps_used"]),
+                         ("med9", 16, 11))
+        r = t(44, [0, 0, -1, -1, 0, 1, -1, 1, 1, -1])
+        self.assertEqual((r["branch"], r["pivot_idx"],
+                          r["cmps_used"]),
+                         ("med9", 33, 10))
+
+    def test_sprite1373(self):
+        # slice 1373: fn4557c9 partition (@45599c-455ad5)
+        t = assets.sprite_fn4557c9_partition
+        r = t([50, 10, 20, 30, 40], 0, 0, [0, 1, 1, 1, 1, 1])
+        self.assertEqual((r["branch"], r["elems_out"],
+                          r["cmps_used"], r["lo_idx"],
+                          r["ebx_idx"], r["hi8_idx"],
+                          r["hi4_idx"]),
+                         ("partition_done",
+                          [50, 10, 20, 30, 40], 6, 1, 1,
+                          4, 0))
+        r = t([30, 10, 20, 40, 50], 2, 0,
+              [-1, 1, -1, 0, -1, 1])
+        self.assertEqual((r["elems_out"], r["cmps_used"],
+                          r["lo_idx"], r["ebx_idx"],
+                          r["hi8_idx"], r["hi4_idx"]),
+                         ([20, 50, 30, 40, 10], 5, 1, 4,
+                          4, 3))
+        r = t([10, 20, 99, 30, 40], 2, 2,
+              [0, 1, 1, 1, 1, 1])
+        self.assertEqual((r["elems_out"], r["cmps_used"],
+                          r["lo_idx"], r["hi4_idx"]),
+                         ([99, 20, 10, 30, 40], 6, 1, 0))
+        r = t([30, 10, 20, 40, 30], 0, 0,
+              [0, 1, 0, -1, 1, 1])
+        self.assertEqual((r["elems_out"], r["cmps_used"],
+                          r["lo_idx"], r["ebx_idx"],
+                          r["hi8_idx"], r["hi4_idx"]),
+                         ([30, 40, 20, 10, 30], 6, 1, 2,
+                          3, 1))
+
+    def test_sprite1374(self):
+        # slice 1374: fn4557c9 fixup (@455ad5-455b7c)
+        t = assets.sprite_fn4557c9_fixup
+        r = t([20, 50, 30, 40, 10], 1, 4, 4, 3, 5)
+        self.assertEqual((r["branch"], r["elems_out"],
+                          r["n1"], r["n2"]),
+                         ("fixup_done",
+                          [40, 50, 30, 20, 10], 1, 0))
+        r = t([50, 10, 20, 30, 40], 1, 1, 4, 0, 5)
+        self.assertEqual((r["elems_out"], r["n1"],
+                          r["n2"]),
+                         ([50, 10, 20, 30, 40], 0, 0))
+        r = t([30, 40, 20, 10, 30], 1, 2, 3, 1, 5)
+        self.assertEqual((r["elems_out"], r["n1"],
+                          r["n2"]),
+                         ([40, 30, 30, 10, 20], 1, 1))
+
+    def test_sprite1375(self):
+        # slice 1375: fn4557c9 pushdecide (@455b7c-455bfd)
+        t = assets.sprite_fn4557c9_pushdecide
+        r = t(0, 20, 0, 8, 15, 12)
+        self.assertEqual((r["branch"], r["pushed_base"],
+                          r["pushed_count"], r["new_base"],
+                          r["new_count"]),
+                         ("push_left", 0, 8, 17, 3))
+        r = t(0, 20, 2, 5, 18, 10)
+        self.assertEqual((r["branch"], r["pushed_base"],
+                          r["pushed_count"], r["new_base"],
+                          r["new_count"]),
+                         ("push_right", 12, 8, 0, 3))
+        r = t(0, 20, 0, 1, 10, 10)
+        self.assertEqual((r["branch"], r["pushed_base"],
+                          r["new_base"]),
+                         ("pop_path", None, None))
+        r = t(5, 15, 5, 7, 12, 11)
+        self.assertEqual((r["branch"], r["pushed_base"],
+                          r["pushed_count"], r["new_base"],
+                          r["new_count"]),
+                         ("push_left", 5, 2, 19, 1))
+        r = t(0, 20, 1, 5, 14, 10)
+        self.assertEqual((r["branch"], r["pushed_base"],
+                          r["pushed_count"], r["new_base"],
+                          r["new_count"]),
+                         ("push_right", 16, 4, 0, 4))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

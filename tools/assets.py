@@ -66066,6 +66066,748 @@ def sprite_fn4555d1(flags_c: int, count_f4: int,
             "count_out": count_out}
 
 
+def sprite_fn455670(count_f4: int, first_byte: int,
+                     seam_inner45569f: int) -> dict:
+    """Refill455670 fn
+    @455670 (slice 1366;
+    after fn4555d1 ret
+    @45566f): push
+    ebx/ecx/edx; edx=
+    eax stream; call
+    45569f (1367) SEAM;
+    eax==0 jne skip:
+    ==0: eax=-1 pops
+    ret -1 (count KEPT);
+    !=0: ebx=[edx+4h]
+    count; ecx=[edx]
+    buf; ebx--; ecx++;
+    [edx+4h]=ebx store
+    count-1 FULL;
+    [edx]=ecx advance;
+    al=BYTE[ecx-1h]
+    (old buf[0]); eax&=
+    ffh zx; pops ret
+    (@455670-45569e).
+    first_byte = byte
+    at old buf ptr."""
+
+    steps = ["inner45569f_call"]
+    count = count_f4 & 0xFFFFFFFF
+    if (seam_inner45569f & 0xFFFFFFFF) == 0:
+        steps.append("inner0_ret_minus1")
+        return {"steps": steps, "branch": "inner0_ret",
+                "ret_eax": 0xFFFFFFFF, "count_out": count}
+    steps.append("consume_byte0")
+    return {"steps": steps, "branch": "char_ret",
+            "ret_eax": first_byte & 0xFF,
+            "count_out": (count - 1) & 0xFFFFFFFF}
+
+
+def sprite_fn45569f(f8_cap: int, flags_d: int, flags_c: int,
+                     f10_handle: int, f14_size: int,
+                     seam_getch459111: int,
+                     seam_read45611d: int) -> dict:
+    """RefillInner45569f fn
+    @45569f (slice 1367;
+    after fn455670 ret
+    @45569e): push
+    ebx/ecx/edx/esi;
+    ecx=eax stream;
+    [eax+8h]==0 -> call
+    4560a6 SEAM disc;
+    ah=BYTE[ecx+0dh];
+    ah&20h!=0 AND
+    ah&6h!=0 -> eax=
+    2000h call 45606b
+    SEAM disc;
+    [ecx]=[ecx+8h]
+    base=cap store;
+    dh=BYTE[ecx+0ch];
+    eax=[ecx+0ch] FULL;
+    dh&=fbh; eax&=
+    2400h; BYTE[ecx+
+    0ch]=dh (flags_c
+    &=fbh store);
+    eax==2400h AND
+    [ecx+10h]==0 ->
+    [ecx+4h]=0 count;
+    call 459111 SEAM
+    getch; eax==-1 ->
+    tail (count0);
+    else BYTE[base]=
+    dl; [ecx+4h]=1;
+    jmp tail;
+    ELSE read path
+    @455707: BYTE
+    [ecx+0dh]&4h ->
+    ebx=1 else ebx=
+    [ecx+14h]; call
+    45611d SEAM read
+    (edx=base,eax=
+    f10); [ecx+4h]=
+    eax count store;
+    TAIL @455724:
+    esi=[ecx+4h];
+    esi>0 SIGNED jg
+    done ret count;
+    ==0: [ecx+0ch]
+    |=10h; done ret0;
+    <0: [ecx+4h]=0;
+    [ecx+0ch]|=20h;
+    done ret eax=
+    [ecx+4h]=0
+    (@45569f-45574a).
+    base_out=f8 always."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = []
+    flags_d_b = flags_d & 0xFF
+    flags_c_b = ((flags_c & 0xFFFFFF00)
+                 | ((flags_c & 0xFF) & 0xFB))
+    if (f8_cap & 0xFFFFFFFF) == 0:
+        steps.append("prep4560a6_disc")
+    if (flags_d_b & 0x20) and (flags_d_b & 0x06):
+        steps.append("prep45606b_disc")
+    steps.append("base_eq_cap_flags_fb")
+    count = None
+    branch = None
+    if ((flags_c & 0x2400) == 0x2400
+            and (f10_handle & 0xFFFFFFFF) == 0):
+        steps.append("getch459111_call")
+        g = seam_getch459111 & 0xFFFFFFFF
+        if g == 0xFFFFFFFF:
+            steps.append("getch_eof")
+            count = 0
+            branch = "getch_eof_ret0"
+        else:
+            steps.append("getch_store1")
+            count = 1
+            branch = "getch_ok_ret1"
+    else:
+        steps.append("read45611d_call")
+        count = seam_read45611d & 0xFFFFFFFF
+        branch = "read_ret"
+    s = _s32(count)
+    if s > 0:
+        steps.append("tail_pos")
+        if branch == "read_ret":
+            branch = "read_pos"
+        return {"steps": steps, "branch": branch,
+                "ret_eax": count, "flags_c_out": flags_c_b,
+                "count_out": count,
+                "base_out": f8_cap & 0xFFFFFFFF}
+    if s == 0:
+        steps.append("tail_zero_eof10")
+        flags_c_b = flags_c_b | 0x10
+        if branch == "read_ret":
+            branch = "read_zero"
+        return {"steps": steps, "branch": branch,
+                "ret_eax": 0, "flags_c_out": flags_c_b,
+                "count_out": 0,
+                "base_out": f8_cap & 0xFFFFFFFF}
+    steps.append("tail_neg_err20")
+    flags_c_b = flags_c_b | 0x20
+    return {"steps": steps, "branch": "read_neg",
+            "ret_eax": 0, "flags_c_out": flags_c_b,
+            "count_out": 0,
+            "base_out": f8_cap & 0xFFFFFFFF}
+
+
+def sprite_fn45574b(entry_eax: int, count_ecx: int,
+                     esi_bytes, edi_bytes) -> dict:
+    """Swap45574b fn
+    @45574b (slice 1368;
+    after fn45569f ret
+    @45574a): push es;
+    push ds; pop es;
+    edx=movzx cl (count
+    low byte); ecx>>=2
+    UNSIGNED; ecx!=0
+    dword loop: eax=
+    [edi]; xchg [esi],
+    eax (swap); stosd
+    [edi]=eax edi+=4;
+    esi+=4; dec ecx jne;
+    dl&=3h; !=0 byte
+    loop: al=[edi];
+    xchg [esi],al swap;
+    stosb [edi]=al edi++;
+    esi++; dec edx jne;
+    pop es ret eax
+    (@45574b-455770).
+    Buffers modelled as
+    byte lists; dword
+    units little-endian.
+    ret_eax: last dword
+    swapped (zx-full),
+    then al replaced by
+    last byte from esi
+    side per byte iter
+    (upper preserved);
+    count0 -> entry."""
+
+    count = count_ecx & 0xFFFFFFFF
+    eax = entry_eax & 0xFFFFFFFF
+    a = list(esi_bytes)
+    b = list(edi_bytes)
+    dwords = count >> 2
+    steps = ["dword_loop"] if dwords else ["skip_dword"]
+    off = 0
+    for i in range(dwords):
+        va = int.from_bytes(bytes(a[off:off + 4]), 'little')
+        vb = int.from_bytes(bytes(b[off:off + 4]), 'little')
+        a[off:off + 4] = vb.to_bytes(4, 'little')
+        b[off:off + 4] = va.to_bytes(4, 'little')
+        eax = va
+        off += 4
+        steps.append("swap_dword")
+    nbytes = count & 3
+    if nbytes:
+        steps.append("byte_loop")
+    for i in range(nbytes):
+        va = a[off] & 0xFF
+        vb = b[off] & 0xFF
+        a[off] = vb
+        b[off] = va
+        eax = (eax & 0xFFFFFF00) | va
+        off += 1
+        steps.append("swap_byte")
+    return {"steps": steps, "branch": "swap_ret",
+            "ret_eax": eax, "esi_out": bytes(a),
+            "edi_out": bytes(b)}
+
+
+def sprite_fn455771(entry_a: int, entry_b: int,
+                     entry_c: int, seam_results) -> dict:
+    """Median455771 fn
+    @455771 (slice 1369;
+    after fn45574b ret
+    @455770): push
+    esi/edi/es/fs/gs;
+    enter 4; edi=eax
+    a; esi=edx b;
+    [ebp-4]=ecx cb ptr;
+    call cb(a,b) [eax=a
+    edx=b untouched];
+    r1>0 SIGNED pathA
+    @45578a else pathB
+    @4557a8 (r1<=0);
+    pathA: call cb(a,c)
+    [edx=ebx]; r2<=0
+    jle ret a @4557a4;
+    r2>0: call cb(b,c);
+    r3>0 jg ret b
+    @4557be; else
+    eax=c @4557a0 ret c;
+    pathB: call cb(a,c);
+    r2>=0 jge ret a;
+    r2<0: call cb(b,c);
+    r3>0 ret c; else
+    ret b (@455771-
+    4557c8). seam_results
+    consumed per call
+    (2 or 3 calls)."""
+
+    a = entry_a & 0xFFFFFFFF
+    b = entry_b & 0xFFFFFFFF
+    c = entry_c & 0xFFFFFFFF
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["cb_a_b"]
+    r1 = _s32(seam_results[0])
+    calls = 1
+    if r1 > 0:
+        steps.append("cb_a_c")
+        r2 = _s32(seam_results[1])
+        calls = 2
+        if r2 <= 0:
+            steps.append("pathA_ret_a")
+            return {"steps": steps, "branch": "pathA_ret_a",
+                    "ret_eax": a, "calls": calls}
+        steps.append("cb_b_c")
+        r3 = _s32(seam_results[2])
+        calls = 3
+        if r3 > 0:
+            steps.append("pathA_ret_b")
+            return {"steps": steps, "branch": "pathA_ret_b",
+                    "ret_eax": b, "calls": calls}
+        steps.append("pathA_ret_c")
+        return {"steps": steps, "branch": "pathA_ret_c",
+                "ret_eax": c, "calls": calls}
+    steps.append("cb_a_c")
+    r2 = _s32(seam_results[1])
+    calls = 2
+    if r2 >= 0:
+        steps.append("pathB_ret_a")
+        return {"steps": steps, "branch": "pathB_ret_a",
+                "ret_eax": a, "calls": calls}
+    steps.append("cb_b_c")
+    r3 = _s32(seam_results[2])
+    calls = 3
+    if r3 > 0:
+        steps.append("pathB_ret_c")
+        return {"steps": steps, "branch": "pathB_ret_c",
+                "ret_eax": c, "calls": calls}
+    steps.append("pathB_ret_b")
+    return {"steps": steps, "branch": "pathB_ret_b",
+            "ret_eax": b, "calls": calls}
+
+
+def sprite_fn4557c9_head(entry_eax: int, entry_ebx: int,
+                          stack_base: int, stack_count: int,
+                          stack_size: int) -> dict:
+    """QsortHEAD4557c9 fn
+    @4557c9 (slice 1370;
+    after fn455771 ret
+    @4557c8): push
+    esi/edi/es/fs/gs;
+    enter 144h; push
+    eax/edx/ebx saves;
+    [ebp-10h]=ecx cmp
+    cb ptr store; or
+    eax,ebx; test al,3:
+    !=0 (misaligned) ->
+    eax=2 mode; ==0:
+    cmp ebx,4 seta
+    UNSIGNED al; eax=
+    zx al (1 if ebx>4
+    else 0); [ebp-1ch]
+    =mode; imul eax,
+    [ebp-150h] size,3
+    -> [ebp-3ch] size3;
+    eax=size; eax+=eax
+    -> [ebp-38h] size2;
+    [ebp-14h]=0 depth;
+    cmp [ebp-14ch]
+    count,1 jbe
+    UNSIGNED @4558ad
+    pop/exit path;
+    cmp count,10h jae
+    UNSIGNED @4558dc
+    pivot path;
+    ELSE insertion
+    setup @455829:
+    [ebp-18h]=size3;
+    eax=count*size;
+    edx=base+eax ->
+    [ebp-34h] limit;
+    jmp loop head
+    @4558a7 (@4557c9-
+    4558ad head).
+    Stack args [ebp-
+    148h]=base [ebp-
+    14ch]=count [ebp-
+    150h]=size."""
+
+    steps = ["enter144_saves"]
+    if ((entry_eax | entry_ebx) & 0x3) != 0:
+        mode = 2
+        steps.append("mode2_misaligned")
+    elif (entry_ebx & 0xFFFFFFFF) > 4:
+        mode = 1
+        steps.append("mode1_big")
+    else:
+        mode = 0
+        steps.append("mode0_dword")
+    size = stack_size & 0xFFFFFFFF
+    size3 = (size * 3) & 0xFFFFFFFF
+    size2 = (size + size) & 0xFFFFFFFF
+    steps.append("locals_init")
+    count = stack_count & 0xFFFFFFFF
+    if count <= 1:
+        steps.append("count_le1_poppath")
+        return {"steps": steps, "branch": "pop_or_exit",
+                "mode": mode, "size3": size3, "size2": size2,
+                "step18": None, "limit34": None}
+    if count >= 0x10:
+        steps.append("count_ge16_pivotpath")
+        return {"steps": steps, "branch": "pivot_path",
+                "mode": mode, "size3": size3, "size2": size2,
+                "step18": None, "limit34": None}
+    steps.append("insertion_setup")
+    return {"steps": steps, "branch": "insertion_setup",
+            "mode": mode, "size3": size3, "size2": size2,
+            "step18": size3,
+            "limit34": (stack_base + count * size) & 0xFFFFFFFF}
+
+
+def sprite_fn4557c9_insert(elems, mode: int,
+                            seam_cmp_results) -> dict:
+    """QsortINSERT4557c9 fn
+    @455829+455849-4558a7
+    (slice 1371; bodies
+    from head 1370):
+    [ebp-18h]=size3 step;
+    [ebp-34h]=base+count
+    *size limit; LOOP
+    @4558a7: step>0
+    SIGNED jg body else
+    pop path @4558ad;
+    body @455849: cur=
+    base+step -> [ebp-
+    24h]; OUTER @455899:
+    cur<limit jb
+    UNSIGNED inner else
+    step-=size2 (2
+    elems) jmp loop;
+    INNER @455857:
+    ebx=cur; loop
+    @45587b: ebx<=base
+    jbe UNSIGNED done
+    inner; edi=ebx-step;
+    call cb(edi,ebx)
+    SEAM; r>0 SIGNED
+    jg swap @45585b:
+    mode0 dword swap
+    [edi]<->[ebx] else
+    call 45574b (1368)
+    size-byte swap;
+    ebx-=step loop;
+    r<=0 fallthrough:
+    [ebp-24h]+=step;
+    jmp outer
+    (@455829-4558ad).
+    Elements modelled as
+    opaque units; step
+    in element units
+    (3 then -=2). cb
+    seam consumed per
+    compare call."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    out = list(elems)
+    count = len(out)
+    steps = ["gap_loop"]
+    cmps = 0
+    step = 3
+    while step > 0:
+        cur = step
+        while cur < count:
+            ebx = cur
+            while ebx > 0:
+                r = _s32(seam_cmp_results[cmps])
+                cmps += 1
+                steps.append("cmp_cb")
+                if r > 0:
+                    steps.append("swap_dword" if mode == 0
+                                 else "swap_mem45574b")
+                    out[ebx - step], out[ebx] = (out[ebx],
+                                                 out[ebx - step])
+                    ebx -= step
+                else:
+                    break
+            cur += step
+        steps.append("step_dec2")
+        step -= 2
+    steps.append("done_poppath")
+    return {"steps": steps, "branch": "insert_done",
+            "elems_out": out, "cmps_used": cmps}
+
+
+def sprite_fn4557c9_pivot(count: int,
+                           seam_cmp_results) -> dict:
+    """QsortPIVOT4557c9 fn
+    @4558dc-45599c (slice
+    1372; count>=10h path
+    from head 1370):
+    eax=count>>1; edi=
+    base+eax*size mid
+    ptr; count<=1dh jbe
+    UNSIGNED @45599c
+    pivot=mid plain;
+    esi=(count-1)*size+
+    base last ptr;
+    [ebp-30h]=base low;
+    count<=2ah jbe
+    UNSIGNED @45598b
+    final median only;
+    >2ah: edx=(count>>3)
+    *size eighth [ebp-
+    20h]; eax=2*edx
+    [ebp-40h]; call
+    455771 (1369)
+    med3(base, base+e,
+    base+2e) -> [ebp-30h]
+    low med; med3(mid-e,
+    mid, mid+e) -> edi
+    mid med; med3(last-
+    2e,last-e,last) ->
+    esi high med;
+    @45598b: call 455771
+    med3([ebp-30h] low,
+    edi mid, esi high)
+    -> edi pivot ptr
+    (@4558dc-45599c).
+    Indices in elements;
+    cb seam consumed via
+    nested 455771 calls."""
+
+    steps = ["mid_ptr"]
+    n = count & 0xFFFFFFFF
+    mid = n >> 1
+    used = 0
+
+    def med3(a, b, c):
+        nonlocal used
+        r = sprite_fn455771(a, b, c,
+                            seam_cmp_results[used:])
+        used += r["calls"]
+        steps.append("med455771")
+        return r["ret_eax"]
+
+    if n <= 0x1D:
+        steps.append("plain_mid_pivot")
+        return {"steps": steps, "branch": "plain_mid",
+                "pivot_idx": mid, "cmps_used": used}
+    last = n - 1
+    if n <= 0x2A:
+        steps.append("med3_last")
+        piv = med3(0, mid, last)
+        return {"steps": steps, "branch": "med3_last",
+                "pivot_idx": piv, "cmps_used": used}
+    steps.append("med9_groups")
+    e = n >> 3
+    lo = med3(0, e, 2 * e)
+    md = med3(mid - e, mid, mid + e)
+    hi = med3(last - 2 * e, last - e, last)
+    piv = med3(lo, md, hi)
+    steps.append("final_med")
+    return {"steps": steps, "branch": "med9",
+            "pivot_idx": piv, "cmps_used": used}
+
+
+def sprite_fn4557c9_partition(elems, pivot_idx: int,
+                               mode: int,
+                               seam_cmp_results) -> dict:
+    """QsortPART4557c9 fn
+    @45599c-455ad5 (slice
+    1373; pivot from 1372):
+    mode==0: pivot elem
+    copied to local temp
+    [ebp-28h]=&temp else
+    swap pivot elem to
+    base[0] via 45574b
+    (@4559bc dword form
+    dead: je stale ZF);
+    lo=[ebp-0ch]=base;
+    hi8=[ebp-8h]=hi4=
+    [ebp-4h]=last elem;
+    LEFT @4559f7: ebx>
+    hi4 ja right; cb(
+    pivotptr,ebx): r>0
+    SIGNED right; r<0
+    ebx+=size; r==0
+    swap(lo,ebx) (dword
+    mode0 / 45574b else),
+    lo+=size, ebx+=size;
+    RIGHT @455a41: ebx>
+    hi4 ja final; cb(
+    pivotptr,hi4): r<0
+    SIGNED final; r>0
+    hi4-=size; r==0
+    swap(hi8,hi4),
+    hi8-=size, hi4-=size;
+    FINAL @455a96: ebx>
+    hi4 ja done @455ad5;
+    else swap(ebx,hi4),
+    ebx+=size, hi4-=size,
+    jmp LEFT
+    (@45599c-455ad5).
+    Indices in elements;
+    cb seam per compare."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    out = list(elems)
+    steps = ["pivot_place"]
+    if mode == 0:
+        steps.append("pivot_temp_copy")
+    else:
+        steps.append("pivot_to_base_swap")
+        out[0], out[pivot_idx] = out[pivot_idx], out[0]
+    lo = 0
+    ebx = 0
+    hi8 = len(out) - 1
+    hi4 = hi8
+    cmps = 0
+
+    def next_cmp():
+        nonlocal cmps
+        r = _s32(seam_cmp_results[cmps])
+        cmps += 1
+        steps.append("cmp_cb")
+        return r
+
+    while True:
+        while ebx <= hi4:
+            r = next_cmp()
+            if r > 0:
+                break
+            if r < 0:
+                ebx += 1
+            else:
+                steps.append("swap_lo_eq")
+                out[lo], out[ebx] = out[ebx], out[lo]
+                lo += 1
+                ebx += 1
+        while True:
+            if ebx > hi4:
+                break
+            r = next_cmp()
+            if r < 0:
+                break
+            if r > 0:
+                hi4 -= 1
+            else:
+                steps.append("swap_hi_eq")
+                out[hi8], out[hi4] = out[hi4], out[hi8]
+                hi8 -= 1
+                hi4 -= 1
+        if ebx > hi4:
+            steps.append("partition_done")
+            break
+        steps.append("final_swap")
+        out[ebx], out[hi4] = out[hi4], out[ebx]
+        ebx += 1
+        hi4 -= 1
+    return {"steps": steps, "branch": "partition_done",
+            "elems_out": out, "cmps_used": cmps,
+            "lo_idx": lo, "ebx_idx": ebx,
+            "hi8_idx": hi8, "hi4_idx": hi4}
+
+
+def sprite_fn4557c9_fixup(elems, lo_idx: int, ebx_idx: int,
+                           hi8_idx: int, hi4_idx: int,
+                           count: int) -> dict:
+    """QsortFIXUP4557c9 fn
+    @455ad5-455b7c (slice
+    1374; after partition
+    1373): end=[ebp-2ch]
+    =base+count*size;
+    ecx=ebx-lo span;
+    eax=lo-base off;
+    cmp eax,ecx jge
+    SIGNED keep ecx else
+    ecx=eax (n1=min
+    signed pick); ecx!=0
+    unsigned inline
+    45574b-clone swap-
+    move n1 units base
+    <->ebx-n1 (@455b05);
+    eax=end-hi8-size;
+    ecx=hi8-hi4;
+    cmp ecx,eax jb
+    UNSIGNED keep ecx
+    else ecx=eax (n2=
+    min unsigned pick);
+    ecx!=0 swap-move n2
+    ebx<->end-n2
+    (@455b50); fall
+    @455b7c push-decide
+    (1375) (@455ad5-
+    455b7c). Indices in
+    elements."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    out = list(elems)
+    steps = ["end_compute"]
+    end = count
+    left_span = ebx_idx - lo_idx
+    n1 = left_span if _s32(lo_idx) >= _s32(left_span) else lo_idx
+    steps.append("move1_decide")
+    if n1 != 0:
+        steps.append("move1_swap")
+        for i in range(n1):
+            out[i], out[ebx_idx - n1 + i] = (
+                out[ebx_idx - n1 + i], out[i])
+    eax2 = end - hi8_idx - 1
+    right_span = hi8_idx - hi4_idx
+    n2 = right_span if right_span < eax2 else eax2
+    steps.append("move2_decide")
+    if n2 != 0:
+        steps.append("move2_swap")
+        for i in range(n2):
+            out[ebx_idx + i], out[end - n2 + i] = (
+                out[end - n2 + i], out[ebx_idx + i])
+    steps.append("push_decide_next")
+    return {"steps": steps, "branch": "fixup_done",
+            "elems_out": out, "n1": n1, "n2": n2}
+
+
+def sprite_fn4557c9_pushdecide(seg_base: int, count: int,
+                                lo_idx: int, ebx_idx: int,
+                                hi8_idx: int,
+                                hi4_idx: int) -> dict:
+    """QsortPUSH4557c9 fn
+    @455b7c-455bfd (slice
+    1375; after fixup
+    1374): esi=hi8-hi4
+    R; edi=ebx-lo L;
+    ecx=end-R right_base;
+    ebx=depth<<2; cmp
+    esi,edi jb UNSIGNED
+    @455bba (R<L);
+    CASE A R>=L @455b96:
+    [count_arr[depth]]=
+    R/size div; eax=
+    L div size; [base_
+    arr[depth]]=ecx;
+    @455bf4 count=L/size,
+    depth++, redispatch
+    (base unchanged);
+    CASE B R<L @455bba:
+    cmp edi(L),size jbe
+    UNSIGNED pop path
+    @4558ad (L<=1 unit);
+    else [base_arr]=
+    base; [count_arr]=
+    L/size; eax=R div;
+    [ebp-148h]=ecx;
+    @455bf4 count=R/size
+    depth++ redispatch
+    (@455b7c-455bfd).
+    Indices in elements
+    (div by size = units)."""
+
+    steps = ["spans_compute"]
+    left = ebx_idx - lo_idx
+    right = hi8_idx - hi4_idx
+    end = seg_base + count
+    right_base = end - right
+    if right < left:
+        steps.append("caseB_R_lt_L")
+        if left <= 1:
+            steps.append("pop_path")
+            return {"steps": steps, "branch": "pop_path",
+                    "pushed_base": None, "pushed_count": None,
+                    "new_base": None, "new_count": None}
+        steps.append("push_left")
+        return {"steps": steps, "branch": "push_left",
+                "pushed_base": seg_base,
+                "pushed_count": left,
+                "new_base": right_base, "new_count": right}
+    steps.append("caseA_R_ge_L")
+    steps.append("push_right")
+    return {"steps": steps, "branch": "push_right",
+            "pushed_base": right_base,
+            "pushed_count": right,
+            "new_base": seg_base, "new_count": left}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

@@ -31607,6 +31607,182 @@ engine 66, sdl 19, viewer 6, blk0 17 = 1520.
 Gates: TECHNICAL PASS | INTEGRATION PASS |
 SEMANTIC PASS | FALSIFICATION PASS.
 
+## 5g1236. Slice 1366 results (new tooling)
+
+Refill455670
+@455670: call 45569f
+seam; ==0 ret-1
+(count kept); !=0
+count-1 store FULL,
+ret zx buf[0]
+(@455670-45569e).
+Modelled: sprite_fn455670.
+Tests (NEW): targeted OK, assets
+1413/1413. Falsifier VERIFIED
+(diff-falsifier-s1366-max); 1366 CLOSED.
+
+## 5g1237. Slice 1367 results (new tooling)
+
+RefillInner45569f
+@45569f: f8==0 4560a6 disc;
+flagsD&20&&&6 45606b
+disc; base=cap;
+flagsC byte&=fbh;
+&2400==2400&&f10==0
+-> getch459111 (store
+byte count1 / -1 eof);
+else read45611d;
+tail: >0 ret count,
+0 flags|=10h ret0,
+<0 count0 flags|=20h
+ret0 (@45569f-45574a).
+Modelled: sprite_fn45569f.
+Tests (NEW): targeted OK, assets
+1414/1414. Falsifier VERIFIED
+(diff-falsifier-s1367-max); 1367 CLOSED.
+
+## 5g1238. Slice 1368 results (new tooling)
+
+Swap45574b
+@45574b: edx=zx cl;
+ecx>>2 dword loop
+xchg swap dwords;
+dl&=3 byte loop
+swap bytes; pop es
+ret eax (last unit)
+(@45574b-455770).
+Modelled: sprite_fn45574b.
+Tests (NEW): targeted OK, assets
+1415/1415. Falsifier VERIFIED
+(diff-falsifier-s1368-max); 1368 CLOSED.
+
+## 5g1239. Slice 1369 results (new tooling)
+
+Median455771
+@455771: edi=a,esi=b;
+cb(a,b) r1>0 pathA
+else pathB (signed);
+A: cb(a,c) <=0 ret a;
+>0 cb(b,c) >0 ret b
+else ret c; B: cb(a,c)
+>=0 ret a; <0 cb(b,c)
+>0 ret c else ret b
+(@455771-4557c8).
+Modelled: sprite_fn455771.
+Tests (NEW): targeted OK, assets
+1416/1416. Falsifier VERIFIED
+(diff-falsifier-s1369-max); 1369 CLOSED.
+
+## 5g1240. Slice 1370 results (new tooling)
+
+QsortHEAD4557c9
+@4557c9: enter144h;
+mode2 if (eax|ebx)&3,
+else mode1 if ebx>4
+U else mode0; size3/
+size2 locals; depth0;
+count<=1 U poppath,
+>=10h U pivotpath,
+else insertion setup
+(@4557c9-4558ad).
+Modelled: sprite_fn4557c9_head.
+Tests (NEW): targeted OK, assets
+1417/1417. Falsifier VERIFIED
+(diff-falsifier-s1370-max); 1370 CLOSED.
+
+## 5g1241. Slice 1371 results (new tooling)
+
+QsortINSERT4557c9
+@455829 gap loop: step
+3 elems, -=2 while
+>0 signed; cur<limit
+U inner: cb>0 signed
+swap (dword/45574b
+by mode), ebx-=step
+(@455829-4558ad).
+Modelled: sprite_fn4557c9_insert.
+Tests (NEW): targeted OK, assets
+1418/1418. Falsifier VERIFIED
+(diff-falsifier-s1371-max); 1371 CLOSED.
+
+## 5g1242. Slice 1372 results (new tooling)
+
+QsortPIVOT4557c9
+@4558dc: mid=count>>1;
+<=1dh U plain mid;
+<=2ah U med3(0,mid,
+last); else med9 via
+455771 groups +
+final med3 -> pivot
+(@4558dc-45599c).
+Modelled: sprite_fn4557c9_pivot.
+Tests (NEW): targeted OK, assets
+1419/1419. Falsifier VERIFIED
+(diff-falsifier-s1372-max); 1372 CLOSED.
+
+## 5g1243. Slice 1373 results (new tooling)
+
+QsortPART4557c9
+@45599c: pivot temp/base
+swap; left scan cb>0
+right, <0 adv, ==0
+lo-swap; right scan
+cb<0 final, >0 retreat,
+==0 hi-swap; final
+swap loop (@45599c-
+455ad5).
+Modelled: sprite_fn4557c9_partition.
+Tests (NEW): targeted OK, assets
+1420/1420. Falsifier VERIFIED
+(diff-falsifier-s1373-max); 1373 CLOSED.
+
+## 5g1244. Slice 1374 results (new tooling)
+
+QsortFIXUP4557c9
+@455ad5: n1=min signed
+(lo_off,left_span);
+!=0 swapmove base<->
+ebx-n1; n2=min U
+(right_span,end-hi8
+-1); !=0 swapmove
+ebx<->end-n2
+(@455ad5-455b7c).
+Modelled: sprite_fn4557c9_fixup.
+Tests (NEW): targeted OK, assets
+1421/1421. Falsifier VERIFIED
+(diff-falsifier-s1374-max); 1374 CLOSED.
+
+## 5g1245. Slice 1375 results (new tooling)
+
+QsortPUSH4557c9
+@455b7c: R=hi8-hi4,
+L=ebx-lo; R<L U:
+L<=size poppath else
+push left cont right;
+R>=L push right cont
+left (@455b7c-455bfd).
+Modelled: sprite_fn4557c9_pushdecide.
+Tests (NEW): targeted OK, assets
+1422/1422. Falsifier VERIFIED
+(diff-falsifier-s1375-max); 1375 CLOSED.
+
+## 5g1246. Checkpoint slices 1366-1375 (new tooling)
+
+Checkpoint contents:
+- fn455670 refill wrapper (1366)
+- fn45569f refill inner (1367): getch/read
+paths + signed tail
+- fn45574b swap (1368), fn455771 median3
+(1369)
+- fn4557c9 generic quicksort head (1370),
+insertion (1371), pivot (1372), partition
+(1373), fixup (1374), pushdecide (1375);
+pop slice (1376) follows next window
+Parallel full-five OK: assets 1422,
+engine 66, sdl 19, viewer 6, blk0 17 = 1530.
+Gates: TECHNICAL PASS | INTEGRATION PASS |
+SEMANTIC PASS | FALSIFICATION PASS.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
