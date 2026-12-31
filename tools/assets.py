@@ -77539,6 +77539,328 @@ def sprite_fn459cdf(st0_bits: int,
             "result_bits": st0_bits & 0xFFFFFFFFFFFFFFFF}
 
 
+def sprite_fn459cff(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int,
+                     st4_bits: int) -> dict:
+    """LdivWrap459cff fn
+    @459cff (slice 1571;
+    after fn459cdf ret;
+    table[37] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D ST4=E):
+    fstp [esp]=A (pop);
+    fxch st3 (ST0=E);
+    fstp [esp+0Ch]=E
+    (pop); call 459978
+    (quotient [esp+0Ch]/
+    [esp] = E/A SEAM
+    below C,D,B); fxch
+    st3 (B on top);
+    add esp,2Ch; ret
+    result = old ST1
+    bits (@459cff-
+    459d12)."""
+
+    steps = ["fstp_store_st0", "fxch_st3",
+             "fstp_store_e", "call459978_seam_below",
+             "fxch3_ret"]
+    return {"steps": steps, "branch": "st1_ret",
+            "result_bits": st1_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459d13(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int,
+                     st4_bits: int) -> dict:
+    """LdivWrap459d13 fn
+    @459d13 (slice 1572;
+    after fn459cff ret;
+    table[38] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D ST4=E):
+    fstp [esp+0Ch]=A
+    (pop); fxch st3
+    (ST0=E); fstp
+    [esp]=E (pop); call
+    459978 (quotient
+    [esp+0Ch]/[esp] =
+    A/E SEAM below
+    C,D,B); fxch st3;
+    fld [esp+0Ch] (A
+    on top); add
+    esp,2Ch; ret
+    result = old ST0
+    bits (@459d13-
+    459d2a)."""
+
+    steps = ["fstp_store_st0_c", "fxch_st3",
+             "fstp_store_e", "call459978_seam_below",
+             "fxch3_fld_ret"]
+    return {"steps": steps, "branch": "st0_ret",
+            "result_bits": st0_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459d2b(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int,
+                     st4_bits: int) -> dict:
+    """LdivWrap459d2b fn
+    @459d2b (slice 1573;
+    after fn459d13 ret;
+    table[39] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D ST4=E):
+    fstp [esp+0Ch]=A
+    (pop); fxch st3
+    (ST0=E); fstp
+    [esp]=E (pop); call
+    459978 (quotient
+    [esp+0Ch]/[esp] =
+    A/E SEAM below
+    C,D,B); fxch st3
+    (B on top); add
+    esp,2Ch; ret
+    result = old ST1
+    bits (@459d2b-
+    459d3e)."""
+
+    steps = ["fstp_store_st0_c", "fxch_st3",
+             "fstp_store_e", "call459978_seam_below",
+             "fxch3_ret"]
+    return {"steps": steps, "branch": "st1_ret",
+            "result_bits": st1_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459d3f(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int,
+                     st4_bits: int,
+                     st5_bits: int) -> dict:
+    """LdivWrap459d3f fn
+    @459d3f (slice 1574;
+    after fn459d2b ret;
+    table[40] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D ST4=E
+    ST5=F): fstp
+    [esp+0Ch]=A (pop);
+    fxch st4 (ST0=F);
+    fld st0 dup; fstp
+    [esp] (pop dup F);
+    fstp [esp+20h]=F
+    (pop); call 459978
+    (quotient [esp+0Ch]/
+    [esp] = A/F SEAM);
+    fxch st4; fld
+    [esp+20h]; fxch
+    st5; add esp,2Ch;
+    ret result = A/F
+    (@459d3f-459d5e)."""
+
+    import struct as _st
+    steps = ["fstp_store_st0_c", "fxch_st4",
+             "dup_fstp_store", "fstp_store_f_20",
+             "call459978_seam", "fxch4_fld_fxch5_ret"]
+    a0 = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    a5 = _st.unpack("<d", _st.pack(
+        "<Q", st5_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = a0 / a5
+    except ZeroDivisionError:
+        r = float("inf") if a0 != 0 else float("nan")
+    return {"steps": steps, "branch": "quotient_ret",
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459d5f() -> dict:
+    """LdivStub459d5f fn
+    @459d5f (slice 1575;
+    after fn459d3f ret;
+    table[41] target):
+    add esp,2Ch (frame
+    restore); int 6
+    (trap, no ret)
+    (@459d5f-459d63)."""
+
+    steps = ["add_esp_frame", "int6_trap"]
+    return {"steps": steps, "branch": "trap_int6"}
+
+
+def sprite_fn459d64(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int,
+                     st4_bits: int,
+                     st5_bits: int) -> dict:
+    """LdivWrap459d64 fn
+    @459d64 (slice 1576;
+    after fn459d5f int6;
+    table[42] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D ST4=E
+    ST5=F): fstp [esp]=A
+    (pop); fxch st4
+    (ST0=F); fstp
+    [esp+0Ch]=F (pop);
+    call 459978
+    (quotient [esp+0Ch]/
+    [esp] = F/A SEAM);
+    fxch st4; fld
+    [esp+0Ch]; fxch
+    st5; add esp,2Ch;
+    ret result = F/A
+    (@459d64-459d7d)."""
+
+    import struct as _st
+    steps = ["fstp_store_st0", "fxch_st4",
+             "fstp_store_f", "call459978_seam",
+             "fxch4_fld_fxch5_ret"]
+    a0 = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    a5 = _st.unpack("<d", _st.pack(
+        "<Q", st5_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = a5 / a0
+    except ZeroDivisionError:
+        r = float("inf") if a5 != 0 else float("nan")
+    return {"steps": steps, "branch": "quotient_ret",
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459d7e() -> dict:
+    """LdivStub459d7e fn
+    @459d7e (slice 1577;
+    after fn459d64 ret;
+    table[43] target):
+    add esp,2Ch (frame
+    restore); int 6
+    (trap, no ret)
+    (@459d7e-459d82)."""
+
+    steps = ["add_esp_frame", "int6_trap"]
+    return {"steps": steps, "branch": "trap_int6"}
+
+
+def sprite_fn459d83(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int,
+                     st4_bits: int,
+                     st5_bits: int) -> dict:
+    """LdivWrap459d83 fn
+    @459d83 (slice 1578;
+    after fn459d7e int6;
+    table[44] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D ST4=E
+    ST5=F): fxch st5
+    (ST0=F); fstp
+    [esp+0Ch]=F (pop);
+    fxch st4 (ST0=A);
+    fld st0 dup; fstp
+    [esp] (pop dup A);
+    fstp [esp+20h]=A
+    (pop); call 459978
+    (quotient [esp+0Ch]/
+    [esp] = F/A SEAM
+    below C,D,E,B);
+    fxch st4; fld
+    [esp+20h] (A on
+    top); add esp,2Ch;
+    ret result = old
+    ST0 bits
+    (@459d83-459da2)."""
+
+    steps = ["fxch_st5", "fstp_store_f", "fxch_st4",
+             "dup_fstp_store", "fstp_store_a_20",
+             "call459978_seam_below", "fxch4_fld_ret"]
+    return {"steps": steps, "branch": "st0_ret",
+            "result_bits": st0_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459da3(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int,
+                     st4_bits: int,
+                     st5_bits: int) -> dict:
+    """LdivWrap459da3 fn
+    @459da3 (slice 1579;
+    after fn459d83 ret;
+    table[45] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D ST4=E
+    ST5=F): fstp [esp]=A
+    (pop); fxch st4
+    (ST0=F); fstp
+    [esp+0Ch]=F (pop);
+    call 459978
+    (quotient [esp+0Ch]/
+    [esp] = F/A SEAM
+    below C,D,E,B);
+    fxch st4 (B on
+    top); add esp,2Ch;
+    ret result = old
+    ST1 bits
+    (@459da3-459db6)."""
+
+    steps = ["fstp_store_st0", "fxch_st4",
+             "fstp_store_f", "call459978_seam_below",
+             "fxch4_ret"]
+    return {"steps": steps, "branch": "st1_ret",
+            "result_bits": st1_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459db7(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int,
+                     st4_bits: int,
+                     st5_bits: int) -> dict:
+    """LdivWrap459db7 fn
+    @459db7 (slice 1580;
+    after fn459da3 ret;
+    table[46] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D ST4=E
+    ST5=F): fstp
+    [esp+0Ch]=A (pop);
+    fxch st4 (ST0=F);
+    fstp [esp]=F (pop);
+    call 459978
+    (quotient [esp+0Ch]/
+    [esp] = A/F SEAM
+    below C,D,E,B);
+    fxch st4; fld
+    [esp+0Ch] (A on
+    top); add esp,2Ch;
+    ret result = old
+    ST0 bits
+    (@459db7-459dce)."""
+
+    steps = ["fstp_store_st0_c", "fxch_st4",
+             "fstp_store_f", "call459978_seam_below",
+             "fxch4_fld_ret"]
+    return {"steps": steps, "branch": "st0_ret",
+            "result_bits": st0_bits & 0xFFFFFFFFFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
