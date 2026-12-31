@@ -62089,6 +62089,622 @@ def sprite_fn453d1e(value: int) -> dict:
             "ret_eax": v}
 
 
+def sprite_fn453d2c(data_bytes, mask2_set,
+                     mask32_set) -> dict:
+    """Atoi2 fn
+    @453d2c (slice 1306;
+    after fn453d1e ret
+    @453d2b; TWIN of
+    fn4523db slice 1243,
+    streams identical):
+    push ebx/ecx/edx;
+    eax=ptr:
+    lead loop: dl=
+    BYTE[eax]+1 &FFh
+    index ctype
+    @45de98: dl&2==0
+    je sign @453d4d
+    else eax++ loop;
+    sign: cl=BYTE[eax]
+    dl=cl; cmp 2bh '+'
+    je consume
+    @453d5b; cmp 2dh
+    '-' jne digits
+    @453d5c; consume:
+    eax++;
+    digits loop: dl=
+    BYTE[eax]+1&FFh
+    ctype&20h==0 je
+    done @453d88;
+    ebx=ebx*0ah;
+    edx=byte; ebx+=
+    edx; eax++; ebx-=
+    30h; jmp loop;
+    done: eax=0 al=cl;
+    cmp eax,2dh '-'
+    jne @453d93 else
+    neg ebx; @453d93:
+    eax=ebx; pops ret
+    (@453d2c-453d98).
+    data contract:
+    NUL-terminated
+    bytes incl term;
+    masks = ctype idx
+    sets ((b+1)&FF)."""
+
+    def _u(v):
+        return v & 0xFFFFFFFF
+
+    steps = ["lead_skip"]
+    idx = 0
+    while ((data_bytes[idx] + 1) & 0xFF) in mask2_set:
+        steps.append("skip_byte")
+        idx += 1
+    steps.append("sign_check")
+    cl = data_bytes[idx] & 0xFF
+    if cl == 0x2B or cl == 0x2D:
+        steps.append("consume_sign")
+        idx += 1
+    steps.append("digit_loop")
+    ebx = 0
+    while ((data_bytes[idx] + 1) & 0xFF) in mask32_set:
+        ebx = (ebx * 10 + (data_bytes[idx] & 0xFF)
+               - 0x30) & 0xFFFFFFFF
+        idx += 1
+        steps.append("digit_accum")
+    steps.append("done_neg_check")
+    if cl == 0x2D:
+        ebx = (-ebx) & 0xFFFFFFFF
+        steps.append("negate")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": ebx, "consumed": idx}
+
+
+def sprite_fn453d99_head(byte_list: list) -> dict:
+    """Strtod parse head @453d99
+    (slice 1307; TWIN of
+    strtod_parse_head_453d99
+    slice 623): frame sub28 push
+    edx endptr-arg [ebp-14]=eax str
+    (@453d99-a4). WS skip @453da7-
+    ba: bytes {9..13,32} inc eax.
+    Sign @453dc5-d6: '+' consume;
+    '-' cl=1 neg consume. Scan
+    @453ddd-24: dl=[eax] eax++ each
+    iter; '.' first sets cl8 else
+    break; digit: dot-seen ->
+    frac[ebp-1c]++; dh(0x30)|=dl;
+    dh!=0x30 -> buf[ebx]=dl if
+    ebx<11h (@453e1c), ebx++ any;
+    cl4 seen. Exit @453e26-e32:
+    no digit -> jmp 453ebc (endptr
+    local UNCHANGED). Exp @453e38-
+    95: last e/E only; [ebp-18]=
+    epos; optional sign cl2; digits
+    esi=esi*10+d while esi<3e8,
+    cl4. Done @453e97-b9: neg-exp
+    esi=-esi; seen-exp endptr=eax
+    else epos; not-e endptr=eax-1.
+    Scaling/convert 453ebc SEAM."""
+    steps = ["frame_setup", "ws_skip"]
+    s = [b & 0xFF for b in byte_list]
+    def at(i):
+        return s[i] if i < len(s) else 0
+    i = 0
+    while at(i) in (9, 10, 11, 12, 13, 32):
+        i += 1
+    steps.append("sign_check")
+    neg = False
+    if at(i) == 0x2D:
+        neg = True
+        i += 1
+    elif at(i) == 0x2B:
+        i += 1
+    steps.append("mantissa_scan")
+    dot_seen = False
+    seen_digit = False
+    dh = 0x30
+    buf = []
+    ebx = 0
+    frac = 0
+    last = 0
+    while True:
+        b = at(i)
+        i += 1
+        last = b
+        if b == 0x2E:
+            if dot_seen:
+                break
+            dot_seen = True
+            continue
+        if 0x30 <= b <= 0x39:
+            if dot_seen:
+                frac += 1
+            dh |= b
+            if dh != 0x30:
+                if ebx < 0x11:
+                    buf.append(b)
+                ebx += 1
+            seen_digit = True
+            continue
+        break
+    steps.append("scan_exit")
+    if not seen_digit:
+        steps.append("no_digit_unchanged_endptr")
+        return {"steps": steps, "neg_sign": neg,
+                "seen_dot": dot_seen, "seen_digit": False,
+                "sig_buf": bytes(buf), "sig_count": ebx,
+                "frac_count": frac, "exp_val": 0,
+                "exp_neg": False, "seen_exp_digit": False,
+                "end_index": 0, "endptr_unchanged": True}
+    steps.append("exp_check")
+    exp_val = 0
+    exp_neg = False
+    seen_exp = False
+    if last in (0x65, 0x45):
+        epos = i - 1
+        j = i
+        if at(j) == 0x2D:
+            exp_neg = True
+            j += 1
+        elif at(j) == 0x2B:
+            j += 1
+        steps.append("exp_digit_scan")
+        while 0x30 <= at(j) <= 0x39:
+            if exp_val < 0x3E8:
+                exp_val = exp_val * 10 + (at(j) - 0x30)
+            seen_exp = True
+            j += 1
+        if exp_neg:
+            exp_val = -exp_val
+        end_index = j if seen_exp else epos
+    else:
+        end_index = i - 1
+    steps.append("endptr_set")
+    return {"steps": steps, "neg_sign": neg,
+            "seen_dot": dot_seen, "seen_digit": True,
+            "sig_buf": bytes(buf), "sig_count": ebx,
+            "frac_count": frac, "exp_val": exp_val,
+            "exp_neg": exp_neg, "seen_exp_digit": seen_exp,
+            "end_index": end_index, "endptr_unchanged": False}
+
+
+def sprite_fn453d99_tail(exp_val: int, frac_count: int,
+                              sig_buf: bytes, sig_count: int,
+                              neg_sign: bool, conv_bits: int,
+                              endptr_nonnull: bool) -> dict:
+    """Strtod scaling tail @453d99
+    (slice 1308; TWIN of
+    strtod_scale_tail_453ebc
+    slice 624, @453ebc-453f8b):
+    esi=exp-frac[ebp-1c] (@453ebc);
+    ebx>11h: esi+=ebx-11h ebx=11h
+    (@453ebf-ce). Strip loop
+    @453ece-ee1: buf[ebx-1]=='0' ->
+    esi++ ebx--. ebx==0 -> result
+    locals 0 jmp end (@453ee1-eb,
+    +0.0 even neg). Else buf[ebx]=NUL
+    (@453ef5) call 4589d6 SEAM conv
+    stripped digits -> [ebp-24].
+    eax=esi+ebx-1 (@453f01):
+    >134h(308) overflow: call 45515b
+    SEAM (eax=14 ERANGE); result=
+    QWORD[45e01c]=+inf bits
+    7ff0000000000000 (read from
+    binary), neg -> fchs (@453f05-
+    22,6c-71). <-308(fffffecc)
+    underflow: call 45515b, result
+    0 (@453f36-4a). In-range:
+    esi!=0 call 458ab3 SEAM scale
+    (@453f4c-5e); neg fchs
+    (@453f61-71). End @453f74-7e:
+    endptr arg [ebp-3c]!=0 ->
+    [arg]=[ebp-14]; fld result ret
+    (double st0). conv_bits param
+    = 4589d6 out on stripped buf."""
+    steps = ["exp_minus_frac"]
+    exp1 = exp_val - frac_count
+    cnt = sig_count
+    if cnt > 0x11:
+        exp1 += cnt - 0x11
+        cnt = 0x11
+        steps.append("sigcount_cap_adjust")
+    buf = [b & 0xFF for b in sig_buf]
+    steps.append("strip_trailing_zeros")
+    while cnt > 0 and cnt - 1 < len(buf) and buf[cnt - 1] == 0x30:
+        cnt -= 1
+        exp1 += 1
+    base = {"steps": steps, "exp_adj": exp1, "cnt_final": cnt,
+            "endptr_written": bool(endptr_nonnull)}
+    if cnt == 0:
+        steps.append("zero_result")
+        return {**base, "branch": "zero_result",
+                "result_bits": 0, "errno_call": False, "scaled": False}
+    steps.append("convert4589d6_seam")
+    rng = exp1 + cnt - 1
+    base["range_val"] = rng
+    if rng > 0x134:
+        steps.append("overflow_errno14_huge")
+        bits = 0x7FF0000000000000
+        if neg_sign:
+            bits |= 0x8000000000000000
+            steps.append("negate_fchs")
+        return {**base, "branch": "overflow_huge", "result_bits": bits,
+                "errno_call": True, "scaled": False}
+    if rng < -308:
+        steps.append("underflow_errno14_zero")
+        return {**base, "branch": "underflow_zero", "result_bits": 0,
+                "errno_call": True, "scaled": False}
+    steps.append("in_range")
+    scaled = exp1 != 0
+    if scaled:
+        steps.append("scale458ab3_seam")
+    bits = conv_bits & 0xFFFFFFFFFFFFFFFF
+    if neg_sign:
+        bits ^= 0x8000000000000000
+        steps.append("negate_fchs")
+    return {**base, "branch": "scaled" if scaled else "converted",
+            "result_bits": bits, "errno_call": False, "scaled": scaled}
+
+
+def sprite_fn453f8c(entry_edx: int, entry_eax: int) -> dict:
+    """Sprite-flag fn
+    @453f8c (slice 1309;
+    after fn453d99 tail
+    ret @453f8b): test
+    edx,edx FULL jne
+    @453f93 else xor
+    eax ret0 @453f90-92;
+    @453f93 dead re-test
+    je @453f92 (xor path,
+    unreachable); push
+    edx; edx=eax entry;
+    call 455172 SEAM
+    disc (edx caller-
+    saved: compares
+    model entry_eax);
+    cmp edx,7bh je eax=1
+    jmp @453fdc; cmp
+    edx,ceh eax=9 jmp;
+    cmp edx,b7h eax=7
+    jmp; cmp edx,13h
+    jbe @453fd3 UNSIGNED
+    else edx=13h clamp;
+    @453fd3 eax=[edx+
+    4627a5h] table dword
+    sar eax,18h;
+    @453fdc shared: call
+    45514d SEAM disc;
+    eax=0fffffffh; pop
+    edx; ret (@453f8c-
+    453fe7). All nonzero
+    edx paths return
+    0xFFFFFFFF (loaded
+    eax 1/9/7/table
+    discarded); only
+    entry edx FULL==0
+    returns 0."""
+
+    steps = ["entry_test"]
+    if (entry_edx & 0xFFFFFFFF) == 0:
+        steps.append("zero_ret")
+        return {"steps": steps, "branch": "zero_ret",
+                "ret_eax": 0}
+    steps.append("seam455172_disc")
+    eax_key = entry_eax & 0xFFFFFFFF
+    if eax_key == 0x7B:
+        steps.append("const7b")
+    elif eax_key == 0xCE:
+        steps.append("constce")
+    elif eax_key == 0xB7:
+        steps.append("constb7")
+    elif eax_key <= 0x13:
+        steps.append("table_lookup")
+    else:
+        steps.append("table_clamp13")
+    steps.append("seam45514d_disc_neg1_ret")
+    return {"steps": steps, "branch": "neg1_ret",
+            "ret_eax": 0xFFFFFFFF}
+
+
+def sprite_fn453fe8(seam_45b4d8: int) -> dict:
+    """Wrapper453fe8 fn
+    @453fe8 (slice 1310;
+    after fn453f8c ret
+    @453fe7): push ecx;
+    push edx; call
+    45b4d8 SEAM (eax=
+    result threaded);
+    call 453f97 FALL-
+    THROUGH into
+    fn453f8c (1309) body
+    @453f97 SKIPPING
+    @453f8c edx==0 test:
+    push edx; edx=eax
+    seam key; call
+    455172 disc; cmp
+    7bh/ceh/b7h consts
+    eax=1/9/7, else
+    <=13h U table sar18h;
+    shared @453fdc: call
+    45514d disc; eax=
+    0ffffffffh; pops ret
+    (@453fe8-453ff6).
+    ALWAYS neg1_ret
+    0xFFFFFFFF (entry
+    edx==0 xor-ret path
+    unreachable here);
+    entry ecx/edx pushed
+    only. Sub-path steps
+    keyed on seam."""
+
+    steps = ["push_ecx_edx", "seam45b4d8_disc_fallthrough_453f97",
+             "seam455172_disc"]
+    key = seam_45b4d8 & 0xFFFFFFFF
+    if key == 0x7B:
+        steps.append("const7b")
+    elif key == 0xCE:
+        steps.append("constce")
+    elif key == 0xB7:
+        steps.append("constb7")
+    elif key <= 0x13:
+        steps.append("table_lookup")
+    else:
+        steps.append("table_clamp13")
+    steps.append("seam45514d_disc_neg1_ret")
+    return {"steps": steps, "branch": "neg1_ret",
+            "ret_eax": 0xFFFFFFFF}
+
+
+def sprite_fn453ff7(entry_eax: int, seam_452daf: int,
+                     seam_458bd0: int) -> dict:
+    """Tail453ff7 fn
+    @453ff7 (slice 1311;
+    after fn453fe8 ret
+    @453ff6): test eax,
+    eax FULL jne @454015
+    ret eax KEPT; else
+    push ecx/ebx/edx;
+    push 45dac0h; push
+    462464h; call 452daf
+    (slice 1267 stackwrap,
+    SEAM disc as eax arg);
+    add esp,14h; jmp
+    458bd0 TAIL-CALL:
+    ret=458bd0 seam KEPT
+    FULL (@453ff7-454015).
+    entry eax FULL!=0 ->
+    keep_ret entry_eax;
+    ==0 -> tail_ret
+    seam_458bd0."""
+
+    steps = ["entry_test"]
+    if (entry_eax & 0xFFFFFFFF) != 0:
+        steps.append("keep_ret")
+        return {"steps": steps, "branch": "keep_ret",
+                "ret_eax": entry_eax & 0xFFFFFFFF}
+    steps.append("seam452daf_disc_tail458bd0")
+    return {"steps": steps, "branch": "tail_ret",
+            "ret_eax": seam_458bd0 & 0xFFFFFFFF}
+
+
+def sprite_fn454020(seam_44ab90: int) -> dict:
+    """Init454020 fn
+    @454020 (slice 1312;
+    after fn453ff7 ret
+    @454015 + padding):
+    push edx; edx=
+    45daech; eax=
+    4627f4h; call 44ab90
+    SEAM (kept); edx=1;
+    [4728e8h]=eax store
+    seam; WORD[4627f0h]
+    =dx store 1; pop
+    edx; ret eax=seam
+    KEPT FULL (@454020-
+    454042). Stores
+    {4728E8: seam FULL,
+    4627F0: 1 WORD}."""
+
+    steps = ["seam44ab90_call_store"]
+    seam = seam_44ab90 & 0xFFFFFFFF
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam,
+            "stores": {0x4728E8: seam, 0x4627F0: 1}}
+
+
+def sprite_fn454044(entry_eax: int, flag_4627f0: int,
+                     seam_alloc: int) -> dict:
+    """Allocinit454044 fn
+    @454044 (slice 1313;
+    after fn454020 ret
+    @454042 + nop pad):
+    push ebx/edx; edx=
+    eax entry; WORD
+    [4627f0h] flag==0 ->
+    call 454020 (1312
+    init) disc; cmp edx,
+    32h jae UNSIGNED
+    else edx=32h clamp;
+    eax=edx+19h; call
+    44dc20 alloc SEAM
+    (eax=alloc ptr kept);
+    eax FULL==0 -> push
+    2710h/[4728e8h] call
+    44abe0 reporter disc;
+    xor eax ret0; else
+    @454086: [eax+10h]=0;
+    ebx=eax+18h;
+    [eax+0ch]=edx size;
+    [eax+4]=ebx; [eax]=
+    ebx; ebx+=edx;
+    [eax+8]=edx; ebx--;
+    [eax+14h]=ebx
+    (alloc+18h+size-1);
+    pops ret eax=alloc
+    KEPT FULL (@454044-
+    4540a3). Stores keyed
+    alloc-relative;
+    flag param is WORD
+    value read (0..ffffh
+    contract)."""
+
+    steps = ["push_entry_edx"]
+    if (flag_4627f0 & 0xFFFF) == 0:
+        steps.append("init454020_disc")
+    steps.append("size_clamp_test")
+    size = entry_eax & 0xFFFFFFFF
+    if size < 0x32:
+        size = 0x32
+        steps.append("clamp32")
+    steps.append("alloc19_call")
+    alloc = seam_alloc & 0xFFFFFFFF
+    if alloc == 0:
+        steps.append("reporter2710_disc_ret0")
+        return {"steps": steps, "branch": "allocfail_ret0",
+                "ret_eax": 0, "stores": {}}
+    steps.append("init_block_ret")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": alloc,
+            "stores": {0x00: (alloc + 0x18) & 0xFFFFFFFF,
+                       0x04: (alloc + 0x18) & 0xFFFFFFFF,
+                       0x08: size, 0x0C: size, 0x10: 0,
+                       0x14: (alloc + 0x18 + size - 1)
+                             & 0xFFFFFFFF}}
+
+
+def sprite_fn4540a4(seam_44dc8c: int) -> dict:
+    """Thunk4540a4 fn
+    @4540a4 (slice 1314;
+    after fn454044 ret
+    @4540a3): jmp 44dc8c
+    TAIL-CALL only
+    (@4540a4-4540a9, no
+    ret of its own):
+    eax arg passed
+    through untouched;
+    ret = 44dc8c seam
+    KEPT FULL."""
+
+    steps = ["jmp44dc8c_tail"]
+    return {"steps": steps, "branch": "tail_ret",
+            "ret_eax": seam_44dc8c & 0xFFFFFFFF}
+
+
+def sprite_fn4540ac(buf_bytes, cursor_off: int, end_off: int,
+                     fC_used: int, f10_count: int,
+                     limit_ebx: int, out_nonnull: bool,
+                     reporter_seam: int) -> dict:
+    """Ringread4540ac fn
+    @4540ac (slice 1315;
+    after fn4540a4 jmp
+    @4540a4 + lea pad):
+    push esi/edi/ebp;
+    ebp=edx dst; edi=ebx
+    limit; edx=[eax+4h]
+    cursor; cmp edx,
+    [eax] base ptr jne
+    body else push 2718h/
+    [4728e8h] call 44abe0
+    reporter; esi=eax;
+    ret reporter KEPT;
+    body: ebx=cursor+1;
+    dl=BYTE[ebx-1] b1;
+    cmp ebx,[eax+14h] end
+    jbe UNSIGNED keep
+    else ebx=base wrap;
+    [eax+4]=ebx cursor
+    store; esi=zx
+    BYTE[ebx]<<8; ebx++;
+    edx|=esi word=b1|
+    b2<<8; cmp ebx,end
+    jbe keep else wrap;
+    [eax+4]=ebx; [eax+
+    0ch]+=2 used; ecx!=0
+    -> [ecx]=edx out
+    store; esi=base;
+    cmp edx,edi limit
+    jbe copy @45414f
+    else FAIL: ebp=[eax+
+    0ch]-2 store used
+    restored; edx=cursor-
+    1; <u base -> end;
+    [eax+4]=edx; edx--;
+    <u base -> end; push
+    271eh; [eax+4]=edx
+    FINAL cursor; eax=
+    [4728e8h] push; call
+    44abe0; ret reporter
+    KEPT; COPY: ecx=
+    [eax+10h]-1 store
+    f10; edi=[eax+0ch]+
+    edx store used_new;
+    edx==0 -> xor esi
+    ret0; loop edx:
+    cl=BYTE[cursor];
+    [ebx]=cl copied;
+    cursor++ >u end ->
+    base wrap; [eax+4]
+    store; edx-- loop;
+    ret0 (@4540ac-
+    454188). Ring
+    offsets relative
+    base (0=base,
+    end_off=end);
+    adjustment <u base
+    in offsets == off==0.
+    buf contract: all
+    read indices valid."""
+
+    steps = ["entry_cursor_check"]
+    seam = reporter_seam & 0xFFFFFFFF
+    if cursor_off == 0:
+        steps.append("empty_reporter2718_ret")
+        return {"steps": steps, "branch": "empty_ret_reporter",
+                "ret_eax": seam, "stores": {}}
+    steps.append("read_word_wrap")
+    end = end_off & 0xFFFFFFFF
+    cur = cursor_off & 0xFFFFFFFF
+    b1 = buf_bytes[cur] & 0xFF
+    nxt = (cur + 1) & 0xFFFFFFFF
+    if nxt > end:
+        nxt = 0
+    cur = nxt
+    b2 = buf_bytes[cur] & 0xFF
+    word = b1 | (b2 << 8)
+    nxt2 = (cur + 1) & 0xFFFFFFFF
+    if nxt2 > end:
+        nxt2 = 0
+    cur = nxt2
+    used = (fC_used + 2) & 0xFFFFFFFF
+    stores = {}
+    if out_nonnull:
+        stores["out"] = word
+    if word > (limit_ebx & 0xFFFFFFFF):
+        steps.append("toobig_adjust_reporter271e_ret")
+        stores["fC"] = fC_used & 0xFFFFFFFF
+        t = end if cur == 0 else (cur - 1) & 0xFFFFFFFF
+        t2 = end if t == 0 else (t - 1) & 0xFFFFFFFF
+        stores["cursor"] = t2
+        return {"steps": steps,
+                "branch": "toobig_ret_reporter",
+                "ret_eax": seam, "stores": stores,
+                "word": word}
+    steps.append("copy_loop_ret0")
+    stores["f10"] = (f10_count - 1) & 0xFFFFFFFF
+    stores["fC"] = (used + word) & 0xFFFFFFFF
+    copied = []
+    c = cur
+    for _ in range(word):
+        copied.append(buf_bytes[c] & 0xFF)
+        nxtc = (c + 1) & 0xFFFFFFFF
+        c = 0 if nxtc > end else nxtc
+    stores["cursor"] = c
+    return {"steps": steps, "branch": "copied_ret0",
+            "ret_eax": 0, "stores": stores, "word": word,
+            "copied": copied}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

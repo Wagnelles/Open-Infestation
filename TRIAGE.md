@@ -30430,6 +30430,223 @@ SEPARATE file at slicing
 completion. Next: fn453d2c
 atoi2 @453d2c (1306+).
 
+## 5g1170. Slice 1306 results (new tooling)
+
+Atoi2-453d2c TWIN of
+fn4523db (1243): streams
+instruction-identical
+(address-stripped diff
+empty). Mask2 lead
+skip, sign +/- consume,
+mask32 digit loop
+ebx=ebx*10+b-30h;
+cl==45 neg; ret ebx
+(@453d2c-453d98).
+Modelled: sprite_fn453d2c.
+Tests (NEW): targeted OK, assets
+1353/1353 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1306-max twin-grid);
+1306 CLOSED.
+
+## 5g1171. Slice 1307 results (new tooling)
+
+StrtodHEAD453d99 TWIN
+of strtod_parse_head_
+453d99 (623): frame,
+WS skip {9-13,32},
+sign, mantissa scan
+(dot/digit/dh|30h
+sig buf cap 11h,
+frac count), exp scan
+(e/E last, 3e8 cap,
+neg), endptr rules
+(@453d99-453ebc).
+Modelled: sprite_fn453d99_head.
+Tests (NEW): targeted OK, assets
+1354/1354 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1307-max twin-grid);
+pin-gap discriminators added, delta
+VERIFIED (diff-falsifier-s1307-d-max));
+1307 CLOSED.
+
+## 5g1172. Slice 1308 results (new tooling)
+
+StrtodTAIL453d99 TWIN
+of strtod_scale_tail_
+453ebc (624): esi=
+exp-frac; sigcount cap
+11h adjust; strip
+trailing zeros (esi++);
+cnt0 zero-result;
+4589d6 conv seam;
+rng=esi+cnt-1 >134h
+overflow inf+errno;
+<-308 underflow0;
+else 458ab3 scale seam,
+neg fchs (@453ebc-
+453f8b). Modelled:
+sprite_fn453d99_tail.
+Fn453d99 COMPLETE
+(s1307-1308 twins).
+Tests (NEW): targeted OK, assets
+1355/1355 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1308-max twin-grid);
+rng308/309 pins added, delta
+VERIFIED (diff-falsifier-s1308-d-max));
+1308 CLOSED. Fn453d99 COMPLETE
+(s1307-1308 twins).
+
+## 5g1173. Slice 1309 results (new tooling)
+
+Fn453f8c
+@453f8c: edx FULL==0
+xor ret0; else dead
+retest, edx=eax entry,
+455172 seam disc;
+edx==7bh/ceh/b7h
+eax=1/9/7 jmp shared;
+edx<=13h U table
+[edx+4627a5h] sar18h;
+shared: 45514d disc,
+eax=0ffffffffh ret
+(@453f8c-453fe7).
+Modelled: sprite_fn453f8c.
+Tests (NEW): targeted OK, assets
+1356/1356 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1309-max); 1309 CLOSED.
+
+## 5g1174. Slice 1310 results (new tooling)
+
+Fn453fe8 wrapper
+@453fe8: push ecx/edx;
+45b4d8 seam eax key;
+call 453f97 FALLTHRU
+into fn453f8c (1309)
+body skipping edx==0
+test: consts/table
+subpaths disc; shared
+neg1 ret ALWAYS
+(@453fe8-453ff6).
+Modelled: sprite_fn453fe8.
+Tests (NEW): targeted OK, assets
+1357/1357 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1310-max); WORD-mask
+pin-gap pins added, delta
+VERIFIED (diff-falsifier-s1310-d-max));
+1310 CLOSED.
+
+## 5g1175. Slice 1311 results (new tooling)
+
+Fn453ff7 tailgate
+@453ff7: eax FULL!=0
+ret eax KEPT; else
+push 45dac0h/462464h,
+452daf (1267) disc,
+jmp 458bd0 TAIL:
+ret seam KEPT FULL
+(@453ff7-454015).
+Modelled: sprite_fn453ff7.
+Tests (NEW): targeted OK, assets
+1358/1358 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1311-max); 1311 CLOSED.
+
+## 5g1176. Slice 1312 results (new tooling)
+
+Fn454020 init
+@454020: edx=45daech
+eax=4627f4h; 44ab90
+seam KEPT; edx=1;
+[4728e8h]=eax store;
+WORD[4627f0h]=1 store;
+ret seam FULL
+(@454020-454042).
+Modelled: sprite_fn454020.
+Tests (NEW): targeted OK, assets
+1359/1359 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1312-max); 1312 CLOSED.
+
+## 5g1177. Slice 1313 results (new tooling)
+
+Allocinit454044
+@454044: edx=eax;
+WORD[4627f0h]==0 ->
+454020 (1312) disc;
+edx<32h U clamp 32h;
+eax=edx+19h; 44dc20
+alloc FULL==0 ->
+reporter2710 disc
+xor ret0; else init
+stores +0/+4=+18h,
++8/+ch=size, +10h=0,
++14h=alloc+18h+size-1;
+ret alloc KEPT
+(@454044-4540a3).
+Modelled: sprite_fn454044.
+Tests (NEW): targeted OK, assets
+1360/1360 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1313-max); 1313 CLOSED.
+
+## 5g1178. Slice 1314 results (new tooling)
+
+Thunk4540a4
+@4540a4: jmp 44dc8c
+TAIL-CALL only (no
+ret own); eax arg
+through; ret seam
+44dc8c KEPT FULL
+(@4540a4-4540a9).
+Modelled: sprite_fn4540a4.
+Tests (NEW): targeted OK, assets
+1361/1361 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1314-max); 1314 CLOSED.
+
+## 5g1179. Slice 1315 results (new tooling)
+
+Ringread4540ac
+@4540ac: cursor==base
+-> reporter2718 ret
+seam; else read WORD
+(b1|b2<<8, wrap >end
+U ->base, jbe keep);
+used+=2; out store
+if ecx!=0; word>limit
+U -> fail: used-2,
+cursor dec-1 adj
+(<base ->end) x2,
+[eax+4] final, ret
+reporter271e seam;
+else copy word bytes
+(f10--, used+=word,
+wrap adv) ret0
+(@4540ac-454188).
+Modelled: sprite_fn4540ac.
+Tests (NEW): targeted OK, assets
+1362/1362 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1315-max); 1315 CLOSED.
+
+## 5g1180. Checkpoint 1306-1315 (parallel full-five)
+
+Slices 1306-1315 verified &
+committed: fn453d2c atoi2
+(1306 twin), fn453d99 head
+(1307 twin, pin-gap delta),
+fn453d99 tail (1308 twin,
+rng-pin delta), fn453f8c
+(1309), fn453fe8 (1310,
+WORD-pin delta),
+fn453ff7 (1311), fn454020
+(1312), fn454044 (1313),
+fn4540a4 thunk (1314),
+fn4540ac ring-read (1315).
+Suites (parallel, 18.4s):
+assets 1362, engine 66, sdl 19,
+viewer 6, blk0 17 (1470 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion. Next: fn45418c
+ring-write @45418c (1316+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
