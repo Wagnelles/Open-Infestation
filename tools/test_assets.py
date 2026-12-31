@@ -23510,6 +23510,187 @@ class TestPathfind410a08(unittest.TestCase):
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("digit_ret", 0x80000000))
 
+    def test_sprite1133(self):
+        # slice 1133: fn44ecf0 (@44ecf0-44ed54)
+        t = assets.sprite_fn44ecf0
+        r = t(0x51, 0xABCD)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          bytes(r["out_bytes"])),
+                         ("built_ret", 0x31,
+                          b"tabcd_51.tmp\x00"))
+        r = t(0x51, 0x12345678)
+        self.assertEqual(bytes(r["out_bytes"]),
+                         b"t5678_51.tmp\x00")
+        r = t(0xF0, 0)
+        self.assertEqual(bytes(r["out_bytes"]),
+                         b"t0000_f0.tmp\x00")
+
+    def test_sprite1134(self):
+        # slice 1134: fn44ed55 (@44ed55-44edff)
+        t = assets.sprite_fn44ed55
+        r = t(0, 0x10, 1, 0x51, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("nullc_retm1", 0xFFFFFFFF))
+        r = t(0x100, 0x10, 0, 0x51, 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store8_zero"],
+                          r["tempname_branch"]),
+                         ("closed_ret", 0x51, False, False))
+        r = t(0x8, 0x18, 1, 0x50, 0x07)
+        self.assertEqual((r["ret_eax"], r["store8_zero"],
+                          r["tempname_branch"]),
+                         (0x57, True, True))
+        r = t(1, 0x0F, 0, 0x51, 0x77)
+        self.assertEqual(r["ret_eax"], 0)
+        r = t(0x10000, 0, 0, 0x51, 0x77)
+        self.assertEqual(r["branch"], "closed_ret")
+
+    def test_sprite1135(self):
+        # slice 1135: fn44ee00 (@44ee00-44ee24)
+        t = assets.sprite_fn44ee00
+        r = t(0x51, b"ABCz09")
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          bytes(r["out_bytes"])),
+                         ("lowered_ret", 0x51, b"abcz09"))
+        r = t(0x51, b"Z[")
+        self.assertEqual(bytes(r["out_bytes"]), b"z[")
+        r = t(0x51, [0x40, 0x41])
+        self.assertEqual(bytes(r["out_bytes"]), b"@a")
+        r = t(0x51, [0x41, 0x00, 0x42])
+        self.assertEqual(bytes(r["out_bytes"]), b"a")
+        r = t(0x51, b"")
+        self.assertEqual(bytes(r["out_bytes"]), b"")
+
+    def test_sprite1136(self):
+        # slice 1136: fn44ee30 (@44ee30-44eed0)
+        t = assets.sprite_fn44ee30
+        r = t(b"abc", b"abc")
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("equal_ret0", 0))
+        r = t(b"abc", b"abd")
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("diff_ret", 0xFFFFFFFF))
+        r = t(b"abd", b"abc")
+        self.assertEqual(r["ret_eax"], 1)
+        r = t(b"ab", b"abc")
+        self.assertEqual(r["ret_eax"], 0xFFFFFFFF)
+        r = t(b"abc", b"ab")
+        self.assertEqual(r["ret_eax"], 1)
+        r = t(b"", b"")
+        self.assertEqual(r["ret_eax"], 0)
+        r = t(b"", b"a")
+        self.assertEqual(r["ret_eax"], 0xFFFFFFFF)
+        r = t(b"0123456789abcdefg", b"0123456789abcdefh")
+        self.assertEqual(r["ret_eax"], 0xFFFFFFFF)
+        r = t(b"0123456789abcdefghij", b"0123456789abcdefghij")
+        self.assertEqual(r["ret_eax"], 0)
+
+    def test_sprite1137(self):
+        # slice 1137: fn44eed1 (@44eed1-44ef7c)
+        t = assets.sprite_fn44eed1
+        r = t(0, 0, 0x51, 2, 0, 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("flags_ret", 0x81B6))
+        r = t(0x31, 0, 0x51, 2, 0, 0)
+        self.assertEqual(r["ret_eax"], 0x616D)
+        r = t(0x20, 0, 0xFFFFFFFF, 2, 0x99, 0)
+        self.assertEqual(r["ret_eax"], 0x81FF)
+        r = t(0x20, 0, 0x51, 3, 0, 0)
+        self.assertEqual(r["ret_eax"], 0x21B6)
+        r = t(0x10, 0, 0x51, 2, 0, 0)
+        self.assertEqual(r["ret_eax"], 0x41FF)
+        r = t(0x21, 0, 0x51, 2, 0x99, 0)
+        self.assertEqual(r["ret_eax"], 0x2124)
+
+    def test_sprite1138(self):
+        # slice 1138: fn44ef7d head (@44ef7d-44f034)
+        t = assets.sprite_fn44ef7d_head
+        r = t([0, 0x41], 0, 0, 0x51)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("early_fail_retm1", 0xFFFFFFFF))
+        r = t(b"ABC", 1, 0, 0x51)
+        self.assertEqual(r["branch"], "early_fail_retm1")
+        r = t(b"ABC", 0, 0, 0x51)
+        self.assertEqual((r["branch"], r["store_stat0"]),
+                         ("stat_continue", None))
+        r = t(b"ABC", 0, 0, 0xFFFFFFFF)
+        self.assertEqual(r["branch"], "stat_fail_retm1")
+        r = t(b"/", 0, 0, 0x51)
+        self.assertEqual((r["branch"], r["store_stat0"]),
+                         ("root_continue", 0x10))
+        r = t(b"/", 0, 1, 0x51)
+        self.assertEqual(r["branch"], "root_fail_retm1")
+        r = t(b"C:/", 0, 0, 0x51)
+        self.assertEqual(r["branch"], "root_continue")
+        r = t(b"/x", 0, 0, 0x51)
+        self.assertEqual(r["branch"], "stat_continue")
+        r = t(b"C:\\x", 0, 0, 0x51)
+        self.assertEqual(r["branch"], "stat_continue")
+        r = t(b"\\", 0, 0, 0x51)
+        self.assertEqual((r["branch"], r["store_stat0"]),
+                         ("root_continue", 0x10))
+        r = t(b"C:\\", 0, 0, 0x51)
+        self.assertEqual(r["branch"], "root_continue")
+
+    def test_sprite1139(self):
+        # slice 1139: fn44ef7d body (@44f034-44f156)
+        t = assets.sprite_fn44ef7d_body
+        r = t(0x63, 0x3A, 0x64, 0x234, 0x51,
+              0x63, 0x12345678, 0x2222, 0x1111,
+              0x1111, 0x2222, 0xABC, 0xDEF)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["drive"], r["store12"],
+                          r["store8w"], r["store1e"],
+                          r["store22"], r["store1a"]),
+                         ("body_ret0", 0, 1, 1, 0x5678,
+                          0xABC, 0xABC, 0xABC))
+        r = t(0x63, 0x41, 0x64, 0x234, 0x51,
+              0x64, 0x12345678, 0x2222, 0x1111,
+              0x1111, 0x2222, 0xABC, 0xDEF)
+        self.assertEqual(r["drive"], 2)
+        r = t(0x63, 0x3A, 0x64, 0x234, 0x51,
+              0x63, 0x12345678, 0x2222, 0x2222,
+              0x1111, 0x2222, 0xABC, 0xDEF)
+        self.assertEqual((r["store22"], r["store1a"]),
+                         (0xDEF, 0xDEF))
+        r = t(0x63, 0x3A, 0x64, 0x234, 0x51,
+              0x63, 0x12345678, 0x2222, 0x1111,
+              0x11111, 0x2222, 0xABC, 0xDEF)
+        self.assertEqual(r["store22"], 0xABC)
+
+    def test_sprite1140(self):
+        # slice 1140: fn44f15c (@44f15c-44f16b)
+        r = assets.sprite_fn44f15c(0x77)
+        self.assertEqual((r["branch"], r["store_4728f4"],
+                          r["ret_eax"]),
+                         ("init_stub_ret", 0x401040, 0x77))
+
+    def test_sprite1141(self):
+        # slice 1141: fn44f1e0 (@44f1e0-44f22d)
+        t = assets.sprite_fn44f1e0
+        r = t(0x51, 0x77, 0x100, 0x99, 0x1234)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_4726a0"]),
+                         ("already_ret0", 0, None))
+        r = t(0, 0x77, 0x100, 0x99, 0x1234)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_4726a0"],
+                          r["store_4623a4"]),
+                         ("init_ret0", 0, 0x77, 0x99))
+        r = t(0, 0x77, 0x100, 0, 0x1234)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_4623a4"]),
+                         ("fail_reporter_ret", 0x1234, 0))
+        r = t(0x10000, 0x77, 0x100, 0x99, 0x1234)
+        self.assertEqual(r["branch"], "already_ret0")
+
+    def test_sprite1142(self):
+        # slice 1142: fn44f22e (@44f22e-44f244)
+        r = assets.sprite_fn44f22e(0x51, 0x77)
+        self.assertEqual((r["branch"], r["freed_ptr"],
+                          r["store_4623a4"], r["ret_eax"]),
+                         ("freed_ret", 0x51, 0, 0x77))
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

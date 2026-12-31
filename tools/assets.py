@@ -51322,6 +51322,551 @@ def sprite_fn44ece4(entry_eax: int) -> dict:
             "ret_eax": (v + 0x27) & 0xFFFFFFFF}
 
 
+def sprite_fn44ecf0(entry_edx: int,
+                    seam_counter_result: int) -> dict:
+    """Tempname-build fn
+    @44ecf0 (slice 1133;
+    after fn44ece4 ret
+    @44ecef): push ebx/
+    ecx/esi/edi; ecx=
+    eax buf; edi=edx;
+    call 455c02 SEAM
+    counter; ebx=eax;
+    edx=ecx+4; [ecx]=
+    74h t; esi=ecx;
+    loop: eax=ebx&0fh
+    call 44ece4 digit
+    SEAM-modeled; [edx]
+    =al; edx--; ebx>>=
+    4 shr; cmp edx,esi
+    jne loop (offsets
+    4,3,2,1); eax=edi
+    sar 4 and 0fh;
+    [ecx+5]=5fh _;
+    call digit; [ecx+6]
+    =al; eax=edi&0fh
+    call digit; [ecx+8]
+    =2eh . [ecx+9]=74h
+    t [ecx+0ah]=6dh m
+    [ecx+0bh]=70h p
+    [ecx+0ch]=0; [ecx+7]
+    =al; pops ret eax=
+    last digit KEPT
+    (@44ecf0-44ed54)."""
+    steps = ["build_tempname"]
+
+    def _digit(n):
+        v = (n + 0x30) & 0xFFFFFFFF
+        vs = v - 0x100000000 if v >= 0x80000000 else v
+        return v if vs <= 0x39 else (v + 0x27) & 0xFFFFFFFF
+
+    ctr = seam_counter_result & 0xFFFFFFFF
+    out = [0] * 13
+    out[0] = 0x74
+    edxpos = 4
+    while True:
+        out[edxpos] = _digit(ctr & 0xF) & 0xFF
+        edxpos -= 1
+        ctr >>= 4
+        if edxpos == 0:
+            break
+    val = entry_edx & 0xFFFFFFFF
+    sar = val - 0x100000000 if val >= 0x80000000 else val
+    out[5] = 0x5F
+    out[6] = _digit((sar >> 4) & 0xF) & 0xFF
+    last = _digit(val & 0xF)
+    out[8] = 0x2E
+    out[9] = 0x74
+    out[10] = 0x6D
+    out[11] = 0x70
+    out[12] = 0
+    out[7] = last & 0xFF
+    return {"steps": steps, "branch": "built_ret",
+            "out_bytes": out, "ret_eax": last & 0xFFFFFFFF}
+
+
+def sprite_fn44ed55(field_c: int, byte_d: int,
+                    entry_edx: int,
+                    seam_455c0c_result: int,
+                    seam_455d81_result: int) -> dict:
+    """Close-file fn
+    @44ed55 (slice 1134;
+    after fn44ecf0 ret
+    @44ed54): push ebx/
+    ecx/esi/edi/ebp sub
+    esp,10h; ecx=eax
+    ebp=edx; cmp
+    [eax+0ch] FULL ==0
+    -> eax=-1 jmp exit
+    ret -1; ah=[eax+0dh]
+    byte; esi=0; test
+    ah,10h je skip else
+    eax=ecx call 455c0c
+    SEAM esi=result;
+    eax=[ecx+10h] call
+    [4626b8h] SEAM disc;
+    eax=ecx call 455cf6
+    SEAM cmp -1 je skip
+    else disc block
+    455d47 SEAM; test
+    ebp FULL je skip
+    else eax=[ecx+10h]
+    call 455d81 SEAM
+    esi|=result; test
+    BYTE [ecx+0ch],8h
+    je skip else eax=
+    [ecx+8h] call 4543e4
+    SEAM disc [ecx+8h]
+    =0 store; test BYTE
+    [ecx+0dh],8h je skip
+    else edx=0 dl=
+    [ecx+19h] call
+    44ecf0 SEAM disc
+    eax=esp call 455df0
+    SEAM disc; eax=
+    [ecx+10h] call
+    [4626bch] SEAM disc;
+    eax=[ecx+10h] call
+    [4626c4h] SEAM disc;
+    eax=esi exit ret
+    (@44ed55-44edff)."""
+    steps = ["fieldc_check"]
+    fc = field_c & 0xFFFFFFFF
+    bd = byte_d & 0xFF
+    if fc == 0:
+        steps.append("nullc_retm1")
+        return {"steps": steps, "branch": "nullc_retm1",
+                "ret_eax": 0xFFFFFFFF, "store8_zero": False,
+                "tempname_branch": False}
+    steps.append("seam_block_disc")
+    esi = 0
+    if bd & 0x10:
+        esi = seam_455c0c_result & 0xFFFFFFFF
+        steps.append("flag10_seam_or")
+    if (entry_edx & 0xFFFFFFFF) != 0:
+        esi |= seam_455d81_result & 0xFFFFFFFF
+        steps.append("edx_seam_or")
+    store8 = ((fc & 0xFF) & 0x8) != 0
+    if store8:
+        steps.append("clear_field8")
+    temp = (bd & 0x8) != 0
+    if temp:
+        steps.append("tempname_disc")
+    steps.append("close_ret")
+    return {"steps": steps, "branch": "closed_ret",
+            "ret_eax": esi & 0xFFFFFFFF,
+            "store8_zero": store8, "tempname_branch": temp}
+
+
+def sprite_fn44ee00(entry_eax: int, data_bytes) -> dict:
+    """Lowercase fn
+    @44ee00 (slice 1135;
+    after fn44ed55 ret
+    @44edff): push ebx/
+    ecx/edx; ecx=eax
+    edx=eax ptr; loop:
+    al=[edx] byte; test
+    al je exit eax=ecx
+    ptr KEPT pops ret;
+    al-=41h byte wrap;
+    ebx=0 mov bl,al;
+    cmp ebx,19h jg
+    signed>25 skip inc;
+    al+=61h [edx]=al
+    store lowered;
+    inc edx jmp loop
+    (@44ee00-44ee24).
+    Input bytes exclude
+    nul; stops at 0."""
+    steps = ["lower_scan"]
+    out = []
+    for raw in data_bytes:
+        c = raw & 0xFF
+        if c == 0:
+            break
+        t = (c - 0x41) & 0xFF
+        if t <= 0x19:
+            out.append((t + 0x61) & 0xFF)
+        else:
+            out.append(c)
+    steps.append("lowered_ret")
+    return {"steps": steps, "branch": "lowered_ret",
+            "out_bytes": out,
+            "ret_eax": entry_eax & 0xFFFFFFFF}
+
+
+def sprite_fn44ee30(str1_bytes, str2_bytes) -> dict:
+    """Strcmp fn
+    @44ee30 (slice 1136;
+    after zero pad
+    @44ee25-44ee2f):
+    push ebx/ecx; ebx=
+    eax str1 edx str2;
+    cmp eax,edx je
+    ret0 @44eea4;
+    16B blocks: dwords
+    +0/+4/+8/+0ch cmp
+    FULL jne byte-tail
+    @44eea9; zero-byte
+    detect ((x+FEFEFEFF)
+    &~x&80808080)!=0
+    ret0; 4th block
+    mask==0 loop;
+    byte-tail: cmp al,cl
+    jne diff; al==0
+    ret0; cmp ah,ch jne
+    diff; ah==0 ret0;
+    shr16 cmp byte2 jne
+    diff byte2==0 ret0
+    cmp byte3 fall diff;
+    diff: sbb eax,eax
+    or al,1 ret -1/+1
+    (@44ee30-44eed0).
+    Inputs exclude nul;
+    missing byte = 0."""
+    steps = ["word_scan"]
+    s1 = list(str1_bytes)
+    s2 = list(str2_bytes)
+    i = 0
+    while True:
+        a = (s1[i] & 0xFF) if i < len(s1) else 0
+        b = (s2[i] & 0xFF) if i < len(s2) else 0
+        if a == b:
+            if a == 0:
+                steps.append("equal_ret0")
+                return {"steps": steps, "branch": "equal_ret0",
+                        "ret_eax": 0}
+            i += 1
+            continue
+        steps.append("diff_ret")
+        return {"steps": steps, "branch": "diff_ret",
+                "ret_eax": 0xFFFFFFFF if a < b else 1}
+
+
+def sprite_fn44eed1(entry_eax_flags: int,
+                    seam_453cd7_result: int,
+                    seam_45b592_result: int,
+                    seam_45b58c_result: int,
+                    seam_45df5_result: int,
+                    seam_strcmp_result: int) -> dict:
+    """Mode-flags fn
+    @44eed1 (slice 1137;
+    after fn44ee30 ret
+    @44eed0): push ebx/
+    ecx/esi/edi/ebp mov
+    ebp,esp push eax;
+    esi=edx name; ebx=0;
+    test BYTE [ebp-4]
+    (eax low byte),20h
+    je skip1; eax=esi
+    edx=45d99ch call
+    453cd7 SEAM strcmp
+    test je eax=45d9a0h
+    else eax=esi; push
+    0,0,3,0,0,0,eax call
+    45b592 SEAM; edi=
+    eax cmp -1 je skip1
+    ret-ebx0; push eax
+    call 45b58c SEAM
+    cmp 2 je set3 jne
+    skipset: ebx=2000h;
+    push edi call 45b586
+    SEAM disc; skip1:
+    test BYTE,10h je
+    dotpath else or bx,
+    4049h jmp join; dot:
+    test bh,20h jne join
+    (ebx=2000h set);
+    edx=2eh eax=esi or
+    bh,80h call 455df5
+    SEAM test je join;
+    edx=45d9a7h inc eax
+    call 44ee30 SEAM
+    strcmp test jne join
+    or bl,49h; join: or
+    bx,124h; test BYTE,
+    01h jne done else
+    or bl,92h; done:
+    eax=ebx leave pops
+    ret (@44eed1-
+    44ef7c)."""
+    steps = ["flag20_block"]
+    flags = entry_eax_flags & 0xFF
+    ebx = 0
+    if flags & 0x20:
+        _c7 = seam_453cd7_result & 0xFFFFFFFF
+        steps.append("open_probe_disc")
+        if (seam_45b592_result & 0xFFFFFFFF) != 0xFFFFFFFF:
+            steps.append("probe_ret_check")
+            if (seam_45b58c_result & 0xFFFFFFFF) in (2, 3):
+                ebx = 0x2000
+                steps.append("set2000")
+    if flags & 0x10:
+        ebx |= 0x4049
+        steps.append("flag10_or4049")
+    elif ((ebx >> 8) & 0xFF) & 0x20 == 0:
+        ebx |= 0x8000
+        steps.append("dot_scan")
+        if (seam_45df5_result & 0xFFFFFFFF) != 0:
+            steps.append("ext_strcmp_disc")
+            if (seam_strcmp_result & 0xFFFFFFFF) == 0:
+                ebx |= 0x49
+                steps.append("tmp_ext_or49")
+    ebx |= 0x124
+    steps.append("or124")
+    if not (flags & 0x1):
+        ebx |= 0x92
+        steps.append("or92")
+    return {"steps": steps, "branch": "flags_ret",
+            "ret_eax": ebx & 0xFFFF}
+
+
+def sprite_fn44ef7d_head(path_bytes,
+                         seam_455e09_result: int,
+                         seam_455e53_first_result: int,
+                         seam_45b5a4_result: int) -> dict:
+    """Stat-open HEAD
+    @44ef7d (slice 1138;
+    after fn44eed1 ret
+    @44ef7c): push ebx/
+    ecx/esi/edi enter
+    254h; edi=eax path
+    esi=edx out; [eax]
+    byte==0 je fail1:
+    eax=1 call 45514d
+    SEAM disc eax=-1
+    jmp shared-exit
+    @44ef77 ret -1;
+    edx=45d9abh eax=edi
+    call 455e09 SEAM
+    test !=0 fail1;
+    edx=104h eax=buf
+    call 4526b0 SEAM
+    disc; edx=[edi+1]
+    cmp 3ah colon je
+    eax=edi+2 else
+    eax=edi; edx=[eax]
+    cmp 5ch je rootchk
+    cmp 2fh jne statpath;
+    rootchk: [eax+1]
+    byte!=0 jne statpath;
+    root: eax=edi call
+    455e53 SEAM first
+    test !=0 ret-1
+    (no 45514d); eax=
+    buf ebx=13eh call
+    455e53 SEAM disc;
+    edx=0 eax=statbuf
+    call 44fa50 SEAM
+    disc [statbuf]=10h
+    store16 jmp join
+    @44f034; statpath:
+    eax=statbuf push
+    eax push edi call
+    45b5a4 SEAM cmp -1
+    jne continue: call
+    453fe8 SEAM disc
+    jmp shared-exit ret
+    eax=-1 KEPT; cont:
+    push eax call 45b59e
+    SEAM disc fall join
+    (@44ef7d-44f034).
+    Body @44f034 is
+    slice 1139."""
+    steps = ["path0_check"]
+    p = [b & 0xFF for b in path_bytes]
+    while len(p) < 4:
+        p.append(0)
+    if p[0] == 0 or (seam_455e09_result & 0xFFFFFFFF) != 0:
+        steps.append("early_fail_disc_retm1")
+        return {"steps": steps, "branch": "early_fail_retm1",
+                "ret_eax": 0xFFFFFFFF, "store_stat0": None}
+    steps.append("root_check")
+    eff = p[2:] if p[1] == 0x3A else p
+    if eff[0] in (0x5C, 0x2F) and eff[1] == 0:
+        steps.append("root_seam_check")
+        if (seam_455e53_first_result & 0xFFFFFFFF) != 0:
+            steps.append("root_fail_retm1")
+            return {"steps": steps, "branch": "root_fail_retm1",
+                    "ret_eax": 0xFFFFFFFF, "store_stat0": None}
+        steps.append("root_continue")
+        return {"steps": steps, "branch": "root_continue",
+                "ret_eax": None, "store_stat0": 0x10}
+    steps.append("stat_seam_check")
+    if (seam_45b5a4_result & 0xFFFFFFFF) == 0xFFFFFFFF:
+        steps.append("stat_fail_retm1")
+        return {"steps": steps, "branch": "stat_fail_retm1",
+                "ret_eax": 0xFFFFFFFF, "store_stat0": None}
+    steps.append("stat_continue")
+    return {"steps": steps, "branch": "stat_continue",
+            "ret_eax": None, "store_stat0": None}
+
+
+def sprite_fn44ef7d_body(path0: int, path1: int,
+                         buf0_byte: int, stat234: int,
+                         stat0: int, seam_452448_result: int,
+                         seam_44eed1_result: int,
+                         word_m4: int, word_mc: int,
+                         word_m10: int, word_m8: int,
+                         seam_e6c_first_result: int,
+                         seam_e6c_second_result: int) -> dict:
+    """Stat-open BODY
+    @44f034 (slice 1139;
+    completes fn44ef7d
+    shared exit @44ef77):
+    eax=[edi+1]==3ah
+    ? [edi] : buf[0]
+    (ebp-114h); call
+    452448 SEAM; eax-=
+    61h [esi]=eax dec
+    [esi] drive; eax=
+    [esi] [esi+12h]=eax;
+    [esi+16h]=[ebp-234h]
+    stat234; edx=buf228
+    eax=[statbuf0] ebx=
+    ebp-4 call 44eed1
+    SEAM; [esi+8] WORD
+    =ax flags; edx=ebp-
+    0ch eax=buf240 call
+    4544b7 SEAM disc;
+    edx=WORD[ebp-4]
+    eax=WORD[ebp-0ch]
+    ebx=ebp-8 call
+    455e6c SEAM [esi+1e]
+    =eax; edx=ebp-10h
+    eax=buf250 call
+    4544b7 SEAM disc;
+    WORDcmp [ebp-10h]
+    vs [ebp-0ch] & WORD
+    [ebp-8] vs [ebp-4]:
+    equal eax=[esi+1e]
+    else call 455e6c
+    SEAM (m8,m10);
+    [esi+22h]=eax; repeat
+    4544b7+cmp [esi+1ah]
+    =eax; [esi+10h]WORD
+    =0 ax=0 [esi+0ah]
+    WORD=1 cwde eax=0
+    [esi+0ch]=[esi+4]=0;
+    [esi+2eh]=[esi+32h]
+    =0 ebx=0dh [esi+36h]
+    WORD=0 [esi+2ah]=
+    stat0 [esi+38h]BYTE
+    =0 call 444b74 SEAM
+    disc; eax=0 jmp
+    shared-exit ret0
+    (@44f034-44f156)."""
+    steps = ["drive_compute"]
+    drive_in = path0 if (path1 & 0xFF) == 0x3A else buf0_byte
+    _ = drive_in & 0xFF
+    drive = (seam_452448_result - 0x61 - 1) & 0xFFFFFFFF
+    steps.append("flags_store")
+    flags_w = seam_44eed1_result & 0xFFFF
+    first = seam_e6c_first_result & 0xFFFFFFFF
+    second = seam_e6c_second_result & 0xFFFFFFFF
+    eq = ((word_m10 & 0xFFFF) == (word_mc & 0xFFFF)
+          and (word_m8 & 0xFFFF) == (word_m4 & 0xFFFF))
+    picked = first if eq else second
+    steps.append("time_pick_ret0")
+    return {"steps": steps, "branch": "body_ret0",
+            "ret_eax": 0, "drive": drive,
+            "store12": drive,
+            "store16": stat234 & 0xFFFFFFFF,
+            "store8w": flags_w, "store1e": first,
+            "store22": picked, "store1a": picked,
+            "store_aw": 1, "store_c": 0, "store_4": 0,
+            "store_10w": 0, "store_2e": 0, "store_32": 0,
+            "store_36w": 0, "store_38b": 0,
+            "store_2a": stat0 & 0xFFFFFFFF}
+
+
+def sprite_fn44f15c(seam_target_result: int) -> dict:
+    """Init-stub fn
+    @44f15c (slice 1140;
+    after fn44ef7d body
+    jmp @44f156 + pad
+    byte @44f15b): mov
+    [4728f4h],401040h
+    store global; jmp
+    455ed2 SEAM tail
+    ret eax KEPT
+    (@44f15c-44f16b).
+    Data banner follows
+    @44f16b+."""
+    steps = ["store_global_tailjmp"]
+    return {"steps": steps, "branch": "init_stub_ret",
+            "store_4728f4": 0x401040,
+            "ret_eax": seam_target_result & 0xFFFFFFFF}
+
+
+def sprite_fn44f1e0(g4623a4: int,
+                    seam_44ab90_result: int,
+                    g4623a8_size: int,
+                    seam_alloc_result: int,
+                    seam_reporter_result: int) -> dict:
+    """Codec-init fn
+    @44f1e0 (slice 1141;
+    after banner data +
+    pad @44f1da-44f1df):
+    push ebx/edx; cmp
+    [4623a4h] FULL !=0
+    jne done xor ret0;
+    edx=45d9b0h eax=
+    46239ch call 44ab90
+    SEAM [4726a0h]=eax
+    store; eax=[4623a8h]
+    call 44dc20 SEAM
+    alloc [4623a4h]=eax
+    store; test eax
+    jne done ret0;
+    alloc==0: push
+    2710h ebx=[4726a0h]
+    push ebx call 44abe0
+    SEAM reporter add
+    esp,8 pops ret
+    eax KEPT; done:
+    xor eax pops ret
+    (@44f1e0-44f22d)."""
+    steps = ["cache_ptr_check"]
+    if (g4623a4 & 0xFFFFFFFF) != 0:
+        steps.append("already_ret0")
+        return {"steps": steps, "branch": "already_ret0",
+                "ret_eax": 0, "store_4726a0": None,
+                "store_4623a4": None}
+    steps.append("register_and_alloc")
+    handle = seam_44ab90_result & 0xFFFFFFFF
+    alloc = seam_alloc_result & 0xFFFFFFFF
+    if alloc != 0:
+        steps.append("init_ret0")
+        return {"steps": steps, "branch": "init_ret0",
+                "ret_eax": 0, "store_4726a0": handle,
+                "store_4623a4": alloc}
+    steps.append("alloc0_reporter_ret")
+    return {"steps": steps, "branch": "fail_reporter_ret",
+            "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+            "store_4726a0": handle, "store_4623a4": 0}
+
+
+def sprite_fn44f22e(g4623a4_cache: int,
+                    seam_free_result: int) -> dict:
+    """Free-cache fn
+    @44f22e (slice 1142;
+    after pad mov eax,eax
+    @44f22e): push edx;
+    eax=[4623a4h] cache;
+    xor edx,edx; call
+    44dc8c SEAM free;
+    [4623a4h]=edx store0;
+    pop edx; ret eax
+    KEPT (@44f22e-
+    44f244)."""
+    steps = ["free_cache_clear"]
+    return {"steps": steps, "branch": "freed_ret",
+            "freed_ptr": g4623a4_cache & 0xFFFFFFFF,
+            "store_4623a4": 0,
+            "ret_eax": seam_free_result & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

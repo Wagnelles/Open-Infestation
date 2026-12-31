@@ -26902,6 +26902,203 @@ before any integration. Next:
 fn44ecf0 tempname @44ecf0
 (1133+).
 
+## 5g980. Slice 1133 results (new tooling)
+
+Tempname44ecf0 @44ecf0:
+455c02 seam counter;
+t + 4 reversed hex
+digits offsets 4..1,
+_ + 2 digits of edx
+(sar4&f, &f), .tmp nul
+13B; ret last digit
+(@44ecf0-44ed54).
+Modelled: sprite_fn44ecf0.
+Tests (NEW): targeted OK, assets
+1180/1180 (8.3s). Falsifier VERIFIED
+(diff-falsifier-s1133-max); 1133 CLOSED.
+
+## 5g981. Slice 1134 results (new tooling)
+
+Close-file44ed55
+@44ed55: [eax+0ch]==0
+FULL ret -1; ah byte
+[+0dh] &10h -> 455c0c
+seam esi; edx!=0 ->
+455d81 seam esi|=;
+byte[+0ch]&8 store
+[+8]=0; byte[+0dh]&8
+tempname disc; ret esi
+(@44ed55-44edff).
+Modelled: sprite_fn44ed55.
+Tests (NEW): targeted OK, assets
+1181/1181 (8.2s). Falsifier VERIFIED
+(diff-falsifier-s1134-max); 1134 CLOSED.
+
+## 5g982. Slice 1135 results (new tooling)
+
+Lowercase44ee00
+@44ee00: per byte
+until nul: t=byte-
+41h wrap; ebx=t<=
+19h signed lowered
+byte+=61h store; else
+keep; ret ptr
+(@44ee00-44ee24).
+Modelled: sprite_fn44ee00.
+Tests (NEW): targeted OK, assets
+1182/1182 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1135-max); 1135 CLOSED.
+
+## 5g983. Slice 1136 results (new tooling)
+
+Strcmp44ee30 @44ee30:
+ptr-eq ret0; 16B word
+blocks dword-eq +
+zero-byte detect
+((x+FEFEFEFF)&~x&
+80808080) ret0; byte
+tail al/ah/shr16
+cmp; sbb+or1 ret
+-1/+1 (@44ee30-
+44eed0). Modelled:
+sprite_fn44ee30.
+Tests (NEW): targeted OK, assets
+1183/1183 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1136-max); 1136 CLOSED.
+
+## 5g984. Slice 1137 results (new tooling)
+
+Mode-flags44eed1
+@44eed1: BYTE[ebp-4]
+(eax lo) &20h 453cd7
+seam + 45b592 seam
+(!=-1) 45b58c seam
+2/3 -> ebx=2000h;
+&10h or bx,4049h else
+bh&20h==0 dotpath
+or bh,80h 455df5 seam
+(!=0) 44ee30 seam==0
+or bl,49h; or bx,124h;
+&01h==0 or bl,92h;
+ret ebx (@44eed1-
+44ef7c). Modelled:
+sprite_fn44eed1.
+Tests (NEW): targeted OK, assets
+1184/1184 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1137-max); 1137 CLOSED.
+
+## 5g985. Slice 1138 results (new tooling)
+
+Stat-open HEAD44ef7d
+@44ef7d: path[0]==0 or
+455e09 seam!=0 -> fail
+45514d disc ret -1;
+colon-skip rootcheck
+(eff slash & next nul)
+455e53 seam first!=0
+ret-1 else statbuf0=
+10h root; else stat
+45b5a4 seam==-1 fail
+453fe8 disc ret-1 else
+continue (@44ef7d-
+44f034; enter 254h).
+Modelled: sprite_fn44ef7d_head.
+Tests (NEW): targeted OK, assets
+1185/1185 (7.7s). Falsifier VERIFIED
+R1 pin-gap (backslash-root) fixed
+test-only, delta
+diff-falsifier-s1138-d-max; 1138 CLOSED.
+
+## 5g986. Slice 1139 results (new tooling)
+
+Stat-open BODY44ef7d
+@44f034: drive=
+452448 seam-61h-1
+store (+12h dup,
++16h stat234);
+44eed1 seam flags
+[+8]WORD; 455e6c
+seam [1eh]; WORD
+cmp pairs equal->
+[1eh] else 455e6c
+seam2 -> [22h]/[1ah];
+zero/one stores;
+444b74 seam disc;
+ret0 (@44f034-
+44f156). Fn44ef7d
+COMPLETE (s1138-1139).
+Modelled: sprite_fn44ef7d_body.
+Tests (NEW): targeted OK, assets
+1186/1186 (7.9s). Falsifier VERIFIED
+(diff-falsifier-s1139-max); 1139 CLOSED.
+Fn44ef7d COMPLETE (s1138-1139).
+
+## 5g987. Slice 1140 results (new tooling)
+
+Init-stub44f15c
+@44f15c: mov
+[4728f4h],401040h
+store; jmp 455ed2
+seam tail ret kept
+(@44f15c-44f16b;
+banner data after).
+Modelled: sprite_fn44f15c.
+Tests (NEW): targeted OK, assets
+1187/1187 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1140-max); 1140 CLOSED.
+
+## 5g988. Slice 1141 results (new tooling)
+
+Codec-init44f1e0
+@44f1e0: [4623a4h]!=0
+FULL ret0; 44ab90
+seam store[4726a0h];
+44dc20 seam alloc
+store[4623a4h]; !=0
+ret0; ==0 44abe0
+reporter seam ret
+kept (@44f1e0-
+44f22d). Modelled:
+sprite_fn44f1e0.
+Tests (NEW): targeted OK, assets
+1188/1188 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1141-max); 1141 CLOSED.
+
+## 5g989. Slice 1142 results (new tooling)
+
+Free-cache44f22e
+@44f22e: push edx;
+eax=[4623a4h]; edx=0;
+44dc8c seam free;
+[4623a4h]=0 store;
+pop edx ret eax kept
+(@44f22e-44f244).
+Modelled: sprite_fn44f22e.
+Tests (NEW): targeted OK, assets
+1189/1189 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1142-max); 1142 CLOSED.
+
+## 5g990. Checkpoint 1133-1142 (parallel full-five)
+
+Slices 1133-1142 verified & committed:
+fn44ecf0, fn44ed55,
+fn44ee00, fn44ee30,
+fn44eed1, fn44ef7d
+head+body (COMPLETE;
+1138 backslash pin-gap
+delta-fixed), stub44f15c,
+fn44f1e0, fn44f22e.
+Suites (parallel, 19.4s):
+assets 1189, engine 66, sdl 19,
+viewer 6, blk0 17 (1297 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn44f258 codec dispatch
+@44f258 (1143+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
