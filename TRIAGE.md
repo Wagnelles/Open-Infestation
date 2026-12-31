@@ -31042,6 +31042,197 @@ completion. Next: fn454aa6
 strnlen @454aa6 (1336+),
 then fn454c47 convert.
 
+## 5g1203. Slice 1336 results (new tooling)
+
+Strnlen454aa6
+@454aa6: loop byte
+es:[esi], esi++/edx++,
+byte==0 done; eax==
+max done (before inc);
+eax++ count; ret
+count (@454aa6-
+454ac9). Modelled:
+sprite_fn454aa6.
+Tests (NEW): targeted OK, assets
+1383/1383 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1336-max); 1336 CLOSED.
+
+## 5g1204. Slice 1337 results (new tooling)
+
+WStrnlen454aca
+@454aca: WORD units
+step2, es: seg;
+unit==0 done; eax==
+max done (pre-inc);
+ret count WORDs
+(@454aca-454ac9
+shared pops).
+Modelled: sprite_fn454aca.
+Tests (NEW): targeted OK, assets
+1384/1384 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1337-max); hi-byte pin added, delta
+VERIFIED (diff-falsifier-s1337-d-max));
+1337 CLOSED.
+
+## 5g1205. Slice 1338 results (new tooling)
+
+Zerofill454aed
+@454aed: 458e0a conv
+seam disc; strlen
+scasb; reverse copy
+digits to buf end
+(forward placement);
+zero-fill 30h before;
+NUL at buf[size];
+ret eax=-1
+(@454aed-454b4a).
+Modelled: sprite_fn454aed.
+Tests (NEW): targeted OK, assets
+1385/1385 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1338-max); 1338 CLOSED.
+
+## 5g1206. Slice 1339 results (new tooling)
+
+Intconv454b4b
+@454b4b: neg -> -+abs;
+prec -1 -> 4 default;
+458e0a seam digits;
+frac loop (v&ffff)*10
+hiword-clear digit;
+round gate bit15;
+carry inc (9->0 skip
+. ; overflow 1+strip);
+ret eax path-dep
+(@454b4b-454c3f).
+Modelled: sprite_fn454b4b.
+Tests (NEW): targeted OK, assets
+1386/1386. Falsifier DEFECT (overflow
+ret_eax) fixed + frac pin, delta
+VERIFIED (diff-falsifier-s1339-d-max));
+1339 CLOSED.
+
+## 5g1207. Slice 1340 results (new tooling)
+
+FmtCONVHEAD454c47
+@454c47: [len]=0; spec
+class1: o/u/x/X pull
+(20h->FULL,10h->WORD
+zx,else FULL; flags
+&=f9h); d/i signed
+nopull; else other;
+prec!=-1 -> fill=20h
+(@454c47-454ceb).
+Modelled: sprite_fn454c47_head.
+Tests (NEW): targeted OK, assets
+1387/1387 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1340-max); 1340 CLOSED.
+
+## 5g1208. Slice 1341 results (new tooling)
+
+FmtDISP2-454c47
+@454ceb: cmp chain:
+e/g/G float-double,
+f/F float-short gate
+(10h->454b4b else
+454c40), o octal,
+d/i signed, p/P ptr,
+s/S string, u unsign,
+x/X hex, c char,
+E float via je-reuse
+(@454ceb-454d9c).
+Modelled: sprite_fn454c47_dispatch2.
+Tests (NEW): targeted OK, assets
+1388/1388. Falsifier DEFECT (E float)
+fixed model+test, delta
+VERIFIED (diff-falsifier-s1341-d-max));
+1341 CLOSED.
+
+## 5g1209. Slice 1342 results (new tooling)
+
+FmtSIGNED454c47
+@454e32: F1 20h pull
+FULL 458ea6; F4 10h
+movsx WORD 458ea6;
+else FULL 458e0a;
+tail: prec==0 &&
+buf0==30h truncate
+(@454e32-454e81).
+Modelled: sprite_fn454c47_signed.
+Tests (NEW): targeted OK, assets
+1389/1389 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1342-max; F1-dom pin
+added mid-audit); 1342 CLOSED.
+
+## 5g1210. Slice 1343 results (new tooling)
+
+FmtOCTAL454c47
+@454dee: flags&1 #
+-> 30h prefix store
+edi++; 458ea6 radix8
+conv; shared tail
+truncate prec0
+(@454dee-454e32).
+Modelled: sprite_fn454c47_octal.
+Tests (NEW): targeted OK, assets
+1390/1390 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1343-max); 1343 CLOSED.
+
+## 5g1211. Slice 1344 results (new tooling)
+
+FmtHEX454c47
+@454f4c: # && pulled!=0
+-> prefix stores
++17h=30h,+18h=spec,
++19h=0; 458e5c radix16;
+X -> 455130 upcase;
+tail truncate
+(@454f4c-454f92).
+Modelled: sprite_fn454c47_hex.
+Tests (NEW): targeted OK, assets
+1391/1391 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1344-max); 1344 CLOSED.
+
+## 5g1212. Slice 1345 results (new tooling)
+
+FmtCHARDEF454c47
+@455029 c: va byte
+out, prec=1, flags
+&=f9h, state0, eax1;
+@455055 default:
+width=0, out=spec,
+prec=1, flags&=f9h,
+state0; jmp epilogue
+(@455029-455079).
+Modelled: sprite_fn454c47_chardef.
+Tests (NEW): targeted OK, assets
+1392/1392 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1345-max); 1345 CLOSED.
+
+## 5g1213. Checkpoint 1336-1345 (parallel full-five)
+
+Slices 1336-1345 verified &
+committed: fn454aa6 strnlen
+(1336), fn454aca wstrnlen
+(1337 hi-byte pin delta),
+fn454aed zerofill (1338),
+fn454b4b intconv (1339,
+overflow-ret DEFECT delta),
+fn454c47 head (1340),
+dispatch2 (1341, E-route
+DEFECT delta), signed
+(1342), octal (1343),
+hex (1344), char/default
+(1345). Suites (parallel,
+18.2s): assets 1392, engine
+66, sdl 19, viewer 6, blk0 17
+(1500 total) OK. Integration
+pause remains owner-direction:
+draft plan SEPARATE file at
+slicing completion. Next:
+fn454c47 string @454e83
+(1346), pointer/float/
+epilogue after.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

@@ -63919,6 +63919,765 @@ def sprite_fn454a47(fmt_bytes, fill_init: int = 0x20) -> dict:
         i += 1
 
 
+def sprite_fn454aa6(src_bytes, max_ebx: int) -> dict:
+    """Strnlen454aa6 fn
+    @454aa6 (slice 1336;
+    after fn454a47 ret
+    @454aa5): push
+    ecx/esi/edi/es;
+    ecx=edx segment;
+    edi=ebx max; edx=eax
+    ptr; es=ecx; eax=0;
+    esi=edx; loop
+    @454ab4: bl=BYTE
+    es:[esi] src byte;
+    esi++; edx++;
+    bl==0 je done
+    @454ac5; cmp
+    eax,edi je done
+    (eax==max BEFORE
+    inc); eax++; jmp
+    loop; done: pops
+    ret eax=count
+    (@454aa6-454ac9).
+    count = min(strlen,
+    max_ebx) with byte
+    read before max
+    test each iter.
+    src contract:
+    NUL-terminated or
+    strlen>=max."""
+
+    steps = ["scan_loop"]
+    maxv = max_ebx & 0xFFFFFFFF
+    count = 0
+    i = 0
+    while True:
+        b = src_bytes[i] & 0xFF
+        i += 1
+        if b == 0:
+            steps.append("nul_done")
+            break
+        if count == maxv:
+            steps.append("max_done")
+            break
+        count += 1
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": count}
+
+
+def sprite_fn454aca(src_bytes, max_ebx: int) -> dict:
+    """WStrnlen454aca fn
+    @454aca (slice 1337;
+    after fn454aa6 ret
+    @454ac9 shared pops):
+    push ecx/esi/edi/es;
+    ecx=eax ptr; esi=ebx
+    max; ebx=ecx; es=edx
+    seg; eax=0; loop
+    @454ad8: ecx=ebx;
+    di=WORD es:[ecx]
+    unit; ebx+=2;
+    di==0 je done pops
+    @454ac5 shared;
+    cmp eax,esi je done
+    (max before inc);
+    eax++; jmp loop;
+    ret eax=count
+    (@454aca-454ac9).
+    count=min(wstrlen,
+    max) in WORD units.
+    src contract: WORD
+    units LE, zero unit
+    or >=max units."""
+
+    steps = ["scan_loop"]
+    maxv = max_ebx & 0xFFFFFFFF
+    count = 0
+    i = 0
+    while True:
+        unit = (src_bytes[i] & 0xFF) \
+            | ((src_bytes[i + 1] & 0xFF) << 8)
+        i += 2
+        if unit == 0:
+            steps.append("nul_done")
+            break
+        if count == maxv:
+            steps.append("max_done")
+            break
+        count += 1
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": count}
+
+
+def sprite_fn454aed(digits_bytes, size_ebx: int) -> dict:
+    """Zerofill454aed fn
+    @454aed (slice 1338;
+    after fn454aca ret
+    @454ac9 shared):
+    push ecx/esi/edi/ebp
+    sub4; ebp=edx buf;
+    [esp]=ebx size;
+    ebx=10h; edi=ebp;
+    call 458e0a SEAM disc
+    (in-place convert);
+    push es setup ds;
+    ecx=0 dec -1; eax=0;
+    repnz scasb buf:
+    not ecx; dec ecx
+    L=strlen (NUL idx);
+    pop es; eax=[esp]
+    size; esi=ebp;
+    eax--; edx=ecx+ebp
+    (buf+L); ebx=eax+ebp
+    (buf+size-1);
+    REVERSE loop
+    @454b23: edx--;
+    cl=BYTE[edx];
+    eax--; [ebx]=cl;
+    ebx--; until
+    edx==esi (digits
+    land FORWARD at
+    buf[size-L..size-1]);
+    ZERO loop @454b31:
+    edx=eax+ebp; eax<0
+    jl SIGNED done;
+    eax--; BYTE[edx]=
+    30h; edx--; loop
+    (fills '0' before
+    digits; exit eax=-1);
+    done: ebp+=[esp]
+    size; BYTE[ebp]=0
+    NUL at buf[size];
+    pops ret eax=-1
+    (@454aed-454b4a).
+    digits contract:
+    converted digit
+    bytes NUL-term,
+    L<=size."""
+
+    steps = ["seam458e0a_disc", "strlen_scan",
+             "reverse_copy_zerofill"]
+    size = size_ebx & 0xFFFFFFFF
+    length = 0
+    for b in digits_bytes:
+        if (b & 0xFF) == 0:
+            break
+        length += 1
+    field = [0x30] * (size - length) \
+        + [b & 0xFF for b in digits_bytes[:length]] + [0]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": 0xFFFFFFFF, "field": field}
+
+
+def sprite_fn454b4b(value: int, prec_field: int,
+                     int_digits_bytes) -> dict:
+    """Intconv454b4b fn
+    @454b4b (slice 1339;
+    after fn454aed ret
+    @454b4a): push
+    ecx/esi/edi; sub4;
+    ecx=eax outbuf;
+    esi=ebx struct;
+    [esp]=edx value;
+    edx SIGNED<0 jge
+    skip: edx=neg edx
+    FULL; ecx=eax+1;
+    [eax]=2dh '-' store;
+    [esp]=edx abs value;
+    cmp [esi+8] prec,
+    0ffffffffh jne keep
+    else [esi+8]=4
+    DEFAULT prec store;
+    ebx=0ah eax=0
+    edx=ecx; ax=WORD
+    [esp+2] hi word;
+    call 458e0a SEAM
+    (int digits into buf,
+    modelled input);
+    scan ecx->endptr
+    (first NUL), ebx=
+    start (after '-' if
+    neg); prec==0 je
+    rounding @454bc8;
+    else [ecx]=2eh '.';
+    ecx=end+1; eax=0;
+    FRAC loop @454bc0:
+    eax<prec jl body:
+    edx=0; WORD[esp+2]=
+    0 (clear hi word);
+    edi=[esp]; edx=
+    edi*10 imul FULL;
+    [esp]=edx; dl=BYTE
+    [esp+2] (bits16-23
+    of (v&ffff)*10);
+    dl+=30h; eax++;
+    [ecx]=dl; ecx++;
+    loop; [ecx]=0 NUL;
+    ROUNDING @454bc8:
+    eax=[esp] v; al=0;
+    ah&=80h; eax&=ffffh
+    -> gate=(v>>15)&1;
+    eax==0 je ret0
+    (noround_ret);
+    carry: ecx=endptr;
+    cmp ecx,ebx(start)
+    jne dec-check
+    @454c18: ecx--;
+    al=BYTE[ecx]; '.'
+    -> ecx-- once;
+    al2=BYTE[ecx];
+    al2=='9' -> [ecx]=
+    30h, jmp cmp
+    (carry); else
+    [ecx]=al2+1, ret
+    eax=al2 zx
+    (rounded_ret);
+    OVERFLOW (ecx==
+    start): [ebx]=31h
+    '1'; ecx=start+1;
+    strip loop: d=
+    BYTE[ecx]; '0' ->
+    ecx++ loop; '.' ->
+    [ecx]=30h, [ecx+1]=
+    2eh (dot shifts
+    right), ecx+=2,
+    skip '0's; other/
+    NUL -> [ecx]=30h,
+    ecx++, [ecx]=0;
+    ret (overflow_ret;
+    ret_eax index-based
+    on this path, see
+    notes) (@454b4b-
+    454c3f). INT_MIN
+    neg wraps 80000000h.
+    digits contract:
+    seam digit bytes
+    NUL-term (458e0a
+    output forward)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["seam458e0a_disc"]
+    neg = _s32(value) < 0
+    v = ((-value) & 0xFFFFFFFF) if neg else (value & 0xFFFFFFFF)
+    prec = 4 if (prec_field & 0xFFFFFFFF) == 0xFFFFFFFF \
+        else (prec_field & 0xFFFFFFFF)
+    buf = []
+    if neg:
+        steps.append("neg_sign_abs")
+        buf.append(0x2D)
+    start = len(buf)
+    for b in int_digits_bytes:
+        c = b & 0xFF
+        if c == 0:
+            break
+        buf.append(c)
+    if prec != 0:
+        steps.append("dot_frac_loop")
+        buf.append(0x2E)
+        for _ in range(_s32(prec) if _s32(prec) > 0 else 0):
+            v = ((v & 0xFFFF) * 10) & 0xFFFFFFFF
+            buf.append(((v >> 16) & 0xFF) + 0x30)
+    buf.append(0)
+    steps.append("round_gate")
+    if ((v >> 15) & 1) == 0:
+        steps.append("noround_ret0")
+        return {"steps": steps, "branch": "noround_ret",
+                "ret_eax": 0, "field": buf}
+    steps.append("carry_increment")
+    ecx = len(buf) - 1
+    while True:
+        if ecx == start:
+            steps.append("overflow_strip")
+            buf[start] = 0x31
+            ecx = start + 1
+            def _get(j):
+                return buf[j] if j < len(buf) else 0
+
+            def _put(j, val):
+                while j >= len(buf):
+                    buf.append(0)
+                buf[j] = val
+
+            via_dot = False
+            while True:
+                d = _get(ecx)
+                if d == 0x30:
+                    ecx += 1
+                    continue
+                if d == 0x2E:
+                    via_dot = True
+                    _put(ecx, 0x30)
+                    _put(ecx + 1, 0x2E)
+                    ecx += 2
+                    while _get(ecx) == 0x30:
+                        ecx += 1
+                    d = _get(ecx)
+                _put(ecx, 0x30)
+                ecx += 1
+                _put(ecx, 0)
+                # direct path: binary eax=lea [ecx+1] @454be9
+                # (= NUL index, relative); dot path: eax=al
+                ret_eax = d if via_dot else ecx
+                return {"steps": steps,
+                        "branch": "overflow_ret",
+                        "ret_eax": ret_eax,
+                        "field": buf}
+        ecx -= 1
+        if buf[ecx] == 0x2E:
+            ecx -= 1
+        d = buf[ecx]
+        if d == 0x39:
+            buf[ecx] = 0x30
+            continue
+        buf[ecx] = (d + 1) & 0xFF
+        return {"steps": steps, "branch": "rounded_ret",
+                "ret_eax": d, "field": buf}
+
+
+def sprite_fn454c47_head(spec_byte: int, flags_byte: int,
+                          prec_field: int, va_value: int) -> dict:
+    """FmtCONV454c47HEAD fn
+    @454c47 (slice 1340;
+    after fn454b4b ret
+    @454c3f + thunk
+    @454c40-46): push
+    esi/edi/es/ebp
+    sub0ch; edi=eax
+    struct; esi=ebx;
+    [esp+4]=ecx; eax=
+    edx va; [esp]=1;
+    es=ds; dl=BYTE[ebx+
+    15h] spec; [ebx+0ch]
+    =0 len field;
+    class1 cmp chain
+    UNSIGNED jb chain:
+    dl<69h -> cmp 58h:
+    <58h jmp @454ceb
+    OTHER; ==58h 'X'
+    -> pull @454c9e;
+    ==64h 'd' ->
+    @454ce1 signed;
+    else OTHER;
+    dl==69h 'i' ->
+    signed; dl<75h:
+    dl==6fh 'o' (via
+    cmp 78h je shared)
+    -> pull; dl==75h
+    'u' -> pull; dl==
+    78h 'x' -> pull;
+    else OTHER;
+    PULL @454c9e:
+    flags[esi+14h]&
+    20h !=0: va[eax]+=
+    4 store; ebp=
+    [va-4] FULL long;
+    ==0: flags&10h:
+    !=0: va+=4;
+    ebp=zx WORD[va-4]
+    (short pull);
+    ==0: va+=4 ebp=
+    [va-4] FULL;
+    common: BYTE[esi+
+    14h]&=0f9h (clear
+    bits 02h|04h);
+    SIGNED @454ce1
+    (also pull merge):
+    cmp [esi+8] prec,
+    0ffffffffh je
+    @454ceb else
+    BYTE[esi+16h]=20h
+    fill=space store;
+    @454ceb second
+    dispatch (slice
+    1341+) (@454c47-
+    454ceb)."""
+
+    steps = ["entry_len0"]
+    spec = spec_byte & 0xFF
+    flags = flags_byte & 0xFF
+    va = va_value & 0xFFFFFFFF
+    unsigned_specs = (0x6F, 0x75, 0x78, 0x58)
+    signed_specs = (0x64, 0x69)
+    if spec in unsigned_specs:
+        steps.append("unsigned_pull")
+        if flags & 0x20:
+            pulled = va
+            steps.append("pull_full_long")
+        elif flags & 0x10:
+            pulled = va & 0xFFFF
+            steps.append("pull_word_short")
+        else:
+            pulled = va
+            steps.append("pull_full_default")
+        flags_after = flags & 0xF9
+        branch = "unsigned_pull"
+        va_adv = 4
+    elif spec in signed_specs:
+        steps.append("signed_nopull")
+        pulled = None
+        flags_after = flags
+        branch = "signed_nopull"
+        va_adv = 0
+    else:
+        steps.append("other_dispatch")
+        return {"steps": steps, "branch": "other_dispatch",
+                "pulled": None, "flags_after": flags,
+                "va_adv": 0, "fill_reset": False}
+    steps.append("prec_fill_check")
+    fill_reset = (prec_field & 0xFFFFFFFF) != 0xFFFFFFFF
+    return {"steps": steps, "branch": branch,
+            "pulled": pulled, "flags_after": flags_after,
+            "va_adv": va_adv, "fill_reset": fill_reset}
+
+
+def sprite_fn454c47_dispatch2(spec_byte: int,
+                               flags_byte: int) -> dict:
+    """FmtDISP2-454c47 fn
+    @454ceb (slice 1341;
+    after head @454ceb):
+    dl=BYTE[esi+15h]
+    spec; ebx=0ah;
+    cmp chain UNSIGNED:
+    dl<65h -> subchain
+    @454d58; dl==65h
+    'e' jbe -> float
+    @454dd8 (454c40
+    double seam);
+    dl<6fh -> @454d3f:
+    dl<67h -> @454da6
+    FLOATSHORT gate
+    (flags&10h: pull va
+    FULL call 454b4b
+    (1339) else fall
+    @454dd8 454c40);
+    dl==67h 'g' ->
+    float; dl==69h
+    'i' je -> signed
+    @454e32; else
+    default @455055;
+    dl==6fh 'o' ->
+    octal @454dee;
+    dl<73h -> cmp 70h
+    'p' je pointer
+    @454f92 else
+    default; dl==73h
+    's' -> string
+    @454e83; dl<75h
+    -> default; dl==
+    75h 'u' -> unsigned
+    @454f6f; dl==78h
+    'x' je -> hex
+    @454f4c; else
+    signed @454e32;
+    SUBCHAIN @454d58
+    (dl<65h): cmp 50h
+    jb @454d90; ==50h
+    'P' -> pointer;
+    cmp 58h jb @454d82
+    (==53h 'S' je ->
+    string); ==58h
+    'X' -> hex; cmp
+    63h jb default;
+    ==63h 'c' jbe ->
+    char @455029;
+    else (>63h,<65h
+    incl 'd' 64h) ->
+    signed @454e32;
+    @454d90 (dl<50h):
+    cmp 46h jb @454da1
+    (cmp 45h @454da1 sets
+    ZF iff 'E'; jmp
+    @454da4 lands ON je
+    @454d9a preserving ZF
+    -> 'E' float_double;
+    other <46h default);
+    ==46h 'F'
+    jbe -> FLOATSHORT
+    @454da6; ==47h
+    'G' je -> float;
+    else default
+    (@454ceb-454d9c
+    dispatch segment).
+    FLOATSHORT: flags&
+    10h -> branch
+    float_intconv
+    (454b4b) else
+    float_double
+    (454c40)."""
+
+    steps = ["dispatch2_cmp_chain"]
+    spec = spec_byte & 0xFF
+    flags = flags_byte & 0xFF
+    if spec in (0x65, 0x67, 0x47, 0x45):
+        branch = "float_double"
+    elif spec in (0x66, 0x46):
+        branch = ("float_intconv" if (flags & 0x10)
+                  else "float_double")
+    elif spec == 0x6F:
+        branch = "octal"
+    elif spec in (0x69, 0x64):
+        branch = "signed_int"
+    elif spec in (0x70, 0x50):
+        branch = "pointer"
+    elif spec in (0x73, 0x53):
+        branch = "string"
+    elif spec == 0x75:
+        branch = "unsigned_int"
+    elif spec in (0x78, 0x58):
+        branch = "hex_int"
+    elif spec == 0x63:
+        branch = "char"
+    else:
+        branch = "default"
+    steps.append(branch)
+    return {"steps": steps, "branch": branch,
+            "spec": spec}
+
+
+def sprite_fn454c47_signed(flags_byte: int, va_value: int,
+                             buf_byte0: int,
+                             prec_field: int) -> dict:
+    """FmtSIGNED454c47 fn
+    @454e32 (slice 1342;
+    d/i body): dl=
+    flags&20h F1: !=0:
+    va[eax]+=4 store;
+    eax=[va-4] FULL;
+    edx=edi buf; call
+    458ea6 SEAM conv
+    (ebx=0ah radix);
+    jmp tail @454e0c;
+    F1==0: flags&10h:
+    !=0: va+=4 store;
+    eax=movsx WORD
+    [va-4] SIGN-EXTENDED
+    short pull; edx=edi;
+    jmp 458ea6 conv;
+    ==0: va+=4; eax=
+    [va-4] FULL; edx=
+    edi; call 458e0a
+    SEAM signed conv;
+    jmp tail;
+    TAIL @454e0c:
+    cmp [esi+8] prec,0
+    jne @454e1f skip;
+    eax=0 al=BYTE[edi]
+    buf0; eax==30h '0'
+    -> BYTE es:[ecx]=0
+    truncate single
+    zero store (prec0);
+    @454e1f: ebx=-1;
+    edx=es; eax=ecx;
+    call 454aa6 (1336)
+    strnlen seam disc
+    (len recompute);
+    jmp epilogue
+    @45507e (@454e32-
+    454e81 segment).
+    va_adv always 4."""
+
+    def _s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    steps = ["signed_pull"]
+    flags = flags_byte & 0xFF
+    va = va_value & 0xFFFFFFFF
+    if flags & 0x20:
+        pulled = va
+        conv = "seam458ea6"
+        steps.append("pull_full_long_458ea6")
+    elif flags & 0x10:
+        pulled = _s16(va) & 0xFFFFFFFF
+        conv = "seam458ea6"
+        steps.append("pull_movsx_word_458ea6")
+    else:
+        pulled = va
+        conv = "seam458e0a"
+        steps.append("pull_full_458e0a")
+    steps.append("tail_truncate_check")
+    truncated = ((prec_field & 0xFFFFFFFF) == 0
+                 and (buf_byte0 & 0xFF) == 0x30)
+    if truncated:
+        steps.append("truncate_single_zero")
+    return {"steps": steps, "branch": "signed_done",
+            "conv": conv, "pulled": pulled, "va_adv": 4,
+            "truncated": truncated}
+
+
+def sprite_fn454c47_octal(flags_byte: int, pulled_value: int,
+                           buf_byte0: int,
+                           prec_field: int) -> dict:
+    """FmtOCTAL454c47 fn
+    @454dee (slice 1343;
+    'o' body, value
+    already pulled by
+    head 1340 in ebp):
+    al=flags[esi+14h];
+    ebx=8 radix;
+    al&=1h '#' test;
+    eax&=ffh; ==0 je
+    @454e03 else:
+    [edi]=30h '0' STORE
+    prefix; edi++;
+    @454e03: edx=edi
+    (post-prefix buf);
+    eax=ebp pulled;
+    call 458ea6 SEAM
+    conv radix8;
+    jmp tail @454e0c
+    (shared truncate:
+    prec==0 && BYTE
+    [edi]==30h -> NUL
+    store @454e1b --
+    edi here is POST-
+    prefix digit start,
+    so buf_byte0 param
+    is first digit char);
+    @454e1f strnlen
+    disc jmp epilogue
+    (@454dee-454e32
+    segment)."""
+
+    steps = ["octal_prefix_check"]
+    flags = flags_byte & 0xFF
+    prefix_zero = bool(flags & 0x01)
+    if prefix_zero:
+        steps.append("hash_prefix_zero")
+    steps.append("seam458ea6_radix8")
+    steps.append("tail_truncate_check")
+    truncated = ((prec_field & 0xFFFFFFFF) == 0
+                 and (buf_byte0 & 0xFF) == 0x30)
+    if truncated:
+        steps.append("truncate_single_zero")
+    return {"steps": steps, "branch": "octal_done",
+            "prefix_zero": prefix_zero,
+            "pulled": pulled_value & 0xFFFFFFFF,
+            "truncated": truncated}
+
+
+def sprite_fn454c47_hex(spec_byte: int, flags_byte: int,
+                         pulled_value: int, buf_byte0: int,
+                         prec_field: int) -> dict:
+    """FmtHEX454c47 fn
+    @454f4c (slice 1344;
+    x/X body, ebp pulled
+    by head 1340):
+    al=flags&1h '#';
+    eax&=ffh; ==0 je
+    @454f6a skip; ebp
+    FULL==0 je skip
+    (no prefix for zero);
+    [esi+17h]=30h
+    prefix0='0' STORE;
+    al=spec[esi+15h];
+    [esi+19h]=0 STORE;
+    [esi+18h]=al STORE
+    prefix1=spec char
+    ('x'/'X' as-is);
+    @454f6a: ebx=10h
+    radix; @454f6f
+    (also 'u' entry
+    ebx=0ah): edx=edi;
+    eax=ebp; call
+    458e5c SEAM conv;
+    eax=0 al=spec;
+    cmp 58h 'X' jne
+    tail @454e0c;
+    ==: eax=edi; call
+    455130 SEAM upcase;
+    jmp tail (shared
+    truncate @454e0c:
+    prec==0 && buf0==
+    30h -> NUL);
+    @454e1f strnlen
+    disc epilogue
+    (@454f4c-454f92
+    segment)."""
+
+    steps = ["hex_prefix_check"]
+    flags = flags_byte & 0xFF
+    spec = spec_byte & 0xFF
+    pulled = pulled_value & 0xFFFFFFFF
+    stores = {}
+    if (flags & 0x01) and pulled != 0:
+        steps.append("alt_prefix_stores")
+        stores = {0x17: 0x30, 0x19: 0, 0x18: spec}
+    steps.append("seam458e5c_radix16")
+    upcase = (spec == 0x58)
+    if upcase:
+        steps.append("seam455130_upcase")
+    steps.append("tail_truncate_check")
+    truncated = ((prec_field & 0xFFFFFFFF) == 0
+                 and (buf_byte0 & 0xFF) == 0x30)
+    if truncated:
+        steps.append("truncate_single_zero")
+    return {"steps": steps, "branch": "hex_done",
+            "alt_prefix": bool(stores),
+            "stores": stores, "upcase": upcase,
+            "truncated": truncated}
+
+
+def sprite_fn454c47_chardef(spec_byte: int, is_char: bool,
+                             va_byte0: int,
+                             flags_byte: int) -> dict:
+    """FmtCHARDEF454c47 fn
+    @455029/@455055
+    (slice 1345; 'c' and
+    default bodies):
+    CHAR @455029:
+    ebp=[eax] va; ebp+=4
+    store; al=BYTE
+    [ebp-4] vaarg byte;
+    [edi+1]=0; [edi]=al
+    out byte store;
+    [esi+8]=1 prec store;
+    dh=flags[esi+14h];
+    eax=0; dh&=0f9h;
+    [esp]=eax STATE=0
+    store; eax=1;
+    [flags]=dh store;
+    jmp epilogue @45507e
+    (state0 -> skip sign
+    extraction @4550d3);
+    DEFAULT @455055:
+    [esi+4]=0 WIDTH
+    store; al=spec[esi+
+    15h]; [edi+1]=0;
+    [edi]=al out=spec;
+    [esi+8]=1 prec;
+    al=flags; edi=0;
+    al&=0f9h; [esp]=edi
+    STATE=0; [flags]=al;
+    eax=1; jmp epilogue
+    (@455029-455079
+    segment). Width
+    store ONLY default.
+    va_adv 4 char / 0
+    default (no pull)."""
+
+    steps = ["chardef_entry"]
+    flags = flags_byte & 0xFF
+    spec = spec_byte & 0xFF
+    if is_char:
+        steps.append("char_pull_byte")
+        return {"steps": steps, "branch": "char_ret",
+                "out_byte": va_byte0 & 0xFF,
+                "width_store": None, "prec_store": 1,
+                "flags_after": flags & 0xF9,
+                "state0": True, "va_adv": 4}
+    steps.append("default_spec_byte")
+    return {"steps": steps, "branch": "default_ret",
+            "out_byte": spec, "width_store": 0,
+            "prec_store": 1,
+            "flags_after": flags & 0xF9,
+            "state0": True, "va_adv": 0}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
