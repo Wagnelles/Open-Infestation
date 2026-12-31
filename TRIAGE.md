@@ -27698,6 +27698,210 @@ before any integration. Next:
 fn450430 shutdown
 @450430 (1173+).
 
+## 5g1024. Slice 1173 results (new tooling)
+
+COM-shutdown450430
+@450430: [4726d4h]!=0
+release disc store0;
+WORD[462414h]!=0 WORD
+& [4726d0h]!=0 release
+store0; [4726c8h]!=0
+4432dc seam store0;
+WORD[4726d8h]!=0 WORD
+indirect seam store0;
+ret last seam kept
+(@450430-4504b0).
+Modelled: sprite_fn450430.
+Tests (NEW): targeted OK, assets
+1220/1220 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1173-max); 1173 CLOSED.
+
+## 5g1025. Slice 1174 results (new tooling)
+
+Draw-call4504b4
+@4504b4: any entry
+eax/edx/ebx FULL==0
+xor eax ret0 @450560;
+vt1 [eax+2ch] seam
+signed<0 jl xor ret0;
+else copies disc;
+vt2 [eax+4ch] seam
+disc; ret1
+(@4504b4-450569).
+Modelled: sprite_fn4504b4.
+Tests (NEW): targeted OK, assets
+1221/1221 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1174-max); 1174 CLOSED.
+
+## 5g1026. Slice 1175 results (new tooling)
+
+Create-obj HEAD45056c
+@45056c: 44fa50 seam
+fill disc; WORD
+[462414h]==0 WORD
+reporter disc xor
+exit ret0; else
+edi clamp signed
+1..8; 44dc6c seam
+alloc FULL==0
+reporter disc xor
+ret0; else body
+(@45056c-4505f9).
+Modelled: sprite_fn45056c_head.
+Tests (NEW): targeted OK, assets
+1222/1222 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1175-max); 1175 CLOSED.
+
+## 5g1027. Slice 1176 results (new tooling)
+
+Create-obj BODY1-45056c
+@4505f9: 44334c seam
+disc args; [esi+2ch]
+=eax store; FULL==0
+44dc8c seam free
+disc reporter disc
+xor ret0; else body2
+(@4505f9-450646).
+Modelled: sprite_fn45056c_body1.
+Tests (NEW): targeted OK, assets
+1223/1223 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1176-max); 1176 CLOSED.
+
+## 5g1028. Slice 1177 results (new tooling)
+
+Create-obj BODY2-45056c
+@450646: struct build
+disc; vt-create
+[edx+0ch] seam FULL
+!=0 tail; else
+4504b4 seam draw
+WORD!=0 [esi]=stackbuf
+store; WORD==0
+release seam disc
+(@450646-4506df).
+Modelled: sprite_fn45056c_body2.
+Tests (NEW): targeted OK, assets
+1224/1224 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1177-max); 1177 CLOSED.
+
+## 5g1029. Slice 1178 results (new tooling)
+
+Create-obj TAIL-45056c
+@4506df: edi<=1 signed
+skip loop; link seam
+[edx+14h] FULL==0
+advance esi/ebx+4;
+!=0 [ebx]=0 node
+store; [ebp+20h]=0
+[ebp+30h]=98070510h
+eax=ebp ret
+(@4506df-450726).
+Fn45056c COMPLETE
+(s1175-1178). Modelled:
+sprite_fn45056c_tail.
+Tests (NEW): targeted OK, assets
+1225/1225 (7.2s). Falsifier R1 pin-gap
+(steps link_loop unpinned; mutant
+(a) edi>=1 survived on steps only,
+calls/idx equivalent via while) fixed
+test-only, delta VERIFIED
+(diff-falsifier-s1178-d-max); 1178
+CLOSED. Fn45056c COMPLETE
+(s1175-1178).
+
+## 5g1030. Slice 1179 results (new tooling)
+
+Create-wrap450728
+@450728: ecx=[4726c8h];
+eax&=0xffffh zero-
+extend; ebx=edx;
+edx=eax; eax=ecx;
+call 45056c seam;
+ret create kept
+(@450728-450742).
+Modelled: sprite_fn450728.
+Tests (NEW): targeted OK, assets
+1226/1226 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1179-max); 1179 CLOSED.
+
+## 5g1031. Slice 1180 results (new tooling)
+
+Destroy-obj450744
+@450744: eax FULL==0
+exit ret0 kept;
+[eax+2ch] FULL==0
+exit ret=entry kept
+(cmp writes no eax,
+provenance delta); else
+8-field loop: [edx+
+48h] seam disc +
+release [edx+8] seam
+disc [ebx]=0 store;
+443540 seam disc;
+44dc8c seam free
+ret kept (@450744-
+450795). Modelled:
+sprite_fn450744.
+Tests (NEW): targeted OK, assets
+1227/1227 (7.2s). Falsifier R1 VERIFIED
+but Stage-3 provenance catch: zero2c
+exit ret=entry_eax (cmp writes no
+eax) — model+test fixed, delta
+VERIFIED (diff-falsifier-s1180-d-max);
+1180 CLOSED.
+
+## 5g1032. Slice 1181 results (new tooling)
+
+Call-wrap450798
+@450798: edx=1 ecx=0
+ebx=0 eax kept entry;
+call 450940 seam;
+ret call kept
+(@450798-4507ac).
+Modelled: sprite_fn450798.
+Tests (NEW): targeted OK, assets
+1228/1228 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s1181-max); 1181 CLOSED.
+
+## 5g1033. Slice 1182 results (new tooling)
+
+Call-wrap2-4507b0
+@4507b0: ebx=edx
+ecx=0 edx=1 eax kept;
+call 450940 seam;
+ret call kept
+(@4507b0-4507c2).
+Modelled: sprite_fn4507b0.
+Tests (NEW): targeted OK, assets
+1229/1229 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1182-max); 1182 CLOSED.
+
+## 5g1034. Checkpoint 1173-1182 (parallel full-five)
+
+Slices 1173-1182 verified &
+committed: fn450430
+shutdown, fn4504b4 draw,
+fn45056c head+body1+
+body2+tail (COMPLETE;
+1178 steps pin delta-
+fixed), fn450728 wrap,
+fn450744 destroy (1180
+zero2c eax-provenance
+delta-fixed: cmp writes
+no eax, ret=entry),
+fn450798 wrap,
+fn4507b0 wrap2.
+Suites (parallel, 18.7s):
+assets 1229, engine 66, sdl 19,
+viewer 6, blk0 17 (1337 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn4507c4 wrap3 @4507c4
+(1183+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
