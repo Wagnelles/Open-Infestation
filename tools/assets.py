@@ -51867,6 +51867,757 @@ def sprite_fn44f22e(g4623a4_cache: int,
             "ret_eax": seam_free_result & 0xFFFFFFFF}
 
 
+def sprite_fn44f258(f2_dword: int, f4_dword: int,
+                    f14_mode: int, f8: int, f20: int,
+                    f20_deref: int, g4623a8_size: int,
+                    g4623a4_cache: int,
+                    seam_alloc_result: int) -> dict:
+    """Codec-dispatch fn
+    @44f258 (slice 1143;
+    after table data
+    @44f248-44f257):
+    push ebx/ecx/edx/esi/
+    edi/ebp; edx=eax
+    struct; eax=[eax+2]
+    sar 10h; ebx=[edx+4]
+    sar 10h; imul ebx
+    need=sars product;
+    [edx+14h]mode==0
+    FULL je dispatch;
+    need unsigned<=
+    [4623a8h] jbe
+    dispatch; grow:
+    eax=[4623a4h] call
+    44dc8c SEAM free
+    disc; eax=ebx need
+    [4623a8h]=ebx store
+    call 44dc20 SEAM
+    alloc [4623a4h]=eax
+    store; test eax jne
+    dispatch; alloc==0
+    push 2710h push
+    [4726a0h] call 44abe0
+    SEAM disc xor eax
+    jmp exit ret0;
+    dispatch @44f2b8:
+    eax=[edx+14h] cmp
+    3 ja badmode:
+    push 2711h push
+    [4726a0h] call 44abe0
+    SEAM disc xor ret0;
+    jmp [eax*4+44f248h]
+    table 44f2c8/d2/e4/f6:
+    mode0 eax=[edx+20h]
+    pops ret KEPT;
+    mode1 eax=cache
+    ebx=[edx+8] edx=
+    [edx+20h] call 44f9c4
+    SEAM jmp exit mov
+    eax=cache ret;
+    mode2 call 44f7cc
+    SEAM ret cache;
+    mode3 eax=[edx+20h]
+    push 0 ecx=[4623a8h]
+    ebx=[eax] edx=[edx+8]
+    esi=cache edx-=ebx
+    eax+=ebx ebx=esi
+    call 44f6c4 SEAM
+    disc ret cache
+    (@44f258-44f341)."""
+    steps = ["need_compute"]
+
+    def _sar(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    need = ((_sar(f2_dword) >> 16)
+            * (_sar(f4_dword) >> 16)) & 0xFFFFFFFF
+    mode = f14_mode & 0xFFFFFFFF
+    gsize = g4623a8_size & 0xFFFFFFFF
+    cache = g4623a4_cache & 0xFFFFFFFF
+    grew = False
+    store_size = None
+    store_cache = None
+    if mode != 0 and need > gsize:
+        steps.append("cache_grow")
+        grew = True
+        store_size = need
+        alloc = seam_alloc_result & 0xFFFFFFFF
+        store_cache = alloc
+        if alloc == 0:
+            steps.append("growfail_reporter_ret0")
+            return {"steps": steps, "branch": "growfail_ret0",
+                    "ret_eax": 0, "need": need, "grew": True,
+                    "store_size": store_size,
+                    "store_cache": store_cache}
+        cache = alloc
+    steps.append("mode_dispatch")
+    if mode > 3:
+        steps.append("badmode_reporter_ret0")
+        return {"steps": steps, "branch": "badmode_ret0",
+                "ret_eax": 0, "need": need, "grew": grew,
+                "store_size": store_size,
+                "store_cache": store_cache}
+    if mode == 0:
+        steps.append("mode0_ret_f20")
+        return {"steps": steps, "branch": "mode0_ret",
+                "ret_eax": f20 & 0xFFFFFFFF, "need": need,
+                "grew": grew, "store_size": store_size,
+                "store_cache": store_cache}
+    steps.append("mode_codec_ret_cache")
+    return {"steps": steps,
+            "branch": "mode%d_ret" % mode,
+            "ret_eax": cache, "need": need, "grew": grew,
+            "store_size": store_size,
+            "store_cache": store_cache}
+
+
+def sprite_fn44f344_head(w_dword: int, h_dword: int,
+                         seam_alloc1_result: int,
+                         seam_alloc2_result: int,
+                         seam_reporter_result: int) -> dict:
+    """Decode-alloc HEAD
+    @44f344 (slice 1144;
+    after pad @44f342):
+    push esi/edi/ebp sub
+    esp,30h; esi=eax;
+    [esp+4]=ebx out1 ptr
+    [esp+8]=ecx out2 ptr;
+    eax=[edx+2] sar 10h
+    [esp+1ch]=w; eax=
+    [edx+4] sar 10h h;
+    w==0 FULL je zerodims
+    stores [out2]=0
+    [out1]=0 jmp xor
+    ret0 @44f551; h==0
+    je zerodims; size1
+    =2wh+4h (imul,add,
+    add ebp=4h); call
+    44dc20 SEAM alloc1
+    edi=eax [esp+18h];
+    ==0 stores [ecx]=
+    [ebx]=edi(0) push
+    2710h call 44abe0
+    SEAM disc jmp ret
+    eax reporter KEPT
+    (skip xor); size2
+    =2w call 44dc20
+    SEAM alloc2 [esp+20h];
+    ==0 free alloc1
+    44dc8c SEAM disc
+    stores 0/0 reporter
+    2710 disc ret-kept;
+    else loop @44f414
+    (@44f344-44f414).
+    Body @44f414 is
+    slice 1145."""
+    steps = ["dims_check"]
+
+    def _sar(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    w = _sar(w_dword) >> 16
+    h = _sar(h_dword) >> 16
+    if w == 0 or h == 0:
+        steps.append("zerodims_store0_ret0")
+        return {"steps": steps, "branch": "zerodims_ret0",
+                "ret_eax": 0, "size1": None, "size2": None,
+                "store_out1": 0, "store_out2": 0}
+    size1 = (2 * w * h + 4 * h) & 0xFFFFFFFF
+    size2 = (2 * w) & 0xFFFFFFFF
+    steps.append("alloc1_check")
+    alloc1 = seam_alloc1_result & 0xFFFFFFFF
+    if alloc1 == 0:
+        steps.append("alloc1fail_store0_reporter_ret")
+        return {"steps": steps, "branch": "alloc1fail_ret",
+                "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                "size1": size1, "size2": size2,
+                "store_out1": 0, "store_out2": 0}
+    steps.append("alloc2_check")
+    if (seam_alloc2_result & 0xFFFFFFFF) == 0:
+        steps.append("alloc2fail_free_store0_ret")
+        return {"steps": steps, "branch": "alloc2fail_ret",
+                "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                "size1": size1, "size2": size2,
+                "store_out1": 0, "store_out2": 0}
+    steps.append("loop_continue")
+    return {"steps": steps, "branch": "loop_continue",
+            "ret_eax": None, "size1": size1, "size2": size2,
+            "store_out1": None, "store_out2": None}
+
+
+def sprite_fn44f344_body(h_signed: int,
+                         seam_row_result: int,
+                         seam_row_bytes: int,
+                         seam_alloc3_result: int,
+                         seam_reporter_result: int) -> dict:
+    """Decode-alloc BODY
+    @44f414 (slice 1145;
+    completes fn44f344):
+    [esp+2ch]=0 idx;
+    test ecx(h) jle
+    signed<=0 finish
+    @44f4de; loop:
+    edx=esp ctx push
+    call 44f55c SEAM
+    row; edx=eax test
+    je copy-ok else
+    fail: free alloc1
+    44dc8c disc free
+    alloc2 disc stores
+    [out2]=[out1]=0
+    eax=edx seam KEPT
+    pops ret; copy-ok:
+    rep movs disc rows;
+    idx++ ebp+=rowbytes
+    cmp idx,h jl loop;
+    finish: free alloc2
+    disc eax=ebp call
+    44dc20 SEAM alloc3
+    edx=eax test jne
+    success; alloc3==0:
+    free alloc1 disc
+    stores edx(0)/0
+    reporter 2710 disc
+    ret reporter KEPT;
+    success: copy disc
+    free alloc1 disc
+    [out2]=ebp [out1]=
+    edx alloc3 xor eax
+    ret0 (@44f414-
+    44f558). Rowbytes
+    modeled constant."""
+    steps = ["row_loop_check"]
+    h = h_signed
+    iters = h if h > 0 else 0
+    ebp = (4 * h + iters * seam_row_bytes) & 0xFFFFFFFF
+    if h > 0 and (seam_row_result & 0xFFFFFFFF) != 0:
+        steps.append("rowfail_free_store0_ret")
+        return {"steps": steps, "branch": "rowfail_ret",
+                "ret_eax": seam_row_result & 0xFFFFFFFF,
+                "ebp_final": ebp, "store_out1": 0,
+                "store_out2": 0}
+    steps.append("finish_alloc3")
+    alloc3 = seam_alloc3_result & 0xFFFFFFFF
+    if alloc3 == 0:
+        steps.append("alloc3fail_store0_ret")
+        return {"steps": steps, "branch": "alloc3fail_ret",
+                "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                "ebp_final": ebp, "store_out1": 0,
+                "store_out2": 0}
+    steps.append("done_store_ret0")
+    return {"steps": steps, "branch": "done_ret0",
+            "ret_eax": 0, "ebp_final": ebp,
+            "store_out1": alloc3, "store_out2": ebp}
+
+
+def sprite_fn44f55c(src_bytes, capacity: int,
+                    seam_reporter_result: int) -> dict:
+    """RLE-row fn
+    @44f55c (slice 1146;
+    after fn44f344 ret
+    @44f559): push esi/
+    edi/ebp sub esp,0ch;
+    [esp+8]=eax src [esp]
+    =edx remaining/w
+    [esp+4]=ecx cap;
+    cl=[eax] flag=(cl!=0)
+    eax=flag&ff ebp=0
+    edx=run=0; tail:
+    [--esp] rem cmp -1
+    jne head else finish;
+    head: byte class
+    !=flag or run>=7fh
+    signed jl-false ->
+    flush else inc-run
+    (src++ run++);
+    flush: ebp++ cmp
+    ebp,cap jbe store1
+    else reporter 271eh
+    SEAM jmp exit ret
+    kept (no hdr/ctx);
+    store1: hdr=(2run|
+    flag)&ff [ebx]=hdr
+    ebx++; flag==0 ->
+    reset (flag=[src]
+    class run=0) fall
+    inc-run; flag!=0:
+    ebp+=run cmp cap
+    jbe copy else
+    reporter ret4 kept
+    (hdr stored, no ctx);
+    copy: rep movs run
+    bytes disc ebx+=run
+    reset; finish:
+    run<=0 signed ->
+    done; ebp++ cmp cap
+    jbe store2 else
+    reporter ret kept;
+    store2 hdr/copy same
+    checks; done: ctx
+    [esp+1ch]!=0 store
+    ebp total; xor eax
+    add esp pops ret 4
+    (@44f55c-44f6be).
+    Inputs: src bytes
+    (len=w), capacity."""
+    steps = ["rle_init"]
+    src = [b & 0xFF for b in src_bytes]
+    cap = capacity & 0xFFFFFFFF
+    out = []
+    ebp = 0
+
+    def _flush(run, flag, pos):
+        nonlocal ebp
+        ebp += 1
+        if ebp > cap:
+            return ("overflow1", pos)
+        out.append(((run << 1) | flag) & 0xFF)
+        if flag == 0:
+            return ("ok", pos)
+        ebp += run
+        if ebp > cap:
+            return ("overflow2", pos + run)
+        return ("ok", pos + run)
+
+    if not src:
+        steps.append("empty_done")
+        return {"steps": steps, "branch": "done_ret0",
+                "ret_eax": 0, "out_bytes": out,
+                "store_ctx": 0}
+    flag = 1 if src[0] != 0 else 0
+    run = 0
+    pos = 0
+    idx = 0
+    steps.append("rle_loop")
+    while True:
+        # loop tail: consume one remaining unit
+        idx += 1
+        if idx > len(src):
+            break
+        byte = src[idx - 1]
+        cls = 1 if byte != 0 else 0
+        if cls != flag or run >= 0x7F:
+            pos_before = pos - run
+            status, _np = _flush(run, flag, pos_before)
+            if status == "overflow1":
+                steps.append("overflow1_reporter_ret")
+                return {"steps": steps,
+                        "branch": "overflow_ret",
+                        "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                        "out_bytes": out, "store_ctx": None}
+            if flag == 1 and status == "ok":
+                out.extend(src[pos_before:pos_before + run])
+            if status == "overflow2":
+                steps.append("overflow2_reporter_ret")
+                return {"steps": steps,
+                        "branch": "overflow_ret",
+                        "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                        "out_bytes": out, "store_ctx": None}
+            flag = cls
+            run = 0
+        run += 1
+        pos += 1
+    steps.append("finish_flush")
+    if run > 0:
+        pos_before = pos - run
+        status, _np = _flush(run, flag, pos_before)
+        if status == "overflow1":
+            steps.append("overflow1_reporter_ret")
+            return {"steps": steps, "branch": "overflow_ret",
+                    "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                    "out_bytes": out, "store_ctx": None}
+        if flag == 1 and status == "ok":
+            out.extend(src[pos_before:pos_before + run])
+        if status == "overflow2":
+            steps.append("overflow2_reporter_ret")
+            return {"steps": steps, "branch": "overflow_ret",
+                    "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                    "out_bytes": out, "store_ctx": None}
+    steps.append("done_ret0")
+    return {"steps": steps, "branch": "done_ret0",
+            "ret_eax": 0, "out_bytes": out,
+            "store_ctx": ebp}
+
+
+def sprite_fn44f6c4(in_bytes, capacity: int,
+                    seam_reporter_result: int) -> dict:
+    """RLE-decode fn
+    @44f6c4 (slice 1147;
+    after fn44f55c ret4
+    @44f6be): push esi/
+    edi/ebp sub esp,0ch;
+    ebp=eax src edi=ebx
+    dst [esp+8]=edx
+    inlen [esp]=ecx cap
+    ebx=ecx [esp+4]=0
+    written; eax=edi
+    edx=0 call 44fa50
+    SEAM zero-fill disc;
+    inlen==0 je done;
+    loop: ebx=inlen eax
+    =0 ecx=written al=
+    [ebp] hdr esi=cap
+    edx=eax ebp++ sar
+    edx,1 run=hdr>>1
+    ebx-- ecx+=run
+    inlen=ebx written=
+    ecx cmp ecx,esi
+    unsigned jbe ok else
+    reporter 271eh SEAM
+    disc jmp exit ret
+    reporter KEPT (no
+    ctx store); ok:
+    ebx=edi+run test
+    al,1 je edi=ebx
+    (zero-run skip over
+    filled zeros); else
+    copy run bytes disc
+    inlen-=run ebp+=run
+    edi=ebx; inlen!=0
+    jne loop; done esi=
+    [esp+1ch] ctx !=0
+    [esi]=written store
+    xor eax ret 4
+    (@44f6c4-44f773).
+    Inputs: packet bytes
+    (len=inlen), cap."""
+    steps = ["decode_init"]
+    data = [b & 0xFF for b in in_bytes]
+    cap = capacity & 0xFFFFFFFF
+    out = []
+    written = 0
+    pos = 0
+    steps.append("decode_loop")
+    while pos < len(data):
+        hdr = data[pos]
+        pos += 1
+        run = hdr >> 1
+        flag = hdr & 1
+        written += run
+        if written > cap:
+            steps.append("overflow_reporter_ret")
+            return {"steps": steps, "branch": "overflow_ret",
+                    "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                    "out_bytes": out, "store_ctx": None}
+        if flag:
+            out.extend(data[pos:pos + run])
+            pos += run
+        else:
+            out.extend([0] * run)
+    steps.append("done_store_ret0")
+    return {"steps": steps, "branch": "done_ret0",
+            "ret_eax": 0, "out_bytes": out,
+            "store_ctx": written}
+
+
+def sprite_fn44f778(src_bytes) -> dict:
+    """RLE-encode fn
+    @44f778 (slice 1148;
+    after pad @44f776;
+    previous fn44f6c4
+    ret4 @44f773): push
+    ecx/
+    esi/edi; edi=eax dst
+    esi=eax cursor; eax=
+    edx src; ecx=edx+ebx
+    end; src>=end unsigned
+    jae exit eax=0; loop:
+    edx=1 bl=[eax] eax+=1
+    (run start); eax>=end
+    jae emit; inner cmp
+    bl,[eax] jne emit;
+    cmp edx,3fh jge signed
+    emit (run=63 cap);
+    eax++ edx++ cmp
+    eax,ecx jb inner;
+    emit: edx==1 and
+    bl<0c0h unsigned ->
+    [esi]=bl esi+=1 single;
+    else esi+=2 dl+=0c0h
+    [esi-2]=dl [esi-1]=bl
+    packet; eax<ecx jb
+    loop; exit eax=esi-
+    edi outlen pops ret
+    (@44f778-44f7ca)."""
+    steps = ["rle_scan"]
+    src = [b & 0xFF for b in src_bytes]
+    out = []
+    i = 0
+    n = len(src)
+    while i < n:
+        b = src[i]
+        run = 1
+        i += 1
+        while i < n and src[i] == b and run < 0x3F:
+            i += 1
+            run += 1
+        if run == 1 and b < 0xC0:
+            out.append(b)
+        else:
+            out.append((run + 0xC0) & 0xFF)
+            out.append(b)
+    steps.append("rle_done")
+    return {"steps": steps, "branch": "rle_done",
+            "out_bytes": out, "ret_eax": len(out)}
+
+
+def sprite_fn44f7cc(entry_eax: int, in_bytes) -> dict:
+    """RLE-decode2 fn
+    @44f7cc (slice 1149;
+    after nop pad @44f7cb):
+    push esi/edi/ebp mov
+    ebp,esp sub esp,0ch;
+    [ebp-0ch]=edx src
+    [ebp-4]=eax dst
+    [ebp-8]=edx+ebx end;
+    cld; esi=src edi=dst;
+    loop cmp esi,end
+    unsigned jae exit
+    mov esp,ebp pops ret
+    eax=last ax word
+    KEPT (entry uppers);
+    ax=WORD[esi] packet;
+    cmp al,0c0h jae run:
+    al-=0c0h cl=al run&
+    ff al=ah esi+=2 rep
+    stosb run copies jmp
+    loop; literal: [edi]
+    =al esi++ edi++ jmp
+    loop (@44f7cc-
+    44f81c). Missing
+    trailing byte = 0."""
+    steps = ["decode_scan"]
+    data = [b & 0xFF for b in in_bytes]
+    out = []
+    eax = entry_eax & 0xFFFFFFFF
+    i = 0
+    while i < len(data):
+        hdr = data[i]
+        val = data[i + 1] if i + 1 < len(data) else 0
+        eax = (eax & 0xFFFF0000) | (hdr | (val << 8))
+        if hdr < 0xC0:
+            out.append(hdr)
+            i += 1
+        else:
+            run = hdr - 0xC0
+            out.extend([val] * run)
+            i += 2
+    steps.append("decode_done")
+    return {"steps": steps, "branch": "decode_done",
+            "out_bytes": out, "ret_eax": eax}
+
+
+def sprite_fn44f820_search(src_bytes, window_idx: int,
+                           cursor_idx: int,
+                           end_idx: int) -> dict:
+    """LZSS search HEAD
+    @44f820 (slice 1150;
+    after fn44f7cc ret
+    @44f81c + pad @44f81d):
+    push ecx/esi/edi/ebp
+    mov ebp,esp sub esp,
+    20h; dst=[ebp-20h]=
+    eax [ebp-0ch]=eax;
+    src=[ebp-10h]=edx
+    [ebp-18h]=edx cursor
+    [ebp-8]=edx+ebx end;
+    cursor>=end unsigned
+    jae exit outlen0
+    @44f9b5; outer body
+    slice 1151; search:
+    ebx=0 best [ebp-14h]
+    search=[ebp-10h] window;
+    [search>=cursor jae
+    decision @44f8fa];
+    limit=min(cursor-
+    search, end-cursor)
+    signed, cap 0ffh;
+    best>=limit signed
+    jge decision; match
+    loop bytes (jcxz->0);
+    matchlen>best signed
+    jle keep: [ebp-4]=
+    search best=len;
+    search++ jb inner
+    (@44f820-44f8fa).
+    Reporter counter
+    seam @44f880 in
+    body slice 1151 disc."""
+    steps = ["search_scan"]
+    src = [b & 0xFF for b in src_bytes]
+    best = 0
+    best_pos = None
+    search = window_idx
+    while search < cursor_idx:
+        limit = min(cursor_idx - search, end_idx - cursor_idx)
+        if limit > 0xFF:
+            limit = 0xFF
+        if best >= limit:
+            break
+        m = 0
+        while (m < limit
+               and src[search + m] == src[cursor_idx + m]):
+            m += 1
+        if m > best:
+            best = m
+            best_pos = search
+        search += 1
+    steps.append("search_done")
+    return {"steps": steps, "branch": "search_done",
+            "best": best, "best_pos": best_pos}
+
+
+def sprite_fn44f820_body(src_bytes, window_idx: int,
+                         cursor_idx: int, end_idx: int,
+                         best: int, best_pos) -> dict:
+    """LZSS emit BODY
+    @44f8fa (slice 1151;
+    completes fn44f820
+    outer loop; counter
+    reporter seam @44f880
+    451bc9 disc + [4726a4]
+    inc per outer iter,
+    unmodeled disc):
+    cmp ebx(best),1 signed
+    jle literal @44f959;
+    ebx==2: [bestpos]<
+    0efh and [bestpos+1]
+    <0efh unsigned jb ->
+    literal(eax=0 je);
+    else packet @44f91f:
+    cursor+=best off=
+    bestpos-window byte0
+    =0f0h|(len&0fh) byte1
+    =((off&0fh)<<4)|
+    (len>>4&0fh) byte2=
+    (off>>4)&ffh dst+=3;
+    literal: al=[cursor]
+    >=0efh jae escape:
+    [dst]=0efh [dst+1]=al
+    dst+=2 cursor++;
+    else [dst]=al dst++
+    cursor++; join slide:
+    diff=cursor-window
+    >=1000h signed jl
+    keep else window+=
+    1000h; cursor<end jb
+    outer (search.head)
+    else exit eax=dst-
+    dstbase outlen
+    (@44f8fa-44f9c1)."""
+    steps = ["emit_decision"]
+    src = [b & 0xFF for b in src_bytes]
+    packet = False
+    if best > 1:
+        if best == 2:
+            packet = not (src[best_pos] < 0xEF
+                          and src[best_pos + 1] < 0xEF)
+        else:
+            packet = True
+    if packet:
+        steps.append("packet_emit")
+        off = best_pos - window_idx
+        out = [0xF0 | (best & 0xF),
+               (((off & 0xF) << 4) | ((best >> 4) & 0xF)) & 0xFF,
+               (off >> 4) & 0xFF]
+        consumed = best
+        branch = "packet"
+    else:
+        b = src[cursor_idx]
+        if b >= 0xEF:
+            steps.append("literal_escape_emit")
+            out = [0xEF, b]
+            branch = "literal_escape"
+        else:
+            steps.append("literal_emit")
+            out = [b]
+            branch = "literal"
+        consumed = 1
+    new_cursor = cursor_idx + consumed
+    new_window = window_idx
+    if new_cursor - window_idx >= 0x1000:
+        new_window = window_idx + 0x1000
+        steps.append("window_slide")
+    return {"steps": steps, "branch": branch,
+            "out_bytes": out, "consumed": consumed,
+            "new_cursor": new_cursor,
+            "new_window": new_window,
+            "done": new_cursor >= end_idx}
+
+
+def sprite_fn44f9c4(dst_base: int, in_bytes) -> dict:
+    """LZSS-decode HEAD
+    @44f9c4 (slice 1152;
+    after fn44f820 ret
+    @44f9c1 + pad @44f9c2):
+    push ecx/esi/edi sub
+    esp,4; edi=eax dst
+    esi=edx src; [esp]=
+    edx+ebx end; loop
+    dl=[esi]: ==0efh ->
+    eax++ dl=[esi+1]
+    esi+=2 [eax-1]=dl
+    escape literal;
+    <0efh unsigned jae
+    packet else eax++
+    esi++ [eax-1]=dl
+    literal; packet:
+    ebx=[esi] dword ecx
+    =ebx>>4&f0 dl&0fh
+    ebx>>0ch&fffh off
+    edx|=ecx len; ebx+=
+    edi window+off; edx
+    dec loop copies len
+    bytes [ebx++] ->
+    [eax-1] (overlap ok)
+    esi+=3; join: edx=
+    eax-edi cmp 1000h
+    jl keep else edi+=
+    1000h slide; esi<end
+    jb loop; exit eax=
+    dst cursor pops ret
+    (@44f9c4-44fa41).
+    Byte1 lo nibble =
+    len hi, hi = off lo;
+    byte2 = off hi.
+    Missing trailing
+    bytes read as 0."""
+    steps = ["decode_scan"]
+    data = [b & 0xFF for b in in_bytes]
+    out = []
+    window = 0
+    pos = 0
+    while pos < len(data):
+        tag = data[pos]
+        if tag == 0xEF:
+            val = data[pos + 1] if pos + 1 < len(data) else 0
+            out.append(val)
+            pos += 2
+            steps.append("escape_literal")
+        elif tag < 0xEF:
+            out.append(tag)
+            pos += 1
+            steps.append("literal")
+        else:
+            b1 = data[pos + 1] if pos + 1 < len(data) else 0
+            b2 = data[pos + 2] if pos + 2 < len(data) else 0
+            length = (tag & 0xF) | ((b1 & 0xF) << 4)
+            off = (b2 << 4) | (b1 >> 4)
+            srcidx = window + off
+            for k in range(length):
+                out.append(out[srcidx + k])
+            pos += 3
+            steps.append("packet_copy")
+        if len(out) - window >= 0x1000:
+            window += 0x1000
+            steps.append("window_slide")
+    return {"steps": steps, "branch": "decode_done",
+            "out_bytes": out, "window": window,
+            "ret_eax": (dst_base + len(out)) & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

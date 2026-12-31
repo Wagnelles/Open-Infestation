@@ -27099,7 +27099,220 @@ before any integration. Next:
 fn44f258 codec dispatch
 @44f258 (1143+).
 
-## 6. Open questions / UNVERIFIED
+## 5g991. Slice 1143 results (new tooling)
+
+Codec-dispatch44f258
+@44f258: need=sar16
+[f2]*sar16[f4]; mode
+[+14h]!=0 & need>size
+unsigned grow (free
+disc, store size,
+alloc seam store
+cache; ==0 reporter
+2710 disc ret0);
+dispatch table44f248:
+>3 reporter2711 disc
+ret0; 0 ret [+20h];
+1/2/3 codec seams
+44f9c4/44f7cc/44f6c4
+disc ret cache
+(@44f258-44f341).
+Modelled: sprite_fn44f258.
+Tests (NEW): targeted OK, assets
+1190/1190 (8.3s). Falsifier VERIFIED
+(diff-falsifier-s1143-max, post-pin
+audited); 1143 CLOSED.
+
+## 5g992. Slice 1144 results (new tooling)
+
+Decode-alloc HEAD44f344
+@44f344: w=sar16[edx+2]
+h=sar16[edx+4]; w/h==0
+FULL stores out1/out2
+0 ret0; size1=2wh+4h
+44dc20 seam alloc1==0
+stores0 reporter disc
+ret kept; size2=2w
+alloc2==0 free1 disc
+stores0 reporter ret
+kept; else loop
+(@44f344-44f414).
+Modelled: sprite_fn44f344_head.
+Tests (NEW): targeted OK, assets
+1191/1191 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1144-max); 1144 CLOSED.
+
+## 5g993. Slice 1145 results (new tooling)
+
+Decode-alloc BODY44f344
+@44f414: idx=0; h<=0
+signed skip loop;
+per-row 44f55c seam
+!=0 frees disc stores
+0 ret seam kept;
+finish 44dc20 seam
+alloc3==0 free disc
+stores0 reporter disc
+ret kept; else [out2]
+=ebp(4h+rows*rowbytes)
+[out1]=alloc3 ret0
+(@44f414-44f558).
+Fn44f344 COMPLETE
+(s1144-1145). Modelled:
+sprite_fn44f344_body.
+Tests (NEW): targeted OK, assets
+1192/1192 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1145-max); 1145 CLOSED.
+Fn44f344 COMPLETE (s1144-1145).
+
+## 5g994. Slice 1146 results (new tooling)
+
+RLE-row44f55c @44f55c:
+flag=byte!=0 class runs
+<7fh; flush hdr=(2run|
+flag) ebp++ cap checks
+(unsigned jbe) -> 271eh
+reporter seam ret kept
+(no ctx store); flag=1
+copy literal run bytes;
+finish ctx store ebp;
+ret4 (@44f55c-44f6be).
+Modelled: sprite_fn44f55c.
+Tests (NEW): targeted OK, assets
+1193/1193 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1146-max); 1146 CLOSED.
+
+## 5g995. Slice 1147 results (new tooling)
+
+RLE-decode44f6c4
+@44f6c4: 44fa50 seam
+zero-fill disc; hdr
+run=hdr>>1 written+=
+run cap unsigned jbe
+else 271eh reporter
+seam ret kept (no ctx);
+flag1 copy run bytes,
+flag0 skip (zeros);
+done ctx store written
+ret4 (@44f6c4-
+44f773). Modelled:
+sprite_fn44f6c4.
+Tests (NEW): targeted OK, assets
+1194/1194 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1147-max); 1147 CLOSED.
+
+## 5g996. Slice 1148 results (new tooling)
+
+RLE-encode44f778
+@44f778: runs same
+byte cap 3fh signed;
+run1 & byte<0c0h
+single literal; else
+[run+0c0h,byte] packet;
+ret outlen (@44f778-
+44f7ca). Modelled:
+sprite_fn44f778.
+Tests (NEW): targeted OK, assets
+1195/1195 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1148-max); 1148 CLOSED.
+
+
+## 5g997. Slice 1149 results (new tooling)
+
+RLE-decode2-44f7cc
+@44f7cc: WORD packet
+al<0c0h literal byte;
+else run=al-0c0h rep
+fill ah byte; eax=
+last word kept (entry
+uppers) (@44f7cc-
+44f81c). Modelled:
+sprite_fn44f7cc.
+Tests (NEW): targeted OK, assets
+1196/1196 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1149-max); 1149 CLOSED.
+
+## 5g998. Slice 1150 results (new tooling)
+
+LZSS-search HEAD44f820
+@44f820: dst/src/end
+slots; per outer iter
+ebx=best search=window
+while search<cursor:
+limit=min(cursor-search,
+end-cursor) cap 0ffh;
+best>=limit exit;
+matchlen>best store
+pos (@44f820-44f8fa).
+Modelled: sprite_fn44f820_search.
+Tests (NEW): targeted OK, assets
+1197/1197 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1150-max; mut-b
+proved equivalent); 1150 CLOSED.
+
+## 5g999. Slice 1151 results (new tooling)
+
+LZSS-emit BODY44f820
+@44f8fa: best<=1 lit;
+best==2 both<0efh lit;
+else packet [0f0h|
+len&0fh, lenhi/offlo,
+offhi] consumed=best;
+literal >=0efh escape
+[0efh,byte]; slide
+window+=1000h when
+diff>=1000h signed
+(@44f8fa-44f9c1).
+Fn44f820 COMPLETE
+(s1150-1151). Modelled:
+sprite_fn44f820_body.
+Tests (NEW): targeted OK, assets
+1198/1198 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1151-max); 1151 CLOSED.
+Fn44f820 COMPLETE (s1150-1151).
+
+## 5g1000. Slice 1152 results (new tooling)
+
+LZSS-decode44f9c4
+@44f9c4: tag==0efh
+escape literal; <0efh
+literal; else packet
+len=(tag&0fh)|((b1&
+0fh)<<4) off=(b2<<4)|
+(b1>>4) copy len from
+window+off overlap ok;
+slide window+=1000h
+at diff>=1000h; ret
+dst cursor (@44f9c4-
+44fa41). Modelled:
+sprite_fn44f9c4.
+Tests (NEW): targeted OK, assets
+1199/1199 (7.6s). Falsifier VERIFIED
+(mut-c proved equivalent on valid
+streams); 1152 CLOSED.
+
+## 5g1001. Checkpoint 1143-1152 (parallel full-five)
+
+Slices 1143-1152 verified &
+committed: fn44f258,
+fn44f344 head+body
+(COMPLETE), fn44f55c,
+fn44f6c4, fn44f778,
+fn44f7cc, fn44f820
+search+body (COMPLETE),
+fn44f9c4.
+Suites (parallel, 18.2s):
+assets 1199, engine 66, sdl 19,
+viewer 6, blk0 17 (1307 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn44fa50 memset @44fa50
+(1153+).
+
+## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
 - `snd8` rate proved 22050/8/mono (slice 7); which DirectSound buffer
