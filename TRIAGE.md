@@ -36219,6 +36219,186 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1795
 green (~19s timed).
 
+## 5g1539. Slice 1641 results (new tooling)
+
+ThreadWrap45adee
+@45adee: ecx struct;
+[4726e0]==0 alt stack
+frame + 45797b lock:
+0 -> 45b586 call;
+main: TLS [4626b4]
+stores, align, 45b418,
+457539 SEH, [4626f4],
+indirect [ebp-8] func,
+45a953 thunk ret
+(@45adee-45ae99).
+Modelled: sprite_fn45adee.
+Tests (NEW): targeted OK, assets
+1688/1688. Falsifier VERIFIED
+(diff-falsifier-s1641-max); 1641 CLOSED.
+
+## 5g1540. Slice 1642 results (new tooling)
+
+CreateWrap45ae9a
+@45ae9a: [4626b0]==-1
+poll 45792f/init
+457a3f gate; align
+stack, copy 9B
+__bgnthd, 458e0a,
+45b40c/45b406 create
+45adee, 45b460,
+45b586 cleanup; ret
+thrdaddr (@45ae9a-
+45af6d).
+Modelled: sprite_fn45ae9a.
+Tests (NEW): targeted OK, assets
+1689/1689. Falsifier VERIFIED
+(diff-falsifier-s1642-max); 1642 CLOSED.
+
+## 5g1541. Slice 1643 results (new tooling)
+
+ThreadExit45af6e
+@45af6e: call [4626f8]
+SEAM; 457577 SEH;
+[4726e0]==0: eax=1
+4579c8 release; push 0
+45b400 SEAM ret
+(@45af6e-45af97).
+Modelled: sprite_fn45af6e.
+Tests (NEW): targeted OK, assets
+1690/1690. Falsifier VERIFIED
+(diff-falsifier-s1643-max); 1643 CLOSED.
+
+## 5g1542. Slice 1644 results (new tooling)
+
+FlagWord45af98
+@45af98: ret 0Ch;
+arg3&1Fh==8 or arg2
+&7FFFFFFFh or arg1
+-> |1040h else
+|1080h (or ax word);
+call 45b05c SEAM
+(@45af98-45afd1).
+Modelled: sprite_fn45af98.
+Tests (NEW): targeted OK, assets
+1691/1691. Falsifier VERIFIED
+delta VERIFIED (diff-falsifier-delta-1644-max);
+1644 CLOSED.
+
+## 5g1543. Slice 1645 results (new tooling)
+
+Residual45afd4
+@45afd4: ret 0Ch;
+fld dup double; call
+451dfa frndint;
+fsub st1-=st0; fstp
+out residual val-
+round(val); ret entry
+eax (@45afd4-
+45afea).
+Modelled: sprite_fn45afd4.
+Tests (NEW): targeted OK, assets
+1692/1692. Falsifier VERIFIED
+delta VERIFIED (diff-falsifier-delta-1645-max);
+1645 CLOSED.
+
+## 5g1544. Slice 1646 results (new tooling)
+
+ExpExt45afed
+@45afed: ret 0Ch;
+temp copy; zero ->
+exp0; else exp=
+biased-1022, temp
+hi word exp:=1022
+([0.5,1)); fld temp
+top; store exp
+(@45afed-45b059).
+Modelled: sprite_fn45afed.
+Tests (NEW): targeted OK, assets
+1693/1693. Falsifier VERIFIED
+(diff-falsifier-s1646-max); 1646 CLOSED.
+
+## 5g1545. Slice 1647 results (new tooling)
+
+Wrap45b05c
+@45b05c: push ebx;
+ebx=edx; call 45b066
+SEAM; pop ebx; ret
+eax kept (@45b05c-
+45b065).
+Modelled: sprite_fn45b05c.
+Tests (NEW): targeted OK, assets
+1694/1694. Falsifier VERIFIED
+(diff-falsifier-s1647-max); 1647 CLOSED.
+
+## 5g1546. Slice 1648 results (new tooling)
+
+FloatCore45b066
+@45b066: copy tblA/B;
+kind esi by flag
+bits (40/80/cl,
+1/8/2/4/ch else
+entry); fmt table
+[flags&1F]; value
+select -inf/0/1/+inf/
+copyB; call 45b18f
+SEAM (@45b066-
+45b140).
+Modelled: sprite_fn45b066.
+Tests (NEW): targeted OK, assets
+1695/1695. Falsifier VERIFIED
+delta VERIFIED (diff-falsifier-delta-1648-max);
+1648 CLOSED.
+
+## 5g1547. Slice 1649 results (new tooling)
+
+SetHook45b141
+@45b141: mov
+[462a74h],eax; ret
+eax kept (@45b141-
+45b146).
+Modelled: sprite_fn45b141.
+Tests (NEW): targeted OK, assets
+1696/1696. Falsifier VERIFIED
+(diff-falsifier-s1649-max); 1649 CLOSED.
+
+## 5g1548. Slice 1650 results (new tooling)
+
+KindMsg45b147
+@45b147: eax=kind
+edx=buf; base=
+45b1c3(2) SEAM; calls
+45b1e2 x3 (tbl[kind],
+' in', buf) + 4562e1
+'\n' ret (@45b147-
+45b18e).
+Modelled: sprite_fn45b147.
+Tests (NEW): targeted OK, assets
+1697/1697. Falsifier VERIFIED
+(diff-falsifier-s1650-max); 1650 CLOSED.
+
+## 5g1549. Checkpoint slices 1641-1650 (new tooling)
+
+Ten slices VERIFIED + closed:
+1641 fn45adee thread
+wrap; 1642 fn45ae9a
+create wrap; 1643
+fn45af6e thread exit;
+1644 fn45af98 flag
+word (delta entry eax);
+1645 fn45afd4 residual
+(delta trunc store);
+1646 fn45afed exp
+extract; 1647 fn45b05c
+wrap; 1648 fn45b066
+float core (delta pins);
+1649 fn45b141 setter;
+1650 fn45b147 kind msg.
+Parallel full-five: assets
+1697, engine 66, sdl 19,
+viewer 6, blk0 17 = 1805
+green (~19s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
