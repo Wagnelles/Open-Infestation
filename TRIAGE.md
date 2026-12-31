@@ -26041,6 +26041,179 @@ completion, audit by owner
 before any integration. Next:
 fn44df31 body @44df9f (1083+).
 
+## 5g925. Slice 1083 results (new tooling)
+
+Fn44df31 BODY @44df9f:
+4551a4 seam open store
+[obj+10h]; ==-1h FULL
+455413 disc xor ret0;
+else clear +4/+8/+14,
+bl&80h -> 4554ac disc,
+4555a0 disc, ret eax=
+obj kept ret4
+(@44df9f-44dff2).
+Fn44df31 COMPLETE. Modelled:
+sprite_fn44df31_body.
+Tests (NEW): targeted OK, assets
+1130/1130 (8.0s). Falsifier VERIFIED
+(diff-falsifier-s1083-max); 1083 CLOSED.
+Fn44df31 COMPLETE (s1082-1083).
+
+## 5g926. Slice 1084 results (new tooling)
+
+Fopen44dff5 @44dff5:
+44de60 seam flags==0
+ret0; 45535b seam obj
+==0 ret0; else dl=
+[edx] byte &ffh +
+44df31 seam ret kept
+(@44dff5-44e02d).
+Modelled: sprite_fn44dff5.
+Tests (NEW): targeted OK, assets
+1131/1131 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1084-max); 1084 CLOSED.
+
+## 5g927. Slice 1085 results (new tooling)
+
+Wrapper44e02e @44e02e:
+push ebx; xor ebx;
+call 44dff5 seam;
+pop ebx ret kept
+(@44e02e-44e037).
+Modelled: sprite_fn44e02e.
+Tests (NEW): targeted OK, assets
+1132/1132 (8.7s). Falsifier VERIFIED
+(diff-falsifier-s1085-max); 1085 CLOSED.
+
+## 5g928. Slice 1086 results (new tooling)
+
+List-find44e038 @44e038:
+lock seam disc; list1
+[4728f0h] scan [n+4]==key:
+found byte[n+ch]&3!=0
+-> 44ed55 disc; unlock
+seam ret key; list2 via
+[4726dch] found -> move
+to head1 ret key; none
+45514d disc xor ret0
+(@44e038-44e0b1). Modelled:
+sprite_fn44e038. Tests
+(NEW): targeted OK, assets
+1133/1133 (9.0s). Falsifier VERIFIED
+(diff-falsifier-s1086-max); 1086 CLOSED.
+
+## 5g929. Slice 1087 results (new tooling)
+
+Reopen44e0b2 @44e0b2:
+44de60 seam flags==0
+ret0; lock seams disc
+([4626b8h]/[462700h]
+cond); 44e038 seam find
+==0 unlock ret0; else
+[obj+ch]&=4000h mask +
+44df31 seam (dl byte)
+ret kept (@44e0b2-
+44e119). Modelled:
+sprite_fn44e0b2. Tests
+(NEW): targeted OK, assets
+1134/1134 (9.7s). Falsifier VERIFIED
+(diff-falsifier-s1087-max); 1087 CLOSED.
+
+## 5g930. Slice 1088 results (new tooling)
+
+Fgets44e11a @44e11a:
+lock seam disc; byte
+[ebx+ch]&=cfh (edi keep
+30h bits); loop dec ecx
+SIGNED<=0 exit, 4555d2
+seam getc==-1 exit,
+store byte, ==0ah exit;
+exit: last!=-1 NUL+ret
+buf; ==-1 & edx==buf
+ret0 no NUL; &20h==0
+NUL ret buf (CF-cleared
+always); restore bits |
+unlock disc ret esi
+(@44e11a-44e194).
+Modelled: sprite_fn44e11a.
+Tests (NEW): targeted OK, assets
+1135/1135 (10.5s). Falsifier VERIFIED
+(diff-falsifier-s1088-max); 1088 CLOSED.
+
+## 5g931. Slice 1089 results (new tooling)
+
+Alloc-node44e1bc @44e1bc:
+44dc20 seam alloc(14h)
+==0 ret0; else fill
+44fa50 disc + store
+[field0]=entry eax,
+ret alloc (@44e1bc-
+44e1e6). Modelled:
+sprite_fn44e1bc. Tests
+(NEW): targeted OK, assets
+1136/1136 (10.7s). Falsifier VERIFIED
+(diff-falsifier-s1089-max); 1089 CLOSED.
+
+## 5g932. Slice 1090 results (new tooling)
+
+Free-node44e1e8 @44e1e8:
+BYTE[eax]&4 -> cb
+44e66ch else 0; 44e688
+seam disc; 44dc8c seam
+free ret kept
+(@44e1e8-44e208).
+Modelled: sprite_fn44e1e8.
+Tests (NEW): targeted OK, assets
+1137/1137 (11.1s). Falsifier VERIFIED
+(diff-falsifier-s1090-max); 1090 CLOSED.
+
+## 5g933. Slice 1091 results (new tooling)
+
+Format-copy44e20c
+@44e20c: 44de08 seam
+format local buf; strlen
+scasb -> len; 44e3b0
+seam find/create ==0
+xor ret0; else memcpy
+len -> [entry] ret1
+(@44e20c-44e28c). Modelled:
+sprite_fn44e20c. Tests
+(NEW): targeted OK, assets
+1138/1138 (11.3s). Falsifier VERIFIED
+(diff-falsifier-s1091-max); 1091 CLOSED.
+
+## 5g934. Slice 1092 results (new tooling)
+
+Str-copy44e290 @44e290:
+strlen(edx) scasb idiom
+-> ecx; 44e3b0 seam
+find/create ==0 xor
+ret0; else memcpy ecx
+bytes esi->[entry] ret1
+(@44e290-44e2d4).
+Modelled: sprite_fn44e290.
+Tests (NEW): targeted OK, assets
+1139/1139 (11.1s). Falsifier VERIFIED
+(diff-falsifier-s1092-max); 1092 CLOSED.
+
+## 5g935. Checkpoint 1083-1092 (parallel full-five)
+
+Slices 1083-1092 verified & committed:
+fn44df31 body (COMPLETE),
+fn44dff5, wrapper44e02e,
+fn44e038, fn44e0b2, fn44e11a
+fgets, fn44e1bc, fn44e1e8,
+fn44e20c, fn44e290.
+Suites (parallel, 22.2s):
+assets 1139, engine 66, sdl 19,
+viewer 6, blk0 17 (1247 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn44e2d8 insert @44e2d8 (1093+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
