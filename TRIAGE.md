@@ -25858,6 +25858,189 @@ completion, audit by owner
 before any integration. Next:
 fn44d998 body @44da2b (1073+).
 
+## 5g914. Slice 1073 results (new tooling)
+
+Fn44d998 BODY @44da2b:
+G3-G6 IAT1bch close +
+store0 ([472134h]/
+[472178h]/[47213c]/
+[4720bch] FULL gates);
+[472180h]==0 ret thread;
+else 44e688/44e670/
+IAT1c8h disc, clear
+[4720b4h]/[4720b8h],
+4540a4 x3 disc clearing
+[472154h]/[472180h]/
+[472138h] ret last kept
+(@44da2b-44db23).
+Fn44d998 COMPLETE. Modelled:
+sprite_fn44d998_body.
+Tests (NEW): targeted OK, assets
+1120/1120 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1073-max); 1073 CLOSED.
+Fn44d998 COMPLETE (s1072-1073).
+
+## 5g915. Slice 1074 results (new tooling)
+
+Session-cmd fn44dbac
+@44dbac: fill44fa50 disc;
+local stores entry
+eax/edx/ebx/ecx + stack
+args + 34h + copy16
+44bf60h; vmethod[vt+40h]
+on [4720ach] (local,0,obj)
+seam ret kept ret8
+(@44dbac-44dc11). Modelled:
+sprite_fn44dbac. Tests
+(NEW): targeted OK, assets
+1121/1121 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1074-max); 1074 CLOSED.
+
+## 5g916. Slice 1075 results (new tooling)
+
+Parse wrapper44dd79
+@44dd79: 45b598 seam
+(&local,[struct]) ==0 ->
+453fe8 seam ret kept;
+45453c seam ==0 -> same
+fe8 path; else 454501
+disc xor ret0
+(@44dd79-44ddc0). Modelled:
+sprite_fn44dd79. Tests
+(NEW): targeted OK, assets
+1122/1122 (8.2s). Falsifier VERIFIED
+(diff-falsifier-s1075-max); 1075 CLOSED.
+
+## 5g917. Slice 1076 results (new tooling)
+
+Parse helper44ddc1
+@44ddc1: [eax]==-1h xor
+ret0; 45b59e seam !=0
+xor ret0; else 453fe8
+seam ret kept
+(@44ddc1-44dde0). Modelled:
+sprite_fn44ddc1. Tests
+(NEW): targeted OK, assets
+1123/1123 (8.4s). Falsifier VERIFIED
+(diff-falsifier-s1076-max); 1076 CLOSED.
+
+## 5g918. Slice 1077 results (new tooling)
+
+Micros @44dde1: add4
+@44dde1 / add8 @44ddeb
+(IAT[4626b4h] seam +imm
+ret); putc @44ddf5:
+byte [cursor]=edx low
+byte, cursor+1 store,
+count[eax+10h] inc, ret
+entry eax (@44dde1-
+44de07). Modelled:
+sprite_micros_44dde1.
+Tests (NEW): targeted OK, assets
+1124/1124 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1077-max); 1077 CLOSED.
+
+## 5g919. Slice 1078 results (new tooling)
+
+Putc twin @44de1d:
+instruction-identical
+to putc @44ddf5
+(lead-diffed): byte=
+edx low byte at cursor,
+cursor+1 store, count
+inc, ret entry eax
+(@44de1d-44de2f).
+Modelled: sprite_fn44de1d.
+Tests (NEW): targeted OK, assets
+1125/1125 (8.3s). Falsifier VERIFIED
+(diff-falsifier-s1078-max); 1078 CLOSED.
+
+## 5g920. Slice 1079 results (new tooling)
+
+Writer44de30 @44de30:
+45456a seam (struct,
+44de1dh putc cb) disc
+args; BYTE [struct+
+ret]=0 null-term
+@44de55; ret length
+kept (@44de30-44de5f).
+Modelled: sprite_fn44de30.
+Tests (NEW): targeted OK, assets
+1126/1126 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1079-max); 1079 CLOSED.
+
+## 5g921. Slice 1080 results (new tooling)
+
+Fn44de60 HEAD @44de60:
+452448 seam classify
+first byte; &ff in
+{72h,77h,61h} body seam
+@44de9c; else 45514d
+disc xor ret0
+(@44de60-44de9c).
+Modelled: sprite_fn44de60_head.
+Tests (NEW): targeted OK, assets
+1127/1127 (8.2s). Falsifier VERIFIED
+(diff-falsifier-s1080-max); 1080 CLOSED.
+
+## 5g922. Slice 1081 results (new tooling)
+
+Fn44de60 BODY @44de9c:
+si=F|3 routes on byte1
+{+|b|t|other} x byte2 x
+[462639h]==200h -> edx
+variants (esi/esi|40h/
+eax al|40h (+|3)/F);
+tail dl or by saved
+class 77h->2/61h->82h/
+else 1; ret edx kept
+(@44de9c-44df30).
+Fn44de60 COMPLETE. Modelled:
+sprite_fn44de60_body.
+Tests (NEW): targeted OK, assets
+1128/1128 (8.3s). Falsifier VERIFIED
+(c/d route mutants proved equivalent
+under valid-class precondition);
+1081 CLOSED. Fn44de60 COMPLETE.
+
+## 5g923. Slice 1082 results (new tooling)
+
+Fn44df31 HEAD @44df31:
+store [obj+ch]=
+(byte&fch)|ebx; 452448
+seam &ff==72h rmode
+eax=(bl&2?2:0)|(bl&40h?
+200h:100h) push0; else
+wmode eax=(bl&1)+21h
+(|10h/|40h)(|200h/|100h)
+push180h; seam @44df9f
+(@44df31-44df9f).
+Modelled: sprite_fn44df31_head.
+Tests (NEW): targeted OK, assets
+1129/1129 (8.1s). Falsifier VERIFIED
+R1 pin-gap (store_c AND) test-fixed +
+delta diff-falsifier-s1082-d-max;
+1082 CLOSED.
+
+## 5g924. Checkpoint 1073-1082 (parallel full-five)
+
+Slices 1073-1082 verified & committed:
+fn44d998 body (COMPLETE),
+fn44dbac builder, fn44dd79,
+fn44ddc1, micros44dde1,
+putc twin44de1d, fn44de30,
+fn44de60 head+body
+(COMPLETE), fn44df31 head.
+Suites (parallel, 19.3s):
+assets 1129, engine 66, sdl 19,
+viewer 6, blk0 17 (1236 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn44df31 body @44df9f (1083+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
