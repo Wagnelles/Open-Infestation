@@ -30041,6 +30041,210 @@ SEPARATE file at slicing
 completion. Next: fn453728
 find-next @453728 (1286+).
 
+## 5g1148. Slice 1286 results (new tooling)
+
+Findnext453728
+@453728: f38&10h!=0
+reporter3 ret=seam;
+else cursor=[obj+34h]
+==0 or next==0
+reporter2718 ret=seam;
+key FULL search from
+cursor.next: hit
+outw=word [obj+34h]
+=node ord xor ret0;
+miss reporter2718
+ret=seam (@453728-
+453782). Modelled:
+sprite_fn453728.
+Tests (NEW): targeted OK, assets
+1333/1333 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1286-max); 1286 CLOSED.
+
+## 5g1149. Slice 1287 results (new tooling)
+
+Writechunk453784
+@453784: f38&2==0 or
+f38&10h!=0 reporter3
+ret=seam kept;
+453a40 seam FULL!=0
+44ad44 seam ret kept;
+hdr local stores disc;
+4521f5 w1 !=1
+BYTE[f38]|=10h ret=reporter
+seam; 453a98 disc;
+edi==0/arg2==0 xor
+ret0; w2 cmp eax,edi
+!= writefail2 BYTE|=10h
+ret=reporter (@453784-
+453895 ret8).
+Modelled: sprite_fn453784.
+Tests (NEW): targeted OK, assets
+1334/1334 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1287-max); 1287 CLOSED.
+
+## 5g1150. Slice 1288 results (new tooling)
+
+Dirchunk453898
+@453898: f38&2==0 or
+f38&14h!=0 reporter3
+ret=seam kept;
+453a40 seam FULL!=0
+44ad44 seam ret kept;
+else 455cf6 seam store
+[4726f8h]; globals:
+[4726e8h]=chunkid,
+[4726ech]=[4726f2h]=0,
+WORD[4726f0h]=bx;
+453a98 disc;
+BYTE[f38]|=4 store;
+xor ret0 (@453898-
+45392f). Modelled:
+sprite_fn453898.
+Tests (NEW): targeted OK, assets
+1335/1335 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1288-max); 1288 CLOSED.
+
+## 5g1151. Slice 1289 results (new tooling)
+
+Chunkadd453930
+@453930: f38&4==0 or
+f38&10h!=0 reporter3
+ret=seam kept;
+4521f5 seam eax!=edi
+FULL: BYTE[f38]|=10h +
+reporter2716 ret=seam;
+==: [4726ech]+=edi,
+WORD[4726f2h]++ WORD
+stores; xor ret0
+(@453930-4539a6).
+Modelled: sprite_fn453930.
+Tests (NEW): targeted OK, assets
+1336/1336 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1289-max); 1289 CLOSED.
+
+## 5g1152. Slice 1290 results (new tooling)
+
+Dirwrite4539a8
+@4539a8: f38&4==0 or
+f38&10h!=0 reporter3
+ret=seam kept;
+455cf6/4554ac disc;
+4521f5 !=1: BYTE|=10h
+reporter2716 ret=seam;
+==1: 4554ac disc;
+BYTE[f38]&=fbh store
+xor ret0 (@4539a8-
+453a3f). Modelled:
+sprite_fn4539a8.
+Tests (NEW): targeted OK, assets
+1337/1337 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1290-max); 1290 CLOSED.
+
+## 5g1153. Slice 1291 results (new tooling)
+
+Chunkcreate453a40
+@453a40: chunk==DIR
+20524944h xor ret0;
+44e3b0 seam ==0:
+BYTE[f38]|=10h store
+reporter2710 ret=seam;
+found node: node0=
+chunkid, node4w=bx,
+node6=455cf6 seam;
+xor ret0 (@453a40-
+453a95). Modelled:
+sprite_fn453a40.
+Tests (NEW): targeted OK, assets
+1338/1338 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1291-max); 1291 CLOSED.
+
+## 5g1154. Slice 1292 results (new tooling)
+
+Slotfind453a98
+@453a98: f2c==0 or chunk
+==DATA54414449h exit
+ret obj; else slot
+loop64: ==chunk exit
+ret buf+4i; ==0 store
+slot ret buf+4i;
+exhaust ret buf+256
+(@453a98-453ac9).
+Modelled: sprite_fn453a98.
+Tests (NEW): targeted OK, assets
+1339/1339 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1292-max); 1292 CLOSED.
+
+## 5g1155. Slice 1293 results (new tooling)
+
+Slotcount453acc
+@453acc: f2c==0 xor
+ret0; else count
+nonempty slots until
+0 slot or cap 40h:
+cmp ax,40h jb loop
+ret count (@453acc-
+453aef). Modelled:
+sprite_fn453acc.
+Tests (NEW): targeted OK, assets
+1340/1340 (7.7s). Falsifier DEFECT pin-gap
+(cap63 boundary pin added), delta
+VERIFIED (diff-falsifier-s1293-d-max));
+1293 CLOSED.
+
+## 5g1156. Slice 1294 results (new tooling)
+
+Freeslot453af0
+@453af0: dl=flag[472738h]
+slot0 test3 free ->
+472700h; else scan
+stride 3ah cmp 1d0h
+jge none xor ret0;
+first (flag&3)==0
+ret 472700h+off
+(@453af0-453b1d).
+Modelled: sprite_fn453af0.
+Tests (NEW): targeted OK, assets
+1341/1341 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1294-max); 1294 CLOSED.
+
+## 5g1157. Slice 1295 results (new tooling)
+
+Flagtest453b20
+@453b20: test BYTE
+[obj+38h] f38,10h;
+setne al; xor ah,ah;
+ret (entry&ffff0000h)
+|al (@453b20-453b29).
+Modelled: sprite_fn453b20.
+Tests (NEW): targeted OK, assets
+1342/1342 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1295-max); 1295 CLOSED.
+
+## 5g1158. Checkpoint 1286-1295 (parallel full-five)
+
+Slices 1286-1295 verified &
+committed: fn453728
+find-next (1286), fn453784
+write-chunk (1287), fn453898
+dirchunk-head (1288),
+fn453930 chunk-add (1289),
+fn4539a8 dirwrite (1290),
+fn453a40 chunk-create
+(1291), fn453a98 slot-find
+(1292), fn453acc slotcount
+(1293 cap63 pin delta-fixed),
+fn453af0 freeslot (1294),
+fn453b20 flagtest (1295).
+Suites (parallel, 18.5s):
+assets 1342, engine 66, sdl 19,
+viewer 6, blk0 17 (1450 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion. Next: fn453b2c
+hexname @453b2c (1296+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
