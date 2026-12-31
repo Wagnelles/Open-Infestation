@@ -76704,7 +76704,7 @@ def sprite_fn459ac7(st0_bits: int,
     ST1); call 459978
     (1531 core: quotient
     = [esp]/[esp+0Ch] =
-    ST1/ST0 double SEAM);
+    ST0/ST1 double SEAM);
     fld [esp+20h]; fxch
     st1; add esp,2Ch;
     ret quotient on top
@@ -76718,9 +76718,9 @@ def sprite_fn459ac7(st0_bits: int,
     a1 = _st.unpack("<d", _st.pack(
         "<Q", st1_bits & 0xFFFFFFFFFFFFFFFF))[0]
     try:
-        r = a1 / a0
+        r = a0 / a1
     except ZeroDivisionError:
-        r = float("inf") if a1 != 0 else float("nan")
+        r = float("inf") if a0 != 0 else float("nan")
     steps.append("fld_st1_fxch_ret")
     return {"steps": steps, "branch": "quotient_ret",
             "result_bits": _st.unpack(
@@ -76753,7 +76753,7 @@ def sprite_fn459ae8(st0_bits: int,
     = ST1 (pop); call
     459978 (1531 core:
     quotient = [esp]/
-    [esp+0Ch] = ST0/ST1
+    [esp+0Ch] = ST1/ST0
     double SEAM); fld
     [esp+0Ch]; fxch st1;
     add esp,2Ch; ret
@@ -76768,9 +76768,9 @@ def sprite_fn459ae8(st0_bits: int,
     a1 = _st.unpack("<d", _st.pack(
         "<Q", st1_bits & 0xFFFFFFFFFFFFFFFF))[0]
     try:
-        r = a0 / a1
+        r = a1 / a0
     except ZeroDivisionError:
-        r = float("inf") if a0 != 0 else float("nan")
+        r = float("inf") if a1 != 0 else float("nan")
     steps.append("fld_st1_fxch_ret")
     return {"steps": steps, "branch": "quotient_ret",
             "result_bits": _st.unpack(
@@ -76832,7 +76832,7 @@ def sprite_fn459b1f(st0_bits: int,
     = ST1 (pop); call
     459978 (quotient
     [esp]/[esp+0Ch] =
-    ST0/ST1 double
+    ST1/ST0 double
     SEAM); add esp,2Ch;
     ret quotient on top
     (@459b1f-459b2e)."""
@@ -76845,9 +76845,9 @@ def sprite_fn459b1f(st0_bits: int,
     a1 = _st.unpack("<d", _st.pack(
         "<Q", st1_bits & 0xFFFFFFFFFFFFFFFF))[0]
     try:
-        r = a0 / a1
+        r = a1 / a0
     except ZeroDivisionError:
-        r = float("inf") if a0 != 0 else float("nan")
+        r = float("inf") if a1 != 0 else float("nan")
     steps.append("ret_frame_restore")
     return {"steps": steps, "branch": "quotient_ret",
             "result_bits": _st.unpack(
@@ -76891,7 +76891,7 @@ def sprite_fn459b43(st0_bits: int,
     ST1 (pop); call
     459978 (quotient
     [esp]/[esp+0Ch] =
-    ST1/ST0 double
+    ST0/ST1 double
     SEAM); add esp,2Ch;
     ret quotient on top
     (@459b43-459b52)."""
@@ -76904,9 +76904,9 @@ def sprite_fn459b43(st0_bits: int,
     a1 = _st.unpack("<d", _st.pack(
         "<Q", st1_bits & 0xFFFFFFFFFFFFFFFF))[0]
     try:
-        r = a1 / a0
+        r = a0 / a1
     except ZeroDivisionError:
-        r = float("inf") if a1 != 0 else float("nan")
+        r = float("inf") if a0 != 0 else float("nan")
     steps.append("ret_frame_restore")
     return {"steps": steps, "branch": "quotient_ret",
             "result_bits": _st.unpack(
@@ -76929,12 +76929,12 @@ def sprite_fn459b53(st0_bits: int,
     C); fstp [esp+20h]
     =C (pop); call 459978
     (quotient [esp]/
-    [esp+0Ch] = C/A
+    [esp+0Ch] = A/C
     SEAM below B);
     fxch st1; fld
     [esp+20h]; fxch st2;
     add esp,2Ch; ret
-    result = C/A
+    result = A/C
     (@459b53-459b72)."""
 
     import struct as _st
@@ -76946,9 +76946,299 @@ def sprite_fn459b53(st0_bits: int,
     a2 = _st.unpack("<d", _st.pack(
         "<Q", st2_bits & 0xFFFFFFFFFFFFFFFF))[0]
     try:
+        r = a0 / a2
+    except ZeroDivisionError:
+        r = float("inf") if a0 != 0 else float("nan")
+    return {"steps": steps, "branch": "quotient_ret",
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459b73() -> dict:
+    """LdivStub459b73 fn
+    @459b73 (slice 1551;
+    after fn459b53 ret;
+    table[17] target):
+    add esp,2Ch (frame
+    restore); int 6
+    (trap, no ret)
+    (@459b73-459b77)."""
+
+    steps = ["add_esp_frame", "int6_trap"]
+    return {"steps": steps, "branch": "trap_int6"}
+
+
+def sprite_fn459b78(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int) -> dict:
+    """LdivWrap459b78 fn
+    @459b78 (slice 1552;
+    after fn459b73 int6;
+    table[18] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C): fstp [esp]=A
+    (pop); fxch st1
+    (ST0=C); fstp
+    [esp+0Ch]=C (pop);
+    call 459978
+    (quotient [esp]/
+    [esp+0Ch] = C/A
+    SEAM); fxch st1;
+    fld [esp+0Ch]; fxch
+    st2; add esp,2Ch;
+    ret result = C/A
+    (@459b78-459b91)."""
+
+    import struct as _st
+    steps = ["fstp_store_st0", "fxch_st1",
+             "fstp_store_c", "call459978_seam",
+             "fxch_fld_fxch2_ret"]
+    a0 = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    a2 = _st.unpack("<d", _st.pack(
+        "<Q", st2_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
         r = a2 / a0
     except ZeroDivisionError:
         r = float("inf") if a2 != 0 else float("nan")
+    return {"steps": steps, "branch": "quotient_ret",
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459b92() -> dict:
+    """LdivStub459b92 fn
+    @459b92 (slice 1553;
+    after fn459b78 ret;
+    table[19] target):
+    add esp,2Ch (frame
+    restore); int 6
+    (trap, no ret)
+    (@459b92-459b96)."""
+
+    steps = ["add_esp_frame", "int6_trap"]
+    return {"steps": steps, "branch": "trap_int6"}
+
+
+def sprite_fn459b97(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int) -> dict:
+    """LdivWrap459b97 fn
+    @459b97 (slice 1554;
+    after fn459b92 int6;
+    table[20] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C): fxch st2
+    (ST0=C); fstp
+    [esp+0Ch]=C (pop);
+    fxch st1 (ST0=A);
+    fld st0 dup; fstp
+    [esp] (pop dup A);
+    fstp [esp+20h]=A
+    (pop); call 459978
+    (quotient [esp]/
+    [esp+0Ch] = A/C
+    SEAM below B);
+    fxch st1; fld
+    [esp+20h] (A on
+    top); add esp,2Ch;
+    ret result = old
+    ST0 bits
+    (@459b97-459bb6)."""
+
+    steps = ["fxch_st2", "fstp_store_c", "fxch_st1",
+             "dup_fstp_store", "fstp_store_a_20",
+             "call459978_seam_below", "fxch_fld_ret"]
+    return {"steps": steps, "branch": "st0_ret",
+            "result_bits": st0_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459bb7(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int) -> dict:
+    """LdivWrap459bb7 fn
+    @459bb7 (slice 1555;
+    after fn459b97 ret;
+    table[21] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C): fstp [esp]=A
+    (pop); fxch st1
+    (ST0=C); fstp
+    [esp+0Ch]=C (pop);
+    call 459978
+    (quotient [esp]/
+    [esp+0Ch] = A/C
+    SEAM below B);
+    fxch st1 (B on
+    top); add esp,2Ch;
+    ret result = old
+    ST1 bits
+    (@459bb7-459bca)."""
+
+    steps = ["fstp_store_st0", "fxch_st1",
+             "fstp_store_c", "call459978_seam_below",
+             "fxch_ret"]
+    return {"steps": steps, "branch": "st1_ret",
+            "result_bits": st1_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459bcb(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int) -> dict:
+    """LdivWrap459bcb fn
+    @459bcb (slice 1556;
+    after fn459bb7 ret;
+    table[22] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C): fstp
+    [esp+0Ch]=A (pop);
+    fxch st1 (ST0=C);
+    fstp [esp]=C (pop);
+    call 459978
+    (quotient [esp]/
+    [esp+0Ch] = C/A
+    SEAM below B);
+    fxch st1; fld
+    [esp+0Ch] (A on
+    top); add esp,2Ch;
+    ret result = old
+    ST0 bits
+    (@459bcb-459be2)."""
+
+    steps = ["fstp_store_st0_c", "fxch_st1",
+             "fstp_store_c", "call459978_seam_below",
+             "fxch_fld_ret"]
+    return {"steps": steps, "branch": "st0_ret",
+            "result_bits": st0_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459be3(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int) -> dict:
+    """LdivWrap459be3 fn
+    @459be3 (slice 1557;
+    after fn459bcb ret;
+    table[23] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C): fstp
+    [esp+0Ch]=A (pop);
+    fxch st1 (ST0=C);
+    fstp [esp]=C (pop);
+    call 459978
+    (quotient [esp]/
+    [esp+0Ch] = C/A
+    SEAM below B);
+    fxch st1 (B on
+    top); add esp,2Ch;
+    ret result = old
+    ST1 bits
+    (@459be3-459bf6)."""
+
+    steps = ["fstp_store_st0_c", "fxch_st1",
+             "fstp_store_c", "call459978_seam_below",
+             "fxch_ret"]
+    return {"steps": steps, "branch": "st1_ret",
+            "result_bits": st1_bits & 0xFFFFFFFFFFFFFFFF}
+
+
+def sprite_fn459bf7(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int) -> dict:
+    """LdivWrap459bf7 fn
+    @459bf7 (slice 1558;
+    after fn459be3 ret;
+    table[24] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D): fstp
+    [esp+0Ch]=A (pop);
+    fxch st2 (ST0=D);
+    fld st0 dup; fstp
+    [esp] (pop dup D);
+    fstp [esp+20h]=D
+    (pop); call 459978
+    (quotient [esp]/
+    [esp+0Ch] = A/D
+    SEAM); fxch st2;
+    fld [esp+20h];
+    fxch st3; add
+    esp,2Ch; ret
+    result = A/D
+    (@459bf7-459c16)."""
+
+    import struct as _st
+    steps = ["fstp_store_st0_c", "fxch_st2",
+             "dup_fstp_store", "fstp_store_d_20",
+             "call459978_seam", "fxch2_fld_fxch3_ret"]
+    a0 = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    a3 = _st.unpack("<d", _st.pack(
+        "<Q", st3_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = a0 / a3
+    except ZeroDivisionError:
+        r = float("inf") if a0 != 0 else float("nan")
+    return {"steps": steps, "branch": "quotient_ret",
+            "result_bits": _st.unpack(
+                "<Q", _st.pack("<d", r))[0]}
+
+
+def sprite_fn459c17() -> dict:
+    """LdivStub459c17 fn
+    @459c17 (slice 1559;
+    after fn459bf7 ret;
+    table[25] target):
+    add esp,2Ch (frame
+    restore); int 6
+    (trap, no ret)
+    (@459c17-459c1b)."""
+
+    steps = ["add_esp_frame", "int6_trap"]
+    return {"steps": steps, "branch": "trap_int6"}
+
+
+def sprite_fn459c1c(st0_bits: int,
+                     st1_bits: int,
+                     st2_bits: int,
+                     st3_bits: int) -> dict:
+    """LdivWrap459c1c fn
+    @459c1c (slice 1560;
+    after fn459c17 int6;
+    table[26] target;
+    frame esp-2Ch;
+    entry ST0=A ST1=B
+    ST2=C ST3=D): fstp
+    [esp]=A (pop); fxch
+    st2 (ST0=D); fstp
+    [esp+0Ch]=D (pop);
+    call 459978
+    (quotient [esp]/
+    [esp+0Ch] = D/A
+    SEAM); fxch st2;
+    fld [esp+0Ch];
+    fxch st3; add
+    esp,2Ch; ret
+    result = D/A
+    (@459c1c-459c35)."""
+
+    import struct as _st
+    steps = ["fstp_store_st0", "fxch_st2",
+             "fstp_store_d", "call459978_seam",
+             "fxch2_fld_fxch3_ret"]
+    a0 = _st.unpack("<d", _st.pack(
+        "<Q", st0_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    a3 = _st.unpack("<d", _st.pack(
+        "<Q", st3_bits & 0xFFFFFFFFFFFFFFFF))[0]
+    try:
+        r = a3 / a0
+    except ZeroDivisionError:
+        r = float("inf") if a3 != 0 else float("nan")
     return {"steps": steps, "branch": "quotient_ret",
             "result_bits": _st.unpack(
                 "<Q", _st.pack("<d", r))[0]}
