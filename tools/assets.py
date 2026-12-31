@@ -55511,6 +55511,666 @@ def sprite_fn450c90_body1(objf0_word: int,
             "ret_eax": None}
 
 
+def sprite_fn450c90_body2(f4: int, f0c_word: int,
+                          seam_vtc_result: int) -> dict:
+    """Create2 BODY2
+    fn450c90 @450dcd
+    (slice 1203; after
+    body1 pass @450dcd;
+    esi=edi=obj): ebp=
+    [esi] f0ptr; edx=
+    [ebp+4] f4; eax=
+    edx*4-edx=3*f4
+    (lea/sub); edx=eax;
+    eax=0 ax=WORD
+    [ebp+0ch] f0cword
+    partial zero-ext;
+    imul edx,eax
+    v1=3*f4*word;
+    [esi+4ch]=edx v1
+    store; ebx=edx
+    shr ebx,2 LOGICAL
+    v2=v1>>2u;
+    edx=0 [esi+4ch]=
+    ebx v2 overwrite;
+    eax=[esi+4ch] v2;
+    bx=WORD[ebp+0ch]
+    PARTIAL ebx=
+    (v2&FFFF0000h)|
+    word divisor;
+    div ebx UNSIGNED
+    q/remainder;
+    edx FULL!=0:
+    eax=0 ax=bx word;
+    ecx=[esi+4ch] v2;
+    eax-=edx word-rem;
+    ecx+=eax;
+    [esi+4ch]=ecx
+    store4c adjust;
+    ==0 store4c=v2;
+    [edi+48h]=
+    store4c<<2
+    store48; fill
+    44fa50 SEAM disc
+    20B buf; indirect
+    [4731cch] SEAM
+    disc push4726b0;
+    vt [edx+0ch] on
+    [4726d0h] SEAM:
+    FULL==0 continue
+    body3 @450eb8
+    else CLEANUPC
+    unlock/frees disc
+    xor ret0
+    (@450dcd-450eb8).
+    Divisor 0=#DE."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["arith_stores"]
+    word = f0c_word & 0xFFFF
+    v1 = (3 * (f4 & 0xFFFFFFFF) * word) & 0xFFFFFFFF
+    v2 = v1 >> 2
+    divisor = (v2 & 0xFFFF0000) | word
+    if divisor == 0:
+        steps.append("divzero_trap")
+        return {"steps": steps, "branch": "divzero_trap",
+                "ret_eax": None, "store_4c": None,
+                "store_48": None}
+    rem = v2 % divisor
+    steps.append("div_adjust")
+    if rem != 0:
+        store_4c = (v2 + (word - rem)) & 0xFFFFFFFF
+    else:
+        store_4c = v2
+    store_48 = (store_4c << 2) & 0xFFFFFFFF
+    steps.append("vtc_check")
+    if (seam_vtc_result & 0xFFFFFFFF) != 0:
+        steps.append("cleanupC_zero_ret0")
+        return {"steps": steps, "branch": "cleanupC_zero",
+                "ret_eax": 0, "store_4c": store_4c,
+                "store_48": store_48}
+    steps.append("continue_body3")
+    return {"steps": steps, "branch": "continue_body3",
+            "ret_eax": None, "store_4c": store_4c,
+            "store_48": store_48}
+
+
+def sprite_fn450c90_body3(seam_vt0_result: int) -> dict:
+    """Create2 BODY3
+    fn450c90 @450eb8
+    (slice 1204;
+    completes fn450c90;
+    after body2 pass
+    @450eb8 join;
+    esi=edi=obj): ebx=
+    [esp+14h] saved
+    disc; eax=
+    [edi+40h] push ebx
+    edx=[eax] push eax
+    call [edx+3ch]
+    SEAM vt3c disc;
+    edx=&obj+44h push
+    edx eax=[edi+40h]
+    push 450220h fnptr
+    ebx=[eax] push eax
+    call [ebx] SEAM
+    vt0: eax FULL==0
+    je success
+    @450f22: push
+    4726b0h call
+    [47320ch] SEAM
+    unlock disc;
+    [edi+6ah]=
+    98070511h MAGIC
+    store; eax=edi
+    call 451200 SEAM
+    disc; eax=edi
+    exit pops ret
+    eax=OBJ (edi ptr)
+    KEPT; !=0:
+    unlock [47320ch]
+    disc; frees disc
+    ([edi]/[esi] via
+    [4731f0h]/
+    [47311ch] stores0);
+    eax=edi call
+    44dc8c disc xor
+    pops ret0
+    (@450eb8-450f45)."""
+    steps = ["vt3c_disc_vt0_check"]
+    if (seam_vt0_result & 0xFFFFFFFF) == 0:
+        steps.append("success_unlock_magic_ret_obj")
+        return {"steps": steps, "branch": "success_ret_obj",
+                "ret_eax": None, "ret_obj": True,
+                "store_6a_magic": True}
+    steps.append("cleanupD_unlock_frees_zero")
+    return {"steps": steps, "branch": "cleanupD_zero",
+            "ret_eax": 0, "ret_obj": False,
+            "store_6a_magic": False}
+
+
+def sprite_fn450f48(entry_eax: int, g_w462414: int,
+                    f3c: int, seam_timer_result: int,
+                    f5c_word: int, f66_present,
+                    f62_word: int,
+                    seam_free_result: int) -> dict:
+    """Destroy2 fn
+    @450f48 (slice 1205;
+    after fn450c90 ret
+    @450f45 + pad
+    @450f46): push ebx/
+    ecx/edx/esi/ebp;
+    ebx=eax; cmp WORD
+    [462414h] WORD==0
+    je exit @451037
+    eax=entry KEPT;
+    test eax FULL==0
+    je exit eax=0;
+    edx=[eax+38h] f38
+    push edx call
+    [473214h] SEAM
+    disc; push 1f4h
+    ecx=[ebx+3ch] f3c
+    push ecx call
+    [47321ch] SEAM
+    timer: eax FULL
+    cmp 102h je skip
+    else esi=f3c push
+    esi call [4731bch]
+    SEAM disc;
+    [ebx+3ch]=0
+    store_f3c0;
+    skip: cmp WORD
+    [ebx+5ch] f5cword
+    ==0 skip else
+    [4731cch] disc;
+    eax=[ebx+40h] push
+    esi=[eax] call
+    [esi+48h] SEAM
+    vt48 disc;
+    [47320ch] disc;
+    WORD[ebx+5ch]=0
+    store_f5c0;
+    cmp [ebx+66h] f66
+    FULL==0 skip else
+    eax=ebx call
+    [ebx+66h] SEAM
+    indirect disc;
+    cmp WORD[ebx+62h]
+    f62word WORD==0
+    je exit eax=LAST
+    seam KEPT (model
+    ret_source only);
+    else frees disc:
+    [ebx]/[ebx+4] via
+    [4731f0h]/
+    [47311ch] stores0;
+    [4731cch] disc;
+    releases [eax+8]
+    on f44/f40 disc;
+    [47320ch] disc;
+    eax=ebx call
+    44dc8c SEAM free;
+    exit pops ret
+    eax=free KEPT
+    (@450f48-45103c)."""
+    steps = ["ready_entry_gates"]
+    entry = entry_eax & 0xFFFFFFFF
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_exit_ret_entry")
+        return {"steps": steps, "branch": "notready_ret",
+                "ret_eax": entry, "store_f3c0": None,
+                "store_f5c0": None, "ret_source": "entry"}
+    if entry == 0:
+        steps.append("null_exit_ret0")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": 0, "store_f3c0": None,
+                "store_f5c0": None, "ret_source": "entry"}
+    steps.append("timer_seam")
+    store_f3c0 = (seam_timer_result & 0xFFFFFFFF) != 0x102
+    steps.append("f5c_check")
+    store_f5c0 = (f5c_word & 0xFFFF) != 0
+    if f66_present:
+        steps.append("f66_call_disc")
+    steps.append("f62_check")
+    if (f62_word & 0xFFFF) == 0:
+        steps.append("early_exit_lastseam")
+        return {"steps": steps, "branch": "early_exit",
+                "ret_eax": None, "store_f3c0": store_f3c0,
+                "store_f5c0": store_f5c0,
+                "ret_source": "last_seam"}
+    steps.append("frees_releases_free")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_free_result & 0xFFFFFFFF,
+            "store_f3c0": store_f3c0,
+            "store_f5c0": store_f5c0,
+            "ret_source": "free_seam"}
+
+
+def sprite_fn451040(entry_eax: int, entry_edx: int,
+                    g_w462414: int, f5c_word: int,
+                    seam_4516c0_result: int,
+                    f60_word: int,
+                    seam_unlock_result: int) -> dict:
+    """Start2 fn
+    @451040 (slice 1206;
+    after fn450f48 ret
+    @45103c + lea pad
+    @45103d; entry found
+    by raw scan): push
+    ebx/ecx/esi/edi;
+    ebx=eax; cmp WORD
+    [462414h] WORD==0
+    je exit @4510b8
+    eax=entry KEPT;
+    test eax FULL==0
+    je exit eax=0;
+    si=WORD[eax+5ch]
+    f5cword partial;
+    [eax+66h]=edx
+    store_f66 FULL;
+    test si WORD!=0
+    jne body @451069
+    else eax=entry
+    call 4516c0 SEAM:
+    FULL!=0 jne exit
+    eax=seam KEPT;
+    body: [4731cch]
+    lock disc; push0
+    eax=[ebx+40h] push
+    edx=[eax] call
+    [edx+34h] SEAM
+    vt34 disc;
+    eax=[ebx+40h]
+    di=WORD[ebx+60h]
+    f60word partial;
+    edx=[eax] di!=0
+    setne flag arg;
+    push flag/0/0/
+    [ebx+40h] call
+    [edx+30h] SEAM
+    vt30 disc;
+    [47320ch] SEAM
+    unlock: WORD
+    [ebx+5eh]=0 store
+    WORD[ebx+5ch]=1
+    store; exit pops
+    ret eax=unlock
+    KEPT (@451040-
+    4510bc)."""
+    steps = ["ready_entry_gates"]
+    entry = entry_eax & 0xFFFFFFFF
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_exit_ret_entry")
+        return {"steps": steps, "branch": "notready_ret",
+                "ret_eax": entry, "store_f66": None,
+                "ret_source": "entry"}
+    if entry == 0:
+        steps.append("null_exit_ret0")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": 0, "store_f66": None,
+                "ret_source": "entry"}
+    steps.append("store_f66_seam_check")
+    store_f66 = entry_edx & 0xFFFFFFFF
+    if (f5c_word & 0xFFFF) == 0:
+        steps.append("f5cclear_call4516c0")
+        if (seam_4516c0_result & 0xFFFFFFFF) != 0:
+            steps.append("early_exit_ret_seam")
+            return {"steps": steps, "branch": "early_ret",
+                    "ret_eax": (seam_4516c0_result
+                                & 0xFFFFFFFF),
+                    "store_f66": store_f66,
+                    "ret_source": "seam4516c0"}
+    steps.append("body_calls_stores")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_unlock_result & 0xFFFFFFFF,
+            "store_f66": store_f66,
+            "ret_source": "unlock_seam"}
+
+
+def sprite_fn4510c0(entry_eax: int, g_w462414: int,
+                    seam_unlock_result: int) -> dict:
+    """Stop2 fn
+    @4510c0 (slice 1207;
+    after fn451040 ret
+    @4510bc + lea pad
+    @4510bd): push ebx/
+    ecx/edx; ebx=eax;
+    cmp WORD[462414h]
+    WORD==0 je exit
+    @4510fa eax=entry
+    KEPT; test eax
+    FULL==0 je exit
+    eax=0; WORD
+    [eax+5ch]=0
+    store_f5c0;
+    push 4726b0h call
+    [4731cch] SEAM
+    lock disc; ebx=
+    [ebx+40h] f40 push
+    ebx eax=[ebx] call
+    [eax+48h] SEAM
+    vt48 disc; push
+    4726b0h call
+    [47320ch] SEAM
+    unlock; exit pops
+    ret eax=unlock
+    KEPT (@4510c0-
+    4510fd)."""
+    steps = ["ready_entry_gates"]
+    entry = entry_eax & 0xFFFFFFFF
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_exit_ret_entry")
+        return {"steps": steps, "branch": "notready_ret",
+                "ret_eax": entry, "store_f5c0": None}
+    if entry == 0:
+        steps.append("null_exit_ret0")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": 0, "store_f5c0": None}
+    steps.append("store0_lock_vt48_unlock")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_unlock_result & 0xFFFFFFFF,
+            "store_f5c0": True}
+
+
+def sprite_fn451100(entry_eax: int, g_w462414: int,
+                    f60_word: int,
+                    seam_unlock_result: int) -> dict:
+    """Start3 fn
+    @451100 (slice 1208;
+    after fn4510c0 ret
+    @4510fd + pad
+    @4510fe): push ebx/
+    ecx/edx; ebx=eax;
+    cmp WORD[462414h]
+    WORD==0 je exit
+    @451151 eax=entry
+    KEPT; test eax
+    FULL==0 je exit
+    eax=0; WORD
+    [eax+5ch]=1
+    store_f5c1;
+    push 4726b0h call
+    [4731cch] SEAM
+    lock disc; eax=
+    [ebx+40h] f40;
+    cx=WORD[ebx+60h]
+    f60word partial;
+    edx=[eax] flag=
+    (cx!=0) vt30 args
+    flag/0/0/f40 call
+    [edx+30h] SEAM
+    disc; [47320ch]
+    SEAM unlock;
+    exit pops ret
+    eax=unlock KEPT
+    (@451100-451154)."""
+    steps = ["ready_entry_gates"]
+    entry = entry_eax & 0xFFFFFFFF
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_exit_ret_entry")
+        return {"steps": steps, "branch": "notready_ret",
+                "ret_eax": entry, "store_f5c1": None,
+                "flag": None}
+    if entry == 0:
+        steps.append("null_exit_ret0")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": 0, "store_f5c1": None,
+                "flag": None}
+    steps.append("store1_lock_vt30_unlock")
+    flag = 1 if (f60_word & 0xFFFF) != 0 else 0
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_unlock_result & 0xFFFFFFFF,
+            "store_f5c1": True, "flag": flag}
+
+
+def sprite_fn451158(entry_eax: int, entry_edx: int,
+                    g_w462414: int, f5c_word: int,
+                    seam_unlock_result: int) -> dict:
+    """Dispatch fn
+    @451158 (slice 1209;
+    after fn451100 ret
+    @451154 + lea pad
+    @451155): push ebx/
+    ecx/esi; ebx=eax
+    esi=edx; cmp WORD
+    [462414h] WORD==0
+    je exit @4511b4
+    eax=entry KEPT;
+    test eax FULL==0
+    je exit eax=0;
+    test esi signed
+    jl keepsi
+    @451173 else
+    xor esi (esi>=0
+    ->0; esi_after =
+    esi if esi<0
+    else 0); cmp esi,
+    FFFFF830h (-2000)
+    signed jg f5cpath
+    @451184 else
+    eax=ebx call
+    4510c0 SEAM stop2
+    (slice 1207 fn)
+    disc jmp tail
+    @451192; f5cpath:
+    cmp WORD[ebx+5ch]
+    f5cword WORD!=0
+    jne tail else
+    eax=ebx call
+    451100 SEAM start3
+    (slice 1208 fn)
+    disc; tail: push
+    4726b0h call
+    [4731cch] SEAM
+    lock disc; push
+    esi ebx=[ebx+40h]
+    push ebx eax=
+    [ebx] call
+    [eax+3ch] SEAM
+    vt3c disc; push
+    4726b0h call
+    [47320ch] SEAM
+    unlock; exit pops
+    ret eax=unlock
+    KEPT (@451158-
+    4511b7)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["ready_entry_gates"]
+    entry = entry_eax & 0xFFFFFFFF
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_exit_ret_entry")
+        return {"steps": steps, "branch": "notready_ret",
+                "ret_eax": entry, "esi_after": None,
+                "call_branch": None}
+    if entry == 0:
+        steps.append("null_exit_ret0")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": 0, "esi_after": None,
+                "call_branch": None}
+    steps.append("esi_clamp")
+    esi = _s32(entry_edx)
+    if esi >= 0:
+        esi = 0
+    steps.append("dispatch_check")
+    if esi <= -2000:
+        call_branch = "stop2_call"
+        steps.append("stop2_call_disc")
+    elif (f5c_word & 0xFFFF) == 0:
+        call_branch = "start3_call"
+        steps.append("start3_call_disc")
+    else:
+        call_branch = "skip_call"
+        steps.append("skip_call")
+    steps.append("tail_lock_vt3c_unlock")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_unlock_result & 0xFFFFFFFF,
+            "esi_after": esi, "call_branch": call_branch}
+
+
+def sprite_fn4511b8(entry_eax: int, g_w462414: int,
+                    seam_out_dword: int) -> dict:
+    """Global-get2 fn
+    @4511b8 (slice 1210;
+    after fn451158 ret
+    @4511b7): push ebx/
+    ecx/edx sub esp,4;
+    ebx=eax; cmp WORD
+    [462414h] WORD==0
+    je zero @4511ce xor
+    eax jmp exit
+    @4511f9; test eax
+    FULL jne callpath
+    @4511d2 else zero
+    xor jmp exit;
+    callpath: push
+    4726b0h call
+    [4731cch] SEAM
+    lock disc; eax=
+    [ebx+40h]; ebx=esp
+    &out push ebx;
+    edx=[eax] push eax
+    call [edx+18h]
+    SEAM vt18 out;
+    push 4726b0h call
+    [47320ch] SEAM
+    unlock disc;
+    eax=[esp] out
+    dword; exit add
+    esp,4 pops ret
+    eax=out (@4511b8-
+    4511ff)."""
+    steps = ["ready_entry_gates"]
+    if (g_w462414 & 0xFFFF) == 0:
+        steps.append("notready_zero_ret0")
+        return {"steps": steps, "branch": "zero_ret0",
+                "ret_eax": 0}
+    if (entry_eax & 0xFFFFFFFF) == 0:
+        steps.append("null_zero_ret0")
+        return {"steps": steps, "branch": "zero_ret0",
+                "ret_eax": 0}
+    steps.append("lock_vt18_unlock_out")
+    return {"steps": steps, "branch": "call_ret",
+            "ret_eax": seam_out_dword & 0xFFFFFFFF}
+
+
+def sprite_fn451200_head(seam_vt2c_result: int) -> dict:
+    """Big-HEAD fn
+    @451200 (slice 1211;
+    after fn4511b8 ret
+    @4511ff): push ebx/
+    ecx/edx/esi/edi/ebp
+    sub esp,1ch; ebp=eax
+    entry saved; push
+    4726b0h esi=
+    [eax+48h] f48 call
+    [4731cch] SEAM
+    lock disc; pushes
+    0/&outs/f48/0/
+    [ebp+40h] disc args
+    eax=[ebp+40h]
+    edx=[eax] call
+    [edx+2ch] SEAM
+    vt2c: eax FULL
+    ==0 je body
+    @451251 else push
+    4726b0h call
+    [47320ch] SEAM
+    unlock disc jmp
+    tail @45139a
+    (@451200-451251).
+    Body @451251 is
+    slice 1212./entry
+    eax has NO FULL
+    gate here."""
+    steps = ["lock_disc_vt2c_check"]
+    if (seam_vt2c_result & 0xFFFFFFFF) != 0:
+        steps.append("vt2cfail_unlock_tail")
+        return {"steps": steps,
+                "branch": "vt2cfail_unlock_tail",
+                "ret_eax": None}
+    steps.append("continue_body")
+    return {"steps": steps, "branch": "continue_body",
+            "ret_eax": None}
+
+
+def sprite_fn451200_body1a(out_lo: int, out_hi: int,
+                           f60_word: int, f4c: int,
+                           f0e_word: int) -> dict:
+    """Big BODY1A
+    fn451200 @451251
+    (slice 1212;
+    after head pass;
+    ebp=obj): push
+    4726b0h call
+    [47320ch] SEAM
+    unlock disc;
+    edi=ebp+8 eax=esp
+    &buf ebx=[esp+10h]
+    edx=[esp+8] push
+    eax ecx=edi eax=
+    [ebp+4] call
+    451588 SEAM upper
+    (outs to buf
+    slots): eax=
+    [esp] out_lo;
+    cmp eax,[esp+8]
+    out_hi UNSIGNED
+    jae tail @451343
+    (lo>=hi -> tail);
+    cmp WORD[ebp+60h]
+    f60word WORD!=0
+    jne loop @4512ca
+    (slice 1213);
+    cmp eax, [ebp+4ch]
+    f4c UNSIGNED jae
+    skip else WORD
+    [ebp+64h]=1 store
+    store_f64;
+    eax=[ebp] f0 ebx=
+    [esp+8] esi=[esp]
+    cx=WORD[eax+0eh]
+    f0eword; ebx-=esi
+    disc; cmp cx,8h
+    WORD jne eax=0
+    else eax=80h;
+    edx=0 edi=[esp]
+    dl=al fill_dl;
+    eax=[esp+10h]
+    eax+=edi call
+    44fa50 SEAM fill
+    disc jmp tail
+    (@451251-4512ca)."""
+    steps = ["unlock_disc_call451588"]
+    lo = out_lo & 0xFFFFFFFF
+    hi = out_hi & 0xFFFFFFFF
+    if lo >= hi:
+        steps.append("lo_ge_hi_tail")
+        return {"steps": steps, "branch": "tail_direct",
+                "ret_eax": None, "store_f64": None,
+                "fill_dl": None}
+    steps.append("f60_check")
+    if (f60_word & 0xFFFF) != 0:
+        steps.append("loop_path")
+        return {"steps": steps, "branch": "loop_path",
+                "ret_eax": None, "store_f64": None,
+                "fill_dl": None}
+    steps.append("f4c_store_check")
+    store_f64 = lo < (f4c & 0xFFFFFFFF)
+    steps.append("fill_disc_tail")
+    fill_dl = 0x80 if (f0e_word & 0xFFFF) == 8 else 0
+    return {"steps": steps, "branch": "fill_tail",
+            "ret_eax": None, "store_f64": store_f64,
+            "fill_dl": fill_dl}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
