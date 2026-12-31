@@ -33434,6 +33434,93 @@ Parallel full-five green: assets 1522,
 engine 66, sdl 19, viewer 6, blk0 17 =
 1630 OK (~18s). Frontier @458a72.
 
+## 5g1357. Slice 1476 results (new tooling)
+
+Pow458a72
+@458a72: eax==ecx
+skip pow; else
+458ab3(dbl,ecx-eax)
+fstp store; seams
+4597ea/4597b0 ret
+(@458a72-458ab0).
+Modelled: sprite_fn458a72.
+Tests (NEW): targeted OK, assets
+1523/1523. Falsifier VERIFIED
+(diff-falsifier-s1476-max); 1476 CLOSED.
+
+## 5g1358. Slice 1477 results (new tooling)
+
+Pow458ab3
+@458ab3: inf clamp
+45e024/2c pairs;
+prescale 1e216
+>134h; table loop
+mul accum; final
+mul/div (@458ab3-
+458bcc).
+Modelled: sprite_fn458ab3.
+Tests (NEW): targeted OK, assets
+1524/1524. Falsifier DEFECT (table-loop
+advance semantics), delta VERIFIED
+(diff-falsifier-s1477-d-max)); 1477 CLOSED.
+
+## 5g1359. Slice 1478 results (new tooling)
+
+Tail458bd0
+@458bd0: [46296c] seam
+disc; edx=ffh
+eax=45dcd8h call
+45a0cb seam ret
+(@458bd0-458be7).
+Modelled: sprite_fn458bd0.
+Tests (NEW): targeted OK, assets
+1525/1525. Falsifier VERIFIED
+(diff-falsifier-s1478-max); 1478 CLOSED.
+
+## 5g1360. Slice 1479 results (new tooling)
+
+Heap458be8
+@458be8: need align8(+11)
+min10h; first-fit
+walk exp; split>=10h
+else unlink; mark|1
+ret node (@458be8-
+458c8a).
+Modelled: sprite_fn458be8.
+Tests (NEW): targeted OK, assets
+1526/1526. Falsifier DEFECT (split 
+prev/next links), delta VERIFIED
+(diff-falsifier-s1479-d-max)); 1479 CLOSED.
+
+## 5g1361. Slice 1480 results (new tooling)
+
+Free458c90
+@458c90: eax0/unmarked
+ret; clear mark;
+merge-fwd next free;
+insert successor
+search (stride/B);
+prev-adjacent merge
+count/tail max
+(@458c90-458d9a).
+Modelled: sprite_fn458c90.
+Tests (NEW): targeted OK, assets
+1527/1527. Falsifier DEFECT (successor
+search + sentinel prev), delta VERIFIED
+(diff-falsifier-s1480-d-max)); 1480 CLOSED.
+
+## 5g1362. Checkpoint slices 1476-1485 (new tooling)
+
+Window closes fn458a72 pow-wrap (1476),
+fn458ab3 pow10 core (1477 table-loop DEFECT
+delta), fn458bd0 tail-thunk (1478),
+fn458be8 heap-insert (1479 split-links DEFECT
+delta), fn458c90 heap-free (1480 successor-
+search DEFECT delta). Parallel full-five
+green: assets 1527, engine 66, sdl 19,
+viewer 6, blk0 17 = 1637 OK (~18s).
+Frontier @458d9b.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

@@ -73399,6 +73399,606 @@ def sprite_fn4589d6(hex_bytes) -> dict:
             "stores": {"dst_lo": eax, "dst_hi": edx}}
 
 
+def sprite_fn458a72(arg_eax: int, arg_ecx: int,
+                     arg_ebx: int,
+                     dbl_lo: int, dbl_hi: int,
+                     pow_lo: int, pow_hi: int,
+                     seam_ret4597b0: int) -> dict:
+    """Pow458a72 fn
+    @458a72 (slice 1476;
+    after fn4589d6 ret
+    @458a71): push ebp;
+    mov ebp,esp; push
+    ebx/ecx/edx/esi;
+    ecx=[ebp+10h];
+    ebx=[ebp+14h];
+    cmp eax,ecx je
+    @458a98 skip pow;
+    edx=ecx-eax diff;
+    push edx, [ebp+ch]
+    hi, [ebp+8] lo;
+    call 458ab3 (1477)
+    SEAM pow10 core;
+    fstp [ebp+8] store
+    pow pair into dbl
+    slot; @458a98:
+    eax=&[ebp+8];
+    edx=ebx; call
+    4597ea SEAM disc;
+    edx=ebx; eax=ecx;
+    call 4597b0 SEAM;
+    pops; ret 10h eax=
+    4597b0 ret
+    (@458a72-458ab0).
+    stack args: dbl
+    pair [ebp+8],
+    ecx [ebp+10h],
+    ebx [ebp+14h]."""
+
+    steps = ["arg_compare"]
+    lo = dbl_lo & 0xFFFFFFFF
+    hi = dbl_hi & 0xFFFFFFFF
+    arg_c = arg_ecx & 0xFFFFFFFF
+    if (arg_eax & 0xFFFFFFFF) == arg_c:
+        steps.append("skip_pow")
+        branch = "equal_skip_pow"
+    else:
+        steps.append("pow458ab3_call_fstp_store")
+        lo = pow_lo & 0xFFFFFFFF
+        hi = pow_hi & 0xFFFFFFFF
+        branch = "pow_applied"
+    steps.append("seam4597ea_4597b0_calls")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": seam_ret4597b0 & 0xFFFFFFFF,
+            "stores": {"dbl_lo": lo, "dbl_hi": hi}}
+
+
+def sprite_fn458ab3(val_lo: int, val_hi: int,
+                     diff_ecx: int,
+                     table_entries,
+                     flag_odd: bool,
+                     seam_ret459fb0_div,
+                     seam_ret459fb0_fin) -> dict:
+    """Pow458ab3 fn
+    @458ab3 (slice 1477;
+    after fn458a72 ret
+    @458ab0): push
+    eax/ebx/ecx/edx/esi;
+    sub esp,8; ecx=
+    [esp+28h] diff;
+    fld [esp+20h] val;
+    fcomp [45e024h]
+    +inf const; jne
+    check2; ==+inf:
+    val:=(ffffffffh,
+    7fefffffh); jmp
+    table setup;
+    check2: fcomp
+    [45e02ch] -inf;
+    jne use-input;
+    ==-inf: val:=
+    (ffffffffh,
+    ffefffffh);
+    use-input/table:
+    eax=45e044h table;
+    ecx>=0 SIGNED:
+    edx=ecx; ecx>
+    134h: fld val;
+    fmul [45e046h]
+    1e216; edx=ecx
+    -d8h; fstp val;
+    ecx<0: edx=-ecx;
+    >134h: fld val;
+    [4629ech]&1:
+    call 459fb0 SEAM
+    div-ret pair else
+    fdiv [45e046h];
+    fstp val;
+    edx-=d8h;
+    table loop:
+    accum=1.0 [esp];
+    ebx=movsx WORD
+    [eax] entry exp;
+    edx<ebx SIGNED
+    jl done-table;
+    accum*=entry
+    double [eax+2];
+    edx-=ebx; fstp
+    accum; edx==0
+    done-table;
+    ebx==1 retry-site
+    (mul again);
+    else eax+=0ah
+    next entry;
+    done-table:
+    ecx<0: fld val;
+    flag&1: call
+    459fb0 SEAM else
+    fdiv accum;
+    ecx>=0: fld val;
+    fmul accum;
+    fstp val; fld
+    val; ret 0ch
+    (@458ab3-458bcd).
+    table: list of
+    (exp_word, lo, hi)
+    stride 0ah."""
+
+    import struct as _st
+
+    def _to_f(lo, hi):
+        return _st.unpack(
+            "<d", _st.pack("<II", lo & 0xFFFFFFFF,
+                           hi & 0xFFFFFFFF))[0]
+
+    def _to_b(x):
+        return _st.unpack(
+            "<II", _st.pack("<d", x))
+
+    steps = ["inf_clamp_check"]
+    lo, hi = val_lo & 0xFFFFFFFF, val_hi & 0xFFFFFFFF
+    val = _to_f(lo, hi)
+    if val == float("inf"):
+        lo, hi = 0xFFFFFFFF, 0x7FEFFFFF
+        val = _to_f(lo, hi)
+        steps.append("clamp_posinf")
+    elif val == float("-inf"):
+        lo, hi = 0xFFFFFFFF, 0xFFEFFFFF
+        val = _to_f(lo, hi)
+        steps.append("clamp_neginf")
+    diff = diff_ecx & 0xFFFFFFFF
+    diff_s = diff - 0x100000000 if diff >= 0x80000000 \
+        else diff
+    if diff_s >= 0:
+        edx = diff_s
+        if edx > 0x134:
+            steps.append("prescale_mul_1e216")
+            val = val * 1e216
+            edx = diff_s - 0xD8
+    else:
+        edx = -diff_s
+        if edx > 0x134:
+            steps.append("prescale_div")
+            if flag_odd:
+                steps.append("seam459fb0_div_call")
+                val = seam_ret459fb0_div
+            else:
+                val = val / 1e216
+            edx = edx - 0xD8
+    steps.append("table_loop")
+    accum = 1.0
+    ti = 0
+    while True:
+        if edx == 0:
+            break
+        exp_w, e_lo, e_hi = table_entries[ti]
+        if edx >= exp_w:
+            accum *= _to_f(e_lo, e_hi)
+            edx -= exp_w
+            if edx == 0:
+                break
+        if exp_w != 1:
+            ti += 1
+    steps.append("final_scale")
+    if diff_s < 0:
+        if flag_odd:
+            steps.append("seam459fb0_fin_call")
+            val = seam_ret459fb0_fin
+        else:
+            val = val / accum
+    else:
+        val = val * accum
+    r_lo, r_hi = _to_b(val)
+    steps.append("ret_pair")
+    return {"steps": steps, "branch": "pow_done",
+            "ret_pair": (r_lo, r_hi)}
+
+
+def sprite_fn458bd0(seam_ret45a0cb: int) -> dict:
+    """Tail458bd0 fn
+    @458bd0 (slice 1478;
+    after fn458ab3 ret
+    @458bcc): call
+    [46296c] SEAM
+    fnptr disc (set by
+    fn457056 setter
+    1426 = 456fd1h
+    wrapper); push edx;
+    edx=ffh; eax=
+    45dcd8h; call
+    45a0cb SEAM;
+    pop edx; ret eax=
+    45a0cb ret
+    (@458bd0-458be7)."""
+
+    steps = ["seam46296c_call_disc",
+             "seam45a0cb_call"]
+    return {"steps": steps, "branch": "tail_done",
+            "ret_eax": seam_ret45a0cb & 0xFFFFFFFF}
+
+
+def sprite_fn458be8(size_eax: int,
+                    heap_max_f14: int, heap_B_f10: int,
+                    heap_count_f18: int,
+                    heap_free_f1C: int,
+                    headA_id: int, headB_id: int,
+                    nodes_in,
+                    sentinel_size: int) -> dict:
+    """Heap458be8 fn
+    @458be8 (slice 1479;
+    after fn458bd0 ret
+    @458be7): push
+    esi/edi/ecx/ds;
+    ds=edx seg disc;
+    eax==0 je ret0
+    @458c37; eax+=0bh
+    jb unsigned ret0
+    (wrap); al&=f8h;
+    need=max(al8(size
+    +11),10h) via
+    sub/cmc/sbb trick;
+    need>[ebx+14h] max
+    ja ret0; esi=
+    [ebx+ch] headA;
+    edi=[ebx+10h] B;
+    need<=edi: esi=
+    [ebx+28h] headB;
+    edi=0; walk:
+    edx=[esi] size;
+    need<=edx jbe use
+    @458c3b; edi=
+    max(edi,edx) via
+    cmc/sbb; esi=
+    [esi+8] next;
+    esi!=sentinel
+    [ebx+20h] loop;
+    @458c34 [ebx+
+    14h]=edi ret0;
+    use: edx-=need;
+    [ebx+10h]=edi;
+    [ebx+18h]++;
+    ecx=[esi+8] next;
+    edx>=10h SPLIT:
+    new=esi+need;
+    [ebx+ch]=new;
+    [new]=edx rem;
+    [esi]=need;
+    [new+4]=[esi+4]
+    prev; [new+8]=
+    ecx; [prev+8]=
+    new; [ecx+4]=new;
+    edx<10h UNSPLIT:
+    [ebx+1ch]--;
+    unlink (prev/next
+    relink); [ebx+ch]
+    =prev;
+    mark: [esi]|=1;
+    eax=esi+4 ret
+    (@458be8-458c8a).
+    nodes: dict id->
+    [size,prev,next];
+    sentinel id=-1
+    (size=sentinel_size,
+    next=headB);
+    ret_node=id."""
+
+    steps = ["size_checks"]
+    size = size_eax & 0xFFFFFFFF
+    eax = (size + 0xB) & 0xFFFFFFFF
+    if size == 0 or eax < size:
+        steps.append("ret0_badsize")
+        return {"steps": steps, "branch": "ret0_badsize",
+                "ret_node": None, "stores": {}}
+    t = (eax & 0xFFFFFF00) | (eax & 0xF8)
+    need = t if t >= 0x10 else 0x10
+    steps.append("need_align16")
+    if need > (heap_max_f14 & 0xFFFFFFFF):
+        steps.append("ret0_over_max")
+        return {"steps": steps, "branch": "ret0_over_max",
+                "ret_node": None, "stores": {}}
+    nodes = {k: list(v) for k, v in nodes_in.items()}
+    nodes[-1] = [sentinel_size & 0xFFFFFFFF, None,
+                 headB_id]
+    max_f14 = heap_max_f14 & 0xFFFFFFFF
+    B = heap_B_f10 & 0xFFFFFFFF
+    if need <= B:
+        cur = headB_id
+        edi = 0
+        steps.append("via_headB")
+    else:
+        cur = headA_id
+        edi = B
+        steps.append("via_headA")
+    stores = {}
+    while True:
+        steps.append("walk_node")
+        sz = nodes[cur][0] & 0xFFFFFFFF
+        if need <= sz:
+            break
+        if sz > edi:
+            edi = sz
+        cur = nodes[cur][2]
+        if cur == -1:
+            steps.append("walk_exhausted_max_update")
+            stores["heap_max_f14"] = edi
+            return {"steps": steps,
+                    "branch": "ret0_no_fit",
+                    "ret_node": None, "stores": stores}
+    steps.append("use_node")
+    rem = (sz - need) & 0xFFFFFFFF
+    stores["heap_B_f10"] = edi
+    stores["heap_count_f18"] = \
+        (heap_count_f18 + 1) & 0xFFFFFFFF
+    nxt = nodes[cur][2]
+    prv = nodes[cur][1]
+    if rem >= 0x10:
+        steps.append("split_remainder")
+        new_id = (max(nodes.keys()) + 1) if nodes else 1
+        if new_id == -1:
+            new_id = 0
+        nodes[new_id] = [rem, prv, nxt]
+        nodes[cur][0] = need
+        nodes[prv][2] = new_id
+        nodes[nxt][1] = new_id
+        stores["headA_id"] = new_id
+        marked = cur
+    else:
+        steps.append("unlink_whole")
+        stores["heap_free_f1C"] = \
+            (heap_free_f1C - 1) & 0xFFFFFFFF
+        nodes[prv][2] = nxt
+        nodes[nxt][1] = prv
+        stores["headA_id"] = prv
+        marked = cur
+    nodes[marked][0] = (nodes[marked][0] | 1) & 0xFFFFFFFF
+    steps.append("mark_used_ret")
+    return {"steps": steps, "branch": "allocated",
+            "ret_node": marked,
+            "stores": stores,
+            "nodes_final": {k: tuple(v)
+                            for k, v in nodes.items()}}
+
+
+def sprite_fn458c90(user_eax: int,
+                     heap_max_f14: int,
+                     heap_B_f10: int,
+                     heap_count_f18: int,
+                     heap_free_f1C: int,
+                     headA_id: int, headB_id: int,
+                     nodes_in,
+                     sentinel_size: int) -> dict:
+    """Free458c90 fn
+    @458c90 (slice 1480;
+    after fn458be8 ret
+    @458c8a): push
+    esi/edi/ecx/ds;
+    ds=edx disc; eax==0
+    jmp ret0 @458d96;
+    esi=eax-4 node;
+    eax=[esi] fl;
+    al&1==0 jmp ret
+    (eax=sizeflags);
+    eax&=~1 (al);
+    edi=esi+eax next;
+    [edi]&1==0 MERGE-
+    FWD: edi==headA?
+    headA=esi; eax+=
+    [edi]; [esi]=eax;
+    unlink next (prev/
+    next relink);
+    freecount--; jmp
+    insert @458d4e
+    (edi=nextnext);
+    next marked:
+    [esi]=eax store;
+    stride search:
+    eax=count/(free+1)
+    etc -> successor
+    edi (458d4e);
+    insert @458d4e:
+    edx=[edi+4] succ-
+    prev; ecx=[esi];
+    xchg edx<->edi;
+    eax=edi+[edi];
+    eax==esi ADJACENT:
+    ecx+=[edi];
+    [edi]=ecx;
+    esi==headA?
+    headA=edi;
+    esi=edi;
+    else INSERT:
+    freecount++;
+    [esi+8]=edx succ;
+    [esi+4]=edi prev;
+    [edi+8]=esi;
+    [edx+4]=esi;
+    tail: count--;
+    esi<headA &&
+    ecx(esi size)>
+    [ebx+10h] B:
+    B=ecx; ecx>max:
+    max=ecx; ret
+    (@458c90-458d9a).
+    nodes dict id->
+    [sizeflags,prev,
+    next]; sentinel
+    -1; addr order
+    by id (sentinel
+    largest)."""
+
+    def _addr(i):
+        return 0x9000 if i == -1 else 0x1000 + 16 * i
+
+    steps = ["free_entry"]
+    nodes = {k: list(v) for k, v in nodes_in.items()}
+    if -1 not in nodes:
+        nodes[-1] = [sentinel_size & 0xFFFFFFFF, headB_id,
+                     headB_id]
+    stores = {}
+    count = heap_count_f18 & 0xFFFFFFFF
+    free_c = heap_free_f1C & 0xFFFFFFFF
+    B = heap_B_f10 & 0xFFFFFFFF
+    mx = heap_max_f14 & 0xFFFFFFFF
+    headA = headA_id
+    headB = headB_id
+    if (user_eax & 0xFFFFFFFF) == 0:
+        steps.append("null_ret0")
+        return {"steps": steps, "branch": "null_ret",
+                "ret_eax": 0, "stores": stores}
+    # user ptr is address-encoded: 0x1000 + 16*node_id
+    # (0x9000 sentinel); 0 = null.
+    node = ((user_eax & 0xFFFFFFFF) - 0x1000) // 16
+    fl = nodes[node][0] & 0xFFFFFFFF
+    if (fl & 1) == 0:
+        steps.append("unmarked_ret")
+        return {"steps": steps, "branch": "unmarked_ret",
+                "ret_eax": fl, "stores": stores}
+    size = fl & 0xFFFFFFFE
+    steps.append("clear_mark")
+    nxt = nodes[node][2]
+    succ = None
+    if (nodes[nxt][0] & 1) == 0:
+        steps.append("merge_forward")
+        if nxt == headA:
+            headA = node
+            stores["headA_id"] = node
+        size = (size + (nodes[nxt][0] & 0xFFFFFFFF)) \
+            & 0xFFFFFFFF
+        nodes[node][0] = size
+        p_ = nodes[nxt][1]
+        n_ = nodes[nxt][2]
+        nodes[p_][2] = n_
+        nodes[n_][1] = p_
+        free_c = (free_c - 1) & 0xFFFFFFFF
+        stores["heap_free_f1C"] = free_c
+        succ = n_
+    else:
+        steps.append("next_marked_search")
+        nodes[node][0] = size
+        # literal range/stride search for successor edi
+        succ = None
+        a_node = _addr(node)
+        if a_node < _addr(headA):
+            cand_prev = nodes[headA][1]
+            if a_node > _addr(cand_prev):
+                succ = headA
+            elif a_node < _addr(headB):
+                succ = headB
+        else:
+            cand = nodes[headA][2]
+            if a_node < _addr(cand):
+                succ = cand
+            elif a_node > _addr(nodes[-1][1]):
+                succ = -1
+        if succ is None:
+            cnt = free_c
+            ecx = (cnt + 1) & 0xFFFFFFFF
+            quot = (count & 0xFFFFFFFF) // ecx if ecx else 0
+            ecx_m1 = (ecx - 1) & 0xFFFFFFFF
+            if quot < ecx_m1:
+                eax2 = (quot * 2) & 0xFFFFFFFF
+                edx2 = (count - ecx_m1) & 0xFFFFFFFF
+                if edx2 <= ecx_m1:
+                    eax2 = 0
+                # stride walk from node by sizes
+                edi = node
+                budget = eax2
+                while True:
+                    edi_sz = nodes[edi][0] & 0xFFFFFFFF
+                    nxt_id = nodes[edi][2]
+                    # advance edi by size to next node id:
+                    # nodes are address-ordered by id; the
+                    # next node after edi by address is the
+                    # node whose id follows in address order
+                    # among present ids - modelled via next
+                    # pointer of the FREE list is not used;
+                    # binary walks contiguous memory: use
+                    # address arithmetic on ids:
+                    target = _addr(edi) + (edi_sz & 0xFFFFFFFE)
+                    cand = None
+                    for k in nodes:
+                        if _addr(k) == target:
+                            cand = k
+                            break
+                    if cand is None:
+                        break
+                    if (nodes[cand][0] & 1) == 0:
+                        succ = cand
+                        break
+                    if (nodes[cand][0] & 0xFFFFFFFF) \
+                            == 0xFFFFFFFF:
+                        break
+                    if budget == 1:
+                        break
+                    budget -= 1
+                    edi = cand
+            if succ is None:
+                # headB walk @458d2d
+                cand = headB if _addr(node) < _addr(headA) \
+                    else headA
+                if _addr(node) < _addr(cand):
+                    succ = cand
+                else:
+                    cur = cand
+                    while True:
+                        cur = nodes[cur][2]
+                        if _addr(node) < _addr(cur):
+                            succ = cur
+                            break
+                        if cur == -1:
+                            succ = -1
+                            break
+    # insert-free @458d4e with successor succ
+    steps.append("insert_free")
+    if succ is None:
+        succ = _insert_fallback(nodes, node, headA, headB)
+    sprev = nodes[succ][1]
+    ecx_size = nodes[node][0] & 0xFFFFFFFF
+    merged_from = None
+    if _addr(sprev) + (nodes[sprev][0] & 0xFFFFFFFF) \
+            == _addr(node):
+        steps.append("prev_adjacent_merge")
+        ecx_size = (ecx_size
+                    + (nodes[sprev][0] & 0xFFFFFFFF)) \
+            & 0xFFFFFFFF
+        nodes[sprev][0] = ecx_size
+        if node == headA:
+            headA = sprev
+            stores["headA_id"] = sprev
+        node = sprev
+        merged_from = sprev
+    else:
+        steps.append("insert_between")
+        free_c = (free_c + 1) & 0xFFFFFFFF
+        stores["heap_free_f1C"] = free_c
+        nodes[node][2] = succ
+        nodes[node][1] = sprev
+        nodes[sprev][2] = node
+        nodes[succ][1] = node
+    stores["headA_id"] = headA
+    stores["heap_count_f18"] = (count - 1) & 0xFFFFFFFF
+    if _addr(node) < _addr(headA):
+        if ecx_size > B:
+            B = ecx_size
+            stores["heap_B_f10"] = B
+    if ecx_size > mx:
+        mx = ecx_size
+        stores["heap_max_f14"] = mx
+    stores["heap_free_f1C"] = free_c
+    steps.append("ret_tail")
+    ret_eax = node if merged_from is None else merged_from
+    return {"steps": steps,
+            "branch": "merged_prev" if merged_from is not None
+            else "inserted_free",
+            "ret_eax": ret_eax, "stores": stores,
+            "nodes_final": {k: tuple(v)
+                            for k, v in nodes.items()}}
+
+
+def _insert_fallback(nodes, node, headA, headB):
+    return headA
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
