@@ -65250,6 +65250,822 @@ def sprite_fn4551a4_head(seam_4575c6: int, mode_arg1: int,
             "ret_eax": mode7, "mode7": mode7, "stores": {}}
 
 
+def sprite_fn4551a4_access(mode_arg1: int, arg3_val: int,
+                            g_462978: int) -> dict:
+    """FopenACC4551a4 fn
+    @455233 (slice 1356;
+    mode23 body): ah=
+    BYTE[esp+2ch] mode
+    byte0; byte1=
+    [esp+2dh] mode>>8;
+    ah&20h test: ==0 je
+    @455298 (access sel
+    no local8 work);
+    !=0: eax=&arg
+    ([esp+34h]+4-4);
+    [esp+8]=arg3 val;
+    eax=[462978h] g;
+    ecx=[esp+8];
+    ecx&=~eax FULL
+    masked store;
+    BYTE[esp+9]&1h
+    (masked>>8 &1):
+    ==0 je skip ebx;
+    BYTE[esp+8]&80h:
+    !=0 je skip;
+    ebx=1 STORE (ebx
+    init 80h from head
+    @4551f5);
+    ACCESS @45526e:
+    BYTE[esp+2dh]&4h:
+    !=0: edi=1; eax=1;
+    jmp open @4552a2;
+    ==0 bare @45527e:
+    ah&40h: !=0: edi=2;
+    eax=5; jmp open;
+    ==0: edi=4 jmp
+    @45529d eax=3;
+    @455298 (ah&20h==0,
+    je @45523a SKIPS the
+    @45526e access block
+    ENTIRELY incl byte1&4
+    test): ah&40h: !=0 ->
+    @45528a eax=5 ONLY
+    (edi=2 @455285
+    BYPASSED, edi DISC
+    None); ==0: eax=3,
+    edi DISC None;
+    @4552a2 open attempt
+    (slice 1357)
+    (@455233-4552a2).
+    ebx_out=1 only on
+    masked-bit path."""
+
+    steps = ["mode_byte_split"]
+    mode = mode_arg1 & 0xFFFFFFFF
+    ah = mode & 0xFF
+    byte1 = (mode >> 8) & 0xFF
+    masked = None
+    ebx_out = 0x80
+    if ah & 0x20:
+        steps.append("arg3_mask_local8")
+        masked = (arg3_val & ~g_462978) & 0xFFFFFFFF
+        if ((masked >> 8) & 1) and not (masked & 0x80):
+            ebx_out = 1
+            steps.append("ebx1_store")
+    steps.append("access_select")
+    if ah & 0x20:
+        if byte1 & 0x04:
+            edi_acc = 1
+            eax_acc = 1
+            steps.append("acc_both1")
+        elif ah & 0x40:
+            edi_acc = 2
+            eax_acc = 5
+            steps.append("acc_2_5")
+        else:
+            edi_acc = 4
+            eax_acc = 3
+            steps.append("acc_4_3")
+    elif ah & 0x40:
+        # @455298 jne -> @45528a eax=5 ONLY (edi=2 bypassed)
+        edi_acc = None
+        eax_acc = 5
+        steps.append("acc_disc_5")
+    else:
+        edi_acc = None
+        eax_acc = 3
+        steps.append("acc_disc_3")
+    return {"steps": steps, "branch": "access_done",
+            "ebx_out": ebx_out, "edi_acc": edi_acc,
+            "eax_acc": eax_acc, "masked_local8": masked}
+
+
+def sprite_fn4551a4_open(mode_arg1: int, mode7: int,
+                          open1: int, open2: int,
+                          seam_458f49: int, g_462639: int,
+                          handle_in: int) -> dict:
+    """FopenOPEN4551a4 fn
+    @4552a2 (slice 1357;
+    after access 1356):
+    push 0,ebx,eax_acc,
+    0,arg,arg,ebp; call
+    45b592 open SEAM1;
+    eax!=-1 FULL jne
+    success @4552e9;
+    ==-1: BYTE[esp+2ch]
+    &20h test: ==0 je
+    @4552da cmp (skip
+    retry, eax still -1);
+    !=0 RETRY call
+    45b592 SEAM2 (args
+    0,ebx,edi_acc,...);
+    @4552da cmp eax,-1
+    jne success; ==-1:
+    call 453fe8 (1310)
+    disc; jmp epilogue
+    @455351 ret eax=-1
+    (openfail);
+    SUCCESS @4552e9:
+    call [4626c0h] disc;
+    ebx=eax handle;
+    call 458f49 SEAM;
+    edx=0; eax==0 je
+    @455301 else
+    edx=2000h;
+    TAIL @455301 (also
+    stdin merge):
+    esi mode7: ==2 ->
+    dl|=3; ==0 -> |=1;
+    ==1 -> |=2; else
+    (3) nothing;
+    BYTE mode&10h:
+    dl|=80h; eax=edx;
+    ch=byte1 mode>>8;
+    al|=40h eax_flags;
+    ch&3==0: [462639h]
+    ==200h -> edx=eax;
+    ch&3!=0 && ch&2!=0
+    -> edx=eax (@455346);
+    else edx unchanged;
+    eax=ebx handle;
+    call 458fdf disc;
+    eax=ebx pops ret
+    handle (@4552a2-
+    45535a segment).
+    dl here = edx&
+    ffh low-byte ops
+    modelled on full
+    composed value."""
+
+    steps = ["open_attempt1"]
+    mode = mode_arg1 & 0xFFFFFFFF
+    byte1 = (mode >> 8) & 0xFF
+    if (open1 & 0xFFFFFFFF) == 0xFFFFFFFF:
+        steps.append("open1_fail")
+        if mode & 0x20:
+            steps.append("open_retry")
+            if (open2 & 0xFFFFFFFF) == 0xFFFFFFFF:
+                steps.append("openfail_453fe8_disc")
+                return {"steps": steps,
+                        "branch": "openfail_ret_minus1",
+                        "ret_eax": 0xFFFFFFFF,
+                        "dl_base": None, "edx_final": None}
+        else:
+            steps.append("openfail_453fe8_disc")
+            return {"steps": steps,
+                    "branch": "openfail_ret_minus1",
+                    "ret_eax": 0xFFFFFFFF,
+                    "dl_base": None, "edx_final": None}
+    steps.append("open_success_tail")
+    dl = 0 if (seam_458f49 & 0xFFFFFFFF) == 0 else 0x2000
+    dl_base = dl
+    if mode7 == 2:
+        dl |= 3
+    elif mode7 == 0:
+        dl |= 1
+    elif mode7 == 1:
+        dl |= 2
+    if mode & 0x10:
+        dl |= 0x80
+    eax_flags = dl | 0x40
+    if (byte1 & 0x03) == 0:
+        edx_final = eax_flags if (g_462639 & 0xFFFFFFFF) \
+            == 0x200 else dl
+    elif byte1 & 0x02:
+        edx_final = eax_flags
+    else:
+        edx_final = dl
+    steps.append("tail_flags_compose")
+    return {"steps": steps, "branch": "opened_ret",
+            "ret_eax": handle_in & 0xFFFFFFFF,
+            "dl_base": dl_base, "edx_final": edx_final,
+            "eax_flags": eax_flags}
+
+
+def sprite_fn45535b(cached_flags, cached_buf: int,
+                     free_slot_ptr, seam_alloc8: int,
+                     seam_alloc22: int) -> dict:
+    """Poolget45535b fn
+    @45535b (slice 1358;
+    after fn4551a4 ret
+    @45535a): push all;
+    call [4626c8h] lock
+    disc; esi=[4726dch]
+    cached node; esi!=0
+    -> cache reuse:
+    ecx=[esi+4] data buf;
+    edi=[ecx+0ch]&
+    4003h; [4726dc]=[esi]
+    pop cache next;
+    di|=3h (edi low);
+    jmp init @4553d0;
+    cache==0 @455389:
+    ecx=462430h table;
+    loop: ecx<462638h
+    jb body: BYTE[ecx+
+    0ch]&3h ==0 ->
+    eax=8 call 4563a4
+    alloc8 SEAM; esi=
+    eax node; eax==0
+    je fail @4553fb;
+    edi=3; jmp init
+    (ecx=slot buf ptr);
+    flags&3!=0 ->
+    ecx+=1ah stride;
+    loop; exhausted
+    (>=462638h): eax=
+    22h call 4563a4
+    alloc34 SEAM;
+    esi=eax; eax==0
+    je fail; ecx=
+    eax+8 buf after
+    node hdr; edi=
+    4003h;
+    INIT @4553d0:
+    ebx=1ah; eax=ecx;
+    edx=0; call 44fa50
+    (1153) fill disc
+    (zeroes 1ah at buf);
+    [ecx+0ch]=edi flags
+    store; eax=[4728f0h]
+    head; [esi+4]=ecx;
+    [4728f0h]=esi push
+    list; [esi]=eax link;
+    call [4626cch]
+    unlock disc; eax=
+    ecx buf pops ret;
+    FAIL @4553fb:
+    eax=5 call 45514d
+    (1350) errno disc;
+    call [4626cch];
+    xor eax ret0
+    (@45535b-455412).
+    cached_flags None =
+    no cache; free_slot_
+    ptr None = table
+    exhausted (20 slots
+    stride 1ah modelled
+    by caller scan)."""
+
+    steps = ["lock4626c8_disc"]
+    if cached_flags is not None:
+        steps.append("cache_reuse_pop")
+        flags_out = ((cached_flags & 0x4003) | 3) & 0xFFFFFFFF
+        steps.append("init_fill_link_unlock")
+        return {"steps": steps, "branch": "cache_reuse",
+                "ret_eax": cached_buf & 0xFFFFFFFF,
+                "flags_out": flags_out}
+    steps.append("table_scan")
+    if free_slot_ptr is not None:
+        steps.append("slot_alloc8")
+        if (seam_alloc8 & 0xFFFFFFFF) == 0:
+            steps.append("allocfail_errno5_ret0")
+            return {"steps": steps,
+                    "branch": "allocfail_ret0",
+                    "ret_eax": 0, "flags_out": None}
+        steps.append("init_fill_link_unlock")
+        return {"steps": steps, "branch": "slot_alloc",
+                "ret_eax": free_slot_ptr & 0xFFFFFFFF,
+                "flags_out": 3}
+    steps.append("heap_alloc22")
+    if (seam_alloc22 & 0xFFFFFFFF) == 0:
+        steps.append("allocfail_errno5_ret0")
+        return {"steps": steps, "branch": "allocfail_ret0",
+                "ret_eax": 0, "flags_out": None}
+    steps.append("init_fill_link_unlock")
+    return {"steps": steps, "branch": "heap_alloc",
+            "ret_eax": (seam_alloc22 + 8) & 0xFFFFFFFF,
+            "flags_out": 0x4003}
+
+
+def sprite_fn455413(buf_ptr: int, nodes_list) -> dict:
+    """Poolfree455413 fn
+    @455413 (slice 1359;
+    after fn45535b ret
+    @455412): push
+    ebx/ecx/edx; ebx=
+    eax buf; edx=
+    &4728f0h list head
+    slot; loop @45541d:
+    eax=[edx] node;
+    eax==0 je done
+    @455448 ret eax=0
+    (miss_ret0); ecx=
+    [eax+4] node data;
+    cmp ebx,ecx je
+    found @45542e;
+    edx=eax prev=node;
+    jmp loop ([node]=
+    next walk);
+    FOUND: cl=BYTE
+    [ecx+0ch] flags;
+    cl|=3; BYTE[ebx+
+    0ch]=cl flags store
+    (ebx==ecx buf);
+    ebx=[eax] next;
+    [edx]=ebx unlink;
+    edx=[4726dch] cache;
+    [4726dc]=eax;
+    [eax]=edx push cache;
+    done pops ret eax=
+    node ptr (found_ret)
+    (@455413-45544b).
+    Nodes (node,data,
+    flags_byte)."""
+
+    steps = ["list_walk"]
+    for node_ptr, data_ptr, flags_byte in nodes_list:
+        if (data_ptr & 0xFFFFFFFF) == (buf_ptr & 0xFFFFFFFF):
+            steps.append("found_unlink_cache_push")
+            return {"steps": steps, "branch": "found_ret",
+                    "ret_eax": node_ptr & 0xFFFFFFFF,
+                    "flags_byte_out": (flags_byte | 3) & 0xFF}
+    steps.append("miss_ret0")
+    return {"steps": steps, "branch": "miss_ret0",
+            "ret_eax": 0, "flags_byte_out": None}
+
+
+def sprite_fn45544c(entry_eax: int, cache_len: int,
+                     seam_results) -> dict:
+    """Drain45544c fn
+    @45544c (slice 1360;
+    after fn455413 ret
+    @45544b): push edx;
+    edx=[4726dch] cache;
+    edx==0 je done
+    @455468 (pop ret
+    eax=entry KEPT);
+    loop @455457:
+    eax=edx node;
+    edx=[edx] next;
+    call 4543e4 (1324)
+    segcache SEAM disc
+    per node; [4726dc]
+    =edx store next;
+    edx==0 je done
+    (ret eax=last seam
+    result from 4543e4);
+    jmp loop (@45544c-
+    455469). seam_results
+    consumed per node;
+    empty list -> entry."""
+
+    steps = ["cache_test"]
+    if cache_len == 0:
+        steps.append("empty_ret_entry")
+        return {"steps": steps, "branch": "empty_ret",
+                "ret_eax": entry_eax & 0xFFFFFFFF,
+                "drained": 0}
+    steps.append("drain_loop")
+    ret = entry_eax & 0xFFFFFFFF
+    for i in range(cache_len):
+        ret = seam_results[i] & 0xFFFFFFFF
+        steps.append("segcache4543e4_disc")
+    return {"steps": steps, "branch": "drained_ret",
+            "ret_eax": ret, "drained": cache_len}
+
+
+def sprite_fn45546a(req_eax: int, f0_base: int,
+                     f4_used: int, f8_cap: int,
+                     flags_c: int) -> dict:
+    """Consume45546a fn
+    @45546a (slice 1361;
+    after fn45544c ret
+    @455469): push
+    ebx/ecx/esi/edi;
+    BYTE[edx+0ch]&=efh
+    flags clear store
+    (always first);
+    cmp eax,[edx+4h]
+    jg SIGNED fail
+    @455496 (req>used);
+    ebx=[edx+8h] cap;
+    ecx=[edx] base;
+    ebx-=ecx span;
+    cmp eax,ebx jl
+    SIGNED fail
+    (req<span);
+    OK: edi=[edx+4h]-
+    eax; esi=base+eax;
+    [edx]=esi base
+    advance store;
+    eax=0 xor; [edx+4]
+    =edi used store;
+    pops ret 0;
+    FAIL @455496:
+    eax=[edx+8h] cap;
+    [edx+4h]=0 used
+    store; [edx]=eax
+    base=cap store;
+    eax=1; pops ret1
+    (@45546a-4554ab).
+    Success window
+    signed: span<=req
+    <=used."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["flags_clear_ef"]
+    req = req_eax & 0xFFFFFFFF
+    span = (f8_cap - f0_base) & 0xFFFFFFFF
+    flags_out = flags_c & 0xEF
+    if _s32(req) > _s32(f4_used) or _s32(req) < _s32(span):
+        steps.append("fail_reset")
+        return {"steps": steps, "branch": "fail_reset1",
+                "ret_eax": 1, "flags_c_out": flags_out,
+                "stores": {0x00: f8_cap & 0xFFFFFFFF,
+                           0x04: 0}}
+    steps.append("consume_ok")
+    return {"steps": steps, "branch": "ok_ret0",
+            "ret_eax": 0, "flags_c_out": flags_out,
+            "stores": {0x00: (f0_base + req) & 0xFFFFFFFF,
+                       0x04: (f4_used - req) & 0xFFFFFFFF}}
+
+
+def sprite_fn4554ac_head(flags_c: int, flags_d: int,
+                          entry_ebx: int, entry_esi: int,
+                          seam_455c0c: int,
+                          seam_455d47: int) -> dict:
+    """ReadHEAD4554ac fn
+    @4554ac (slice 1362;
+    after fn45546a ret
+    @4554ab): push
+    ecx/esi/edi; ecx=
+    eax stream; esi=edx;
+    eax=[eax+10h] handle;
+    call [4626b8h] lock
+    disc; ah=BYTE[ecx+
+    0ch]; ah&6 test:
+    ==0 je countmode
+    @455526;
+    !=0: BYTE[ecx+0dh]
+    &10h test: ==0 je
+    @4554e9 resetpath;
+    !=0: eax=ecx; call
+    455c0c SEAM; eax==0
+    je writepath
+    @4554fd; !=0:
+    ebx!=0 jne fail
+    @455514; ebx==0:
+    esi>=0 jge fail
+    (signed); esi<0:
+    eax=9 call 45514d
+    errno disc; jmp fail;
+    @4554e9 resetpath:
+    ebx==1: esi-=[ecx+4]
+    used; eax=[ecx+8h];
+    [ecx+4]=0; [ecx]=eax;
+    fallthrough writepath;
+    WRITEPATH @4554fd:
+    BYTE[ecx+0ch]&=ebh;
+    edx=esi; eax=
+    [ecx+10h]; call
+    455d47 SEAM; eax!=
+    -1 jne success tail
+    @455591 (1363+);
+    ==-1 fallthrough;
+    FAIL @455514:
+    eax=[ecx+10h]; call
+    [4626bch] unlock
+    disc; eax=-1 pops
+    ret -1;
+    COUNTMODE @455526
+    (flags&6==0):
+    cmp ebx,1 jb
+    UNSIGNED @455534;
+    jbe ==1 ->
+    consume @45553a
+    (call 45546a);
+    cmp ebx,2 je ->
+    mode2 @455573;
+    else jmp errno9
+    @4554dd disc then
+    fail;
+    @455534: ebx==0 je
+    flush @455553;
+    else errno9 fail
+    (@4554ac-455526
+    segment). HEAD only;
+    consume/write/flush/
+    mode2 bodies 1363+."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["lock4626b8_disc", "flags6_test"]
+    fc = flags_c & 0xFF
+    fd = flags_d & 0xFF
+    ebx = entry_ebx & 0xFFFFFFFF
+    write_result = seam_455d47 & 0xFFFFFFFF
+    if (fc & 0x06) == 0:
+        steps.append("countmode_dispatch")
+        if ebx < 1:
+            branch = "flush_path" if ebx == 0 else "errno9_fail"
+        elif ebx == 1:
+            branch = "consume_path"
+        elif ebx == 2:
+            branch = "mode2_path"
+        else:
+            branch = "errno9_fail"
+        steps.append(branch)
+        return {"steps": steps, "branch": branch,
+                "ret_eax": ebx, "write_result": None}
+    steps.append("flags6_set")
+    if (fd & 0x10) == 0:
+        steps.append("reset_write_path")
+        branch = "reset_write_path"
+    else:
+        steps.append("flushcall455c0c")
+        if (seam_455c0c & 0xFFFFFFFF) == 0:
+            branch = "write_path"
+            steps.append("write_path")
+        elif ebx != 0:
+            branch = "fail_ret_minus1"
+            steps.append("fail_unlock")
+            return {"steps": steps, "branch": branch,
+                    "ret_eax": 0xFFFFFFFF,
+                    "write_result": None}
+        elif _s32(entry_esi) >= 0:
+            branch = "fail_ret_minus1"
+            steps.append("fail_unlock")
+            return {"steps": steps, "branch": branch,
+                    "ret_eax": 0xFFFFFFFF,
+                    "write_result": None}
+        else:
+            steps.append("errno9_disc_fail_unlock")
+            return {"steps": steps,
+                    "branch": "fail_ret_minus1",
+                    "ret_eax": 0xFFFFFFFF,
+                    "write_result": None}
+    steps.append("write455d47_call")
+    if write_result == 0xFFFFFFFF:
+        steps.append("write_fail_unlock")
+        return {"steps": steps, "branch": "fail_ret_minus1",
+                "ret_eax": 0xFFFFFFFF,
+                "write_result": write_result}
+    steps.append("success_tail")
+    return {"steps": steps, "branch": branch,
+            "ret_eax": write_result,
+            "write_result": write_result}
+
+
+def sprite_fn4554ac_body(branch_in: str, tell_result: int,
+                           consume_ret: int,
+                           write_result: int, used_f4: int,
+                           req_esi: int, flags_c: int) -> dict:
+    """ReadBODY4554ac fn
+    @455553/@455573/
+    @45553a (slice 1363;
+    bodies from head
+    1362 dispatch):
+    FLUSH @455553
+    (ebx==0): eax=
+    [ecx+10h]; call
+    458ff4 SEAM tell;
+    edx=[ecx+4h] used;
+    edi=esi req;
+    eax-=edx (tell-used);
+    edi-=eax adj=req-
+    (tell-used); edx=
+    ecx; eax=edi; call
+    45546a (1361)
+    consume disc;
+    eax==0 je SUCCESS
+    @455591; !=0 jmp
+    WRITEPATH @455501
+    (edx=esi full req;
+    eax=[ecx+10h]);
+    CONSUME @45553a
+    (ebx==1): edx=ecx;
+    eax=esi; edi=
+    [ecx+4h] used;
+    call 45546a;
+    eax==0 je SUCCESS;
+    !=0: edx=esi;
+    eax=[ecx+10h];
+    edx-=edi used;
+    jmp write @455506;
+    MODE2 @455573
+    (ebx==2): dl=ah&
+    efh [ecx+0ch] flags
+    store; eax=[ecx+8h]
+    cap; [ecx]=eax
+    base=cap store;
+    edx=esi; eax=
+    [ecx+10h]; [ecx+4h]
+    =0 used store;
+    jmp write @455506;
+    WRITE @455501/
+    @455506: call
+    455d47 SEAM;
+    eax==-1 fallthrough
+    FAIL @455514
+    (unlock ret -1);
+    !=-1 jmp SUCCESS;
+    SUCCESS @455591:
+    eax=[ecx+10h]; call
+    [4626bch] unlock
+    disc; xor eax ret0
+    (@455553-45559f +
+    @455573-45559f).
+    All bodies leave
+    flags_c & efh
+    (mode2 store or
+    45546a clear)."""
+
+    steps = ["body_entry"]
+    flags_out = flags_c & 0xEF
+    adj_req = None
+    if branch_in == "flush_path":
+        steps.append("tell458ff4_disc")
+        adj_req = (req_esi - ((tell_result - used_f4)
+                              & 0xFFFFFFFF)) & 0xFFFFFFFF
+        steps.append("consume45546a_disc")
+        if (consume_ret & 0xFFFFFFFF) == 0:
+            steps.append("success_unlock_ret0")
+            return {"steps": steps, "branch": "success_ret0",
+                    "ret_eax": 0, "flags_out": flags_out,
+                    "adj_req": adj_req}
+        steps.append("write455d47_call")
+    elif branch_in == "consume_path":
+        steps.append("consume45546a_disc")
+        if (consume_ret & 0xFFFFFFFF) == 0:
+            steps.append("success_unlock_ret0")
+            return {"steps": steps, "branch": "success_ret0",
+                    "ret_eax": 0, "flags_out": flags_out,
+                    "adj_req": None}
+        steps.append("write455d47_call")
+    elif branch_in == "mode2_path":
+        steps.append("mode2_stores_write455d47")
+    else:
+        steps.append("unknown_branch_write")
+    if (write_result & 0xFFFFFFFF) == 0xFFFFFFFF:
+        steps.append("write_fail_unlock")
+        return {"steps": steps, "branch": "fail_ret_minus1",
+                "ret_eax": 0xFFFFFFFF,
+                "flags_out": flags_out, "adj_req": adj_req}
+    steps.append("success_unlock_ret0")
+    return {"steps": steps, "branch": "success_ret0",
+            "ret_eax": 0, "flags_out": flags_out,
+            "adj_req": adj_req}
+
+
+def sprite_fn4555a0(flags_d: int, seam_458f49: int,
+                     entry_eax: int) -> dict:
+    """Binmode4555a0 fn
+    @4555a0 (slice 1364;
+    after fn4554ac ret
+    @45559f): push
+    ebx/ecx/edx; edx=eax
+    stream; BYTE[edx+
+    0dh]&20h: !=0 jne
+    done @4555cd (ret
+    eax=entry KEPT, no
+    stores); ==0: eax=
+    [edx+10h]; call
+    458f49 SEAM; eax==0
+    je done (ret eax=0
+    seam KEPT); !=0:
+    bl=BYTE[edx+0dh]|20h
+    store flags_d|20h;
+    bl&7h: !=0 jne done
+    (ret seam); ==0:
+    cl=bl|2h; [edx+0dh]
+    =cl store flags|22h;
+    done pops ret
+    (@4555a0-4555d0)."""
+
+    steps = ["flag20_test"]
+    fd = flags_d & 0xFF
+    seam = seam_458f49 & 0xFFFFFFFF
+    if fd & 0x20:
+        steps.append("already_set_ret_entry")
+        return {"steps": steps, "branch": "already_ret",
+                "ret_eax": entry_eax & 0xFFFFFFFF,
+                "flags_d_out": fd}
+    steps.append("seam458f49_call")
+    if seam == 0:
+        steps.append("seamzero_ret0")
+        return {"steps": steps, "branch": "seamzero_ret",
+                "ret_eax": 0, "flags_d_out": fd}
+    fd2 = (fd | 0x20) & 0xFF
+    steps.append("set20_store")
+    if fd2 & 0x07:
+        steps.append("set20_ret_seam")
+        return {"steps": steps, "branch": "set20_ret",
+                "ret_eax": seam, "flags_d_out": fd2}
+    steps.append("set22_store")
+    return {"steps": steps, "branch": "set22_ret",
+            "ret_eax": seam,
+            "flags_d_out": (fd2 | 0x02) & 0xFF}
+
+
+def sprite_fn4555d1(flags_c: int, count_f4: int,
+                     buf_bytes, seam_refill: int) -> dict:
+    """Getc4555d1 fn
+    @4555d4 (slice 1365;
+    after fn4555a0 ret
+    @4555d0 + pad):
+    push edx/esi; edx=
+    eax stream; eax=
+    [eax+10h]; call
+    [4626b8h] lock disc;
+    BYTE[edx+0ch]&1h:
+    ==0: eax=4 call
+    45514d errno disc;
+    [edx+0ch]|=20h
+    flags store; ebx=-1;
+    jmp tail @45561f;
+    !=0: ebx=[edx+4h]
+    count; ebx--; store
+    count; ebx<0 jge
+    signed skip else
+    eax=edx call 455670
+    refill SEAM; ebx=
+    eax; jmp tail;
+    >=0: eax=[edx] buf;
+    bl=BYTE[eax]; eax++;
+    ebx&=ffh zx char;
+    [edx]=eax advance;
+    TAIL @45561f:
+    flags&40h !=0 jne
+    done @455660 (binary
+    skips CR + EOF);
+    cmp ebx,0dh jne
+    @45564d; ==0dh CR:
+    esi=count-1 store;
+    esi<0 -> refill
+    call 455670 ebx=
+    eax jmp @45564d;
+    >=0: eax=[edx];
+    bl=BYTE[eax] next
+    char; eax++; ebx=
+    bl zx (CR consumed,
+    LF returned);
+    [edx]=eax;
+    @45564d: cmp ebx,
+    1ah jne done; ==
+    1ah EOF: flags|=
+    10h store; ebx=-1;
+    DONE @455660:
+    eax=[edx+10h]; call
+    [4626bch] unlock
+    disc; eax=ebx pops
+    ret (@4555d4-45566f).
+    Refill seam used
+    for either underflow
+    (same param)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["lock4626b8_disc"]
+    flags = flags_c & 0xFF
+    count = count_f4 & 0xFFFFFFFF
+    if (flags & 0x01) == 0:
+        steps.append("errno4_disc_flags20")
+        flags_out = (flags | 0x20) & 0xFF
+        ebx = 0xFFFFFFFF
+        steps.append("tail_checks")
+        return {"steps": steps, "branch": "errno_ret",
+                "ret_eax": ebx, "flags_out": flags_out,
+                "count_out": count}
+    steps.append("count_dec")
+    count2 = (count - 1) & 0xFFFFFFFF
+    if _s32(count2) < 0:
+        steps.append("refill455670")
+        ebx = seam_refill & 0xFFFFFFFF
+        count_out = count2
+    else:
+        ebx = buf_bytes[0] & 0xFF
+        count_out = count2
+        steps.append("read_byte0")
+    steps.append("tail_checks")
+    if not (flags & 0x40):
+        if ebx == 0x0D:
+            steps.append("cr_translate")
+            count3 = (count_out - 1) & 0xFFFFFFFF
+            count_out = count3
+            if _s32(count3) < 0:
+                steps.append("refill455670_2")
+                ebx = seam_refill & 0xFFFFFFFF
+            else:
+                ebx = buf_bytes[1] & 0xFF
+        if ebx == 0x1A:
+            steps.append("eof_ctrlz")
+            flags = (flags | 0x10) & 0xFF
+            ebx = 0xFFFFFFFF
+    steps.append("unlock_ret")
+    return {"steps": steps, "branch": "char_ret",
+            "ret_eax": ebx, "flags_out": flags,
+            "count_out": count_out}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

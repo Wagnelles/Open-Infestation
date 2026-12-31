@@ -31407,6 +31407,206 @@ slicing completion. Next:
 fn4551a4 access @455233
 (1356), open/epilogue after.
 
+## 5g1225. Slice 1356 results (new tooling)
+
+FopenACC4551a4
+@455233: ah&20h ->
+arg3 local8 &=~[462978h];
+bit8&!bit7 -> ebx=1
+(else 80h); access:
+byte1&4 ->1/1,
+ah&40h ->2/5, else
+4/3 (disc on 20h==0
+path) (@455233-
+4552a2). Modelled:
+sprite_fn4551a4_access.
+Tests (NEW): targeted OK, assets
+1403/1403. Falsifier DEFECTS x2 (455298
+entry) fixed model+test, delta
+VERIFIED (diff-falsifier-s1356-d-max));
+1356 CLOSED.
+
+## 5g1226. Slice 1357 results (new tooling)
+
+FopenOPEN4551a4
+@4552a2: 45b592 open;
+-1&&mode&20h retry;
+still -1 -> 453fe8
+disc ret-1; success:
+458f49 dl base 0/2000h,time
+mode7 or-bits, &10h
+80h, al|=40h, ch gates
+(@4552a2-45535a).
+Modelled: sprite_fn4551a4_open.
+Tests (NEW): targeted OK, assets
+1404/1404 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1357-max); 1357 CLOSED.
+
+## 5g1227. Slice 1358 results (new tooling)
+
+Poolget45535b
+@45535b: [4626c8h] lock;
+cache [4726dch]!=0 ->
+reuse (flags&4003|3);
+else table scan
+462430h stride1ah
+(flags&3==0: alloc8
+node, flags3); exhausted
+alloc22h heap (flags
+4003h); init fill/link/
+unlock ret buf;
+alloc fail errno5 ret0
+(@45535b-455412).
+Modelled: sprite_fn45535b.
+Tests (NEW): targeted OK, assets
+1405/1405 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1358-max); 1358 CLOSED.
+
+## 5g1228. Slice 1359 results (new tooling)
+
+Poolfree455413
+@455413: walk [4728f0h]
+list [node] next;
+data [node+4]==buf
+-> flags|3 store,
+unlink, push cache
+[4726dc], ret node;
+miss ret0
+(@455413-45544b).
+Modelled: sprite_fn455413.
+Tests (NEW): targeted OK, assets
+1406/1406 (7.4s). Falsifier VERIFIED
+(diff-falsifier-s1359-max); 1359 CLOSED.
+
+## 5g1229. Slice 1360 results (new tooling)
+
+Drain45544c
+@45544c: cache
+[4726dch]==0 -> ret
+entry KEPT; else loop
+4543e4 segcache disc
+per node, ret last
+seam (@45544c-455469).
+Modelled: sprite_fn45544c.
+Tests (NEW): targeted OK, assets
+1407/1407 (7.9s). Falsifier VERIFIED
+(diff-falsifier-s1360-max); 1360 CLOSED.
+
+## 5g1230. Slice 1361 results (new tooling)
+
+Consume45546a
+@45546a: flags[c]&=efh;
+req>used jg fail;
+req<span(cap-base)
+jl fail (signed);
+ok: base+=req,
+used-=req ret0;
+fail: base=cap,
+used=0 ret1
+(@45546a-4554ab).
+Modelled: sprite_fn45546a.
+Tests (NEW): targeted OK, assets
+1408/1408. Falsifier VERIFIED
+(diff-falsifier-s1361-max); first-cmp
+signed pin added, delta
+VERIFIED (diff-falsifier-s1361-d-max));
+1361 CLOSED.
+
+## 5g1231. Slice 1362 results (new tooling)
+
+ReadHEAD4554ac
+@4554ac: [4626b8h] lock;
+flags&6==0 -> countmode
+(0 flush/1 consume/
+2 mode2/else errno9);
+flags&6!=0: byteD&10h
+==0 reset-write; !=0
+455c0c seam gates
+(ebx/esi signed);
+455d47 write seam
+(@4554ac-455526).
+Modelled: sprite_fn4554ac_head.
+Tests (NEW): targeted OK, assets
+1409/1409. Falsifier VERIFIED
+(diff-falsifier-s1362-max); steps pin added, delta
+VERIFIED (diff-falsifier-s1362-d-max));
+1362 CLOSED.
+
+## 5g1232. Slice 1363 results (new tooling)
+
+ReadBODY4554ac
+@455553 flush: tell
+458ff4 disc, adj req
+consume45546a disc;
+0 succ else write;
+consume @45553a same;
+mode2 @455573 stores
++write; write -1 fail
+unlock ret-1 else
+success ret0
+(@45553a-45559f).
+Modelled: sprite_fn4554ac_body.
+Tests (NEW): targeted OK, assets
+1410/1410 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1363-max); 1363 CLOSED.
+
+## 5g1233. Slice 1364 results (new tooling)
+
+Binmode4555a0
+@4555a0: flagsD&20h
+!=0 ret entry;
+458f49 seam==0 ret0;
+else |=20h; &7==0
+-> |=22h; ret seam
+(@4555a0-4555d0).
+Modelled: sprite_fn4555a0.
+Tests (NEW): targeted OK, assets
+1411/1411. Falsifier VERIFIED
+(diff-falsifier-s1364-max); mask07 pin added, delta
+VERIFIED (diff-falsifier-s1364-d-max));
+1364 CLOSED.
+
+## 5g1234. Slice 1365 results (new tooling)
+
+Getc4555d1
+@4555d4: [4626b8h] lock;
+flags&1==0 -> errno4,
+flags|=20h ret-1;
+else count dec; <0
+refill455670 seam;
+zx char; tail: &40h
+binary skip; CR ->
+next char (count
+dec, <0 refill2);
+1ah text -> |=10h
+ret-1 (@4555d4-45566f).
+Modelled: sprite_fn4555d1.
+Tests (NEW): targeted OK, assets
+1412/1412. Falsifier R1 DEFECT
+(binary skips EOF @45564d too;
+EOF moved inside text block),
+delta VERIFIED (diff-falsifier-s1365-d-max));
+1365 CLOSED.
+
+## 5g1235. Checkpoint slices 1356-1365 (new tooling)
+
+Checkpoint contents:
+- fn4551a4 access (1356, @455298-entry
+DEFECT delta x2) + open/tail (1357)
+- fn45535b pool-get (1358), fn455413
+pool-release (1359)
+- fn45544c drain (1360), fn45546a consume
+(1361, signed-cmp pin delta)
+- fn4554ac head (1362, steps-pin delta)
++ body (1363)
+- fn4555a0 binmode (1364, mask07 pin delta)
+- fn4555d1 getc (1365, binary-EOF DEFECT
+delta)
+Parallel full-five OK 18.0s: assets 1412,
+engine 66, sdl 19, viewer 6, blk0 17 = 1520.
+Gates: TECHNICAL PASS | INTEGRATION PASS |
+SEMANTIC PASS | FALSIFICATION PASS.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
