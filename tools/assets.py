@@ -81611,6 +81611,126 @@ def sprite_fn45b2ce(seam_ret: int) -> dict:
             "ret_eax": seam_ret & 0xFFFFFFFF}
 
 
+def sprite_fn45b2d4(seam_ret: int) -> dict:
+    """IatJmp45b2d4 fn
+    @45b2d4 (slice 1671):
+    jmp DWORD PTR
+    [4731c4h] tail-jump
+    (@45b2d4-45b2d9)."""
+
+    return {"steps": ["jmp_iat_4731c4"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b2da(seam_ret: int) -> dict:
+    """IatJmp45b2da fn
+    @45b2da (slice 1672):
+    jmp DWORD PTR
+    [4731c0h] tail-jump
+    (@45b2da-45b2df)."""
+
+    return {"steps": ["jmp_iat_4731c0"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b2e0(seam_ret: int) -> dict:
+    """IatJmp45b2e0 fn
+    @45b2e0 (slice 1673):
+    jmp DWORD PTR
+    [473208h] tail-jump
+    (@45b2e0-45b2e5)."""
+
+    return {"steps": ["jmp_iat_473208"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b2e6(seam_ret: int) -> dict:
+    """IatJmp45b2e6 fn
+    @45b2e6 (slice 1674):
+    jmp DWORD PTR
+    [473220h] tail-jump
+    (@45b2e6-45b2eb)."""
+
+    return {"steps": ["jmp_iat_473220"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b2ec(seam_ret: int) -> dict:
+    """IatJmp45b2ec fn
+    @45b2ec (slice 1675):
+    jmp DWORD PTR
+    [4731d8h] tail-jump
+    (@45b2ec-45b2f1)."""
+
+    return {"steps": ["jmp_iat_4731d8"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b2f2(seam_ret: int) -> dict:
+    """IatJmp45b2f2 fn
+    @45b2f2 (slice 1676):
+    jmp DWORD PTR
+    [473224h] tail-jump
+    (@45b2f2-45b2f7)."""
+
+    return {"steps": ["jmp_iat_473224"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b2f8(seam_ret: int) -> dict:
+    """IatJmp45b2f8 fn
+    @45b2f8 (slice 1677):
+    jmp DWORD PTR
+    [4731f8h] tail-jump
+    (@45b2f8-45b2fd)."""
+
+    return {"steps": ["jmp_iat_4731f8"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b2fe(seam_ret: int) -> dict:
+    """IatJmp45b2fe fn
+    @45b2fe (slice 1678):
+    jmp DWORD PTR
+    [4731ech] tail-jump
+    (@45b2fe-45b303)."""
+
+    return {"steps": ["jmp_iat_4731ec"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b304(seam_ret: int) -> dict:
+    """IatJmp45b304 fn
+    @45b304 (slice 1679):
+    jmp DWORD PTR
+    [4731d0h] tail-jump
+    (@45b304-45b309)."""
+
+    return {"steps": ["jmp_iat_4731d0"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
+def sprite_fn45b30a(seam_ret: int) -> dict:
+    """IatJmp45b30a fn
+    @45b30a (slice 1680):
+    jmp DWORD PTR
+    [473218h] tail-jump
+    (@45b30a-45b30f)."""
+
+    return {"steps": ["jmp_iat_473218"],
+            "branch": "iat_tail_ret",
+            "ret_eax": seam_ret & 0xFFFFFFFF}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default

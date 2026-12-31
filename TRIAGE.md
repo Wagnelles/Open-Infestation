@@ -36570,6 +36570,34 @@ Parallel full-five: assets
 viewer 6, blk0 17 = 1816
 green (~19s timed).
 
+## 5g1563. Slices 1671-1680 results (new tooling)
+
+IAT jmp thunk batch:
+45b2d4, 45b2da, 45b2e0, 45b2e6, 45b2ec, 45b2f2, 45b2f8, 45b2fe, 45b304, 45b30a.
+Each: jmp [IAT] tail
+6B FF25; 1 test method
+pins all (batch-of-10,
+owner-approved).
+Modelled: sprite_fn45b2d4, sprite_fn45b2da, sprite_fn45b2e0, sprite_fn45b2e6, sprite_fn45b2ec, sprite_fn45b2f2, sprite_fn45b2f8, sprite_fn45b2fe, sprite_fn45b304, sprite_fn45b30a.
+Tests (NEW): targeted OK, assets
+1709/1709. Falsifier VERIFIED (10 parallel
+per-stub: diff-falsifier-s1671-max, diff-falsifier-s1672-max, diff-falsifier-s1673-max, diff-falsifier-s1674-max, diff-falsifier-s1675-max, diff-falsifier-s1676-max, diff-falsifier-s1677-max, diff-falsifier-s1678-max, diff-falsifier-s1679-max, diff-falsifier-s1680-max);
+1671-1680 CLOSED.
+
+## 5g1564. Checkpoint slices 1671-1680 (new tooling)
+
+Batch of 10 IAT jmp
+thunks VERIFIED by 10
+parallel per-stub
+falsifiers (own bytes +
+own scoped mutant each):
+45b2d4/2da/2e0/2e6/2ec/
+2f2/2f8/2fe/304/30a.
+Parallel full-five: assets
+1709, engine 66, sdl 19,
+viewer 6, blk0 17 = 1817
+green (~19s timed).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
