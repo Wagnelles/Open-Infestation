@@ -27496,6 +27496,208 @@ before any integration. Next:
 clip-top-x-esi @44fe56
 (1163+).
 
+## 5g1013. Slice 1163 results (new tooling)
+
+Line-clip TOP-X-ESI44fc18
+@44fe56 (MIRROR s1162 on
+esi): b0<=boundx signed
+skip; den=A14-C2==0
+store0; else prod=
+(boundx-A14)*(B4-A10)
+idiv trunc result=A10+q
+store b2=ax b0=boundx
+(@44fe56-44fec6).
+Modelled: sprite_fn44fc18_clip_top_x_esi.
+Tests (NEW): targeted OK, assets
+1210/1210 (7.2s). Falsifier VERIFIED
+R1 model bug (prod subtrahend A14
+vs C2) fixed model+test, delta
+diff-falsifier-s1163-d-max; 1163
+CLOSED.
+
+## 5g1014. Slice 1164 results (new tooling)
+
+Line-clip Y-ECX44fc18
+@44fec6: a2>=r2w signed
+skip; den=A10-B4==0
+store0; else prod=
+(R0HI-A10)*(C2-A14)
+idiv trunc result=A14+q
+store a0=ax a2=r2w
+(@44fec6-44ff3b).
+Modelled: sprite_fn44fc18_clip_y_ecx.
+Tests (NEW): targeted OK, assets
+1211/1211 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1164-max); 1164 CLOSED.
+
+## 5g1015. Slice 1165 results (new tooling)
+
+Line-clip Y-ESI44fc18
+@44ff3b (MIRROR s1164 on
+esi): b2>=r2w signed
+skip; den=B4-A10==0
+store0; else prod=
+(A14-C2)*(R0HI-B4)
+idiv trunc result=C2+q
+store b0=ax b2=r2w
+(@44ff3b-44ffad).
+Modelled: sprite_fn44fc18_clip_y_esi.
+Tests (NEW): targeted OK, assets
+1212/1212 (7.7s). Falsifier VERIFIED
+R1 pin-gap (den0 C2=0) fixed
+test-only, delta
+diff-falsifier-s1165-d-max; 1165
+CLOSED.
+
+## 5g1016. Slice 1166 results (new tooling)
+
+Line-clip BOTTOM-Y44fc18
+@44ffad: sarA<=boundy
+signed skip; den=B4-A10
+==0 store0; else prod=
+(boundy-B4)*(A14-C2)
+idiv trunc result=C2+q
+store a0=ax a2=boundy
+(@44ffad-45000b).
+Modelled: sprite_fn44fc18_clip_bottom_y_ecx.
+Tests (NEW): targeted OK, assets
+1213/1213 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1166-max, pins
+audited); 1166 CLOSED.
+
+## 5g1017. Slice 1167 results (new tooling)
+
+Line-clip BOTTOM-Y-ESI
+44fc18 @45000b (MIRROR
+s1166 on esi): sarB<=
+boundy signed skip;
+den=A10-B4==0 store0;
+else prod=(boundy-A10)
+*(C2-A14) idiv trunc
+result=A14+q store
+b0=ax b2=boundy
+(@45000b-450069).
+Modelled: sprite_fn44fc18_clip_bottom_y_esi.
+Tests (NEW): targeted OK, assets
+1214/1214 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1167-max); 1167 CLOSED.
+
+## 5g1018. Slice 1168 results (new tooling)
+
+Line-clip FINISH44fc18
+@450069: 44b1f8 seam
+draw1 ax==0 WORD fail0
+ret0; draw2 ax==0 WORD
+fail0; else ret1
+(@450069-45009b).
+Fn44fc18 COMPLETE
+(s1158-1168). Modelled:
+sprite_fn44fc18_finish.
+Tests (NEW): targeted OK, assets
+1215/1215 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1168-max); 1168 CLOSED.
+Fn44fc18 COMPLETE (s1158-1168).
+
+## 5g1019. Slice 1169 results (new tooling)
+
+Interp-helper45009c
+@45009c: ebx==ecx FULL
+ret0; else result=esi
++trunc(((arg-ebx)*
+(edx-esi))/(ecx-ebx))
+idiv ret4 (@45009c-
+4500be). Modelled:
+sprite_fn45009c.
+Tests (NEW): targeted OK, assets
+1216/1216 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s1169-max, WORD pin
+audited); 1169 CLOSED.
+
+## 5g1020. Slice 1170 results (new tooling)
+
+COM-init HEAD450240
+@450240: 44ab90 seam
+store[4726cch]; 443208
+seam store[4726c8h]
+==0 FULL 44ad44 seam
+jmp tail ret kept;
+else [4726d4h]=0
+WORD[462414h]=0
+45b580 seam!=0 reporter
+ret kept; vt1 [ebp+18h]
+seam!=0 release disc
+[4726d0h]=0 reporter
+ret kept (@450240-
+45031a). Modelled:
+sprite_fn450240_head.
+Tests (NEW): targeted OK, assets
+1217/1217 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1170-max, FULL pin
+audited); 1170 CLOSED.
+
+## 5g1021. Slice 1171 results (new tooling)
+
+COM-init BODY1-450240
+@45031a: 44fa50 seam
+fill disc 20B; vt2
+[edx+0ch] seam FULL
+!=0 release disc
+[4726d0h]=0 reporter
+ret kept; ==0 body2
+(@45031a-450382).
+Modelled: sprite_fn450240_body1.
+Tests (NEW): targeted OK, assets
+1218/1218 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1171-max); 1171 CLOSED.
+
+## 5g1022. Slice 1172 results (new tooling)
+
+COM-init BODY2-450240
+@450382: 44fa50 seam
+fill disc; struct
+build disc; vt3
+[esi+38h] seam FULL
+==0 WORD[462414h]=1
+success ret0; else
+releases disc clears
+[4726d4h]/[4726d0h]
+reporter ret kept
+(@450382-45042c).
+Fn450240 COMPLETE
+(s1170-1172). Modelled:
+sprite_fn450240_body2.
+Tests (NEW): targeted OK, assets
+1219/1219 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1172-max); 1172 CLOSED.
+Fn450240 COMPLETE (s1170-1172).
+
+## 5g1023. Checkpoint 1163-1172 (parallel full-five)
+
+Slices 1163-1172 verified &
+committed: fn44fc18
+clip-top-x-esi (1163
+prod-subtrahend delta-
+fixed), clip-y-ecx,
+clip-y-esi (1165 den0
+pin delta-fixed),
+clip-bottom-y-ecx,
+clip-bottom-y-esi,
+clip finish (fn44fc18
+COMPLETE s1158-1168),
+fn45009c, fn450240
+head+body1+body2
+(COMPLETE).
+Suites (parallel, 17.9s):
+assets 1219, engine 66, sdl 19,
+viewer 6, blk0 17 (1327 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn450430 shutdown
+@450430 (1173+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

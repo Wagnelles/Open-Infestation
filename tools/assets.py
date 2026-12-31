@@ -53282,6 +53282,654 @@ def sprite_fn44fc18_clip_top_x(a0w: int, boundx: int,
             "result": result, "den": den}
 
 
+def sprite_fn44fc18_clip_top_x_esi(b0w: int, boundx: int,
+                                   c4_dword: int,
+                                   c10_dword: int,
+                                   ce_dword: int,
+                                   c2_dword: int) -> dict:
+    """Line-clip TOP-X-ESI
+    @44fe56 (slice 1163;
+    after clip-top-x
+    @44fe56 join; MIRROR
+    of slice 1162 on esi
+    elem): ebp=[esp+5ch]
+    boundx; eax=movsx
+    WORD[esi] cmp eax,
+    ebp signed jle skip
+    @44fec6 (b0<=boundx);
+    eax=[esp+10h] sar ->
+    [esp+3ch] A10; edx=
+    [esp+4] raw; ebp=
+    [esp+2] sar C2 ->
+    [esp+30h]; eax=
+    [esp+0eh] sar A14;
+    edx=sar(c4) B4;
+    ebp=A14-C2 den jne
+    interp else eax=0
+    den0 store0; interp:
+    ebp=A10-B4 edx=
+    boundx-A14 imul prod
+    =(boundx-A14)*(B4-
+    A10) sign via [esp+
+    1ch]; ebp=C2-A14
+    den2; eax=edx sar
+    edx,1fh idiv ebp q
+    trunc0; eax+=A10
+    result; WORD[esi+2]
+    =ax; WORD[esi]=
+    boundx lo16
+    (@44fe56-44fec6)."""
+
+    def _s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    def _sar32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["topx_esi_check"]
+    if _s16(b0w) <= boundx:
+        steps.append("skip_no_clip")
+        return {"steps": steps, "branch": "skip_no_clip",
+                "ret_eax": None, "clipped": False,
+                "new_b0w": b0w & 0xFFFF,
+                "new_b2w": None, "result": None,
+                "den": None}
+    steps.append("interp_clip")
+    b4 = _sar32(c4_dword) >> 16
+    a10 = _sar32(c10_dword) >> 16
+    a14 = _sar32(ce_dword) >> 16
+    c2 = _sar32(c2_dword) >> 16
+    den = a14 - c2
+    if den == 0:
+        steps.append("den0_zero")
+        result = 0
+    else:
+        prod = (boundx - a14) * (b4 - a10)
+        den2 = c2 - a14
+        q = abs(prod) // abs(den2)
+        if (prod < 0) != (den2 < 0):
+            q = -q
+        result = a10 + q
+        steps.append("idiv_interp")
+    steps.append("clip_store")
+    return {"steps": steps, "branch": "clipped",
+            "ret_eax": None, "clipped": True,
+            "new_b0w": boundx & 0xFFFF,
+            "new_b2w": result & 0xFFFF,
+            "result": result, "den": den}
+
+
+def sprite_fn44fc18_clip_y_ecx(a2w: int, r2w: int,
+                               r_dword0: int, c4_dword: int,
+                               c10_dword: int, ce_dword: int,
+                               c2_dword: int) -> dict:
+    """Line-clip Y-ECX
+    @44fec6 (slice 1164;
+    after top-x-esi block
+    @44fec6 join): ax=
+    WORD[ecx+2] cmp ax,
+    WORD[ebx+2] signed
+    jge skip @44ff3b
+    (a2>=r2w); eax=[esp
+    +0eh] sar -> [esp+
+    14h] A14; edx=[esp+2]
+    raw; ebp=[esp+4] sar
+    -> [esp] B4; ebp=
+    [ebx] sar -> [esp+
+    2ch] R0HI; eax=[esp
+    +10h] sar A10;
+    edx=sar(c2) C2;
+    ebp=A10-B4 den jne
+    interp else eax=0
+    den0 store0; interp:
+    ebp=A14 edx=C2-A14
+    -> [esp+1ch]; edx=
+    R0HI-A10 imul prod
+    =(R0HI-A10)*(C2-A14);
+    ebp=B4-A10 den2;
+    eax=edx sar edx,1fh
+    idiv ebp q trunc0;
+    eax+=A14 result;
+    WORD[ecx]=ax;
+    WORD[ecx+2]=WORD
+    [ebx+2] (@44fec6-
+    44ff3b)."""
+
+    def _s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    def _sar32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["yclip_check"]
+    if _s16(a2w) >= _s16(r2w):
+        steps.append("skip_no_clip")
+        return {"steps": steps, "branch": "skip_no_clip",
+                "ret_eax": None, "clipped": False,
+                "new_a0w": None,
+                "new_a2w": a2w & 0xFFFF,
+                "result": None, "den": None}
+    steps.append("interp_clip")
+    b4 = _sar32(c4_dword) >> 16
+    a10 = _sar32(c10_dword) >> 16
+    a14 = _sar32(ce_dword) >> 16
+    c2 = _sar32(c2_dword) >> 16
+    r0hi = _sar32(r_dword0) >> 16
+    den = a10 - b4
+    if den == 0:
+        steps.append("den0_zero")
+        result = 0
+    else:
+        prod = (r0hi - a10) * (c2 - a14)
+        den2 = b4 - a10
+        q = abs(prod) // abs(den2)
+        if (prod < 0) != (den2 < 0):
+            q = -q
+        result = a14 + q
+        steps.append("idiv_interp")
+    steps.append("clip_store")
+    return {"steps": steps, "branch": "clipped",
+            "ret_eax": None, "clipped": True,
+            "new_a0w": result & 0xFFFF,
+            "new_a2w": r2w & 0xFFFF,
+            "result": result, "den": den}
+
+
+def sprite_fn44fc18_clip_y_esi(b2w: int, r2w: int,
+                               r_dword0: int, c2_dword: int,
+                               ce_dword: int, c10_dword: int,
+                               c4_dword: int) -> dict:
+    """Line-clip Y-ESI
+    @44ff3b (slice 1165;
+    after y-ecx block
+    @44ff3b join; MIRROR
+    of slice 1164 on esi
+    elem): ax=WORD[esi+2]
+    cmp ax,WORD[ebx+2]
+    signed jge skip
+    @44ffad (b2>=r2w);
+    eax=[esp+2] sar ->
+    [esp+50h] C2; ebp=
+    [esp+0eh] raw; edx=
+    [esp+10h] sar ->
+    [esp+40h] A10;
+    edx=[ebx] sar ->
+    [esp+20h] R0HI;
+    eax=[esp+4] sar B4
+    edx=eax; ebp=sar
+    (A14); edx=B4-A10
+    den jne interp else
+    eax=0 den0 store0;
+    interp: edx=[esp+
+    50h](C2) ebp=A14-C2
+    edx=ebp ebp=R0HI-
+    B4 imul prod=
+    (A14-C2)*(R0HI-B4);
+    ebp=A10-B4 den2;
+    eax=edx sar edx,1fh
+    idiv ebp q trunc0;
+    eax+=C2 result;
+    WORD[esi]=ax;
+    WORD[esi+2]=WORD
+    [ebx+2] b2=r2w
+    (@44ff3b-44ffad)."""
+
+    def _s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    def _sar32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["yclip_esi_check"]
+    if _s16(b2w) >= _s16(r2w):
+        steps.append("skip_no_clip")
+        return {"steps": steps, "branch": "skip_no_clip",
+                "ret_eax": None, "clipped": False,
+                "new_b0w": None,
+                "new_b2w": b2w & 0xFFFF,
+                "result": None, "den": None}
+    steps.append("interp_clip")
+    c2 = _sar32(c2_dword) >> 16
+    a14 = _sar32(ce_dword) >> 16
+    a10 = _sar32(c10_dword) >> 16
+    b4 = _sar32(c4_dword) >> 16
+    r0hi = _sar32(r_dword0) >> 16
+    den = b4 - a10
+    if den == 0:
+        steps.append("den0_zero")
+        result = 0
+    else:
+        prod = (a14 - c2) * (r0hi - b4)
+        den2 = a10 - b4
+        q = abs(prod) // abs(den2)
+        if (prod < 0) != (den2 < 0):
+            q = -q
+        result = c2 + q
+        steps.append("idiv_interp")
+    steps.append("clip_store")
+    return {"steps": steps, "branch": "clipped",
+            "ret_eax": None, "clipped": True,
+            "new_b0w": result & 0xFFFF,
+            "new_b2w": r2w & 0xFFFF,
+            "result": result, "den": den}
+
+
+def sprite_fn44fc18_clip_bottom_y_ecx(a_dword: int,
+                                       boundy: int,
+                                       c2_dword: int,
+                                       ce_dword: int,
+                                       c10_dword: int,
+                                       c4_dword: int) -> dict:
+    """Line-clip BOTTOM-Y
+    @44ffad (slice 1166;
+    after y-esi block
+    @44ffad join): eax=
+    [ecx] sar cmp eax,
+    edi(boundy) signed
+    jle skip @45000b
+    (sarA<=boundy); eax=
+    [esp+2] sar -> [esp
+    +38h] C2; ebp=[esp
+    +0eh] sar A14; edx=
+    [esp+10h] sar ->
+    [esp+4ch] A10; eax=
+    [esp+4] sar B4
+    edx=eax; edx=B4-A10
+    den jne interp else
+    eax=0 den0 store0;
+    interp: ebp=A14-C2;
+    edx=boundy-B4 imul
+    prod=(boundy-B4)*
+    (A14-C2); ebp=A10-B4
+    den2; eax=edx sar
+    edx,1fh idiv ebp q
+    trunc0; eax+=C2
+    result; WORD[ecx]
+    =ax; WORD[ecx+2]=di
+    boundy lo16
+    (@44ffad-45000b)."""
+
+    def _s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    def _sar32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["bottomy_check"]
+    if (_sar32(a_dword) >> 16) <= boundy:
+        steps.append("skip_no_clip")
+        return {"steps": steps, "branch": "skip_no_clip",
+                "ret_eax": None, "clipped": False,
+                "new_a0w": None,
+                "new_a2w": None, "result": None,
+                "den": None}
+    steps.append("interp_clip")
+    c2 = _sar32(c2_dword) >> 16
+    a14 = _sar32(ce_dword) >> 16
+    a10 = _sar32(c10_dword) >> 16
+    b4 = _sar32(c4_dword) >> 16
+    den = b4 - a10
+    if den == 0:
+        steps.append("den0_zero")
+        result = 0
+    else:
+        prod = (boundy - b4) * (a14 - c2)
+        den2 = a10 - b4
+        q = abs(prod) // abs(den2)
+        if (prod < 0) != (den2 < 0):
+            q = -q
+        result = c2 + q
+        steps.append("idiv_interp")
+    steps.append("clip_store")
+    return {"steps": steps, "branch": "clipped",
+            "ret_eax": None, "clipped": True,
+            "new_a0w": result & 0xFFFF,
+            "new_a2w": boundy & 0xFFFF,
+            "result": result, "den": den}
+
+
+def sprite_fn44fc18_clip_bottom_y_esi(b_dword: int,
+                                      boundy: int,
+                                      c2_dword: int,
+                                      ce_dword: int,
+                                      c10_dword: int,
+                                      c4_dword: int) -> dict:
+    """Line-clip BOTTOM-Y-ESI
+    @45000b (slice 1167;
+    after bottom-y-ecx
+    @45000b join; MIRROR
+    of slice 1166 on esi
+    elem): eax=[esi] sar
+    cmp eax,edi(boundy)
+    signed jle skip
+    @450069 (sarB<=
+    boundy); eax=[esp
+    +0eh] sar -> [esp
+    +0ch] A14; ebp=
+    [esp+2] sar C2;
+    edx=[esp+4] sar ->
+    [esp+18h] B4;
+    eax=[esp+10h] sar
+    A10 edx=eax;
+    edx=A10-B4 den jne
+    interp else eax=0
+    den0 store0; interp:
+    ebp=C2-A14; edx=
+    boundy-A10 imul prod
+    =(boundy-A10)*
+    (C2-A14); ebp=B4-A10
+    den2; eax=edx sar
+    edx,1fh idiv ebp q
+    trunc0; eax+=A14
+    result; WORD[esi]
+    =ax; WORD[esi+2]=di
+    boundy lo16
+    (@45000b-450069)."""
+
+    def _s16(v):
+        v &= 0xFFFF
+        return v - 0x10000 if v >= 0x8000 else v
+
+    def _sar32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["bottomy_esi_check"]
+    if (_sar32(b_dword) >> 16) <= boundy:
+        steps.append("skip_no_clip")
+        return {"steps": steps, "branch": "skip_no_clip",
+                "ret_eax": None, "clipped": False,
+                "new_b0w": None, "new_b2w": None,
+                "result": None, "den": None}
+    steps.append("interp_clip")
+    c2 = _sar32(c2_dword) >> 16
+    a14 = _sar32(ce_dword) >> 16
+    a10 = _sar32(c10_dword) >> 16
+    b4 = _sar32(c4_dword) >> 16
+    den = a10 - b4
+    if den == 0:
+        steps.append("den0_zero")
+        result = 0
+    else:
+        prod = (boundy - a10) * (c2 - a14)
+        den2 = b4 - a10
+        q = abs(prod) // abs(den2)
+        if (prod < 0) != (den2 < 0):
+            q = -q
+        result = a14 + q
+        steps.append("idiv_interp")
+    steps.append("clip_store")
+    return {"steps": steps, "branch": "clipped",
+            "ret_eax": None, "clipped": True,
+            "new_b0w": result & 0xFFFF,
+            "new_b2w": boundy & 0xFFFF,
+            "result": result, "den": den}
+
+
+def sprite_fn44fc18_finish(seam_draw1_result: int,
+                           seam_draw2_result: int) -> dict:
+    """Line-clip FINISH
+    @450069 (slice 1168;
+    completes fn44fc18;
+    after bottom-y-esi
+    block @450069 join):
+    edx=ecx eax=ebx rect
+    call 44b1f8 SEAM
+    draw1: test ax,ax
+    WORD je fail0
+    @450085 xor eax
+    add esp,60h pops
+    ret0; else edx=esi
+    eax=ebx call 44b1f8
+    SEAM draw2: test ax
+    jne drawn @45008f
+    eax=1 add esp pops
+    ret1; ax==0 fall
+    @450085 xor ret0
+    (@450069-45009b).
+    Head seam30 path
+    rejoins @450094."""
+    steps = ["draw1_check"]
+    if (seam_draw1_result & 0xFFFF) == 0:
+        steps.append("fail1_ret0")
+        return {"steps": steps, "branch": "fail1_ret0",
+                "ret_eax": 0}
+    steps.append("draw2_check")
+    if (seam_draw2_result & 0xFFFF) == 0:
+        steps.append("fail2_ret0")
+        return {"steps": steps, "branch": "fail2_ret0",
+                "ret_eax": 0}
+    steps.append("drawn_ret1")
+    return {"steps": steps, "branch": "drawn_ret1",
+            "ret_eax": 1}
+
+
+def sprite_fn45009c(base_eax: int, ebx_v: int,
+                    ecx_v: int, edx_v: int,
+                    stackarg: int) -> dict:
+    """Interp-helper fn
+    @45009c (slice 1169;
+    after fn44fc18 ret
+    @45009b): push esi;
+    esi=eax base; eax=
+    ebx-ecx je zerorange
+    @4500bd eax=0 pops
+    ret4; eax=edx edx=
+    [esp+8] stackarg;
+    eax-=esi (edx-base);
+    edx-=ebx (arg-ebx);
+    imul edx,eax prod;
+    ecx-=ebx den; eax=
+    edx sar edx,1fh idiv
+    ecx q trunc0; eax+=
+    esi result; pop esi
+    ret4 KEPT
+    (@45009c-4500be).
+    All signed 32-bit;
+    inputs in-range."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["range_check"]
+    base = _s32(base_eax)
+    if _s32(ebx_v) - _s32(ecx_v) == 0:
+        steps.append("zerorange_ret0")
+        return {"steps": steps, "branch": "zerorange_ret0",
+                "ret_eax": 0, "result": 0}
+    steps.append("interp_idiv")
+    prod = (_s32(stackarg) - _s32(ebx_v)) * (_s32(edx_v) - base)
+    den = _s32(ecx_v) - _s32(ebx_v)
+    q = abs(prod) // abs(den)
+    if (prod < 0) != (den < 0):
+        q = -q
+    result = base + q
+    steps.append("interp_ret")
+    return {"steps": steps, "branch": "interp_ret",
+            "result": result,
+            "ret_eax": result & 0xFFFFFFFF}
+
+
+def sprite_fn450240_head(seam_44ab90_result: int,
+                         seam_443208_result: int,
+                         seam_44ad44_result: int,
+                         seam_45b580_result: int,
+                         seam_reporter_result: int,
+                         seam_vt1_result: int) -> dict:
+    """COM-init HEAD
+    @450240 (slice 1170;
+    after data gap from
+    4500bf; entry found
+    by prologue scan):
+    push esi/edi/ebp sub
+    esp,28h; ebp=eax
+    esi=edx edi=ebx
+    [esp+24h]=ecx saved;
+    edx=45d9f8h eax=
+    462418h call 44ab90
+    SEAM [4726cch]=eax
+    store; edx=45d9fch
+    eax=ebp call 443208
+    SEAM [4726c8h]=eax
+    store; test eax FULL
+    jne init else call
+    44ad44 SEAM disc
+    jmp exit @450426
+    ret4 eax KEPT;
+    init: [4726d4h]=0;
+    WORD[462414h]=0;
+    push 4726b0h call
+    [473208h] SEAM disc;
+    pushes 0/[4726d0h]
+    WORD[4726d8h]=1;
+    call 45b580 SEAM
+    test je vt1path else
+    reporter(2,[4726cc])
+    44abe0 SEAM disc
+    pops ret4 reporter
+    KEPT; vt1path:
+    push 2 push savedarg
+    push [4726d0h] call
+    [ebp+18h] SEAM vt1
+    test je body1
+    @45031a else release
+    [esi+8] disc
+    [4726d0h]=0 reporter
+    ret4 kept
+    (@450240-45031a).
+    Body1 @45031a is
+    slice 1171."""
+    steps = ["register_seam"]
+    store_cc = seam_44ab90_result & 0xFFFFFFFF
+    store_c8 = seam_443208_result & 0xFFFFFFFF
+    if store_c8 == 0:
+        steps.append("early_tail_ret")
+        return {"steps": steps, "branch": "early_tail_ret",
+                "ret_eax": seam_44ad44_result & 0xFFFFFFFF,
+                "store_4726cc": store_cc,
+                "store_4726c8": 0, "store_4726d4": None,
+                "store_w462414": None,
+                "store_w4726d8": None,
+                "store_4726d0": None}
+    steps.append("init_globals")
+    if (seam_45b580_result & 0xFFFFFFFF) != 0:
+        steps.append("initfail_reporter_ret")
+        return {"steps": steps, "branch": "initfail_ret",
+                "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                "store_4726cc": store_cc,
+                "store_4726c8": store_c8,
+                "store_4726d4": 0, "store_w462414": 0,
+                "store_w4726d8": 1, "store_4726d0": None}
+    steps.append("vt1_check")
+    if (seam_vt1_result & 0xFFFFFFFF) != 0:
+        steps.append("vt1fail_release_reporter")
+        return {"steps": steps, "branch": "vt1fail_ret",
+                "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                "store_4726cc": store_cc,
+                "store_4726c8": store_c8,
+                "store_4726d4": 0, "store_w462414": 0,
+                "store_w4726d8": 1, "store_4726d0": 0}
+    steps.append("continue_body1")
+    return {"steps": steps, "branch": "continue_body1",
+            "ret_eax": None, "store_4726cc": store_cc,
+            "store_4726c8": store_c8, "store_4726d4": 0,
+            "store_w462414": 0, "store_w4726d8": 1,
+            "store_4726d0": None}
+
+
+def sprite_fn450240_body1(seam_vt2_result: int,
+                          seam_reporter_result: int) -> dict:
+    """COM-init BODY1
+    @45031a (slice 1171;
+    after head vt1 pass
+    @45031a join): ebx=
+    14h eax=esp ecx=14h
+    edx=0 ebp=81h call
+    44fa50 SEAM fill
+    disc (20B buf zero);
+    push 0 eax=[4726d0h]
+    [esp+8]=ebp 81h args
+    push 4726d4h lea ebp,
+    [esp+8] [esp+8]=ecx
+    14h push ebp edx=
+    [eax] push eax call
+    [edx+0ch] SEAM vt2:
+    test eax FULL je
+    body2 @450382 else
+    eax=[4726d0h] push
+    eax esi=[eax] call
+    [esi+8] SEAM release
+    disc; push 2 esi=
+    [4726cch] ecx=0 push
+    esi [4726d0h]=ecx
+    store0 call 44abe0
+    SEAM reporter disc
+    add esp pops ret4
+    eax reporter KEPT
+    (@45031a-450382)."""
+    steps = ["fill_disc_vt2_check"]
+    if (seam_vt2_result & 0xFFFFFFFF) != 0:
+        steps.append("vt2fail_release_reporter")
+        return {"steps": steps, "branch": "vt2fail_ret",
+                "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+                "store_4726d0": 0}
+    steps.append("continue_body2")
+    return {"steps": steps, "branch": "continue_body2",
+            "ret_eax": None, "store_4726d0": None}
+
+
+def sprite_fn450240_body2(seam_vt3_result: int,
+                          seam_reporter_result: int) -> dict:
+    """COM-init BODY2
+    @450382 (slice 1172;
+    completes fn450240;
+    after body1 pass
+    @450382 join): ebx=
+    10h eax=esp+14h edx=0
+    call 44fa50 SEAM fill
+    disc; struct build
+    disc (imul WORD ops
+    on stack struct);
+    push edx struct eax=
+    [4726d4h] [esp+20h]=
+    product esi=[eax]
+    call [esi+38h] SEAM
+    vt3: test eax FULL
+    je success @45041d:
+    WORD[462414h]=1 store
+    fallthrough pops ret4
+    eax=vt3==0 KEPT;
+    else releases disc:
+    [4726d0h] via [edx+8],
+    [4726d4h] via [esi+8];
+    [4726d4h]=0 [4726d0h]
+    =0 stores; reporter
+    44abe0 disc; pops
+    ret4 eax reporter
+    KEPT (@450382-
+    45042c)."""
+    steps = ["fill_disc_vt3_check"]
+    if (seam_vt3_result & 0xFFFFFFFF) == 0:
+        steps.append("success_word1_ret0")
+        return {"steps": steps, "branch": "success_ret0",
+                "ret_eax": 0, "store_w462414": 1,
+                "store_4726d4": None, "store_4726d0": None}
+    steps.append("vt3fail_cleanup_reporter")
+    return {"steps": steps, "branch": "vt3fail_ret",
+            "ret_eax": seam_reporter_result & 0xFFFFFFFF,
+            "store_w462414": None, "store_4726d4": 0,
+            "store_4726d0": 0}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
