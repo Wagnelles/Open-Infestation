@@ -26388,6 +26388,172 @@ before any integration. Next:
 fn44e640 pool-alloc @44e640
 (1103+).
 
+## 5g947. Slice 1103 results (new tooling)
+
+Pool-unlink44e640
+@44e640 (TWIN slice-225
+pool_unlink_44e640):
+prev==0 first:=next else
+prev+4:=next; next==0
+last:=prev else
+next+8:=prev; count--;
+ret node (@44e640-
+44e66c). Modelled:
+sprite_fn44e640. Tests
+(NEW): targeted OK, assets
+1150/1150 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1103-max, twin 16/16);
+1103 CLOSED.
+
+## 5g948. Slice 1104 results (new tooling)
+
+Clear-wrapper44e670
+@44e670: BYTE[eax]&4 ->
+cb 44e66ch else edx=0;
+44e688 seam ret kept
+(@44e670-44e685).
+Modelled: sprite_fn44e670.
+Tests (NEW): targeted OK, assets
+1151/1151 (8.7s). Falsifier VERIFIED
+(diff-falsifier-s1104-max); 1104 CLOSED.
+
+## 5g949. Slice 1105 results (new tooling)
+
+Clear-all44e688 @44e688:
+walk nodes: cb!=0 cb
+call disc per node;
+cb==0 &head&1 cache
+44e3b0 chunk-4 else
+44dc8c free disc; pool
+append disc; tail zero
+head fields ret1
+(@44e688-44e705).
+Modelled: sprite_fn44e688.
+Tests (NEW): targeted OK, assets
+1152/1152 (8.0s). Falsifier VERIFIED
+(diff-falsifier-s1105-max); 1105 CLOSED.
+
+## 5g950. Slice 1106 results (new tooling)
+
+Micros @44e708: count
+get [eax+10h] ret;
+isempty cmp==0 sete al
+xor ah (upper16 of
+entry eax preserved)
+(@44e708-44e715).
+Modelled: sprite_micros_44e708.
+Tests (NEW): targeted OK, assets
+1153/1153 (8.4s). Falsifier VERIFIED
+(diff-falsifier-s1106-max); 1106 CLOSED.
+
+## 5g951. Slice 1107 results (new tooling)
+
+Fn44e718 HEAD @44e718:
+count [pool+10h] SIGNED
+<=1 seam @44e7d9;
+alloc 44dc20(count*4)
+==0 xor ret0; else copy
+loop seam @44e746
+(@44e718-44e746).
+Modelled: sprite_fn44e718_head.
+Tests (NEW): targeted OK, assets
+1154/1154 (8.1s). Falsifier VERIFIED
+(diff-falsifier-s1107-max); 1107 CLOSED.
+
+## 5g952. Slice 1108 results (new tooling)
+
+Fn44e718 BODY @44e746:
+copy datas->array;
+44e570 move disc; reset
+head fields; 4557c9
+sort disc; flags|2
+store; reinsert loop
+44e3b0 seam per elem:
+==0 flags-restore +
+44dc8c free xor ret0;
+done flags-restore +
+free ret1 (@44e746-
+44e7e2). Fn44e718
+COMPLETE. Modelled:
+sprite_fn44e718_body.
+Tests (NEW): targeted OK, assets
+1155/1155 (8.6s). Falsifier VERIFIED
+(diff-falsifier-s1108-max); 1108 CLOSED.
+Fn44e718 COMPLETE (s1107-1108).
+
+## 5g953. Slice 1109 results (new tooling)
+
+Nth-node-ptr44e7e4
+@44e7e4: idx>=[pool+10h]
+UNSIGNED oob xor ret0;
+walk dec edx null ret0;
+found ret node ptr kept
+(@44e7e4-44e800).
+Modelled: sprite_fn44e7e4.
+Tests (NEW): targeted OK, assets
+1156/1156 (8.3s). Falsifier VERIFIED
+(diff-falsifier-s1109-max); 1109 CLOSED.
+
+## 5g954. Slice 1110 results (new tooling)
+
+Find-unlink44e804
+@44e804: scan [node]
+==key FULL; found ->
+44e5a4 seam unlink
+ret1; exhausted xor
+ret0 (@44e804-44e82c).
+Modelled: sprite_fn44e804.
+Tests (NEW): targeted OK, assets
+1157/1157 (15.1s). Falsifier VERIFIED
+(diff-falsifier-s1110-max); 1110 CLOSED.
+
+## 5g955. Slice 1111 results (new tooling)
+
+Move-all44e830 @44e830:
+while src count!=0 take
+first unlink-inline +
+append-inline dst;
+ret last node (dst if
+empty) (@44e830-
+44e8a3). Modelled:
+sprite_fn44e830. Tests
+(NEW): targeted OK, assets
+1158/1158 (19.0s). Falsifier VERIFIED
+(diff-falsifier-s1111-max); 1111 CLOSED.
+
+## 5g956. Slice 1112 results (new tooling)
+
+Fn44e8a4 HEAD @44e8a4:
+BYTE[src]&6h or
+BYTE[dst]&6h or
+elemsize mismatch ->
+xor ret0; else body
+seam @44e8c4
+(@44e8a4-44e8c4).
+Modelled: sprite_fn44e8a4_head.
+Tests (NEW): targeted OK, assets
+1159/1159 (9.8s). Falsifier VERIFIED
+(diff-falsifier-s1112-max); 1112 CLOSED.
+
+## 5g957. Checkpoint 1103-1112 (parallel full-five)
+
+Slices 1103-1112 verified & committed:
+fn44e640 twin, fn44e670,
+fn44e688, micros44e708,
+fn44e718 head+body
+(COMPLETE), fn44e7e4,
+fn44e804, fn44e830,
+fn44e8a4 head.
+Suites (parallel, 25.8s):
+assets 1159, engine 66, sdl 19,
+viewer 6, blk0 17 (1268 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn44e8a4 body @44e8c4 (1113+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
