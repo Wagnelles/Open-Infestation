@@ -31783,6 +31783,167 @@ engine 66, sdl 19, viewer 6, blk0 17 = 1530.
 Gates: TECHNICAL PASS | INTEGRATION PASS |
 SEMANTIC PASS | FALSIFICATION PASS.
 
+## 5g1247. Slice 1376 results (new tooling)
+
+QsortPOP4557c9
+@4558ad: depth==0 ->
+exit shared epilogue;
+else depth--, restore
+base/count arr[depth],
+redispatch @45580f
+(@4558ad-4558db).
+Modelled: sprite_fn4557c9_pop.
+Tests (NEW): targeted OK, assets
+1423/1423. Falsifier VERIFIED
+(diff-falsifier-s1376-max); 1376 CLOSED.
+
+## 5g1248. Slice 1377 results (new tooling)
+
+Wrap455c02
+@455c02: push ecx/edx;
+call 45b4ba seam;
+pop ret seam result
+(@455c02-455c0b).
+Modelled: sprite_fn455c02.
+Tests (NEW): targeted OK, assets
+1424/1424. Falsifier VERIFIED
+(diff-falsifier-s1377-max); 1377 CLOSED.
+
+## 5g1249. Slice 1378 results (new tooling)
+
+Flush455c0c
+@455c0c: flagsD&10h pathA:
+flagsD&=efh; &2/cap/
+used gates; 45623b
+loop progress, -1/0
+err flags|20h ret-1;
+pathB: cap0 kept,
+flagsC&=efh; &20h/
+used0 gates; 455d47
+-1 err (@455c0c-455cf5).
+Modelled: sprite_fn455c0c.
+Tests (NEW): targeted OK, assets
+1425/1425. Falsifier VERIFIED
+(diff-falsifier-s1378-max); 1378 CLOSED.
+
+## 5g1250. Slice 1379 results (new tooling)
+
+Tell455cf6
+@455cf6: tell458ff4
+==-1 ret-1; lock;
+&80h+&10h seek451beb
+disc; used0 ret tell;
+&10h add used else
+sub (@455cf6-455d46).
+Modelled: sprite_fn455cf6.
+Tests (NEW): targeted OK, assets
+1426/1426. Falsifier VERIFIED
+(diff-falsifier-s1379-max); 1379 CLOSED.
+
+## 5g1251. Slice 1380 results (new tooling)
+
+WriteH455d47
+@455d47: stream table
+[472900h] by handle;
+lock disc; push args
+45b4b4 write seam;
+unlock; -1 -> 453fe8
+disc ret result
+(@455d47-455d80).
+Modelled: sprite_fn455d47.
+Tests (NEW): targeted OK, assets
+1427/1427. Falsifier VERIFIED
+(diff-falsifier-s1380-max); 1380 CLOSED.
+
+## 5g1252. Slice 1381 results (new tooling)
+
+OpenChk455d81
+@455d81: [462708h]!=0 ->
+4626fc!=0 disc chain
+ecx=1 ret0; else
+45b586!=0 ret0 else
+errno4 ret-1
+(@455d81-455def).
+Modelled: sprite_fn455d81.
+Tests (NEW): targeted OK, assets
+1428/1428. Falsifier VERIFIED
+(diff-falsifier-s1381-max); 1381 CLOSED.
+
+## 5g1253. Slice 1382 results (new tooling)
+
+Strchr455df5
+@455df5: dl char loop:
+cmp byte je found
+ret ptr; NUL test
+after cmp (char0
+matches terminator);
+miss ret0
+(@455df5-455e08).
+Modelled: sprite_fn455df5.
+Tests (NEW): targeted OK, assets
+1429/1429. Falsifier VERIFIED
+(diff-falsifier-s1382-max); 1382 CLOSED.
+
+## 5g1254. Slice 1383 results (new tooling)
+
+Strcspn455e09
+@455e09: 458908 fill mask
+32B; per byte: mask
+[c>>3] & table[c&7]
+@45e014 [1,2,4..128];
+hit ret ptr, NUL ret0
+(@455e09-455e52).
+Modelled: sprite_fn455e09.
+Tests (NEW): targeted OK, assets
+1430/1430. Falsifier VERIFIED
+(diff-falsifier-s1383-max); 1383 CLOSED.
+
+## 5g1255. Slice 1384 results (new tooling)
+
+Wrap455e53
+@455e53: push regs;
+45b4ae seam!=0 ->
+xor ret0; ==0 453fe8
+disc ret-1
+(@455e53-455e6b).
+Modelled: sprite_fn455e53.
+Tests (NEW): targeted OK, assets
+1431/1431. Falsifier VERIFIED
+(diff-falsifier-s1384-max); 1384 CLOSED.
+
+## 5g1256. Slice 1385 results (new tooling)
+
+Unpack455e6c
+@455e6c: eax/word bits:
++14h=((a&fe00)>>9)+50h,
++0ch=a&1f,+10h=
+((a&1e0)>>5)-1,+8h=
+(d&f800)>>11,+4h=
+(d&7e0)>>5,+0h=
+(d&1f)*2,+20h=-1;
+4528f6 mktime seam
+(@455e6c-455ed1).
+Modelled: sprite_fn455e6c.
+Tests (NEW): targeted OK, assets
+1432/1432. Falsifier VERIFIED
+(diff-falsifier-s1385-max); 1385 CLOSED.
+
+## 5g1257. Checkpoint slices 1376-1385 (new tooling)
+
+Checkpoint contents:
+- fn4557c9 qsort pop (1376) — fn4557c9
+COMPLETE (1370-1376)
+- fn455c02 wrap (1377), fn455c0c flush
+(1378), fn455cf6 tell (1379), fn455d47
+writeH (1380), fn455d81 openchk (1381)
+- fn455df5 strchr (1382), fn455e09 strcspn
+(1383), fn455e53 wrap (1384), fn455e6c
+datetime unpack (1385)
+Parallel full-five OK: assets 1432,
+engine 66, sdl 19, viewer 6, blk0 17 = 1540.
+Gates: TECHNICAL PASS | INTEGRATION PASS |
+SEMANTIC PASS | FALSIFICATION PASS.
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
