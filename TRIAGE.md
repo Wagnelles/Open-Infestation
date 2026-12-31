@@ -29193,6 +29193,259 @@ before any integration. Next:
 fn452448 tolower32
 @452448 (1244+).
 
+## 5g1102. Slice 1244 results (new tooling)
+
+Tolower32-452448
+@452448: eax signed
+<41h or >5ah ret
+entry; else +20h
+(@452448-452455).
+Modelled: sprite_fn452448.
+Tests (NEW): targeted OK, assets
+1291/1291 (7.7s). Falsifier VERIFIED
+(signed/unsigned mutant proved
+equivalent by exhaustive 2^32 probe);
+1244 CLOSED.
+
+## 5g1103. Slice 1245 results (new tooling)
+
+Strnicmp452456
+@452456: count==0
+ret0; lower both
+bytes; differ ret
+zext diff; both
+NUL ret0; dec count
+loop (@452456-
+4524a9). Modelled:
+sprite_fn452456.
+Tests (NEW): targeted OK, assets
+1292/1292 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1245-max); 1245 CLOSED.
+
+## 5g1104. Slice 1246 results (new tooling)
+
+Rectclip HEAD4524b2
+@4524b2: slots from
+edx/x0/y1 signed32
+arith (sq/-d/dx/y1
+sums); flag&1
+44add0+cb seam
+WORD==0 exit
+(@4524b2-452537).
+Modelled: sprite_fn4524b2_head.
+Tests (NEW): targeted OK, assets
+1293/1293 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1246-max); 1246 CLOSED.
+
+## 5g1105. Slice 1247 results (new tooling)
+
+Rectclip BODY4524b2
+@452537: flag bits
+1/80/8/10/2/40/4/20
+44add0+cb WORD==0
+exit ret cb; slot
+updates Bresenham
+counter/limit signed
+jle loop; exit ret1
+(@452537-4526ad).
+Fn4524b2 COMPLETE
+(s1246-1247). Modelled:
+sprite_fn4524b2_body.
+Tests (NEW): targeted OK, assets
+1294/1294 (7.7s). Falsifier VERIFIED
+but cb WORD->FULL mutant survived
+shipped pins (probe-killed); WORD
+pin added test-only, delta VERIFIED
+(diff-falsifier-s1247-d-max)); 1247
+CLOSED. Fn4524b2 COMPLETE (s1246-1247).
+
+## 5g1106. Slice 1248 results (new tooling)
+
+Format-copy4526b0
+@4526b0: fmt seam
+45b57ah FULL==0
+disc xor ret0;
+dst FULL==0 key
+4563a4 seam==0
+disc xor ret0;
+len>cap unsigned
+disc xor ret0;
+else copy disc
+ret dst/key kept
+(@4526b0-452727).
+Modelled: sprite_fn4526b0.
+Tests (NEW): targeted OK, assets
+1295/1295 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1248-max); 1248 CLOSED.
+
+## 5g1107. Slice 1249 results (new tooling)
+
+Memset452730
+@452730: cnt==0 ret
+dst; head byte loop
+cmp==dl break;
+align ror stores;
+dwordpart subfn
+@452767 align32/
+groups/early cmp
+tail bytes dl/dh/dl
+(@452730-452760).
+Modelled: sprite_fn452730.
+Tests (NEW): targeted OK, assets
+1296/1296 (7.7s). Falsifier R1 DEFECTS:
+head cmp REDONE delta-1: cmp is
+flag-dead entirely (test overwrites
+ZF) — loop is test/dec-driven only;
+subfn cmp dead (dec-driven exit);
+model+docstring fixed, first-equal
+pin added; delta-2 VERIFIED
+(diff-falsifier-s1249-d2-max); 1249
+CLOSED.
+
+## 5g1108. Slice 1250 results (new tooling)
+
+Strstr HEAD4527d3
+@4527d3: needle0==0
+ret haystack;
+needle1!=0 general
+body; else single-
+char scan found/notfound
+(@4527d3-45280d).
+Modelled: sprite_fn4527d3_head.
+Tests (NEW): targeted OK, assets
+1297/1297 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1250-max); 1250 CLOSED.
+
+## 5g1109. Slice 1251 results (new tooling)
+
+Strstr BODY4527d3
+@45280d: haylen/
+needlelen scasb;
+loop rem<needlelen
+unsigned jb exit0;
+find cand scasb;
+repz cmpsb equal
+found ret cand;
+else cand+1 loop
+(@45280d-452889).
+Fn4527d3 COMPLETE
+(s1250-1251). Modelled:
+sprite_fn4527d3_body.
+Tests (NEW): targeted OK, assets
+1298/1298 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1251-max); 1251 CLOSED.
+Fn4527d3 COMPLETE (s1250-1251).
+
+## 5g1110. Slice 1252 results (new tooling)
+
+Datetime-unpack452891
+@452891: 45b502 seam
+timefill disc;
+WORD stores zero-ext:
+[14h]=w0-76ch,
+[10h]=w2-1, [0ch]=w6,
+[8]=w8 [4]=w10
+[20h]=-1 [0]=w12;
+ret w14 (@452891-
+4528f5). Modelled:
+sprite_fn452891.
+Tests (NEW): targeted OK, assets
+1299/1299 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1252-max); 1252 CLOSED.
+
+## 5g1111. Slice 1253 results (new tooling)
+
+Mktime HEAD4528f6
+@4528f6: idiv12 trunc
+disc first pass;
+year<F4FB7EA1h signed
+fail -1; year+=q;
+rem<0 year-- rem+=12
+loop; year<0 fail -1;
+else body (@4528f6-
+452949). Modelled:
+sprite_fn4528f6_head.
+Tests (NEW): targeted OK, assets
+1300/1300 (7.2s). Falsifier VERIFIED
+(floor-div mutant proved equivalent;
+year_adj s32-wrap added per Stage-3
+probe + extreme pin), delta VERIFIED
+(diff-falsifier-s1253-d-max)); 1253
+CLOSED.
+
+## 5g1112. Slice 1254 results (new tooling)
+
+Mktime BODY1-4528f6
+@452949: leap seam
+456493 table select;
+days=365y+(y+3)/4
+sar+cumday;
+edi=f0c+days-1-(y!=0);
+secs=f0+60*(f4+60*f8);
+neg adjust +86400
+loops; tz1 add;
+f20>0 tz2 sub;
+tailpart (@452949-
+4529f9). Modelled:
+sprite_fn4528f6_body1.
+Tests (NEW): targeted OK, assets
+1301/1301 (7.7s). Falsifier VERIFIED
+((y+3) s32-wrap fix per Stage-3 +
+extreme pin), delta VERIFIED
+(diff-falsifier-s1254-d-max)); 1254
+CLOSED.
+
+## 5g1113. Slice 1255 results (new tooling)
+
+Mktime TAILPART4528f6
+@4529f9: edi<63deh
+signed fail -1;
+edi==63deh secs-=86400
+tz1<=0 or secs<0 fail;
+else ret secs;
+edi>63deh secs+=
+86400*(edi-63dfh)
+(@4529f9-452a49).
+Fn4528f6 COMPLETE
+(s1253-1255). Modelled:
+sprite_fn4528f6_tailpart.
+Tests (NEW): targeted OK, assets
+1302/1302 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1255-max); 1255 CLOSED.
+Fn4528f6 COMPLETE (s1253-1255).
+
+## 5g1114. Checkpoint 1244-1255 (parallel full-five)
+
+Slices 1244-1255 verified &
+committed: fn452448
+tolower32, fn452456
+strnicmp, fn4524b2
+rectclip head+body
+(COMPLETE), fn4526b0
+format-copy, fn452730
+memset (1249 cmp-dead
+delta2-fixed), fn4527d3
+strstr head+body
+(COMPLETE), fn452891
+datetime-unpack,
+fn4528f6 mktime
+head+body1+tailpart
+(COMPLETE; 1253 s32wrap
+delta-fixed, 1254 y+3
+wrap delta-fixed). 12-
+slice window (delta
+cycles slipped cadence).
+Suites (parallel, 18.3s):
+assets 1302, engine 66, sdl 19,
+viewer 6, blk0 17 (1402 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn452a4a seamtowrap
+@452a4a (1256+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

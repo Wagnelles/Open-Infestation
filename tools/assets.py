@@ -58506,6 +58506,1004 @@ def sprite_fn4523db(data_bytes, mask2_set,
             "ret_eax": ebx, "consumed": idx}
 
 
+def sprite_fn452448(entry_eax: int) -> dict:
+    """Tolower32 fn
+    @452448 (slice 1244;
+    after fn4523db ret
+    @452447): cmp eax,
+    41h SIGNED jl ret
+    @452455; cmp eax,
+    5ah SIGNED jg ret;
+    add eax,20h;
+    ret (@452448-
+    452455).
+    Signed 32-bit
+    range [41h,5ah]
+    inclusive."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["range_check"]
+    v = _s32(entry_eax)
+    if v < 0x41 or v > 0x5A:
+        steps.append("out_ret_entry")
+        return {"steps": steps, "branch": "out_ret",
+                "ret_eax": entry_eax & 0xFFFFFFFF}
+    steps.append("lower_add20")
+    return {"steps": steps, "branch": "lower_ret",
+            "ret_eax": (entry_eax + 0x20) & 0xFFFFFFFF}
+
+
+def sprite_fn452456(str1_bytes, str2_bytes,
+                    count_ebx: int) -> dict:
+    """Strnicmp fn
+    @452456 (slice 1245;
+    after fn452448 ret
+    @452455): push ecx/
+    esi; ecx=eax str1
+    esi=ebx count;
+    loophead @45245c:
+    test esi FULL==0
+    xor eax pops ret0
+    (count exhausted);
+    al=BYTE[ecx] b1;
+    ah=BYTE[edx] b2;
+    ebx=b1: [41h,5ah]
+    signed al+=20h
+    lower1; ebx=b2
+    lower2 ah+=20h;
+    cmp al,ah je
+    test ah==0 je
+    ret0 @452460
+    (both NUL);
+    ecx++; edx++;
+    esi--; jmp head;
+    differ: edx=0
+    dl=al; al=ah;
+    eax&=FFh zero-ext;
+    edx-=eax diff =
+    zext(b1lower)-
+    zext(b2lower);
+    eax=edx pops ret
+    (@452456-4524a9).
+    Contract: bytes
+    NUL-terminated
+    within count."""
+
+    def _lower(b):
+        return b + 0x20 if 0x41 <= b <= 0x5A else b
+
+    steps = ["loop"]
+    esi = count_ebx & 0xFFFFFFFF
+    idx = 0
+    while True:
+        if esi == 0:
+            steps.append("count_exhausted_ret0")
+            return {"steps": steps,
+                    "branch": "count_exhausted",
+                    "ret_eax": 0, "consumed": idx}
+        b1 = _lower(str1_bytes[idx] & 0xFF)
+        b2 = _lower(str2_bytes[idx] & 0xFF)
+        idx += 1
+        if b1 != b2:
+            steps.append("differ_ret_diff")
+            return {"steps": steps, "branch": "differ_ret",
+                    "ret_eax": (b1 - b2) & 0xFFFFFFFF,
+                    "consumed": idx}
+        if b2 == 0:
+            steps.append("both_nul_ret0")
+            return {"steps": steps, "branch": "both_nul",
+                    "ret_eax": 0, "consumed": idx}
+        esi = (esi - 1) & 0xFFFFFFFF
+
+
+def sprite_fn4524b2_head(flag_byte: int,
+                         entry_edx: int,
+                         rect_x0_word: int,
+                         rect_y1_word: int,
+                         seam_cb_result: int) -> dict:
+    """Rectclip HEAD
+    fn @4524b2 (slice
+    1246; after fn452456
+    ret @45249f + pad/
+    garble @4524a9-
+    4524b1): push ebp
+    sub esp,34h;
+    BYTE[esp+30h]=bl
+    flag save; [esp+20h]
+    =ecx stackarg cb
+    fnptr disc; ecx=
+    [esp+44h] caller
+    stackarg (reload);
+    esi=0 [esp+14h]=0;
+    esi=edx imul esi,
+    edx sq=edx*edx;
+    [esp+1ch]=edx;
+    [esp+18h]=edx;
+    edi=edx;
+    ebx=movsx WORD
+    [eax] x0; neg edi;
+    eax=DWORD[eax] sar
+    eax,10h y1;
+    [esp+8]=ebx x0;
+    [esp+18h]=edi -edx;
+    [esp+4]=esi sq;
+    esi-=edx sq-edx;
+    edi+=eax -edx+y1;
+    [esp+28h]=esi;
+    ebp=edx+eax; esi=ebx;
+    [esp+24h]=ebp;
+    edx+=ebx; ebp=eax;
+    eax=[esp+18h] -edx;
+    [esp+10h]=edx;
+    ebx+=eax; eax=ebp;
+    [esp+2ch]=ebx;
+    [esp+0ch]=eax y1;
+    test BYTE[esp+30h]
+    flag,1 je next
+    @452537 else
+    44add0 SEAM disc
+    (ebx=edi,edx=esi);
+    edx=ecx call
+    [esp+20h] SEAM cb:
+    test ax WORD==0
+    je exit @4526a7;
+    next @452537
+    (@4524b2-452537).
+    Signed32 slot
+    arith masked."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    def _u(v):
+        return v & 0xFFFFFFFF
+
+    steps = ["slots_build"]
+    d = _s32(entry_edx)
+    x0 = _s32(rect_x0_word) & 0xFFFFFFFF
+    if x0 >= 0x8000:
+        x0 -= 0x10000
+    y1 = _s32(rect_y1_word) & 0xFFFFFFFF
+    if y1 >= 0x8000:
+        y1 -= 0x10000
+    slots = {
+        0x04: _u(d * d), 0x08: _u(x0), 0x0C: _u(y1),
+        0x10: _u(d + x0), 0x14: 0, 0x18: _u(-d),
+        0x1C: _u(d), 0x24: _u(d + y1),
+        0x28: _u(d * d - d), 0x2C: _u(x0 - d),
+    }
+    steps.append("flag1_check")
+    if (flag_byte & 0xFF & 0x1) != 0:
+        steps.append("add0_call_cb")
+        if (seam_cb_result & 0xFFFF) == 0:
+            steps.append("cbzero_exit")
+            return {"steps": steps, "branch": "cb_exit",
+                    "ret_eax": None, "slots": slots}
+    steps.append("continue_nextflag")
+    return {"steps": steps, "branch": "continue_nextflag",
+            "ret_eax": None, "slots": slots}
+
+
+def sprite_fn4524b2_body(slots_in: dict,
+                         flag_byte: int,
+                         edx0: int, x0_reg: int,
+                         y1_reg: int, edi_reg: int,
+                         cb_results) -> dict:
+    """Rectclip BODY
+    fn4524b2 @452537
+    (slice 1247;
+    completes fn4524b2;
+    after head flag1;
+    slots=[esp..] from
+    slice 1246; regs
+    persist: esi=x0,
+    ebp=y1, edi=-edx+y1):
+    loop @452516: for
+    bit in [1,80h,8,
+    10h,2,40h,4,20h]
+    (only bit1 in head
+    slice — REPEAT per
+    iter here incl bit1
+    again @452516):
+    bit set: 44add0
+    SEAM disc args per
+    bit (ebx/edx from
+    regs/slots);
+    cb [esp+20h]
+    SEAM: ax WORD==0
+    je exit @4526a7
+    ret eax=cb FULL;
+    updates @45262e:
+    edx=slot08; ebx=
+    slot0C; eax=slot14
+    counter; esi++;
+    ebp--; edx--;
+    ebx++; eax++;
+    slot0C=ebx;
+    slot14=eax;
+    eax+=eax; ebx=
+    slot04; eax--;
+    slot08=edx;
+    ebx-=eax;
+    slot04=ebx;
+    cmp ebx,slot28
+    UNSIGNED ja skip
+    else: slot24--;
+    eax=slot10; slot10=
+    eax-1; ebx=slot1C;
+    slot1C=ebx-1;
+    eax=ebx*ebx imul;
+    edx=slot2C; slot2C=
+    edx+1; ebx=slot28;
+    ebx-=eax; slot28=ebx;
+    skip: cmp slot14,
+    slot1C SIGNED
+    jle loop else
+    eax=1 @4526a2
+    fall exit pops
+    ret4 eax=1
+    (@452537-4526ad).
+    Loopback @452516
+    re-tests flag&1
+    FIRST each iter."""
+
+    def _u(v):
+        return v & 0xFFFFFFFF
+
+    def _s(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["flag_checks_loop"]
+    slots = dict(slots_in)
+    esi_r = x0_reg
+    ebp_r = y1_reg
+    edi_r = edi_reg
+    cidx = 0
+    iters = 0
+    cb_calls = 0
+    order = [0x01, 0x80, 0x08, 0x10, 0x02, 0x40, 0x04, 0x20]
+    while True:
+        iters += 1
+        steps.append("flag_checks_iter")
+        exited = False
+        for bit in order:
+            if (flag_byte & 0xFF & bit) != 0:
+                cb_calls += 1
+                res = cb_results[cidx]
+                cidx += 1
+                if (res & 0xFFFF) == 0:
+                    steps.append("cb_exit")
+                    return {"steps": steps,
+                            "branch": "cb_exit",
+                            "ret_eax": res & 0xFFFFFFFF,
+                            "slots": slots,
+                            "iters": iters,
+                            "cb_calls": cb_calls}
+        steps.append("slot_updates")
+        edx = slots[0x08]
+        ebx = slots[0x0C]
+        eax = slots[0x14]
+        esi_r += 1
+        ebp_r -= 1
+        edx = (edx - 1) & 0xFFFFFFFF
+        ebx = (ebx + 1) & 0xFFFFFFFF
+        eax = (eax + 1) & 0xFFFFFFFF
+        slots[0x0C] = ebx
+        slots[0x14] = eax
+        eax = (eax + eax - 1) & 0xFFFFFFFF
+        ebx = slots[0x04]
+        slots[0x08] = edx
+        ebx = (ebx - eax) & 0xFFFFFFFF
+        slots[0x04] = ebx
+        if ebx <= slots[0x28]:
+            slots[0x24] = (slots[0x24] - 1) & 0xFFFFFFFF
+            slots[0x10] = (slots[0x10] - 1) & 0xFFFFFFFF
+            b1c = (slots[0x1C] - 1) & 0xFFFFFFFF
+            slots[0x1C] = b1c
+            sq = (_s(b1c) * _s(b1c)) & 0xFFFFFFFF
+            slots[0x2C] = (slots[0x2C] + 1) & 0xFFFFFFFF
+            slots[0x28] = (slots[0x28] - sq) & 0xFFFFFFFF
+        if not (_s(slots[0x14]) <= _s(slots[0x1C])):
+            steps.append("done_ret1")
+            return {"steps": steps, "branch": "done_ret",
+                    "ret_eax": 1, "slots": slots,
+                    "iters": iters, "cb_calls": cb_calls}
+
+
+def sprite_fn4526b0(entry_eax: int, entry_edx: int,
+                    seam_fmt_len: int,
+                    seam_key_result: int) -> dict:
+    """Format-copy fn
+    @4526b0 (slice 1248;
+    after fn4524b2 ret4
+    @4526ad + pad
+    @4526ae-4526af): push
+    ebx/ecx/esi/edi sub
+    esp,104h; ebx=eax
+    dst esi=edx cap;
+    eax=esp buf push
+    eax push 104h call
+    45b57ah SEAM fmt:
+    ecx=eax len test
+    FULL!=0 jne dstpath
+    @4526d8 else call
+    453fe8h SEAM disc
+    jmp zeroexit
+    @4526f2 xor ret0;
+    dstpath: test ebx
+    FULL!=0 jne cmpcap
+    @4526f6 else
+    eax=ecx inc eax
+    len+1 call 4563a4
+    SEAM keysrc:
+    ebx=eax test FULL
+    !=0 jne copy
+    @452701 else
+    eax=5 call 45514d
+    SEAM disc jmp
+    zeroexit;
+    cmpcap: cmp eax
+    len,esi cap
+    UNSIGNED jbe copy
+    else eax=0eh call
+    45514d disc jmp
+    zeroexit;
+    copy: esi=esp
+    ecx++ edi=ebx
+    copy disc buf->
+    dst len+1 bytes;
+    eax=ebx; exit
+    add esp pops ret
+    eax=ebx KEPT
+    (key result if
+    dst0 else dst)
+    (@4526b0-452727)."""
+    steps = ["fmt_check"]
+    length = seam_fmt_len & 0xFFFFFFFF
+    if length == 0:
+        steps.append("fmtfail_disc_zero_ret0")
+        return {"steps": steps, "branch": "formatfail_ret0",
+                "ret_eax": 0, "ret_source": None}
+    steps.append("dst_check")
+    if (entry_eax & 0xFFFFFFFF) == 0:
+        steps.append("keysrc_check")
+        if (seam_key_result & 0xFFFFFFFF) == 0:
+            steps.append("keyfail_disc_zero_ret0")
+            return {"steps": steps,
+                    "branch": "keyfail_ret0",
+                    "ret_eax": 0, "ret_source": None}
+        steps.append("copy_ret_key")
+        return {"steps": steps, "branch": "copy_ret",
+                "ret_eax": seam_key_result & 0xFFFFFFFF,
+                "ret_source": "key_seam"}
+    steps.append("cap_check")
+    if length > (entry_edx & 0xFFFFFFFF):
+        steps.append("toobig_disc_zero_ret0")
+        return {"steps": steps, "branch": "toobig_ret0",
+                "ret_eax": 0, "ret_source": None}
+    steps.append("copy_ret_dst")
+    return {"steps": steps, "branch": "copy_ret",
+            "ret_eax": entry_eax & 0xFFFFFFFF,
+            "ret_source": "entry_eax"}
+
+
+def sprite_fn452730(dst_addr: int, val_edx: int,
+                    cnt_ecx: int, mem_init) -> dict:
+    """Memset fn
+    @452730 (slice 1249;
+    after fn4526b0 ret
+    @452727 + zero pad
+    @452729-45272f;
+    entry found by raw
+    scan): eax=dst
+    edx=val ecx=cnt:
+    or ecx,ecx je ret
+    @452760 eax=dst;
+    head loop: cmp
+    BYTE[eax],dl flag-dead
+    (test overwrites ZF);
+    test al,3 je
+    dwordpart; [eax]=dl;
+    eax++; ror edx,8;
+    ecx--; jne loop;
+    dwordpart: push ecx;
+    ecx>>=2 UNSIGNED
+    call subfn @452767
+    (eax,edx,ecx);
+    pop ecx; ecx&=3;
+    ==0 je ret;
+    [eax]=dl; ecx--;
+    je ret; [eax+1]=dh;
+    ecx--; je ret;
+    [eax+2]=dl; ret
+    (@452730-452760).
+    subfn @452767:
+    ecx==0 ret;
+    align32 head DWORD
+    stores (test al,1fh)
+    until aligned/done;
+    push ecx; ecx>>=2
+    groups==0 je tail;
+    groups-- ==0 je
+    store4+tail;
+    block loop: store
+    2, dec, store 2,
+    dec==0 je +10h
+    store4; cmp BYTE
+    [eax+20h],dl;
+    store 4 more;
+    eax+=20h; byte!=dl
+    jne loop; equal:
+    eax-=10h+=10h
+    store4; tail:
+    pop ecx&=3 DWORD
+    stores advance;
+    ret eax.
+    mem=byte list."""
+
+    def _u(v):
+        return v & 0xFFFFFFFF
+
+    def _ror8(v):
+        v &= 0xFFFFFFFF
+        return ((v >> 8) | (v << 24)) & 0xFFFFFFFF
+
+    steps = ["entry_check"]
+    mem = list(mem_init)
+    eax = dst_addr
+    edx = _u(val_edx)
+    ecx = _u(cnt_ecx)
+
+    def _dl():
+        return edx & 0xFF
+
+    def _store_dword(addr, val):
+        off = addr - dst_addr
+        for k in range(4):
+            mem[off + k] = (val >> (8 * k)) & 0xFF
+
+    def _subfn(eax, edx, ecx):
+        steps.append("subfn_dword_stores")
+        if ecx == 0:
+            return eax
+        while (eax & 0x1F) != 0:
+            _store_dword(eax, edx)
+            eax += 4
+            ecx -= 1
+            if ecx == 0:
+                return eax
+        saved = ecx
+        groups = ecx >> 2
+        if groups == 0:
+            rem3 = saved & 3
+            for _ in range(rem3):
+                _store_dword(eax, edx)
+                eax += 4
+            return eax
+        groups -= 1
+        if groups == 0:
+            for j in range(4):
+                _store_dword(eax, edx)
+                eax += 4
+            rem3 = saved & 3
+            for _ in range(rem3):
+                _store_dword(eax, edx)
+                eax += 4
+            return eax
+        while True:
+            _store_dword(eax, edx)
+            _store_dword(eax + 4, edx)
+            groups -= 1
+            _store_dword(eax + 8, edx)
+            _store_dword(eax + 12, edx)
+            if groups == 0:
+                eax += 16
+                break
+            _store_dword(eax + 16, edx)
+            _store_dword(eax + 20, edx)
+            groups -= 1
+            _store_dword(eax + 24, edx)
+            _store_dword(eax + 28, edx)
+            eax += 32
+            if groups == 0:
+                break
+        for j in range(4):
+            _store_dword(eax, edx)
+            eax += 4
+        rem3 = saved & 3
+        for _ in range(rem3):
+            _store_dword(eax, edx)
+            eax += 4
+        return eax
+
+    if ecx == 0:
+        steps.append("cnt0_ret_dst")
+        return {"steps": steps, "branch": "done_ret",
+                "ret_eax": eax, "mem": mem}
+    steps.append("head_loop")
+    while ecx != 0:
+        if (eax & 3) == 0:
+            break
+        mem[eax - dst_addr] = _dl()
+        eax += 1
+        edx = _ror8(edx)
+        ecx -= 1
+    steps.append("dword_part")
+    saved = ecx
+    eax = _subfn(eax, edx, (ecx >> 2) & 0xFFFFFFFF)
+    ecx = saved & 3
+    if ecx != 0:
+        steps.append("tail_bytes")
+        mem[eax - dst_addr] = _dl()
+        ecx -= 1
+        if ecx != 0:
+            mem[eax - dst_addr + 1] = (edx >> 8) & 0xFF
+            ecx -= 1
+            if ecx != 0:
+                mem[eax - dst_addr + 2] = _dl()
+    steps.append("done_ret")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": eax, "mem": mem}
+
+
+def sprite_fn4527d3_head(haystack_bytes,
+                         needle_bytes) -> dict:
+    """Strstr HEAD
+    fn @4527d3 (slice
+    1250; after fn452730
+    ret @452760 + subfn
+    ret @4527d2; entry
+    @4527d3): push ebx/
+    ecx/esi/edi/ebp sub
+    esp,4; esi=eax
+    haystack ebx=edx
+    needle; cmp BYTE
+    [edx] needle0 FULL
+    BYTE!=0 jne len1
+    @4527eb else
+    eax=esi jmp exit
+    @452888 ret haystack
+    ptr (empty needle);
+    len1: cmp BYTE
+    [edx+1] needle1
+    !=0 jne general
+    @45280d (slice 1251)
+    else dl=needle0;
+    scan: al=BYTE[esi]
+    cmp al,dl je found
+    @45280b jmp exit
+    eax=esi found ptr;
+    cmp al,0 je
+    notfound @452809
+    esi=0 jmp exit
+    eax=0; esi++;
+    al=BYTE[esi];
+    cmp al,dl je found;
+    esi++; cmp al,0
+    jne scan (unrolled
+    x2 loop)
+    (@4527d3-45280d).
+    Exit @452888 pops
+    ret eax=esi.
+    Contract: NUL-term
+    byte lists."""
+    steps = ["needle0_check"]
+    if (needle_bytes[0] & 0xFF) == 0:
+        steps.append("empty_ret_haystack")
+        return {"steps": steps, "branch": "empty_ret",
+                "ret_eax": None, "ret_source": "haystack",
+                "found_off": 0}
+    steps.append("needle1_check")
+    if (needle_bytes[1] & 0xFF) != 0:
+        steps.append("continue_general")
+        return {"steps": steps, "branch": "continue_body",
+                "ret_eax": None, "ret_source": None,
+                "found_off": None}
+    steps.append("single_char_scan")
+    dl = needle_bytes[0] & 0xFF
+    idx = 0
+    while True:
+        al = haystack_bytes[idx] & 0xFF
+        if al == dl:
+            steps.append("found_ret_ptr")
+            return {"steps": steps, "branch": "found_ret",
+                    "ret_eax": None,
+                    "ret_source": "haystack",
+                    "found_off": idx}
+        if al == 0:
+            steps.append("notfound_ret0")
+            return {"steps": steps,
+                    "branch": "notfound_ret",
+                    "ret_eax": 0, "ret_source": None,
+                    "found_off": None}
+        idx += 1
+
+
+def sprite_fn4527d3_body(haystack_bytes,
+                         needle_bytes) -> dict:
+    """Strstr BODY
+    fn4527d3 @45280d
+    (slice 1251;
+    completes fn4527d3;
+    after head len>=2;
+    esi=haystack ebx=
+    needle): ecx=-1
+    edi=esi scasb NUL
+    [esp]=edi end-1;
+    edi=ebx scasb NUL
+    ecx=-(len+1);
+    ebp=len needle;
+    loop @45283e:
+    ecx=end-esi rem;
+    cmp ecx,ebp
+    UNSIGNED jb
+    exitnull @452886
+    xor eax ret0;
+    edi=esi al=
+    BYTE[ebx] needle0
+    scasb find cand:
+    exhausted edx=edi
+    test je exitnull;
+    repz cmpsb ecx=ebp
+    needle vs cand:
+    je eax0 (sbb trick)
+    found: eax=edx
+    jmp exit @452888
+    ret cand ptr;
+    differ: esi=
+    edx+1 jmp loop
+    (@45280d-452889).
+    Contract: NUL-term
+    lists, needle len
+    >=2 (head split)."""
+    steps = ["lengths_scan"]
+    hay_len = haystack_bytes.index(0)
+    needle_len = needle_bytes.index(0)
+    idx = 0
+    while hay_len - idx >= needle_len:
+        steps.append("candidate_search")
+        found = True
+        for k in range(needle_len):
+            if haystack_bytes[idx + k] != needle_bytes[k]:
+                found = False
+                break
+        if found:
+            steps.append("found_ret_ptr")
+            return {"steps": steps,
+                    "branch": "found_ret",
+                    "ret_eax": None,
+                    "ret_source": "haystack",
+                    "found_off": idx}
+        idx += 1
+    steps.append("guard_exit_null")
+    return {"steps": steps, "branch": "notfound_ret",
+            "ret_eax": 0, "ret_source": None,
+            "found_off": None}
+
+
+def sprite_fn452891(w0: int, w2: int, w6: int,
+                    w8: int, w10: int, w12: int,
+                    w14: int) -> dict:
+    """Datetime-unpack
+    fn @452891 (slice
+    1252; after fn4527d3
+    pops ret @452888 +
+    pad/garble @452889-
+    452890): push ebx/
+    ecx/edx sub esp,10h;
+    ebx=eax obj; eax=esp
+    buf push eax call
+    45b502 SEAM timefill
+    disc (WORD fields
+    w0..w14 at esp+0..e):
+    eax=0 ax=WORD[esp]
+    w0 zero-ext;
+    eax-=76ch 1900;
+    [ebx+14h]=eax store;
+    eax=0 ax=WORD
+    [esp+2] w2;
+    eax-=1; [ebx+10h];
+    eax=0 ax=WORD
+    [esp+6] w6;
+    [ebx+0ch]=eax;
+    ax word8->[ebx+8];
+    ax word10->[ebx+4];
+    [ebx+20h]=-1 store;
+    ax word12->[ebx];
+    eax=0 ax=WORD
+    [esp+0eh] w14;
+    add esp pops ret
+    eax=w14 KEPT
+    (@452891-4528f5).
+    Zero-ext WORDs
+    (xor eax before
+    each ax load)."""
+
+    def _w(v):
+        return v & 0xFFFF
+
+    steps = ["timefill_disc"]
+    stores = {
+        0x14: (_w(w0) - 0x76C) & 0xFFFFFFFF,
+        0x10: (_w(w2) - 1) & 0xFFFFFFFF,
+        0x0C: _w(w6),
+        0x08: _w(w8),
+        0x04: _w(w10),
+        0x20: 0xFFFFFFFF,
+        0x00: _w(w12),
+    }
+    steps.append("stores_ret_w14")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": _w(w14), "stores": stores}
+
+
+def sprite_fn4528f6_head(f10: int, f14: int) -> dict:
+    """Mktime HEAD
+    fn @4528f6 (slice
+    1253; after fn452891
+    ret @4528f5): push
+    ebx/ecx/edx/esi/edi/
+    ebp; ebp=eax struct;
+    esi=0ch; edx=
+    [ebp+10h] f10month;
+    eax=[eax+10h];
+    sar edx,1fh sign;
+    idiv esi TRUNC:
+    eax=q0 edx=rem0
+    disc(first pass);
+    ebx=45dfd8h table
+    disc; esi=
+    [ebp+14h] f14year;
+    edi=edx rem0;
+    cmp esi,
+    F4FB7EA1h SIGNED
+    jge ok @45292a
+    else eax=-1 jmp
+    exit @452a43 ret-1;
+    ok: eax=f10;
+    edx=eax sar31;
+    ecx=0ch idiv:
+    eax=q edx=rem;
+    esi+=eax year+=q;
+    test edi rem0
+    signed jge body
+    @452945 else
+    loop: esi--;
+    edi+=0ch;
+    edi<0 jl loop;
+    body: test esi
+    signed jl fail-1
+    @452920 else
+    lea eax,[esi+76ch]
+    call 456493 SEAM
+    leap disc (body
+    @45294f slice 1254)
+    (@4528f6-452949)."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["idiv_first_disc"]
+    year = _s32(f14)
+    if year < _s32(0xF4FB7EA1):
+        steps.append("yearrange_fail_minus1")
+        return {"steps": steps, "branch": "fail_ret",
+                "ret_eax": 0xFFFFFFFF,
+                "year_adj": None, "rem": None}
+    steps.append("idiv_year_adj")
+    m = _s32(f10)
+    q = abs(m) // 12
+    if m < 0:
+        q = -q
+    rem = m - q * 12
+    year_adj = _s32(year + q)
+    steps.append("rem_floor_adjust")
+    while rem < 0:
+        year_adj = _s32(year_adj - 1)
+        rem += 12
+    steps.append("year_neg_check")
+    if year_adj < 0:
+        steps.append("negyear_fail_minus1")
+        return {"steps": steps, "branch": "fail_ret",
+                "ret_eax": 0xFFFFFFFF,
+                "year_adj": year_adj, "rem": rem}
+    steps.append("continue_body")
+    return {"steps": steps, "branch": "continue_body",
+            "ret_eax": None, "year_adj": year_adj,
+            "rem": rem}
+
+
+def sprite_fn4528f6_body1(year_adj: int, rem: int,
+                          f0: int, f4: int, f8: int,
+                          f0c: int, f20: int,
+                          cumday_common: int,
+                          cumday_leap: int,
+                          seam_leap_result: int,
+                          tz1: int, tz2: int) -> dict:
+    """Mktime BODY1
+    fn4528f6 @452949
+    (slice 1254; after
+    head pass; esi=
+    year_adj edi=rem
+    ebp=struct): eax=
+    esi+76ch call
+    456493 SEAM leap:
+    eax FULL!=0 ebx=
+    45dff2h leap table
+    else ebx stays
+    45dfd8h common;
+    ecx=esi+3; eax=esi
+    shl3 add esi shl3
+    add esi (73y);
+    edx=eax; eax<<2
+    (292y); ecx sar2
+    (y+3)/4 trunc;
+    eax+=edx (365y);
+    edx=eax+ecx;
+    eax=movsx WORD
+    [ebx+edi*2]
+    cumday[rem] table;
+    edi=[ebp+0ch] f0c;
+    eax+=edx; edi+=eax;
+    edi--; esi!=0 ->
+    edi-- (y0 exempt);
+    edx=[ebp+8] f8;
+    eax=edx<<4; eax-=
+    edx; eax<<2 (60f8);
+    edx=[ebp+4] f4;
+    edx+=eax; eax=edx
+    <<4; eax-=edx;
+    esi=[ebp] f0;
+    eax<<2 (60x);
+    esi+=eax secs;
+    while esi<0
+    SIGNED: edi--;
+    esi+=15180h 86400;
+    ecx=ebp edx=esi
+    eax=edi call
+    4568da SEAM disc;
+    call 456b6e SEAM
+    disc; edx=
+    [462898h] tz1;
+    ebx=[ebp+20h] f20;
+    esi+=edx;
+    ebx<0 SIGNED ->
+    eax=ebp call
+    4565e7 SEAM disc;
+    cmp f20,0 SIGNED
+    jle skip @4529ec
+    else esi-=
+    [46289ch] tz2;
+    skip: while esi<0
+    edi-- esi+=86400;
+    tailpart @4529f9
+    cmp edi,63deh
+    (slice 1255)
+    (@452949-4529f9).
+    Signed32 wraps."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["leap_select"]
+    cumday = (cumday_leap
+              if (seam_leap_result & 0xFFFFFFFF) != 0
+              else cumday_common)
+    y = _s32(year_adj)
+    steps.append("days_formula")
+    days = _s32(365 * y + (_s32(y + 3) >> 2) + cumday)
+    edi = _s32(_s32(f0c) + days - 1 - (1 if y != 0 else 0))
+    steps.append("secs_formula")
+    esi = _s32(_s32(f0)
+               + 60 * (_s32(f4) + 60 * _s32(f8)))
+    steps.append("secs_neg_adjust_disc_seams")
+    while esi < 0:
+        edi = _s32(edi - 1)
+        esi = _s32(esi + 86400)
+    steps.append("tz_adjust")
+    esi = _s32(esi + _s32(tz1))
+    if _s32(f20) < 0:
+        steps.append("negf20_seam_disc")
+    if _s32(f20) > 0:
+        steps.append("tz2_sub")
+        esi = _s32(esi - _s32(tz2))
+    steps.append("secs_neg_adjust2")
+    while esi < 0:
+        edi = _s32(edi - 1)
+        esi = _s32(esi + 86400)
+    steps.append("continue_tailpart")
+    return {"steps": steps, "branch": "tailpart",
+            "ret_eax": None, "days_edi": edi,
+            "secs_esi": esi}
+
+
+def sprite_fn4528f6_tailpart(days_edi: int,
+                             secs_esi: int,
+                             tz1: int) -> dict:
+    """Mktime TAILPART
+    fn4528f6 @4529f9
+    (slice 1255;
+    completes fn4528f6;
+    after body1 joins;
+    edi=days esi=secs):
+    cmp edi,63deh
+    25566 SIGNED jl
+    fail @452920
+    eax=-1 pops ret;
+    jne @452a23 else
+    EQUAL: eax=
+    [462898h] tz1;
+    esi-=15180h 86400;
+    test eax tz1
+    SIGNED jle fail;
+    test esi SIGNED
+    jge done @452a41
+    else fail;
+    gt: eax=edi-63dfh
+    25567; edi=eax<<3
+    (8a); edi-=eax (7a);
+    edi<<5 (224a);
+    edi+=eax (225a);
+    edi<<7 (28800a);
+    eax=edi; edi<<2
+    (115200a); edi-=
+    eax (86400a);
+    esi+=edi secs +=
+    86400*(days-25567);
+    done: eax=esi
+    exit pops ret
+    eax=secs KEPT
+    (@4529f9-452a49).
+    Fail ret=-1
+    FULL 0xFFFFFFFF."""
+
+    def _s32(v):
+        v &= 0xFFFFFFFF
+        return v - 0x100000000 if v >= 0x80000000 else v
+
+    steps = ["days_cmp"]
+    edi = _s32(days_edi)
+    esi = _s32(secs_esi)
+    if edi < 0x63DE:
+        steps.append("below_fail_minus1")
+        return {"steps": steps, "branch": "fail_ret",
+                "ret_eax": 0xFFFFFFFF, "secs_out": None}
+    if edi == 0x63DE:
+        steps.append("equal_branch")
+        esi2 = _s32(esi - 86400)
+        if _s32(tz1) <= 0:
+            steps.append("tz1_nonpos_fail")
+            return {"steps": steps,
+                    "branch": "fail_ret",
+                    "ret_eax": 0xFFFFFFFF,
+                    "secs_out": None}
+        if esi2 < 0:
+            steps.append("secs_neg_fail")
+            return {"steps": steps,
+                    "branch": "fail_ret",
+                    "ret_eax": 0xFFFFFFFF,
+                    "secs_out": None}
+        steps.append("equal_done_ret")
+        return {"steps": steps, "branch": "done_ret",
+                "ret_eax": esi2 & 0xFFFFFFFF,
+                "secs_out": esi2}
+    steps.append("gt_add_days")
+    a = _s32(edi - 0x63DF)
+    add = _s32(a * 86400)
+    esi = _s32(esi + add)
+    steps.append("done_ret")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": esi & 0xFFFFFFFF,
+            "secs_out": esi}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
