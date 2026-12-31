@@ -28493,6 +28493,251 @@ before any integration. Next:
 fn451200 loop @4512ca
 (1213+).
 
+## 5g1068. Slice 1213 results (new tooling)
+
+Big BODY1B-loop451200
+@4512ca: lo>=hi unsigned
+jae tail; loop:
+473130h/473120h seam
+disc data store;
+451588 seam disc;
+esi+=new_lo cmp
+new_hi unsigned jb
+loop (@4512ca-
+451343). Modelled:
+sprite_fn451200_body1b.
+Tests (NEW): targeted OK, assets
+1260/1260 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1213-max); 1213 CLOSED.
+
+## 5g1069. Slice 1214 results (new tooling)
+
+Big TAIL451200
+@451343: lock/vt4c/
+unlock seams disc;
+esi=f50+out_hi;
+[ebp+50h]=esi;
+esi>=f48 unsigned
+jb skip: store50=
+esi-f48 wrapped;
+[ebp+54h]/[58h]=0;
+ret=out_hi kept
+(@451343-4513a3).
+Fn451200 COMPLETE
+(s1211-1214). Modelled:
+sprite_fn451200_tail.
+Tests (NEW): targeted OK, assets
+1261/1261 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1214-max); 1214 CLOSED.
+Fn451200 COMPLETE (s1211-1214).
+
+## 5g1070. Slice 1215 results (new tooling)
+
+WAV-HEAD4513a4
+@4513a4: open seam
+FULL==0 esi=-1 exit;
+read1 seam FULL!=0
+exit ret=seam;
+RIFF/WAVE magic
+DWORDs mismatch
+esi=-1; read2 fmt
+seam FULL!=0 exit;
+fmtsize<10h unsigned
+esi=-1; read3 seam
+!=10h esi=-1; else
+body (@4513a4-
+451469). Modelled:
+sprite_fn4513a4_head.
+Tests (NEW): targeted OK, assets
+1262/1262 (7.5s). Falsifier R1 VERIFIED
+but signed-fmtsize mutant survived
+shipped pins (probe-killed only);
+unsigned pin added test-only, delta
+VERIFIED (diff-falsifier-s1215-d-max);
+1215 CLOSED.
+
+## 5g1071. Slice 1216 results (new tooling)
+
+WAV-BODY4513a4
+@451469: WORD type==1
+extra=0 else read2b
+seam!=2 cleanup -1;
+alloc [4731ech] seam
+FULL==0 cleanup -1;
+WORD[esi+10h]=extra
+word store; extra
+WORD!=0 readextra
+seam!=extra cleanup
+-1; final [473118h]
+seam==0 success
+out1=file ret0 else
+cleanup ret=seam
+(@451469-451551).
+Fn4513a4 COMPLETE
+(s1215-1216). Modelled:
+sprite_fn4513a4_body.
+Tests (NEW): targeted OK, assets
+1263/1263 (7.2s). Falsifier VERIFIED
+(diff-falsifier-s1216-max, WORD pin
+audited); 1216 CLOSED.
+Fn4513a4 COMPLETE (s1215-1216).
+
+## 5g1072. Slice 1217 results (new tooling)
+
+Seek-write451554
+@451554: [473130h]
+seam disc; [esi]=
+61746164h data
+store disc;
+[473120h] seam
+last ret kept
+(@451554-451585).
+Modelled: sprite_fn451554.
+Tests (NEW): targeted OK, assets
+1264/1264 (7.5s). Falsifier VERIFIED
+(diff-falsifier-s1217-max); 1217 CLOSED.
+
+## 5g1073. Slice 1218 results (new tooling)
+
+Upper-fill451588
+@451588: [473124h] seek
+seam!=0 ret1; ebp=
+min_u(arg,cursor)
+store cursor-=ebp;
+loop lo!=hi copy
+chunk=min(hi-lo,
+ebp-ebx) unsigned;
+lo==hi refill
+[473114h] seam!=0
+ret seam; stay -1
+ret4; tail final
+[473134h] seam!=0
+ret seam else
+[out]=ebp ret0
+(@451588-451682).
+Modelled: sprite_fn451588.
+Tests (NEW): targeted OK, assets
+1265/1265 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1218-max); 1218 CLOSED.
+
+## 5g1074. Slice 1219 results (new tooling)
+
+Triple-create HEAD4516c0
+@4516c0: create1 seam
+[ebx+30h] store FULL
+==0 cleanup seam disc
+jmp exitbody;
+create2 [ebx+34h]
+FULL==0 cleanup ret
+kept inline; create3
+[ebx+38h] FULL==0
+cleanup ret kept;
+else body (@4516c0-
+451734). Modelled:
+sprite_fn4516c0_head.
+Tests (NEW): targeted OK, assets
+1266/1266 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1219-max); 1219 CLOSED.
+
+## 5g1075. Slice 1220 results (new tooling)
+
+Triple-create BODY4516c0
+@451734: slots build
+f4c/c1 multiples
+slot6=4f4c-1 slot8=-1
+slot9=c2; create4
+seam [4731c4h]
+[ebx+3ch] store FULL
+==0 ret0 edi; vt
+[esi+0ch] seam arg5
+FULL==0 ret0 else
+frees disc stores0
+ret=vt; fail1 entry
+ret=cleanup kept
+(@451734-4517fb).
+Fn4516c0 COMPLETE
+(s1219-1220). Modelled:
+sprite_fn4516c0_body.
+Tests (NEW): targeted OK, assets
+1267/1267 (7.7s). Falsifier R1 DEFECT
+slots[7]=c1 not None (final-iter
+write) — model+test fixed, delta
+VERIFIED (diff-falsifier-s1220-d-max);
+1220 CLOSED. Fn4516c0 COMPLETE
+(s1219-1220).
+
+## 5g1076. Slice 1221 results (new tooling)
+
+Callback HEAD4517fc
+@4517fc: wait seam
+[473218h] FULL==2
+exit early; ==-1
+error seams disc
+exit; else lock/vt
+outs/unlock disc;
+delta unsigned
+out10>=f58 ? out10-
+f58 : f48-f58+out10;
+[54]+=delta [58]=
+out10; wait0 body1
+wait1 path-ada else
+path-b49 (@4517fc-
+4518cb). Modelled:
+sprite_fn4517fc_head.
+Tests (NEW): targeted OK, assets
+1268/1268 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1221-max); 1221 CLOSED.
+
+## 5g1077. Slice 1222 results (new tooling)
+
+Callback BODY1-4517fc
+@4518cb: WORD f64!=0
+path64; vt2c seam
+FULL!=0 unlock ret
+seam exit2; upper
+451588 seam outs
+lo>=hi unsigned
+tailpart; WORD
+f60!=0 loop jb;
+else WORD[64h]=1
+store f0e==8 dl80
+fill disc tailpart
+(@4518cb-4519e8).
+Modelled: sprite_fn4517fc_body1.
+Tests (NEW): targeted OK, assets
+1269/1269 (7.3s). Falsifier R1 DEFECT
+f64 pin non-discriminating (0x10001
+WORD==FULL); pins fixed test-only
+(f64=0x10000, f0e=0x10008), delta
+VERIFIED (diff-falsifier-s1222-d-max);
+1222 CLOSED.
+
+## 5g1078. Checkpoint 1213-1222 (parallel full-five)
+
+Slices 1213-1222 verified &
+committed: fn451200 loop+
+tail (COMPLETE; 1220
+slot7 delta-fixed),
+fn4513a4 wav head+body
+(COMPLETE; 1215 fmtsize
+pin delta-fixed), fn451554
+seek-write, fn451588
+upper-fill, fn4516c0
+head+body (COMPLETE),
+fn4517fc callback head+
+body1 (fn in progress;
+1222 pin delta-fixed).
+Suites (parallel, 18.3s):
+assets 1269, engine 66, sdl 19,
+viewer 6, blk0 17 (1377 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn4517fc tailpart @4519e8
+(1223+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)

@@ -25354,6 +25354,272 @@ class TestPathfind410a08(unittest.TestCase):
         r = t(5, 10, 0, 5, 8)
         self.assertEqual(r["store_f64"], False)
 
+    def test_sprite1213(self):
+        # slice 1213: fn451200 body1b (@4512ca-451343)
+        t = assets.sprite_fn451200_body1b
+        r = t(5, 5, [(1, 100)])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["loop_calls"], r["final_esi"]),
+                         ("tail_direct", None, 0, 5))
+        r = t(10, 5, [(1, 100)])
+        self.assertEqual(r["branch"], "tail_direct")
+        r = t(5, 10, [(3, 9), (2, 10)])
+        self.assertEqual((r["branch"], r["loop_calls"],
+                          r["final_esi"]),
+                         ("loop_done_tail", 2, 10))
+        r = t(0, 100, [(150, 200), (60, 200)])
+        self.assertEqual((r["loop_calls"],
+                          r["final_esi"]),
+                         (2, 210))
+        r = t(0, 100, [(100, 100)])
+        self.assertEqual((r["loop_calls"],
+                          r["final_esi"]),
+                         (1, 100))
+
+    def test_sprite1214(self):
+        # slice 1214: fn451200 tail (@451343-4513a3)
+        t = assets.sprite_fn451200_tail
+        r = t(10, 5, 100)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_50"], r["wrapped"]),
+                         ("tail_ret", 10, 15, False))
+        r = t(10, 95, 100)
+        self.assertEqual((r["ret_eax"], r["store_50"],
+                          r["wrapped"]),
+                         (10, 5, True))
+        r = t(10, 90, 100)
+        self.assertEqual((r["store_50"], r["wrapped"]),
+                         (0, True))
+        r = t(0, 0, 0)
+        self.assertEqual((r["store_50"], r["wrapped"]),
+                         (0, True))
+
+    def test_sprite1215(self):
+        # slice 1215: fn4513a4 head (@4513a4-451469)
+        t = assets.sprite_fn4513a4_head
+        ok = (0x1111, 0, 0x46464952, 0x45564157, 0,
+              0x10, 0x10)
+        r = t(0, *ok[1:])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("openfail_ret", 0xFFFFFFFF))
+        r = t(0x1111, 0x77, 0x46464952, 0x45564157, 0,
+              0x10, 0x10)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("read1fail_ret", 0x77))
+        r = t(0x1111, 0, 0x1234, 0x45564157, 0, 0x10, 0x10)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("badmagic_ret", 0xFFFFFFFF))
+        r = t(0x1111, 0, 0x46464952, 0x1234, 0, 0x10, 0x10)
+        self.assertEqual(r["branch"], "badmagic_ret")
+        r = t(0x1111, 0, 0x46464952, 0x45564157, 0x77,
+              0x10, 0x10)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("read2fail_ret", 0x77))
+        r = t(0x1111, 0, 0x46464952, 0x45564157, 0, 0xF,
+              0x10)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("smallfmt_ret", 0xFFFFFFFF))
+        r = t(0x1111, 0, 0x46464952, 0x45564157, 0, 0x10,
+              0x77)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("read3fail_ret", 0xFFFFFFFF))
+        r = t(*ok)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("continue_body", None))
+        r = t(0x1111, 0, 0x46464952, 0x45564157, 0,
+              0xFFFFFFFF, 0x10)
+        self.assertEqual(r["branch"], "continue_body")
+
+    def test_sprite1216(self):
+        # slice 1216: fn4513a4 body (@451469-451551)
+        t = assets.sprite_fn4513a4_body
+        r = t(1, 0x77, 0x1234, 0x1111, 0x77, 0, 0x4242)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_fmtword"],
+                          r["store_out1"]),
+                         ("success_ret", 0, 0, 0x4242))
+        r = t(3, 2, 0x1234, 0x1111, 0x1234, 0, 0x4242)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_fmtword"],
+                          r["store_out1"]),
+                         ("success_ret", 0, 0x1234,
+                          0x4242))
+        r = t(3, 1, 0x1234, 0x1111, 0x1234, 0, 0x4242)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_fmtword"]),
+                         ("cleanup_ret", 0xFFFFFFFF,
+                          None))
+        r = t(1, 0, 0, 0, 0, 0, 0x4242)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("cleanup_ret", 0xFFFFFFFF))
+        r = t(3, 2, 0x10005, 0x1111, 5, 0, 0x4242)
+        self.assertEqual((r["branch"],
+                          r["store_fmtword"]),
+                         ("success_ret", 5))
+        r = t(3, 2, 5, 0x1111, 4, 0, 0x4242)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("cleanup_ret", 0xFFFFFFFF))
+        r = t(3, 2, 0, 0x1111, 0x77, 0, 0x4242)
+        self.assertEqual((r["branch"], r["store_out1"]),
+                         ("success_ret", 0x4242))
+        r = t(1, 0, 0, 0x1111, 0, 0x77, 0x4242)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_out1"]),
+                         ("cleanup_ret", 0x77, 0))
+        r = t(0x10001, 0x99, 0x1234, 0x1111, 0x77, 0,
+              0x4242)
+        self.assertEqual((r["branch"],
+                          r["store_fmtword"]),
+                         ("success_ret", 0))
+
+    def test_sprite1217(self):
+        # slice 1217: fn451554 (@451554-451585)
+        t = assets.sprite_fn451554
+        r = t(0x77)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("done_ret", 0x77))
+        r = t(0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("done_ret", 0))
+        r = t(0xFFFFFFFF)
+        self.assertEqual(r["ret_eax"], 0xFFFFFFFF)
+
+    def test_sprite1218(self):
+        # slice 1218: fn451588 (@451588-451682)
+        t = assets.sprite_fn451588
+        r = t(10, 100, 0, 4, 0x77, [], 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_cursor"]),
+                         ("seekfail_ret", 1, None))
+        r = t(0, 100, 0, 4, 0, [], 0x77)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_cursor"],
+                          r["store_out"]),
+                         ("finalfail_ret", 0x77, 100,
+                          None))
+        r = t(0, 100, 0, 4, 0, [], 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_out"]),
+                         ("done_ret", 0, 0))
+        r = t(10, 100, 0, 4, 0, [(4, 20, 0)], 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_cursor"],
+                          r["store_out"],
+                          r["loop_calls"]),
+                         ("done_ret", 0, 90, 10, 3))
+        r = t(10, 100, 7, 7, 0, [(7, 7, 0x99)], 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("refillfail_ret", 0x99))
+        r = t(10, 100, 7, 7, 0, [(9, 9, 0)], 0)
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("refillstay_ret", 0xFFFFFFFF))
+        r = t(0xFFFFFFFF, 100, 0, 4, 0, [(4, 200, 0)], 0)
+        self.assertEqual((r["store_cursor"],
+                          r["store_out"]),
+                         (0, 100))
+
+    def test_sprite1219(self):
+        # slice 1219: fn4516c0 head (@4516c0-451734)
+        t = assets.sprite_fn4516c0_head
+        r = t([0, 0x1111, 0x2222], 0x99)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["stores"]),
+                         ("fail1_exitbody", None, [0]))
+        r = t([0x1111, 0, 0x2222], 0x99)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["stores"]),
+                         ("fail2_ret", 0x99,
+                          [0x1111, 0]))
+        r = t([0x1111, 0x2222, 0], 0x99)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["stores"]),
+                         ("fail3_ret", 0x99,
+                          [0x1111, 0x2222, 0]))
+        r = t([0x1111, 0x2222, 0x10000], 0x99)
+        self.assertEqual((r["branch"], r["stores"]),
+                         ("continue_body",
+                          [0x1111, 0x2222, 0x10000]))
+
+    def test_sprite1220(self):
+        # slice 1220: fn4516c0 body (@451734-4517fb)
+        t = assets.sprite_fn4516c0_body
+        r = t("fail1", 0x99, 10, 0x1111, 0x2222, 0x77, 1)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["slots"]),
+                         ("fail1_exit", 0x99, None))
+        r = t("body", 0x99, 10, 0x1111, 0x2222, 0, 1)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["slots"]),
+                         ("c4ok_ret", 0,
+                          [10, 0x1111, 20, 0x1111, 30,
+                           0x1111, 39, 0x1111, 0xFFFFFFFF,
+                           0x2222]))
+        r = t("body", 0x99, 10, 0x1111, 0x2222, 0x77, 0)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["zeroed"]),
+                         ("vtok_ret", 0, False))
+        r = t("body", 0x99, 10, 0x1111, 0x2222, 0x77,
+              0x55)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["zeroed"]),
+                         ("cleanup_ret", 0x55, True))
+
+    def test_sprite1221(self):
+        # slice 1221: fn4517fc head (@4517fc-4518cb)
+        t = assets.sprite_fn4517fc_head
+        r = t(2, 150, 100, 1000, 7)
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_f54"]),
+                         ("exit_early", None, None))
+        r = t(0xFFFFFFFF, 150, 100, 1000, 7)
+        self.assertEqual(r["branch"], "waiterr_exit")
+        r = t(0, 150, 100, 1000, 7)
+        self.assertEqual((r["branch"], r["store_f54"],
+                          r["store_f58"]),
+                         ("body1_path", 57, 150))
+        r = t(0, 50, 100, 1000, 7)
+        self.assertEqual((r["store_f54"],
+                          r["store_f58"]),
+                         (957, 50))
+        r = t(1, 150, 100, 1000, 7)
+        self.assertEqual(r["branch"], "path_ada")
+        r = t(3, 150, 100, 1000, 7)
+        self.assertEqual(r["branch"], "path_b49")
+        r = t(0, 0x80000000, 1, 1000, 0)
+        self.assertEqual(r["store_f54"], 0x7FFFFFFF)
+
+    def test_sprite1222(self):
+        # slice 1222: fn4517fc body1 (@4518cb-4519e8)
+        t = assets.sprite_fn4517fc_body1
+        r = t(1, 0, 5, 10, 0, 8, [])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["store_f64"]),
+                         ("path64_path", None, None))
+        r = t(0x10000, 0, 10, 5, 0, 8, [])
+        self.assertEqual(r["branch"], "tailpart")
+        r = t(0, 0x77, 5, 10, 0, 8, [])
+        self.assertEqual((r["branch"], r["ret_eax"]),
+                         ("vt2cfail_exit", 0x77))
+        r = t(0, 0, 10, 5, 0, 8, [])
+        self.assertEqual((r["branch"], r["loop_calls"]),
+                         ("tailpart", 0))
+        r = t(0, 0, 0x80000000, 1, 0, 8, [])
+        self.assertEqual(r["branch"], "tailpart")
+        r = t(0, 0, 5, 10, 1, 8, [(3, 9), (2, 10)])
+        self.assertEqual((r["branch"], r["ret_eax"],
+                          r["loop_calls"]),
+                         ("tailpart", None, 2))
+        r = t(0, 0, 5, 10, 0x10000, 8, [])
+        self.assertEqual((r["branch"], r["store_f64"],
+                          r["fill_dl"]),
+                         ("fill_tailpart", True, 0x80))
+        r = t(0, 0, 5, 10, 0, 7, [])
+        self.assertEqual((r["store_f64"],
+                          r["fill_dl"]),
+                         (True, 0))
+        r = t(0, 0, 5, 10, 0, 0x10008, [])
+        self.assertEqual(r["fill_dl"], 0x80)
+
     def test_crewcharges_42cb90(self):
         # slice 325: case/outcome/quotients/center/pct/rects
         cs = assets.crewcharges_case_42cb90

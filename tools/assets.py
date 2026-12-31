@@ -56171,6 +56171,869 @@ def sprite_fn451200_body1a(out_lo: int, out_hi: int,
             "fill_dl": fill_dl}
 
 
+def sprite_fn451200_body1b(out_lo: int, out_hi: int,
+                           seam_loop_pairs) -> dict:
+    """Big BODY1B-loop
+    fn451200 @4512ca
+    (slice 1213; after
+    body1a f60 path;
+    esi=out_lo): ebx=
+    [esp+8] out_hi;
+    esi=eax lo; cmp
+    eax,ebx UNSIGNED
+    jae tail @451343
+    (entry recheck);
+    [esp+14h]=ebp+4
+    [esp+18h]=ebp+1ch
+    ptr slots store;
+    loop @4512e6:
+    [473130h] SEAM
+    disc (args obj+14h
+    &obj+1ch+4/obj+4
+    field); [edi]=
+    61746164h 'data'
+    store disc;
+    [473120h] SEAM
+    disc; 451588
+    SEAM upper disc
+    (ebx=out10+esi
+    edx=out8-esi
+    ecx=edi args);
+    eax=[esp] new_lo
+    edx=[esp+8] new_hi
+    esi+=eax; cmp
+    esi,edx UNSIGNED
+    jb loop; exit
+    tail @451343
+    (@4512ca-451343).
+    seam_loop_pairs =
+    [(new_lo,new_hi)]
+    per iteration."""
+    steps = ["loop_entry_check"]
+    esi = out_lo & 0xFFFFFFFF
+    hi = out_hi & 0xFFFFFFFF
+    calls = 0
+    if esi >= hi:
+        steps.append("entry_ge_tail")
+        return {"steps": steps, "branch": "tail_direct",
+                "ret_eax": None, "loop_calls": 0,
+                "final_esi": esi}
+    steps.append("loop_iter")
+    idx = 0
+    while True:
+        new_lo, new_hi = seam_loop_pairs[idx]
+        idx += 1
+        calls += 1
+        esi = (esi + (new_lo & 0xFFFFFFFF)) & 0xFFFFFFFF
+        hi = new_hi & 0xFFFFFFFF
+        if esi >= hi:
+            break
+    steps.append("loop_done_tail")
+    return {"steps": steps, "branch": "loop_done_tail",
+            "ret_eax": None, "loop_calls": calls,
+            "final_esi": esi}
+
+
+def sprite_fn451200_tail(out_hi: int, f50: int,
+                         f48: int) -> dict:
+    """Big TAIL
+    fn451200 @451343
+    (slice 1214;
+    completes fn451200;
+    after body1a/1b
+    joins @451343):
+    push 4726b0h call
+    [4731cch] SEAM
+    lock disc; push0
+    push0 ebx=
+    [esp+10h] push ebx
+    ecx=[esp+1ch]
+    eax=[ebp+40h]
+    push ecx edx=
+    [eax] push eax
+    call [edx+4ch]
+    SEAM vt4c disc;
+    push 4726b0h call
+    [47320ch] SEAM
+    unlock disc;
+    eax=[esp+8] out_hi
+    RET-THREAD start;
+    esi=[ebp+50h] f50
+    esi+=eax; edi=
+    [ebp+48h] f48;
+    [ebp+50h]=esi
+    store50; cmp
+    esi,edi UNSIGNED
+    jb skip @45138c;
+    edx=esi-edi;
+    [ebp+50h]=edx
+    store50_sub;
+    skip: [ebp+54h]=0
+    [ebp+58h]=0 stores
+    disc; exit pops
+    ret eax=out_hi
+    KEPT (@451343-
+    4513a3)."""
+    steps = ["lock_disc_vt4c_unlock"]
+    hi = out_hi & 0xFFFFFFFF
+    esi = (f50 + hi) & 0xFFFFFFFF
+    f48v = f48 & 0xFFFFFFFF
+    steps.append("ring_store50")
+    if esi >= f48v:
+        store_50 = (esi - f48v) & 0xFFFFFFFF
+        wrapped = True
+    else:
+        store_50 = esi
+        wrapped = False
+    steps.append("zero_stores_ret_hi")
+    return {"steps": steps, "branch": "tail_ret",
+            "ret_eax": hi, "store_50": store_50,
+            "wrapped": wrapped}
+
+
+def sprite_fn4513a4_head(seam_open_result: int,
+                         seam_read1_result: int,
+                         riff0: int, wave8: int,
+                         seam_read2_result: int,
+                         fmt_size: int,
+                         seam_read3_result: int) -> dict:
+    """WAV-HEAD fn
+    @4513a4 (slice 1215;
+    after fn451200 ret
+    @4513a3): push esi/
+    edi/ebp sub esp,30h;
+    [esp+24h]=edx
+    [esp+28h]=ecx saved
+    bufptrs; push 10000h
+    push 0 push eax
+    [ebx]=0 store disc
+    call [473128h]
+    SEAM open: edi=ebp=
+    eax result; FULL==0
+    esi=-1 jmp exit
+    @45151f; push0 push0
+    edx=[esp+30h] saved
+    push edx push eax
+    call [473120h]
+    SEAM read1: esi=eax
+    FULL!=0 jne exit
+    ret=esi; eax=
+    [esp+28h] buf;
+    cmp [eax],46464952h
+    'RIFF' jne fail-1
+    @451409; cmp
+    [eax+8],45564157h
+    'WAVE' je ok
+    @451413 else
+    esi=-1 jmp exit;
+    ok: push 10h edx=
+    [esp+2ch] saved
+    eax=20746d66h
+    'fmt ' push edx
+    [esp+8]=eax push
+    eax(&fmt) push edi
+    call [473120h]
+    SEAM read2:
+    esi=eax FULL!=0
+    jne exit; cmp
+    [esp+4] fmtsize
+    UNSIGNED jae ok
+    @45144b else
+    esi=-1 jmp exit;
+    ok: push 10h lea
+    eax,[esp+18h]
+    &fmtbuf push eax
+    push edi call
+    [47312ch] SEAM
+    read3: cmp eax,
+    10h FULL je body
+    @451469 else
+    esi=-1 jmp exit
+    (@4513a4-451469).
+    Exit @451549
+    eax=esi ret;
+    body @451469 is
+    slice 1216."""
+    steps = ["open_check"]
+    if (seam_open_result & 0xFFFFFFFF) == 0:
+        steps.append("openfail_ret_minus1")
+        return {"steps": steps, "branch": "openfail_ret",
+                "ret_eax": 0xFFFFFFFF}
+    steps.append("read1_check")
+    if (seam_read1_result & 0xFFFFFFFF) != 0:
+        steps.append("read1fail_ret_seam")
+        return {"steps": steps, "branch": "read1fail_ret",
+                "ret_eax": seam_read1_result & 0xFFFFFFFF}
+    steps.append("magic_check")
+    if ((riff0 & 0xFFFFFFFF) != 0x46464952
+            or (wave8 & 0xFFFFFFFF) != 0x45564157):
+        steps.append("badmagic_ret_minus1")
+        return {"steps": steps, "branch": "badmagic_ret",
+                "ret_eax": 0xFFFFFFFF}
+    steps.append("read2_check")
+    if (seam_read2_result & 0xFFFFFFFF) != 0:
+        steps.append("read2fail_ret_seam")
+        return {"steps": steps, "branch": "read2fail_ret",
+                "ret_eax": seam_read2_result & 0xFFFFFFFF}
+    steps.append("fmtsize_check")
+    if (fmt_size & 0xFFFFFFFF) < 0x10:
+        steps.append("smallfmt_ret_minus1")
+        return {"steps": steps, "branch": "smallfmt_ret",
+                "ret_eax": 0xFFFFFFFF}
+    steps.append("read3_check")
+    if (seam_read3_result & 0xFFFFFFFF) != 0x10:
+        steps.append("read3fail_ret_minus1")
+        return {"steps": steps, "branch": "read3fail_ret",
+                "ret_eax": 0xFFFFFFFF}
+    steps.append("continue_body")
+    return {"steps": steps, "branch": "continue_body",
+            "ret_eax": None}
+
+
+def sprite_fn4513a4_body(fmt_type_word: int,
+                         seam_read2b_result: int,
+                         seam_extra_word: int,
+                         seam_alloc_result: int,
+                         seam_readextra_result: int,
+                         seam_final_result: int,
+                         file_handle: int) -> dict:
+    """WAV-BODY fn4513a4
+    @451469 (slice 1216;
+    completes fn4513a4;
+    after head pass;
+    [esp+2ch] slot =
+    fmt-extra dword):
+    cmp WORD[esp+14h]
+    fmttype WORD==1
+    je zeroextra
+    @451471: [esp+2ch]
+    =0 extra_eff=0 jmp
+    @451497; else read
+    [47312ch] SEAM 2
+    bytes into slot:
+    cmp eax,2 FULL je
+    @451497 extra_eff=
+    seam word else
+    esi=-1 jmp cleanup
+    @45151f;
+    join: eax=0 ax=
+    WORD[esp+2ch]
+    extra_eff&FFFFh;
+    eax+=12h push size
+    push 0 call
+    [4731ech] SEAM
+    alloc: edi=eax
+    [ebx]=eax store
+    FULL==0 esi=-1
+    cleanup; copy 16B
+    fmt disc; esi=
+    [ebx] eax=
+    [esp+2ch] WORD
+    [esi+10h]=ax
+    store_fmtword=
+    extra&FFFFh;
+    ax WORD==0 je
+    final @45150a
+    else eax=0 ax=
+    extra push eax
+    eax=[ebx]+12h
+    push eax push ebp
+    esi=0 call
+    [47312ch] SEAM
+    readextra: si=
+    extra&FFFFh;
+    cmp eax,esi FULL
+    je final else
+    esi=-1 cleanup;
+    final: [473118h]
+    SEAM: esi=eax;
+    FULL==0 je exit
+    @451543 success
+    (skip frees);
+    cleanup: frees
+    disc [ebx]=0,
+    ebp=0 if freed;
+    exitret: [saved
+    edx]=ebp store_out1
+    (file if success
+    else 0); eax=esi
+    ret (@451469-
+    451551)."""
+    steps = ["type_word_check"]
+    if (fmt_type_word & 0xFFFF) == 1:
+        extra = 0
+        steps.append("type1_zeroextra")
+    else:
+        steps.append("read2b_check")
+        if (seam_read2b_result & 0xFFFFFFFF) != 2:
+            steps.append("read2bfail_cleanup_minus1")
+            return {"steps": steps,
+                    "branch": "cleanup_ret",
+                    "ret_eax": 0xFFFFFFFF,
+                    "store_fmtword": None,
+                    "store_out1": 0}
+        extra = seam_extra_word & 0xFFFF
+        steps.append("extra_word")
+    steps.append("alloc_check")
+    if (seam_alloc_result & 0xFFFFFFFF) == 0:
+        steps.append("allocfail_cleanup_minus1")
+        return {"steps": steps, "branch": "cleanup_ret",
+                "ret_eax": 0xFFFFFFFF,
+                "store_fmtword": None, "store_out1": 0}
+    steps.append("store_fmtword")
+    store_fmtword = extra & 0xFFFF
+    if extra != 0:
+        steps.append("readextra_check")
+        if ((seam_readextra_result & 0xFFFFFFFF)
+                != extra):
+            steps.append("readextrafail_cleanup_minus1")
+            return {"steps": steps,
+                    "branch": "cleanup_ret",
+                    "ret_eax": 0xFFFFFFFF,
+                    "store_fmtword": store_fmtword,
+                    "store_out1": 0}
+    steps.append("final_check")
+    if (seam_final_result & 0xFFFFFFFF) == 0:
+        steps.append("success_exit_ret0")
+        return {"steps": steps, "branch": "success_ret",
+                "ret_eax": 0,
+                "store_fmtword": store_fmtword,
+                "store_out1": file_handle & 0xFFFFFFFF}
+    steps.append("finalfail_cleanup_ret_seam")
+    return {"steps": steps, "branch": "cleanup_ret",
+            "ret_eax": seam_final_result & 0xFFFFFFFF,
+            "store_fmtword": store_fmtword,
+            "store_out1": 0}
+
+
+def sprite_fn451554(seam_last_result: int) -> dict:
+    """Seek-write fn
+    @451554 (slice 1217;
+    after fn4513a4 ret
+    @451551 + pad
+    @451552): push ecx/
+    esi/edi; edi=eax
+    esi=edx; eax=
+    [ebx+0ch] +4 push
+    0/eax/[edi] call
+    [473130h] SEAM
+    disc; push 10h
+    push ebx [esi]=
+    61746164h 'data'
+    store disc; push
+    esi ebx=[edi]
+    push ebx call
+    [473120h] SEAM
+    last: pops ret
+    eax=last KEPT
+    (@451554-451585).
+    ebx entry obj3
+    disc throughout."""
+    steps = ["disc_calls_data_store"]
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": seam_last_result & 0xFFFFFFFF}
+
+
+def sprite_fn451588(arg_edx: int, cursor: int,
+                    buf_lo0: int, buf_hi0: int,
+                    seam_seek_result: int,
+                    refill_pairs,
+                    seam_final_result: int) -> dict:
+    """Upper-fill fn
+    @451588 (slice 1218;
+    after fn451554 ret
+    @451585 + pad
+    @451586; ret4 stack
+    arg outptr): push
+    esi/edi/ebp sub
+    esp,50h; [esp+4ch]=
+    eax [esp+48h]=ebx
+    edi=edx ebx=ecx;
+    eax=[[esp+60h]]
+    outptr [eax]=0
+    store_out0;
+    [473124h] SEAM
+    seek: ebp=(eax!=0)
+    setne zero-ext;
+    ebp!=0 eax=ebp=1
+    jmp exit ret4;
+    ebp==0: ecx=
+    [ebx+4] cursor;
+    ebp=edi arg_edx;
+    cmp edi,ecx
+    UNSIGNED jbe keep
+    else ebp=ecx
+    (ebp=min_u);
+    [ebx+4]-=ebp
+    store_cursor;
+    ebx=0 offset;
+    ebp==0 tail
+    @45165f; loop
+    @4515e2: buf lo/
+    hi slots [esp+1ch]
+    /[esp+20h];
+    lo!=hi copy
+    @45161f: chunk=
+    min(hi-lo, ebp-ebx)
+    unsigned disc;
+    ebx+=chunk;
+    lo+=chunk slot;
+    ebx<ebp jb loop;
+    lo==hi refill
+    [473114h] SEAM:
+    FULL!=0 exit ret
+    eax=seam ret4;
+    ==0 recheck
+    lo==hi eax=-1
+    pops ret4;
+    else loop;
+    tail: [473134h]
+    SEAM final:
+    FULL!=0 exit
+    eax=seam; ==0
+    [outptr]=ebp
+    store_out; exit
+    eax=seam0 ret4
+    (@451588-451682).
+    refill_pairs =
+    [(lo,hi)] per
+    refill success."""
+
+    def _u(v):
+        return v & 0xFFFFFFFF
+
+    steps = ["seek_check"]
+    if _u(seam_seek_result) != 0:
+        steps.append("seekfail_ret1")
+        return {"steps": steps, "branch": "seekfail_ret",
+                "ret_eax": 1, "store_cursor": None,
+                "store_out": None, "loop_calls": 0}
+    steps.append("min_cursor")
+    cur = _u(cursor)
+    ebp = _u(arg_edx)
+    if ebp > cur:
+        ebp = cur
+    store_cursor = (cur - ebp) & 0xFFFFFFFF
+    steps.append("loop_or_tail")
+    lo = _u(buf_lo0)
+    hi = _u(buf_hi0)
+    ebx = 0
+    calls = 0
+    ridx = 0
+    exit_ret = None
+    while True:
+        if ebp == 0:
+            break
+        if ebx >= ebp:
+            break
+        if lo != hi:
+            steps.append("copy_chunk")
+            chunk = _u(hi - lo)
+            remain = _u(ebp - ebx)
+            if remain < chunk:
+                chunk = remain
+            ebx = (ebx + chunk) & 0xFFFFFFFF
+            lo = (lo + chunk) & 0xFFFFFFFF
+            calls += 1
+            continue
+        steps.append("refill_check")
+        res = refill_pairs[ridx][2]
+        ridx += 1
+        calls += 1
+        if _u(res) != 0:
+            steps.append("refillfail_ret_seam")
+            return {"steps": steps,
+                    "branch": "refillfail_ret",
+                    "ret_eax": _u(res),
+                    "store_cursor": store_cursor,
+                    "store_out": None,
+                    "loop_calls": calls}
+        lo = _u(refill_pairs[ridx - 1][0])
+        hi = _u(refill_pairs[ridx - 1][1])
+        if lo == hi:
+            steps.append("refillstay_ret_minus1")
+            return {"steps": steps,
+                    "branch": "refillstay_ret",
+                    "ret_eax": 0xFFFFFFFF,
+                    "store_cursor": store_cursor,
+                    "store_out": None,
+                    "loop_calls": calls}
+    steps.append("final_check")
+    if _u(seam_final_result) != 0:
+        steps.append("finalfail_ret_seam")
+        return {"steps": steps, "branch": "finalfail_ret",
+                "ret_eax": _u(seam_final_result),
+                "store_cursor": store_cursor,
+                "store_out": None, "loop_calls": calls}
+    steps.append("done_ret_store_out")
+    return {"steps": steps, "branch": "done_ret",
+            "ret_eax": 0, "store_cursor": store_cursor,
+            "store_out": ebp, "loop_calls": calls}
+
+
+def sprite_fn4516c0_head(seam_creates,
+                         seam_cleanup_result: int) -> dict:
+    """Triple-create
+    HEAD fn @4516c0
+    (slice 1219; after
+    fn451588 ret4
+    @451682): push ebx/
+    ecx/edx/esi/edi/ebp
+    sub esp,2ch; ebx=eax
+    obj; edi=0 zeroes;
+    push edi x4 esi=
+    [eax+4ch] f4c disc
+    sticky; call
+    [4731c0h] SEAM
+    create1: [ebx+30h]
+    =eax store test
+    FULL!=0 jne next1
+    @4516ee else call
+    [4731e0h] SEAM
+    cleanup disc jmp
+    exitbody @4517f2
+    (slice 1220);
+    next1: push edi x4
+    call [4731c0h]
+    SEAM create2:
+    [ebx+34h]=eax
+    FULL!=0 jne next2
+    @451711 else call
+    [4731e0h] disc
+    pops ret eax=
+    cleanup KEPT
+    (inline ret);
+    next2: push edi
+    x4 call [4731c0h]
+    SEAM create3:
+    [ebx+38h]=eax
+    FULL!=0 jne body
+    @451734 else
+    [4731e0h] disc
+    pops ret eax=
+    cleanup KEPT
+    (@4516c0-451734).
+    NOTE create calls
+    keep stack args
+    (ret16-ish disc
+    pushes balanced
+    by caller adds in
+    fail paths)."""
+    steps = ["create1_check"]
+    c1 = seam_creates[0] & 0xFFFFFFFF
+    if c1 == 0:
+        steps.append("fail1_cleanup_jump_exitbody")
+        return {"steps": steps, "branch": "fail1_exitbody",
+                "ret_eax": None, "stores": [0]}
+    steps.append("create2_check")
+    c2 = seam_creates[1] & 0xFFFFFFFF
+    if c2 == 0:
+        steps.append("fail2_cleanup_ret")
+        return {"steps": steps, "branch": "fail2_ret",
+                "ret_eax": seam_cleanup_result & 0xFFFFFFFF,
+                "stores": [c1, 0]}
+    steps.append("create3_check")
+    c3 = seam_creates[2] & 0xFFFFFFFF
+    if c3 == 0:
+        steps.append("fail3_cleanup_ret")
+        return {"steps": steps, "branch": "fail3_ret",
+                "ret_eax": seam_cleanup_result & 0xFFFFFFFF,
+                "stores": [c1, c2, 0]}
+    steps.append("continue_body")
+    return {"steps": steps, "branch": "continue_body",
+            "ret_eax": None, "stores": [c1, c2, c3]}
+
+
+def sprite_fn4516c0_body(mode: str,
+                         seam_cleanup_result: int,
+                         f4c: int, c1: int, c2: int,
+                         seam_c4_result: int,
+                         seam_vt_result: int) -> dict:
+    """Triple-create
+    BODY fn4516c0
+    @451734 (slice 1220;
+    completes fn4516c0;
+    after head joins;
+    ALSO fail1 entry:
+    head fail1 jmp
+    @4517f2 exitblock
+    pops ret eax=
+    cleanup seam KEPT):
+    slots build: [esp]=
+    esi f4c; [esp+4]=
+    [ebx+30h] c1;
+    loop eax=8..18h
+    step8: [esp+eax]=
+    [esp+eax-8]+esi;
+    [esp+eax-4]=c1
+    (slots 2f4c/c1,
+    3f4c/c1, 4f4c/c1);
+    edx=[esp+18h]
+    4f4c; ecx=-1;
+    edx-=1 [esp+18h]=
+    edx slot6=4f4c-1;
+    [esp+20h]=-1 slot8;
+    [esp+24h]=[ebx+34h]
+    c2 slot9; slot7=c1
+    (final-iter write)
+    push eax&slot28
+    push0 push ebx
+    push 4517fch
+    callback push0
+    push0 call
+    [4731c4h] SEAM
+    create4: [ebx+3ch]
+    =eax store test
+    FULL==0 je
+    @4517bb edi==0
+    (init xor) eax=edi
+    exit ret0;
+    !=0: lock disc;
+    [ebx+44h] vt
+    [esi+0ch] SEAM
+    arg5: edi=eax;
+    unlock disc;
+    edi FULL==0 je
+    exit eax=edi ret0;
+    !=0: frees
+    [4731bch] x3 disc;
+    [ebx+38h]=0;
+    [ebx+34h]=
+    [ebx+38h] 0;
+    [ebx+30h]=eax 0;
+    exit eax=edi ret
+    (@451734-4517fb)."""
+    steps = ["mode_check"]
+    if mode == "fail1":
+        steps.append("fail1_exit_ret_cleanup")
+        return {"steps": steps, "branch": "fail1_exit",
+                "ret_eax": seam_cleanup_result & 0xFFFFFFFF,
+                "slots": None, "zeroed": False}
+    steps.append("slots_build")
+    f = f4c & 0xFFFFFFFF
+    slots = [f, c1 & 0xFFFFFFFF,
+             (2 * f) & 0xFFFFFFFF, c1 & 0xFFFFFFFF,
+             (3 * f) & 0xFFFFFFFF, c1 & 0xFFFFFFFF,
+             (4 * f - 1) & 0xFFFFFFFF, c1 & 0xFFFFFFFF,
+             0xFFFFFFFF, c2 & 0xFFFFFFFF]
+    steps.append("create4_check")
+    if (seam_c4_result & 0xFFFFFFFF) == 0:
+        steps.append("c4ok_ret0")
+        return {"steps": steps, "branch": "c4ok_ret",
+                "ret_eax": 0, "slots": slots,
+                "zeroed": False}
+    steps.append("vt_check")
+    if (seam_vt_result & 0xFFFFFFFF) == 0:
+        steps.append("vtok_ret0")
+        return {"steps": steps, "branch": "vtok_ret",
+                "ret_eax": 0, "slots": slots,
+                "zeroed": False}
+    steps.append("cleanup_frees_ret_vt")
+    return {"steps": steps, "branch": "cleanup_ret",
+            "ret_eax": seam_vt_result & 0xFFFFFFFF,
+            "slots": slots, "zeroed": True}
+
+
+def sprite_fn4517fc_head(seam_wait_result: int,
+                         out10: int, f58: int,
+                         f48: int, f54: int) -> dict:
+    """Callback HEAD
+    fn @4517fc (slice
+    1221; after fn4516c0
+    ret @4517fb; thread
+    callback via create4
+    fnptr): push ebx/
+    esi/edi/ebp sub
+    esp,24h; eax=
+    [esp+38h] ctxarg
+    ebp=eax; edx=eax+4
+    edi=eax+8 [esp+1ch]
+    =edx; edx=eax+1ch
+    eax+=30h [esp+20h]
+    =edx [esp+18h]=eax
+    (ptr slots disc);
+    push -1 push0 edx=
+    [esp+20h] push edx
+    push 3 call
+    [473218h] SEAM
+    wait: ebx=eax;
+    cmp eax,2 FULL je
+    exit @451b5b;
+    cmp eax,-1 FULL
+    jne lockpath
+    @45186c else
+    [4731e0h]/[4731d4h]
+    SEAM error disc
+    jmp exit;
+    lockpath: lock
+    [4731cch] disc;
+    vt [esi+10h] on
+    [ebp+40h] SEAM
+    outs disc; unlock
+    [47320ch] disc;
+    eax=[esp+10h]
+    out10; ecx=
+    [ebp+58h] f58;
+    cmp eax,ecx
+    UNSIGNED jae
+    subpath: eax-=
+    ecx delta=out10-
+    f58; else eax=
+    [ebp+48h] f48;
+    eax-=ecx; eax+=
+    out10 delta=
+    f48-f58+out10;
+    join: [ebp+54h]+=
+    eax store_f54;
+    [ebp+58h]=out10
+    store_f58;
+    test ebx wait
+    UNSIGNED jbe
+    body1 @4518cb
+    (ebx==0); cmp
+    ebx,1 je path
+    @451ada else jmp
+    @451b49 (@4517fc-
+    4518cb)."""
+    steps = ["wait_check"]
+    wait = seam_wait_result & 0xFFFFFFFF
+    if wait == 2:
+        steps.append("wait2_exit_early")
+        return {"steps": steps, "branch": "exit_early",
+                "ret_eax": None, "store_f54": None,
+                "store_f58": None}
+    if wait == 0xFFFFFFFF:
+        steps.append("waiterr_exit")
+        return {"steps": steps, "branch": "waiterr_exit",
+                "ret_eax": None, "store_f54": None,
+                "store_f58": None}
+    steps.append("lock_vt_unlock_disc")
+    o = out10 & 0xFFFFFFFF
+    f58v = f58 & 0xFFFFFFFF
+    if o >= f58v:
+        delta = (o - f58v) & 0xFFFFFFFF
+    else:
+        delta = ((f48 & 0xFFFFFFFF) - f58v + o) & 0xFFFFFFFF
+    store_f54 = (f54 + delta) & 0xFFFFFFFF
+    steps.append("dispatch_wait")
+    if wait == 0:
+        branch = "body1_path"
+    elif wait == 1:
+        branch = "path_ada"
+    else:
+        branch = "path_b49"
+    steps.append(branch)
+    return {"steps": steps, "branch": branch,
+            "ret_eax": None, "store_f54": store_f54,
+            "store_f58": o}
+
+
+def sprite_fn4517fc_body1(f64_word: int,
+                          seam_vt2c_result: int,
+                          upper_lo: int, upper_hi: int,
+                          f60_word: int, f0e_word: int,
+                          loop_pairs) -> dict:
+    """Callback BODY1
+    fn4517fc @4518cb
+    (slice 1222; after
+    head wait0 path;
+    ebp=ctx): ebx=0
+    [esp]=0 disc;
+    cmp WORD[ebp+64h]
+    f64word WORD!=0
+    jne path64
+    @451a2e (slice
+    1223); lock disc;
+    vt [edx+2ch] on
+    [ebp+40h] SEAM
+    arg0 slots disc:
+    ebx=eax test FULL
+    je upper @451921
+    else unlock disc
+    eax=ebx jmp
+    exit2 @451ba3
+    ret=seam KEPT;
+    upper: 451588
+    SEAM disc outs
+    lo=[esp] hi=
+    [esp+4]; cmp
+    lo,hi UNSIGNED
+    jae tailpart
+    @4519e8; cmp
+    WORD[ebp+60h]
+    f60word WORD!=0
+    jne loop
+    @451985 else
+    WORD[ebp+64h]=1
+    store_f64; eax=
+    [ebp] f0 dx=
+    WORD[eax+0eh]
+    f0eword; cmp
+    dx,8 jne eax=0
+    else eax=80h;
+    edx=0 dl=al
+    fill_dl; eax=
+    [esp+8]+[esp]
+    call 44fa50
+    SEAM fill disc
+    jmp tailpart;
+    loop: esi=lo
+    cmp esi,hi
+    UNSIGNED jae
+    tailpart else
+    disc [473130h]/
+    [473120h] data
+    +451588 calls;
+    esi+=new_lo
+    cmp esi,new_hi
+    UNSIGNED jb loop
+    (@4518cb-4519e8).
+    loop_pairs =
+    [(new_lo,new_hi)]."""
+    steps = ["f64_check"]
+    if (f64_word & 0xFFFF) != 0:
+        steps.append("path64_branch")
+        return {"steps": steps, "branch": "path64_path",
+                "ret_eax": None, "store_f64": None,
+                "fill_dl": None, "loop_calls": 0}
+    steps.append("lock_vt2c_check")
+    if (seam_vt2c_result & 0xFFFFFFFF) != 0:
+        steps.append("vt2cfail_unlock_exit_ret_seam")
+        return {"steps": steps, "branch": "vt2cfail_exit",
+                "ret_eax": seam_vt2c_result & 0xFFFFFFFF,
+                "store_f64": None, "fill_dl": None,
+                "loop_calls": 0}
+    steps.append("upper_check")
+    lo = upper_lo & 0xFFFFFFFF
+    hi = upper_hi & 0xFFFFFFFF
+    if lo >= hi:
+        steps.append("lo_ge_hi_tailpart")
+        return {"steps": steps, "branch": "tailpart",
+                "ret_eax": None, "store_f64": None,
+                "fill_dl": None, "loop_calls": 0}
+    steps.append("f60_check")
+    if (f60_word & 0xFFFF) != 0:
+        steps.append("loop_iter")
+        esi = lo
+        calls = 0
+        idx = 0
+        while esi < hi:
+            new_lo, new_hi = loop_pairs[idx]
+            idx += 1
+            calls += 1
+            esi = (esi + (new_lo & 0xFFFFFFFF)) & 0xFFFFFFFF
+            hi = new_hi & 0xFFFFFFFF
+        steps.append("loop_done_tailpart")
+        return {"steps": steps, "branch": "tailpart",
+                "ret_eax": None, "store_f64": None,
+                "fill_dl": None, "loop_calls": calls}
+    steps.append("store_f64_fill")
+    fill_dl = 0x80 if (f0e_word & 0xFFFF) == 8 else 0
+    return {"steps": steps, "branch": "fill_tailpart",
+            "ret_eax": None, "store_f64": True,
+            "fill_dl": fill_dl, "loop_calls": 0}
+
+
 def crewcharges_case_42cb90(word0: int):
     """vehCrewWeapCharges case (slice 325): ax =
     word[block] (@0x42cb9f); cmp $3 jb default
