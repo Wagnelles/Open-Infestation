@@ -27312,6 +27312,190 @@ before any integration. Next:
 fn44fa50 memset @44fa50
 (1153+).
 
+## 5g1002. Slice 1153 results (new tooling)
+
+Fill-wrap44fa50
+@44fa50: dh=dl shl8
+dl=dh shl8 dl=dh chain
+replicates dl x4 =
+pattern; ecx=ebx call
+452730 seam memset
+disc; ret dst kept
+(@44fa50-44fa67).
+Modelled: sprite_fn44fa50.
+Tests (NEW): targeted OK, assets
+1200/1200 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1153-max); 1153 CLOSED.
+
+## 5g1003. Slice 1154 results (new tooling)
+
+Compare44fa70 @44fa70:
+WORD[+2] signed swap;
+diff1=movsx WORD diff,
+diff2=sar16 dword diff;
+diff1>0 ecx=1 else
+ecx=-1/neg; dominant
+diff1 -> 44fadc seam,
+else 44fb44 seam; ret
+kept (@44fa70-44fadb).
+Modelled: sprite_fn44fa70.
+Tests (NEW): targeted OK, assets
+1201/1201 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s1154-max, equality
+pin audited); 1154 CLOSED.
+
+## 5g1004. Slice 1155 results (new tooling)
+
+Step-iter-A44fadc
+@44fadc: 44ae08 seam
+interp disc; callback
+[esp+14h] ax==0 ret
+kept; else dec esi
+(count edx) -1 ret1;
+slot adj disc
+(@44fadc-44fb41).
+Modelled: sprite_fn44fadc.
+Tests (NEW): targeted OK, assets
+1202/1202 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1155-max); 1155 CLOSED.
+
+## 5g1005. Slice 1156 results (new tooling)
+
+Step-iter-B44fb44
+@44fb44 (TWIN fn44fadc
+s1155, count on ebx):
+44ae08 seam disc;
+callback ax==0 ret
+kept; else dec ebx
+-1 ret1; slot adj
+disc (@44fb44-44fbb0).
+Modelled: sprite_fn44fb44.
+Tests (NEW): targeted OK, assets
+1203/1203 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s1156-max, twin
+grid); 1156 CLOSED.
+
+## 5g1006. Slice 1157 results (new tooling)
+
+Rect-intersect44fbb4
+@44fbb4: WORD[+2]
+signed jge swap hi
+dwords; sar16 diff
+movsx di push; WORD[+0]
+signed max/min;
+span cwde s16(ax);
+44b0b0 seam rectset
+ret kept (@44fbb4-
+44fc14). Modelled:
+sprite_fn44fbb4.
+Tests (NEW): targeted OK, assets
+1204/1204 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1157-max, truncation
+pin audited); 1157 CLOSED.
+
+## 5g1007. Slice 1158 results (new tooling)
+
+Line-clip HEAD44fc18
+@44fc18: 44ae30 seam
+ax!=0 44b1f8 seam tail
+ret kept; 44ae08 seam
+ctxs disc; boundx/
+boundy from rect sar;
+chain1 signed bounds
+reject xor ret0 else
+body1 (@44fc18-44fcbf).
+Modelled: sprite_fn44fc18_head.
+Tests (NEW): targeted OK, assets
+1205/1205 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1158-max, R2 pin
+audited); 1158 CLOSED.
+
+## 5g1008. Slice 1159 results (new tooling)
+
+Line-clip CHAIN2-44fc18
+@44fcbf: 8 signed
+conditions (a0/r0,
+a0/boundx, a2/r2,
+sar/boundy...): any
+fail -> clips @44fd0a;
+all pass -> deep
+@45008f (@44fcbf-
+44fd0a). Modelled:
+sprite_fn44fc18_chain2.
+Tests (NEW): targeted OK, assets
+1206/1206 (7.3s). Falsifier VERIFIED
+(diff-falsifier-s1159-max, pins
+audited); 1159 CLOSED.
+
+## 5g1009. Slice 1160 results (new tooling)
+
+Line-clip LEFT-X44fc18
+@44fd0a: a0>=r0 signed
+skip; ctx sar fields
+A10/C2/A14; den=
+A14-C2==0 -> store0;
+else idiv trunc interp
+result=A10+q store
+a2=ax a0=r0w
+(@44fd0a-44fd7d).
+Modelled: sprite_fn44fc18_clip_left_x.
+Tests (NEW): targeted OK, assets
+1207/1207 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1160-max, equality
+pin audited); 1160 CLOSED.
+
+## 5g1010. Slice 1161 results (new tooling)
+
+Line-clip RIGHT-X44fc18
+@44fd7d (MIRROR s1160 on
+esi): b0>=r0 signed skip;
+den=C2-A14==0 store0;
+else idiv trunc result=
+B4+q store b2=ax b0=r0
+(@44fd7d-44fde6).
+Modelled: sprite_fn44fc18_clip_right_x.
+Tests (NEW): targeted OK, assets
+1208/1208 (7.1s). Falsifier VERIFIED
+(diff-falsifier-s1161-max); 1161 CLOSED.
+
+## 5g1011. Slice 1162 results (new tooling)
+
+Line-clip TOP-X44fc18
+@44fde6: a0<=boundx
+signed skip; den=
+C2-A14==0 store0;
+else prod=(boundx-
+C2)*(A10-B4) idiv
+trunc result=B4+q
+store a2=ax a0=boundx
+(@44fde6-44fe56).
+Modelled: sprite_fn44fc18_clip_top_x.
+Tests (NEW): targeted OK, assets
+1209/1209 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1162-max); 1162 CLOSED.
+
+## 5g1012. Checkpoint 1153-1162 (parallel full-five)
+
+Slices 1153-1162 verified &
+committed: fn44fa50,
+fn44fa70, fn44fadc,
+fn44fb44 twin, fn44fbb4,
+fn44fc18 head+chain2+
+clip-left-x+clip-right-x
++clip-top-x (fn in
+progress, body slices
+1163+ remain).
+Suites (parallel, 17.9s):
+assets 1209, engine 66, sdl 19,
+viewer 6, blk0 17 (1317 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+clip-top-x-esi @44fe56
+(1163+).
+
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
