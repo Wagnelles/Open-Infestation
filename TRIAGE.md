@@ -25671,6 +25671,193 @@ completion, audit by owner before
 any integration. Next fn @44d5b4
 pending (1063+).
 
+## 5g903. Slice 1063 results (new tooling)
+
+Register fn44d5b4 @44d5b4:
+44e70c seam ax WORD==0 ->
+44e688 (44c124h) register
+disc; cx WORD!=0 -> arg
+ebx=2 else 0; vmethod
+[vt+8ch] (ebx,0,44d4f4h,
+0,obj) seam SIGNED >=0
+success [struct]=472158h
+xor ret0 else reporter
+(45d868h,1) ret kept
+(@44d5b4-44d626). Modelled:
+sprite_fn44d5b4. Tests
+(NEW): targeted OK, assets
+1110/1110 (10.8s). Falsifier VERIFIED
+(diff-falsifier-s1063-max); 1063 CLOSED.
+
+## 5g904. Slice 1064 results (new tooling)
+
+Init-check fn44d628 @44d628:
+[4720ach]!=0 test0 ret0;
+44c1f8 seam !=7 -> test0
+ret0 else calls 44d910/
+44d998 + reporter
+(45d878h,1) ret kept;
+==7 IAT[473304h] seam
+SIGNED >=0 xor ret0 else
+calls + reporter ret kept
+(@44d628-44d6a5). Modelled:
+sprite_fn44d628. Tests
+(NEW): targeted OK, assets
+1111/1111 (8.6s). Falsifier VERIFIED
+(diff-falsifier-s1064-max); 1064 CLOSED.
+
+## 5g905. Slice 1065 results (new tooling)
+
+Fn44d6a8 HEAD @44d6a8:
+[4720bch] FULL==0 init
+seam @44d6df; else
+44c4ec disc + 4543cc x3
+([472180h]/[472154h]/
+[472138h]) disc, jmp
+tail xor ret0 @44d8ac
+(@44d6a8-44d6df). Modelled:
+sprite_fn44d6a8_head.
+Tests (NEW): targeted OK, assets
+1112/1112 (8.0s). Falsifier VERIFIED
+(diff-falsifier-s1065-max); 1065 CLOSED.
+
+## 5g906. Slice 1066 results (new tooling)
+
+Fn44d6a8 BODY1 @44d6df:
+44ab90 seam store
+[472128h] handle; 3x
+454044(8000h) allocs ->
+[472154h]/[472180h]/
+[472138h] each FULL==0
+reporter2710h disc
+own-ret eax=0; all pass
+seam @44d77a (@44d6df-
+44d77a). Modelled:
+sprite_fn44d6a8_body1.
+Tests (NEW): targeted OK, assets
+1113/1113 (7.8s). Falsifier VERIFIED
+(diff-falsifier-s1066-max); 1066 CLOSED.
+
+## 5g907. Slice 1067 results (new tooling)
+
+Fn44d6a8 BODY2a @44d77a:
+44e1a0 disc x3 + IAT208h
+disc x2; IAT[4731c0h]
+(0,0,0,0) seam store
+[4720bch]; FULL==0 ->
+44d998 disc + reporter
+2710h disc ret0; else
+seam @44d7f4 (@44d77a-
+44d7f4). Modelled:
+sprite_fn44d6a8_body2a.
+Tests (NEW): targeted OK, assets
+1114/1114 (8.6s). Falsifier VERIFIED
+(diff-falsifier-s1067-max); 1067 CLOSED.
+
+## 5g908. Slice 1068 results (new tooling)
+
+Fn44d6a8 BODY2b @44d7f4:
+IAT[4731c0h] x3 stores
+[472134h]/[47213c]/
+[472178h]; ebx==0 or
+[47213c]==0 or r3==0 ->
+998+reporter2710h disc
+ret eax=r3 kept; success
+IAT[4731c4h] store
+[47216ch] ==0 -> same
+fail ret0; else tail xor
+ret0 (@44d7f4-44d8b4).
+Fn44d6a8 COMPLETE. Modelled:
+sprite_fn44d6a8_body2b.
+Tests (NEW): targeted OK, assets
+1115/1115 (7.7s). Falsifier VERIFIED
+(diff-falsifier-s1068-max); 1068 CLOSED.
+Fn44d6a8 COMPLETE (s1065-1068).
+
+## 5g909. Slice 1069 results (new tooling)
+
+Wrapper44d8b8 @44d8b8:
+[4720a8h]!=0 xor ret0;
+==0 store [47212ch]=0,
+44d6a8 seam !=0 reporter
+(45d894h,1) ret kept;
+44d628 seam ==0 ret0
+else reporter (45d8a8h,1)
+ret kept (@44d8b8-
+44d90c). Modelled:
+sprite_fn44d8b8. Tests
+(NEW): targeted OK, assets
+1116/1116 (7.6s). Falsifier VERIFIED
+(diff-falsifier-s1069-max); 1069 CLOSED.
+
+## 5g910. Slice 1070 results (new tooling)
+
+Teardown44d910 @44d910
+linear: [472170h] free
+44dc8c seam + clear;
+[4720ach] [vt+8h] seam +
+clear; [4720a8h]==0 end;
+[4720b0h]!=0 [vt+24h]+
+[vt+10h] seams + clear
+[4720b0h]; [vt+8h] +
+clear [4720a8h]; ret =
+last seam kept (entry
+eax if none) (@44d910-
+44d98e). Modelled:
+sprite_fn44d910. Tests
+(NEW): targeted OK, assets
+1117/1117 (7.9s). Falsifier VERIFIED
+(diff-falsifier-s1070-max); 1070 CLOSED.
+
+## 5g911. Slice 1071 results (new tooling)
+
+Stub @44d990: call
+44d910 seam (eax kept
+as field); lea pad;
+FALLS THROUGH into
+fn44d998 body (no own
+ret) (@44d990-44d998).
+Modelled: sprite_fn44d990.
+Tests (NEW): targeted OK, assets
+1118/1118 (8.1s). Falsifier VERIFIED
+(diff-falsifier-s1071-max); 1071 CLOSED.
+
+## 5g912. Slice 1072 results (new tooling)
+
+Fn44d998 HEAD @44d998:
+G1 [47216ch]!=0 IAT214h
+disc + IAT21ch cmp102h
+je skip else IAT1bch
+close + store0; G2
+[472174h] same shape;
+seam @44da2b (@44d998-
+44da2b). Modelled:
+sprite_fn44d998_head.
+Tests (NEW): targeted OK, assets
+1119/1119 (7.9s). Falsifier VERIFIED
+R1 pin-gap (WORD gate) test-fixed +
+delta diff-falsifier-s1072-d-max;
+1072 CLOSED.
+
+## 5g913. Checkpoint 1063-1072 (parallel full-five)
+
+Slices 1063-1072 verified & committed:
+fn44d5b4 register, fn44d628
+init-check, fn44d6a8 head+
+body1+body2a+body2b
+(COMPLETE), wrapper44d8b8,
+teardown44d910, stub44d990,
+fn44d998 head (G1+G2).
+Suites (parallel, 19.8s):
+assets 1119, engine 66, sdl 19,
+viewer 6, blk0 17 (1227 total)
+OK. Integration pause remains
+owner-direction: draft plan in
+SEPARATE file at slicing
+completion, audit by owner
+before any integration. Next:
+fn44d998 body @44da2b (1073+).
+
 ## 6. Open questions / UNVERIFIED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
