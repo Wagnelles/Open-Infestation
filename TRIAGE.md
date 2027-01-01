@@ -36832,6 +36832,47 @@ set near current rounds;
 NO integration work until
 owner audits/approves.
 
+## 5g1582. Phase 0 execution: seam catalogue + twin audit
+
+Plan committed 42b8c7d (Phase 0 planning VERIFIED at
+recheck10; Phases 1-4 PROVISIONAL per banner). Execution:
+Extractor A (lead AST, tools/phase0_extract_a.py) and blind
+Extractor B (fresh subagent, own script in /tmp, copied to
+tools/phase0_extract_b.py; never read A's script/output).
+Artifacts: phase0_catalogue/catalogue_a.json + catalogue_b.json
++ CATALOGUE.md (counts, hashes, diff adjudications).
+
+Gated totals (A=B exact): TierA seam 574/1003, ann
+int924/list15/bytes3/bool13/noann48; six NAME tiers
+suffix 258/437, int-bits 14/265, record_bits 1/1,
+dict-ann 5/6, usage-dict NOANN 2/9, called 3/4;
+union 283/722 disjoint. Twins maximal-run-last6
+per-run deduped 493 (40fee4=9). Thunks 139 in
+[45b274,45b5b5). Test-side 0 decls, 4 distinct/5 kwargs.
+Return sites 29 in 15 dict-carrier functions (DictComp
+unit_clone_fields:4016 included; sprt_register mutation
+keys dynamic). VMA index 126808 (TRIAGE 3771 UNION
+objdump instr+branch 126192), twin coverage 493/493,
+examples 427368/44c1f8/4620dc/4620e4/465d50/471608 present.
+
+Dual diff: six tiers + twins + test-side identical;
+sites identical after key-format normalization; op
+inventory 1 adjudicated disagreement (slots_in dict-use:
+A correct, dict(slots_in) assets.py:58762); objdump
+branch/instr reading adjudicated to B (A fixed, sizes
+converge 126192); TRIAGE @-form reading adjudicated
+to B (A fixed, sizes converge 3771). Priority/list
+classifier counts descriptive only, never gated.
+
+Parallel full-five after publication: assets 1717,
+engine 66, sdl 19, viewer 6, blk0 17 = 1825 green.
+Execution falsifier pending at entry time; checkpoint
+commit follows its verdict. REMINDER GATE (in plan):
+when Phase 0 execution completes, stop and remind owner
+to falsify Phase 1 planning against this catalogue,
+then Phase 2, in sequence. No Phase 1 execution yet.
+
+## 6. Open questions / UNVERIVED
 ## 6. Open questions / UNVERIVED
 
 - `field_a` semantics. (Row-table RLE cracked in slice 3 below.)
