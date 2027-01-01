@@ -36928,6 +36928,22 @@ handcrafted-spec mechanic pixel-exact headless). Live probe
   stale ~60fps phrase in plan bracket sentence (gate needs
   only counter advance).
 
+## 5g1585. Phase 2 menu identity established + live gate PASS
+
+Blind derivation (Ei.exe + bundle listings only, two agents):
+picker candidate Stdres cbmp11300 CONCEDED wrong (builder
+consumption traced: record+0xd4/+0xd8 words, no traced 11300
+blit; no palette tied to it). Established backdrop: Stdres.res
+DIR idx3501 cbmp id16010 group21 800x600, runtime palette
+pal0 id100 group2 idx3500 — title-draw FUN_402cb8 loader
+immediates (pal100 + cbmp16010 via 4406f4/440db8) in main
+loop before menu handling, every title-state iteration.
+Menu probe (tools/phase2_menu_probe.py) executed PASS:
+standalone raw decode == fixture RGB == assets indices exact,
+pal100 exact; live Wayland 800x600 window registered origin
+(1320,434), wrong 17/480 budget, presenting throughout.
+Execution falsifier VERIFIED (probe rerun + independent
+recompute 17 exact). Phase 4 menu step reuses this identity.
 ## 6. Open questions / UNVERIVED
 ## 6. Open questions / UNVERIVED
 
