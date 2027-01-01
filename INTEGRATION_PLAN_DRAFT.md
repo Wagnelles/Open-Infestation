@@ -721,7 +721,9 @@ Phase 2 — Runtime harness:
 
 Phase 3 — Seam resolution:
 - Convention map FIRST (sourced from the Phase 0 catalogue grouped
-  by convention): per-convention adapters — single-int value;
+  by convention; line refs below are pre-split monolith numbers,
+  current split locations per phase1_inventory/subsystem_map.json
+  + tools/assets_engine.py etc.): per-convention adapters — single-int value;
   multi-effect FUNCTION dict returns passed through as-is
   (e.g. `sprite_fn45afd4` returns a dict — function-level, not
   a param class);
@@ -734,7 +736,13 @@ Phase 3 — Seam resolution:
   presence: state extraction ONLY at sites whose wrapper contains
   the carrier-state key (heap_after all sprite_fn45a7ab sites;
    slots at :58781/:58813); sites without it (sprite_fn458be8
-   early returns :73690/:73697, sprite_fn4590b4 sole return)
+   early returns :73690/:73697 + walk_exhausted third site,
+   sprite_fn4590b4 sole return) — dynamic-flag sites
+   (sprt_register out[dst] loop, unit_clone DictComp) are class
+   (ii) read-only carriers: return-as-is, no state extraction at
+   dynamic sites (catalogue dynamic keys list initial literal
+   keys only; loop-added keys are runtime-present, never
+   extracted by default)
    passthrough unchanged, NO key injection/defaults (per-function
    maps KeyError, seed-injection changes pinned key sets —
    falsified). `links` (pool_check_44ec30) has NO links-state key
@@ -749,13 +757,74 @@ Phase 3 — Seam resolution:
   dict inputs (`node`/`fields`/`src` — .get-only traversal;
   adapter = pass reference read-only, return body result as-is;
   a copy-in/return-copy adapter here LOSES pinned int/list returns
-  — falsified). List/bytes-usage pinned ops: subscript read/store,
-  iter()/next(), len(), slice, append/extend/insert, `bytearray()`
-  conversion (iter-only NOANN seam params ~23 decl are list
-  carriers by this rule). Convention precedence: usage-called >
+  — falsified). List/bytes-usage pinned ops (SUBTREE rule, not a
+  finite enum): a param load counts iff it occurs in subscript
+  read/store; iter()/next()/len(); slice; sequence methods on the
+  param (append/extend/insert/pop/remove/sort/reverse/count/
+  index/join); statement-For or comprehension iteration over
+  the param INCLUDING wrapped iter expressions (enumerate(param),
+  zip(param,...)) anywhere in the iter subtree — but Attribute-
+  root loads (param.attr) do NOT count (object reads, not
+  sequence consumption of the param itself); membership test
+  (`x in param`); tuple-unpacking FROM the param (for-target or
+  assignment unpack); or param as DIRECT argument to a sequence-
+  consuming builtin (list/tuple/bytes/bytearray/enumerate/zip/
+  reversed/sorted/sum/min/max/any/all — direct argument of that
+  call itself only; param nested inside another call's arguments
+  e.g. sorted(key=cmp_to_key(comparator)) is NOT sorted() list
+  usage, falsified). FORWARDING clause: a param whose only uses
+  are forwarding as argument to user/nested calls INHERITS the
+  callee param's tier (transitive fixpoint over the call graph;
+  unresolvable/cyclic forwarding -> value, censused — executed:
+  static_rect_bitmap grid -> rect_flag_bitmap subscript param,
+  comparator -> cmp_to_key called param, sprite_fn456a78
+  str*_words -> nested _copy_words for-iterated param; sole-use
+  forwarding without inheritance routes all 5 to value and the
+  adapter loses the carrier, falsified). ALIAS clause: simple
+  local alias loads count as param loads (x = param, incl.
+  fallback-rebind forms x = <default> if ... else param; later
+  loads of x in the same function resolve as param loads for
+  tier purposes — sole-alias decls executed: flags_climb node
+  via cur=node, sprite_fn452a66 scan_buf via buf=, src_bytes
+  via src=; without the clause all route value, falsified).
+  STRING-KEY discrimination: subscript with constant STRING key
+  or .get(stringConst) counts DICT usage, not list subscript
+  (int-key subscript -> list): flags_climb node (cur['flags'] +
+  cur.get via alias) -> dict class-(ii) read-only carrier;
+  naive alias propagation without key discrimination misroutes
+  it to list, falsified. VARIABLE-KEY adjudication: subscript
+  with non-constant key is statically ambiguous (list index vs
+  dict key): re-derived inventory resolves sole-variable-key
+  decls by (1) body dict signals (.get(stringConst) on param/
+  alias, KeyError guard, docstring map semantics) -> dict, else
+  (2) test call-site evidence (dict literal at call sites ->
+  dict class-(ii); list/bytes/bytearray literal -> list), else
+  (3) default list with decl censused. Executed census: 68
+  sole-variable-key decls, 67 test-evidence list/bytes vs
+  exactly 1 dict — evaluate_block_a.values (values[rec.rid],
+  docstring 'maps rid -> int; missing rid raises KeyError',
+  tests pass {10:0} dicts asserting KeyError): a list-copy
+  adapter turns {10:0} into [10], destroying mapping+KeyError
+  semantics, falsified. Constant INT-key subscript -> list
+  unchanged. (Residual sole-shape
+  NOANN carriers executed: enumerate x6, membership x5, zip x2,
+  unpack x2 = 15 decls fall to value under any finite enum
+  omitting them, falsified; conversion/for-only shapes x16/x3/
+  x5/x17 likewise. Phase 0 extractors counted list()/tuple() but
+  omitted bytes()/for/enumerate/membership/zip/unpack/forwarding,
+  so Phase 3 re-derives the op inventory with this subtree+
+  forwarding rule BEFORE adapters and censuses sole-shape
+  residuals to zero.)
+  Iter-only NOANN decls: 31 total (23 seam-named / 29 seam-union,
+  executed census) are list carriers by this rule.  Convention precedence: annotation=dict short-circuits to dict
+  tier and annotation=str short-circuits to str passthrough tier
+  (both before usage priority; omitting str flips 4 listuse decls
+  — mind_behaviour name, mind_name_known, mind_lookup target,
+  render_text text — to a list-copy adapter breaking .strip()/
+  dict-key use, falsified; ~25 other str-ann decls passthrough)
+  > usage-called >
   dict-usage (incl. `dict(param)`/`.copy()` copy-construction —
-  `slots_in` sole use is dict() copy :58762; annotation=dict
-  short-circuits to dict tier before usage priority) >
+  `slots_in` sole use is dict() copy :58762) >
   subscript-STORE usage (= workspace tier, see below)
   > list/bytes-usage (incl. comprehension iteration —
   `seam_results` x5 decl comprehension-only) > int-bits > value
@@ -788,6 +857,10 @@ Phase 3 — Seam resolution:
   a path-aware callable convention, since today's fopen seams
   carry no path; the closest existing guard, `tools/blk0.py`
   refusing writes INTO `Jogo original/`, is the reverse direction).
+  Builds on Phase 2 (engine_sdl.c already provides the real SDL
+  window/render/event path and the live Wayland probe + menu
+  gate executed through it — reuse that path for IAT window/
+  input/sound mapping, do not duplicate it).
 - Implement heap/thread/TLS/SEH globals as one coherent runtime
   state, retaining old slice signatures via the per-convention
   adapters so slice tests remain the regression oracle (seams
