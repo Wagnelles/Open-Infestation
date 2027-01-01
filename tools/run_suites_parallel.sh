@@ -28,7 +28,7 @@ suite_file() {
 expected_count() {
     case "$1" in
         assets) echo 1717 ;;
-        engine) echo 66 ;;
+        engine) echo 67 ;;
         sdl)    echo 19 ;;
         viewer) echo 6 ;;
         blk0)   echo 17 ;;

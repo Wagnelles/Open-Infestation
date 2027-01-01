@@ -1770,6 +1770,75 @@ class TestEngineSkeleton(unittest.TestCase):
         self.assertEqual((dexter.grid_x, dexter.grid_y), goal)
         self.assertEqual(dexter.orders, [])
 
+    def test_sg_writer_roundtrip_pinned(self):
+        # Phase 4 S2 durable gauntlet: move recipe -> pinned presets
+        # on all 26 -> deepcopy snapshot -> BLK0 writer bytes ->
+        # disturb live -> fresh load_save pinned equality + alias
+        # isolation. Mutant discrimination lives in
+        # tools/phase4_roundtrip.py (probe).
+        import copy, tempfile
+        import blk0, sg_writer
+        maplv = engine.load_level(ROOT / "Map1.res")
+        scen = engine.load_level(ROOT / "Scen01.res")
+        level = engine.Level(source="x", entities=scen.entities,
+                             title=maplv.title, grid_w=maplv.grid_w,
+                             grid_h=maplv.grid_h, rooms=maplv.rooms)
+        dexter = scen.entities[0]
+        goal = (124, 69)
+        path = engine.find_path(level, (130, 71), goal)
+        self.assertTrue(engine.plan_move(level, dexter, goal))
+        dexter.orders, dexter.phases = [], []
+        engine.issue_order(dexter, 6, 0, 0, goal, flags=1)
+        dexter.payload_state['move'].update({
+            'path20': 1, 'unit_w4c': 1, 'struct_eq_pathfirst': True,
+            'list30stat1_nonzero': True, 'struct_eq_2c_mid': True,
+            'point_eq_dd93_ax': 0, 'e210_result': 2, 'check40e098_ax': 1,
+            'step_ax': 0})
+        for i in range(len(path)):
+            if i == len(path) - 1:
+                dexter.payload_state['move']['step_ax'] = 1
+            engine.advance_orders(level)
+        self.assertEqual((dexter.grid_x, dexter.grid_y), goal)
+        pin = ('name', 'tag', 'job', 'template', 'room', 'grid_x',
+               'grid_y', 'health', 'role', 'behaviours')
+        def snap(ents):
+            return [{k: getattr(e, k) for k in pin} for e in ents]
+        for i, e in enumerate(level.entities):
+            e.health = e.role = 1000 + i
+            e.job = 'JOB0' + 'x' * 28 if i == 0 else f'Job{i}'
+            e.behaviours = [
+                (f'{i * 3 + s:04d}',
+                 -123456 if i * 3 + s == 0 else 100000 + (i * 3 + s) * 7919,
+                 f'T{i * 3 + s}', f'{i * 3 + s:04d}',
+                 70000 + (i * 3 + s) * 131, f'{i * 3 + s:04d}',
+                 (37 * (i * 3 + s) + 200) % 256) for s in range(3)]
+        self.assertEqual(len(level.entities), 26)
+        snapshot = copy.deepcopy(level)
+        exp = snap(snapshot.entities)
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / 'rt.res'
+            sg_writer.write_save(level.entities, f)
+            self.assertEqual(blk0.verify(f), [])
+            blk, _ = blk0.parse_file(f, verify_crc=True)
+            self.assertTrue(all(e.field_a == 0 for e in blk.entries
+                                if e.type not in blk0.SPECIAL))
+            for e in level.entities:
+                e.health = 7; e.job = 'gone'; e.behaviours.append(
+                    ('zzzz', 1, 'T', 'AAAA', 1, 'AAAA', 1))
+                e.behaviours.clear()
+            self.assertEqual(snap(snapshot.entities), exp)
+            loaded = engine.load_save(f)
+            self.assertEqual(snap(loaded.entities), exp)
+            self.assertEqual((loaded.entities[0].grid_x,
+                              loaded.entities[0].grid_y), goal)
+            self.assertTrue(all(g is not lv for g, lv in zip(
+                loaded.entities, level.entities)))
+            self.assertTrue(all(g.behaviours is not lv.behaviours
+                for g, lv in zip(loaded.entities, level.entities)))
+            loaded.entities[0].behaviours.append(
+                ('zzzz', 9, 'T', 'AAAA', 9, 'AAAA', 9))
+            self.assertEqual(snap(engine.load_save(f).entities), exp)
+
 
     def test_session_spec(self):
         import tempfile
