@@ -48,6 +48,9 @@ def bound_names(node, stop_at_nested=True):
         def visit_MatchStar(self, n):
             if n.name: names.add(n.name)
             self.generic_visit(n)
+        def visit_MatchMapping(self, n):
+            if n.rest: names.add(n.rest)
+            self.generic_visit(n)
     V().visit(node)
     return names
 
@@ -56,72 +59,18 @@ def scope_locals(func):
     names = {a.arg for a in list(args.posonlyargs) + list(args.args) + list(args.kwonlyargs)}
     if args.vararg: names.add(args.vararg.arg)
     if args.kwarg: names.add(args.kwarg.arg)
-    names |= bound_names(func)
-    globals_decl = {nm for sub in ast.walk(func) if isinstance(sub, ast.Global) for nm in sub.names}
+    for _s in func.body: names |= bound_names(_s)
+    globals_decl = set()
+    class _GV(ast.NodeVisitor):
+        def visit_FunctionDef(self, n): return
+        visit_AsyncFunctionDef = visit_FunctionDef
+        def visit_Lambda(self, n): return
+        def visit_ClassDef(self, n): return
+        def visit_Global(self, n): globals_decl.update(n.names)
+    _gv = _GV()
+    for _s in func.body: _gv.visit(_s)
     names -= globals_decl
     return names, globals_decl
-
-def collect_edits(tree, name_to_module, current_module, lines):
-    edits = []  # (lineno, col, endcol, replacement)
-    def resolve(name, stack, globals_stack):
-        for sc in reversed(stack):
-            if name in sc: return 'local'
-        for gs in reversed(globals_stack):
-            if name in gs: return 'global'
-        return None
-    def visit(node, stack, globals_stack, cur_mod):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            loc, gl = scope_locals(node)
-            # decorators/defaults/annotations evaluated in enclosing scope
-            for d in node.decorator_list: visit(d, stack, globals_stack, cur_mod)
-            for d in list(node.args.defaults) + [x for x in node.args.kw_defaults if x]: visit(d, stack, globals_stack, cur_mod)
-            stack2 = stack + [loc]
-            for s in node.body: visit(s, stack2, globals_stack + [gl], cur_mod)
-            return
-        if isinstance(node, ast.Lambda):
-            loc = {a.arg for a in list(node.args.posonlyargs) + list(node.args.args) + list(node.args.kwonlyargs)}
-            if node.args.vararg: loc.add(node.args.vararg.arg)
-            if node.args.kwarg: loc.add(node.args.kwarg.arg)
-            loc |= bound_names(node, stop_at_nested=False) - {a.arg for a in list(node.args.posonlyargs) + list(node.args.args) + list(node.args.kwonlyargs)}
-            for d in list(node.args.defaults) + [x for x in node.args.kw_defaults if x]: visit(d, stack, globals_stack, cur_mod)
-            visit(node.body, stack + [loc], globals_stack, cur_mod)
-            return
-        if isinstance(node, ast.ClassDef):
-            cloc = bound_names(node)
-            for d in node.decorator_list: visit(d, stack, globals_stack, cur_mod)
-            for b in node.bases: visit(b, stack, globals_stack, cur_mod)
-            for k in node.keywords: visit(k.value, stack, globals_stack, cur_mod)
-            for s in node.body:
-                if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    visit(s, stack + [cloc] if False else stack, globals_stack, cur_mod)
-                else:
-                    visit(s, stack + [cloc], globals_stack, cur_mod)
-            return
-        if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
-            loc = set()
-            for g in node.generators: loc |= bound_names(g.target, stop_at_nested=False)
-            inner = node.value if not isinstance(node, ast.DictComp) else (node.key, node.value)
-            for g in node.generators: visit(g.iter, stack, globals_stack, cur_mod)
-            if isinstance(inner, tuple):
-                for x in inner: visit(x, stack + [loc], globals_stack, cur_mod)
-            else: visit(inner, stack + [loc], globals_stack, cur_mod)
-            for g in node.generators:
-                for cond in g.ifs: visit(cond, stack + [loc], globals_stack, cur_mod)
-            return
-        if isinstance(node, ast.Name):
-            nm = node.id
-            target_mod = name_to_module.get(nm)
-            if target_mod is None or target_mod == cur_mod: return
-            r = resolve(nm, stack, globals_stack)
-            if r == 'local': return
-            edits.append((node.lineno, node.col_offset, node.end_col_offset, f'{target_mod}.{nm}'))
-            return
-        if isinstance(node, ast.Global):
-            return
-        for ch in ast.iter_child_nodes(node):
-            visit(ch, stack, globals_stack, cur_mod)
-    # module-level statements: no enclosing locals; segment module may differ per statement, handled by caller per statement
-    return edits, visit
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -174,11 +123,6 @@ def main():
         st = stmt_start(n)
         row = next((r for r in rows if r['start'] == st), None)
         cur_mod = modname if (row and row['subsystem'] == subsystem) else 'assets_core'
-        _, visit = collect_edits(tree, name_to_module, cur_mod, lines)
-        # visit single statement with empty stack (module scope) but globals handling inside funcs still works
-        # collect_edits.visit uses closure edits list from its own call; redo inline:
-        edits_local = []
-        # monkey: reuse visit by capturing its edits via return trick not available; instead call helper below
         all_edits.extend(statement_edits(n, name_to_module, cur_mod))
     # global-stmt pruning edits
     for n in ast.walk(tree):
@@ -240,11 +184,13 @@ def statement_edits(stmt, name_to_module, cur_mod):
             loc = {a.arg for a in list(node.args.posonlyargs)+list(node.args.args)+list(node.args.kwonlyargs)}
             if node.args.vararg: loc.add(node.args.vararg.arg)
             if node.args.kwarg: loc.add(node.args.kwarg.arg)
+            loc |= bound_names(node.body)
             for d in list(node.args.defaults)+[x for x in node.args.kw_defaults if x]: visit(d, stack)
             visit(node.body, stack+[loc])
             return
         if isinstance(node, ast.ClassDef):
-            cloc = bound_names(node)
+            cloc = set()
+            for _s in node.body: cloc |= bound_names(_s)
             for d in node.decorator_list: visit(d, stack)
             for b in node.bases: visit(b, stack)
             for k in node.keywords: visit(k.value, stack)
