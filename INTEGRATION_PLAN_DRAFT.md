@@ -6,6 +6,9 @@ Slicing phase COMPLETE: BEGTEXT code section exhausted at VA 0x45b600
 zero padding). Slices 1–1793 modelled and falsifier-verified.
 Final checkpoint: parallel full-five assets 1717, engine 66, sdl 19,
 viewer 6, blk0 17 = 1825 green (~20 s).
+Revision: falsifier-audited per phase by fresh read-only falsifiers;
+blocking defects found in Phases 0/2/3/4 are fixed in the text below;
+Phase 1 was VERIFIED as written. Delta re-audit follows each fix.
 
 ## What exists now (verified ground truth)
 
@@ -35,16 +38,28 @@ viewer 6, blk0 17 = 1825 green (~20 s).
 1. Append-only monolith: `tools/assets.py` accumulated every slice in
    file order. Subsystem split was deliberately deferred (atomic
    splice protects verified path:line receipts). Twins of the same
-   VMA exist; some older models were superseded by later re-models
-   (e.g. float helpers) — a twin audit must pick canonical models.
+   VMA exist in two kinds (falsifier-proved): true whole-function
+   duplicates (rare; superseded float helpers) and complementary
+   PARTIAL models of one VMA (e.g. 40fd70: gate1_dispatch slice 211,
+   gate1_caller_byte + gate1_site_byte slice 223, gate1_veto_bits
+   slice 237) which must be composed, not picked one-of. The twin
+   audit must classify per VMA before any canonical choice.
 2. Seam contracts are inventions where the binary calls out: each
    seam parameter is documented in its slice's TRIAGE section, but
    integration must map every seam to a real modern equivalent
    (Win32 IAT thunks → SDL2/OS calls or stubs; TLS slots; SEH
    handlers; heap globals; FPU stack effects — note the 1645 lesson:
    `fstp` stores ST0, residual stays on stack; CW RC=11 truncation).
+   Implicit seams also exist beyond `seam_*` names (`*_result`/`_ret`
+   carriers, callable probe/check params, int64 `*_bits` params), and
+   conventions are heterogeneous (single-int value, multi-effect
+   FUNCTION dict returns, int64-bits floats, arg-dependent callables, list
+   queues) — Phase 3 needs a per-convention adapter map, not one
+   uniform adapter (uniform-int adapter falsified: losses A-D).
 3. x87 semantics: several models use Python floats as the seam
-   convention (slice 1531). Final runtime must decide: emulate x87
+   convention (slice 1531 — corrected: its float operands are int64
+   bit patterns, `dividend_bits`/`divisor_bits`; zero float-annotated
+   seam params exist in the file). Final runtime must decide: emulate x87
    (80-bit intermediates, rounding modes) or accept double-precision
    divergence where the original game was insensitive.
 4. No runnable game yet: models are specifications with tests, not a
@@ -52,36 +67,618 @@ viewer 6, blk0 17 = 1825 green (~20 s).
 
 ## Proposed phases (for owner approval / reordering)
 
+PROVISIONAL STATUS: Phase 0 is the only section being falsified
+to survival now. Every later phase (Phases 1-4 in this numbering)
+is PROVISIONAL and subject to change according to outputs from
+its previous phase: Phase 1 planning will be rewritten and
+falsified against the real Phase 0 catalogue, Phase 2 against
+the real Phase 1 split, Phase 3 against the real catalogue +
+state map, Phase 4 against real harness behaviour and owner
+decisions. Do not treat provisional text below as commitments —
+mechanisms there are placeholders until re-derived and falsified
+in sequence (see REMINDER GATE in Phase 0).
+
 Phase 0 — Inventory (no code change):
-- Generate a seam catalogue: every `seam_*` parameter and IAT thunk
-  address across models, grouped by target system (Win32 user/kernel,
-  CRT, heap/thread, FPU).
-- Twin audit: list duplicated VMAs, pick canonical model per VMA,
-  mark superseded models (keep tests green by re-pointing pins).
+- Seam catalogue by AST extraction (not grep): universe = parameters
+  whose names contain `seam` (audit baseline: 574 distinct / 1003
+  declarations; only 456/839 are `seam_`-prefixed — a `seam_`-only
+  catalogue silently drops 118 distinct params) PLUS implicit seams
+  as tiers (excl. seam-named; the six NAME tiers are pairwise
+  disjoint excl. seam and union-gated, while list/priority
+  membership overlaps name tiers by design — see totals gate;
+  AST walk over
+  ALL FunctionDefs incl. nested — top-level-only scope forbidden:
+  carriers are 257/436 top-only vs 258/437 all-walk): suffix carriers
+  `_result`/`_results`/`_ret`/`_rets` 258/437; int-annotated
+  `*_bits` ONLY 14/265; list-annotated
+  `record_bits` 1/1 explicitly in the LIST subclass; dict tier by
+  annotation=dict (5/6: `heap_in`, `slots_in`, `fields`, `links`,
+  `src`) PLUS usage-dict NOANN copy-on-entry carriers (`nodes_in`
+  5 decl, `node` 4 decl — detected by .items()/.get() usage, not
+  annotation) 2 distinct/9 decl; usage-called params (AST Call by
+  name — name-match `check` is forbidden) `probe`/`pack_check`/
+  `leaf_fn` 3/4; list-usage tier PINNED operational variant V1
+  (definition pins the inventory, counts are outputs; inventory
+  MEMBERSHIP is diff-gated below, counts never gate): excl.
+  seam-named
+  params classified list iff ann not in {dict, str} (annotation
+  short-circuits first, ann extracted as BASE NAME for subscripted annotations
+  (list[tuple] -> list, dict[...] -> dict, str[...] -> str;
+  BinOp ann -> base of LEFT operand (list[str]|None -> list,
+  argv:86882) — strict Name-id reading loses assets.py:1156
+  events + :2162 nodes decls (and argv under BinOp-exclusion),
+  falsified): str params are value/str class, never
+  list by subscript-Load — falsified on mind_name_known name:str)
+  AND (annotation in {list, bytes} OR body usage is iter()/next()/
+  list()/tuple() conversion/subscript-Load/comprehension-
+  iteration (comprehension counts ONLY when generator iterable is
+  bare Name(param) exactly — Attribute/Call iterables like
+  font.glyphs / nodes_in.items() do NOT count as list usage, Δ9;
+  For-loop iteration
+  EXCLUDED — 17 direct-For decls swing membership if included, Δ9 census)
+  on the param, usage walk
+  = ALL-WALK incl. nested closures attributed to the boundary
+  param unless shadowed by a nested param of the same name
+  (pruned own-body readings lose 10 genuine closure-capture decls
+  and are WRONG by definition; all-walk V1 membership (no numeric baseline gated):
+  counts are OUTPUTS not gates (Δ6: defensible readings span
+  255/571..270/598 decl and no single classifier reproduces both
+  published pairs — usage-class counts are definition-sensitive)), EXCLUDING params with
+  subscript-Store usage
+  anywhere in the incl-closure walk of their boundary function
+  (workspace tier: boundary decls grid_clear_bits_404d68.grid,
+  grid_fill_rect_404d9c.grid, memset_core_452730.mem — grid stores are direct AugAssign
+  (:4200/:4221), mem store via nested wr8 closure (:27689 store; wr8 def :27688) —
+  closure count by incl-closure attribution; nested-helper params
+  like _dig2.buf are NOT boundary decls). No hardcoded V1 count is
+  trusted (Δ2: 222/498 matched no natural reading and a tuned
+  catalogue hit it exactly — count gates alone are gameable);
+  gate = dual-extractor MEMBERSHIP diff (below) over the six NAME
+  tiers + op inventories + return-site inventory; the priority
+  classifier is descriptive output for Phase 3 sourcing, never a
+  Phase 0 gate (Phase 3 planning pins adapter classes against
+  the real catalogue later). Usage
+  tiers count PER DECLARATION with the
+  usage predicate (name-level forbidden: `node` 9 decls, dict-use
+  in only 4).
+  Prefix-named params (`result_*`, `results*`) are NOT a tier:
+  they classify by annotation/usage like any other param (the
+  105/142 prefix counts were irreproducible — withdrawn).
+  Tier-B NAME-union baseline excl. list-usage tier: 283 distinct /
+  722 decl (verified exact at Δ2; descriptive cross-check ONLY —
+  gated membership is the six NAME tiers (pairwise disjoint excl.
+  seam, union 283/722 verified exact Δ4-Δ6); priority-classifier
+  output is descriptive only (its list class spans 255/571..
+  270/598 across defensible readings, Δ6 — count-gating it would
+  gate a definition choice, not the catalogue); priority
+  disjointness is a classifier-internal property (one class per
+  decl by construction), NOT a catalogue FAIL condition — name
+  tiers overlap by design and the same catalogue cannot both
+  pass and fail it. Grand total incl. list tier + workspace is
+  published by the Phase 0 scripts as descriptive output — gate
+  compares per-tier MEMBERSHIP lists (six name tiers + op
+  inventories + return-site inventory) between extractors, never
+  counts or script-vs-script agreement alone; omitting op
+  inventories FAILS (defined below). Tier disjointness is by
+  classifier PRIORITY (one convention class per decl), not by
+  name sets (name tiers overlap by design: e.g. suffix carriers
+  also list-classified 39 decl under all-walk V1 reading). Per-convention counts are
+  published by the pinned classifier (priority: ann=dict/str
+  short-circuit > usage-called > dict-usage > subscript-store
+  (workspace) > list/bytes-usage > int-bits > value, ann=bool ->
+  bool passthrough class before int-bits; annotation baseline
+  Tier A: int 924, list 15,
+  bytes 3, bool 13, noann 48 = 1003) descriptive output only (must-match applies to the Tier A
+  annotation baseline + name-tier memberships, never to usage-
+  class counts). Catalogue output ALSO
+  includes, per dict-carrier function, the enumerated return
+  sites with present/absent carrier-state keys (site inventory
+  is a gated artefact: dual-extractor membership diff covers
+  sites+keys; omitted sites FAIL — prose examples are not the map). PINNED
+  definition: dict-carrier function = function with >= 1 dict-
+  classified param (classifier above); return site = every Return
+  statement (own body + nested closures attributed to the
+  boundary function) whose value is a dict literal, a dict
+  comprehension, or a variable assigned a dict literal/dict
+  comprehension in that function (DictComp sites count —
+  unit_clone_fields_41a820 sole return is a DictComp :4016,
+  literal-only readings omit it, falsified); keys recorded per
+  site = literal keys present PLUS literal subscript-store keys
+  assigned to THE RETURNED VARIABLE before that return (Name
+  sites only; Dict/DictComp literal sites have no stores —
+  unscoped any-store readings add stores to OTHER variables
+  (slots[...] stores preceding a Dict-literal return, falsified);
+  sprt_register_reshuffle_445a70 out[dst]= loop adds shift dsts
+  to returned var out before return :4065 — literal-only
+  readings miss runtime-present keys, falsified), non-literal/
+  dynamic keys recorded as a dynamic-keys flag for that site; absent carrier-state keys = expected
+  state keys (from the function's other sites / carrier
+  inventory) not in present+dynamic sets;
+  inventory tuples (function, return-line, sorted-present-keys,
+  dynamic-keys-flag) are diffed between extractors (no hardcoded
+  site count — published by script, Δ5 found prose-only
+  enumeration unverifiable). OP INVENTORY pinned definition:
+  per-declaration op set {ann_base, called, dict-use, store,
+  list-use, int-bits-name = name endswith '_bits' name-only
+  (record_bits op=true while its class is list by annotation
+  precedence)} recorded for every catalogue param
+  (six name tiers + list tier + workspace); dual-extractor diff
+  covers op inventories; omitting op inventories FAILS Phase 0
+  (undefined-term gate hole, falsified).
+  String literals/docstrings excluded.
+  Scope: models in `tools/assets.py`; test-side seam usages counted
+  separately, never merged into model totals. Grouped by target
+  system (Win32 user/kernel, CRT, heap/pool, thread/TLS/SEH, FPU —
+  TLS/SEH is its own group) AND by convention class (value /
+  bits-float / callable / list-bytes carrier / dict carrier
+  (read-only or state) / value. Multi-effect is FUNCTION-level
+  (dict returns), not a param class — see Phase 3).
+- IAT thunks: 139 distinct `sprite_fn45b*` models in
+  [0x45b274, 0x45b5b5) — last thunk 0x45b5b0; 0x45b5b5 is the
+  merely the exclusive interval end containing exactly 139
+  stride-6 thunks (stride boundary would be 0x45b5b6).
+- Totals gate (Phase 0 completion criterion): DISTINCT
+  reconciliation is by UNION over shards per tier (never sum of
+  per-shard distinct counts — complete quarters sum to 575 !=
+  574 union); DECLARATION reconciliation is by sum. Both equal
+  per-tier universe totals (Tier A 574/1003; Tier B NAME-tier
+  union 283/722 gated by membership lists; priority-classifier
+  counts descriptive only, never gated). DUAL-EXTRACTOR RULE (auditable):
+  extractor A (AST) and extractor B (regex/grep) are separate
+  committed files written from the pinned spec; B is written by a
+  fresh subagent that has NOT seen A's output NOR A's script
+  (blind protocol); PROCESS artifacts recorded in appendix:
+  session/agent ids for A and B authors (must differ), B script
+  sha256 recorded by the harness BEFORE A's output is disclosed
+  to B's author, A/B token-similarity measured and recorded
+  ((token-kind = CPython tokenize type sequence, content ignored;
+  char = difflib ratio autojunk=False) similarity >= 0.9, or
+  byte-copy, = FAIL — renamed copies evade char-only metrics at
+  0.9867 while token-kind catches them at 1.0, executed); git commit hashes are
+  weak order evidence only (author dates are settable —
+  falsified in /tmp git mutant). Threat model stated: accidental
+  correlated error, not a malicious lead forging process records
+  (lead is trusted author; falsifier audits artifacts). Both
+  outputs + sha256 recorded BEFORE diffing; disagreements
+  adjudicated by byte-trace with recorded rationale. Missing
+  artifact/hash/order proof = FAIL (independence
+  without artifacts is unenforceable — falsified; copied-extractor
+  mutant passes agreement-only gates). Test-side gate:
+  0 seam param declarations and 4 distinct/5 seam call-kwargs in
+  `tools/test_assets.py` (all subset of model names) — omitting
+  the test-side section FAILS. Thunk count = 139; shard ranges
+  [start, end), no gaps/overlaps at edges. Twin gate (ONE pinned
+  extractor): maximal hex runs (len>=6) anywhere in def names,
+  group key = last 6 chars of EACH run, per-run multi-membership
+  deduped by distinct def name (a def with multiple runs joins
+  EACH run's group; concat-key joining =439 and first-run-only
+  483 / last-run 472 variants are wrong by definition); twin universe = maximal-run groups with >1 def
+  (493 baseline, recomputed — trailing-
+  6-hex 408 is a subset, not a separate gate; the old trailing/
+  anywhere split missed 82 of 85 delta groups and is WITHDRAWN,
+  as is the 483 count). Disposition: a candidate is coincidental
+  ONLY with evidence = lookup in the PINNED VMA INDEX showing
+  no modelled function at that address PLUS a syntax citation.
+  Index source PINNED: TRIAGE.md modelled-function records UNION
+  bounded objdump BEGTEXT instruction addresses. TRIAGE parse
+  PINNED (regex union): @0x[0-9a-f]{6} UNION @[0-9a-f]{6} UNION
+  FUN_([0-9a-f]{6}) UNION Fn([0-9a-f]{6}) UNION bare *_<hex6>
+  def-name tokens UNION bare \[(?:0x)?([0-9a-f]{6})\] bracket
+  tokens UNION bare 0x[0-9a-f]{6} tokens UNION heading addresses
+  (heading = #-line containing any hex6/0x token, any-token
+  reading pinned) —
+  any single class alone misses modelled groups (427368 is
+  FUN_/bare/heading, never @; 44c1f8 is @+Fn-only; 4620e4/
+  471608 appears as bracket+bare0x ([0x471608] word[...] forms),
+  4620dc/465d50 as bracket+bare0x+heading — all MUST be in the
+  built index (4620e4 is bracket-ONLY and load-bearing: dropping the
+  bracket class loses exactly that twin key; data VAs beyond
+  BEGTEXT are absent from objdump) —
+  built index, and ALL 493 twin keys MUST be present
+  (completeness gate, not examples only)). Objdump extraction
+  PINNED: ALL instruction addresses UNION direct branch targets
+  (`objdump -d` on the read-only original, BEGTEXT range; parse
+  leading VMA column + branch operands — section-bounds-only
+  and call-targets-only variants FORBIDDEN — variant-dependent
+  dispositions (Δ4 measured 0 multi-group flips vs full index
+  under executed readings; singleton keys may vary)). Index =
+  TRIAGE-parse UNION
+  objdump set. Index count+sha256 published AND index membership itself is
+  dual-extractor diffed (TRIAGE-only index FAILS — executed:
+  TRIAGE alone covers examples+493 today yet omits the pinned
+  objdump half); token boundaries PINNED (hex tokens must not
+  be adjacent to further hex digits — substring readings drift
+  by 33 keys, executed); lookup
+  misses against trailingonly-derived unions are the known
+  failure this pin exists to prevent. Trailing-derived
+  indexes (miss 42 maximal-only modelled groups, e.g.
+  sprite_fn44c1f8_* family, FUN_427368) and maximal-derived
+  indexes (tautological) are FORBIDDEN as the lookup source.
+  Glued-run syntax alone never suffices (`alloc4206d0_case`
+  last-6 4206d0 IS modelled per TRIAGE); bare labels FAIL. Same-name duplicate top-level defs
+  (`_trunc_div`/`_s32`/`_s16` x2) listed separately. An
+  incomplete shard FAILS Phase 0 even though suites stay green.
+  REMINDER GATE: when Phase 0 EXECUTION completes (not planning),
+  stop and remind the owner to run falsification on Phase 1
+  planning before any Phase 1 work — and repeat per phase: each
+  phase's planning must survive falsification before that phase
+  executes, in order 0 -> 1 -> 2 -> 3 -> 4.
+- Twin audit: classify each multi-model VMA as true duplicate vs
+  complementary partials (maximal-run extractor: 493 groups >1
+  def name, mostly partials; 40fee4 has 9; trailing-6hex 408
+  is a subset).
+  Canonical pick ONLY for true
+  whole-function duplicates, by byte-trace / latest falsified
+  model; partials are composed/preserved as a group. Re-pointing
+  pins requires a per-VMA semantic-loss check (e.g. dropping
+  `gate1_veto_bits_40fd70` must fail a pin).
+- Parallelism: read-only shards (subsystem / address ranges) in
+  parallel; lead sole writer merging catalogue + TRIAGE.
 
 Phase 1 — Subsystem split of `tools/assets.py`:
 - Split by banked subsystems (assets/codecs, engine, CRT/format,
-  heap/pool, thread/SEH, float) into modules, preserving every test.
-  Gate: full 1825-test suite green after each module move.
+   heap/pool, thread/SEH, float) into modules, preserving every test
+   (count-checked: 1717 assets tests before/after; exit 0 alone is
+   not sufficient — the parallel runner prints Ran counts but does
+   not assert them, so the lead verifies the Ran lines sum to 1825
+   at every gate (runner hardening to assert counts is recommended
+   future tooling; until then lead comparison IS the gate).
+ - Gate per move: `tools/run_suites_parallel.sh` (all five suites;
+   any suite failure = nonzero exit) — full 1825 green after EACH
+   module move, not assets-only. Shared-code definition (OPTIMIZATIONS
+   item 3): any helper consumed by another suite (engine consumes 93
+   `assets.*` symbols, viewer 21, test_sdl 5 via engine, test_engine
+   15 via engine.assets) gets the
+   full-five check on the move that touches it (`lock_init_timer`
+   precedent; pins now at `tools/test_assets.py:18827-18833`).
+ - Facade: keep `import assets` working via a LIVE delegating
+   facade (ModuleType subclass): `__getattribute__` resolves
+   exported names from defining submodules AT ACCESS TIME
+   (defining-side writes and shared-global mutations — e.g.
+   `_png_cache_bytes +=` in defining code — are visible through
+   the facade immediately; eager-copy facades go stale in this
+   direction, falsified). NO materialization on read: a facade
+   `__dict__` shadow entry makes mock take its local path and
+   ROLL BACK defining-side writes on patch exit (executed:
+   access -> defining-write -> patch(facade) -> exit lost the
+   write 14->7). `__setattr__` dual-writes defining module +
+   facade `__dict__`; `__delattr__` dual-deletes; reads always
+   delegate live (defining-first), never consult facade `__dict__`
+   shadows for provided names. ALL dunder names (any __x__ name)
+   are served by the facade module itself, never delegated
+   (four-name exempt lists delegate __spec__/__cached__ wrongly
+   — falsified). Provider map (name->defining module) cached at
+   init, accessed via object.__getattribute__ bypass. Identity pins BOTH directions per move INCLUDING
+   the sequence access -> defining-write -> patch(facade) ->
+   exit preserves the defining write: facade-assignment visible
+   in defining module AND defining-module write/mutation visible
+   via facade.
+   (Star/copy facades falsified: underscore symbols no-op/vanish;
+   single-alias loses other submodules.) NO bare from-import
+   bindings for ANY split-module symbol in consumer files: the AST
+   check enumerates every `from <splitmod> import ...` in tools/*.py
+   over splitmods = {assets} UNION split submodule names (the
+   facade module name `assets` itself included — enumerating only
+   submodules misses from-facade imports, falsified) and ANY hit =
+   Phase 1 gate FAIL (a prose ban without a FAIL
+   trigger is passable — falsified). Cross-module calls go through
+   the defining module object (`mod.X(...)`); spy pins enumerate
+   caller paths defining-bare / cross-module-attr / engine-attr /
+   from-import (from-import path must be EMPTY by the ban — the
+   check proves it). ALIAS RULE: module-level or long-lived
+   assignment-alias bindings (`x = assets.helper`, incl. chained
+   engine.assets) in consumers or split submodules = AST gate
+   FAIL (alias callers bypass patching in both directions —
+   falsified; test_assets house style has ~2043 function-LOCAL
+   aliases: ban scopes to module-level/stored aliases,
+   function-local immediate-call aliases allowed ONLY if every
+   later load is a direct Call in the same function and never
+   stored/returned/default-bound (AST-verifiable); default-arg
+   bindings, class attributes, container stores, tuple-unpack
+   targets holding split-module attributes = FAIL (executed
+   bypass forms). Dynamic FAIL list extended: __import__,
+   sys.modules access, delattr() on facade/split modules,
+   getattr with non-literal name (literal-name immediate-call
+   allowed only). `del <facade>.<name>` / delattr(facade, ...)
+   in consumers = FAIL (dual-delete kills defining for all).
+   Symbols with shared mutable globals (`_PNG_CACHE_CAP`,
+   `_png_cache`) stay in ONE core submodule with their internal
+   bare-name callers. Completeness: AST superset check over ALL
+   tools/*.py (engine, viewer, test_engine, test_sdl, test_viewer,
+   test_assets, split submodules) covering direct `assets.*`,
+   chained `engine.assets.*`, `getattr(assets, "...")`/ROWS names,
+   from-imports, assignment targets — rerun PER MOVE. Unresolvable
+   dynamic forms in consumer files (`setattr`/`vars`/`__dict__`/
+   exec/eval/importlib/string-built getattr) = gate FAIL, never
+   silently skipped (corpus is clean of them today — verified).
+   COLLISION RULE: names defined more than once at top level
+   (`_s32`, `_s16`, `_trunc_div` x2 — monolith last-wins for ALL
+   callers) must stay co-located in ONE submodule or be renamed
+   with per-caller pins proving identical behavior; collection
+   PINNED: defs + assignment targets (incl. alias assignments
+   `_s32 = _s32_impl`) + runtime module-__dict__ intersection per
+   move (import submodules, intersect provided non-dunder names;
+   def-only AST checkers pass assignment collisions — falsified):
+   no exported name provided by two submodules — collision = gate
+   FAIL (facade exporting one copy silently changes per-submodule
+   semantics, falsified).
+ - Layout guard: the originals write-refusal (`_refuse_originals`,
+   `Path(__file__).parent.parent`) is depth-sensitive. DECISION:
+   flat sibling modules ONLY (depth unchanged, guard untouched),
+   unless packaging is separately approved with BOTH a named
+   COMMITTED marker (repo-root `TRIAGE.md` — never a gitignored
+   path like `Jogo original/`, absent in fresh clones) AND
+   fail-closed no-marker behavior (refuse all writes when no marker
+   is found — a walk-to-marker guard that fails OPEN in tarball/
+   zip copies is falsified). Refusal pin required either way for
+   the assets guard (zero pins today; blk0's guard has one at
+   `tools/test_blk0.py:170-173` — do not conflate them).
+ - Parallelism: serial single-writer moves; parallel only for
+   move-map preparation and checks.
 
 Phase 2 — Runtime harness:
 - Decide target: (a) Python-first playable prototype driving the
-  existing SDL viewer/engine models, or (b) native C rewrite using
-  models as spec. Recommendation: (a) first — models already execute;
-  wire asset decoders → scene/entity state → SDL window.
-- First visible proof: boot to a rendered frame from real `.res`
-  data and screenshot it (closes the long-standing UNVERIFIED gate).
+   existing engine models, or (b) native C rewrite using models as
+   spec. Recommendation: (a) first — models already execute; wire
+   asset decoders → scene/entity state → SDL window. Note:
+   `tools/viewer.py` is a tkinter shell over headless `build_scene`,
+   NOT an SDL viewer — the viewer→SDL bridge is new Phase 2 work.
+   Headless real-.res frames already exist (engine `sdl_spec` →
+   engine_sdl dummy PPM with known pixels, `tools/test_sdl.py:888-971`);
+   visible-window rendering does not.
+ - Visible-window screenshot mechanism must be probed/built FIRST
+   (today no mapped-window capture exists; this host's
+   compositor-capture feasibility is UNVERIFIED). Phase 2 also
+   delivers the title/menu screen render (named .res entry) under
+   the gate below — Phase 4's menu step reuses it.
+ - First visible proof gate (load-bearing, serialised on the single
+   display):
+   * MECHANISM (redesigned twice — CaptureArea+hash falsified;
+     native full-entry frame 2752x1472 CANNOT fit the 1440-high
+     output: executed oversize probe bottom=1572>1440, legit
+     frame false-fails): proof run under X11 video driver on
+     XWayland (`SDL_VIDEODRIVER=x11`, DISPLAY present) with a
+     1920x1080 client window displaying a VIEWPORT SUBRECT of
+     the floor entry at 1:1 (spec offset so the entry subrect
+     fills the client area; full-entry coverage is proven
+     headlessly by test_sdl PPM pins — the visible proof pins
+     visibility + pixel values on the subrect).
+     VISIBILITY EVIDENCE (external, bracketed): `xwininfo` +
+     `_NET_CLIENT_LIST_STACKING` sampled IMMEDIATELY BEFORE and
+     AFTER capture (timestamps recorded, bracket <= 1s): same
+     window id, Map State IsViewable, geometry unchanged, stacking
+     read bottom->top as documented (tree order is top-first —
+     never read backwards), no window whose FRAME rect (client
+     geometry + `_NET_FRAME_EXTENTS` (wire order left,right,top,
+     bottom; live SDL value 0,0,28,0), e.g. top=28 measured live)
+     overlaps the target client rect above it in the stack.
+     Minimized-between-brackets FAILS the after-sample. Native
+     Wayland toplevels are invisible to the X tree: residual
+     occlusion risk is closed by pixel content (painter pixels !=
+     oracle) inside the bracket; an adversarial painter
+     reproducing the oracle pattern is OUT OF THREAT MODEL
+     (accidental occlusion/minimize is the threat — stated).
+     Capture: `spectacle -b -f` full-screen grab (interactive -r
+     FORBIDDEN), cropped in harness to the CLIENT rect = xwininfo
+     absolute geometry DIRECTLY (xwininfo already reports client
+     origin — subtracting frame extents again double-counts top:
+     executed dy+28 inset breaks a legit frame, dy=0 exact).
+     Frame rect when needed = (x-left, y-top, w+left+right,
+     h+top+bottom) from _NET_FRAME_EXTENTS; values logged per run.
+     Output pinned: window rect must lie FULLY within the
+     scale-1.0 output rect (3440x1440 DP-2 bounds recorded from
+     kscreen-doctor/wayland-info in the probe log) — a root-dims
+     assert alone is FALSE assurance (XWayland root is the union
+     regardless of placement, falsified). On this host only one
+     ENABLED output exists (DP-2 3440x1440 scale 1.0; eDP-1
+     connected-disabled 1536x864 scale 1.25) — the 1.25 premise
+     is unprobed here and the rect-in-output check is what
+     generalizes (multi-enabled hosts UNVERIFIED). In-process
+     readback
+     and `CaptureWindow` are NOT proof. Real driver (NOT dummy/
+     offscreen); `SDL_RENDER_DRIVER=software` set in the proof-run
+     env (renderer creation NULL does not pin it — env pin req'd).
+   * CONTENT PROOF (independent oracle, no same-spec hash):
+     expected pixels computed DIRECTLY from the named .res entry
+     via a STANDALONE decoder in the proof harness (raw struct-
+     unpack of cbmp/palette bytes, NOT importing assets transforms
+     — shared-palette mutants pass assets-oracle-vs-spec checks
+     with 57% pixels wrong, falsified), cross-checked against
+     byte-level fixtures (assets pins must agree with standalone
+     decode on fixture entries; disagreement adjudicated by raw
+     bytes). PINNED ADJUDICATOR (honest lineage): banked visual
+     fixture — standalone decode of the Map1 floor entry must
+     match samples/map1_floor.png BEFORE any proof run (fixture
+     is assets-decode lineage: regenerated pixel-exact via
+     cbmp-png --index 198; samples/ is gitignored so regenerate-
+     if-missing + record hash). It catches ONE-SIDED palette
+     swaps (executed: 81.48% fixture pixels differ); shared-
+     lineage RGB-order ground truth is ONLY the human visual
+     verdict banked at TRIAGE:140-141/158-160 — state this
+     residual, do not claim decoder independence beyond the
+     standalone-vs-assets divergence check. Else shared palette-order
+     misunderstandings pass fixture agreement tautologically
+     (R/B-swap mutant: 69.87% pixels differ, falsified). Compared
+     to captured client area with REGION budgets DERIVED FROM
+     ORACLE+SPEC (never from capture): floor region = decoded
+     entry dims, sprite bbox = decoded sprite dims at spec draw
+     position, marker quads = engine_sdl spec marker rectangles;
+     area asserts (VIEWPORT subrect area == oracle crop area,
+     sprite bbox == decoded dims at spec position — shrunk-region
+     painters FAIL area, falsified; full-entry area assert is
+     impossible on this host, executed). Budgets within those
+     regions (global 99%
+     swallows whole sprites — falsified): floor wrong <= 0.1%,
+     sprite bbox wrong <= 10 px, marker quads wrong <= 2 px/quad;
+     per-channel
+     |diff| <= 1 counts as correct (exact/full hash falsified by
+     compositor scaling/blending/decorations).
+     Sanity floors: unique colors >= 4, per-channel variance > 0.
+     Menu: same gate vs the menu .res entry decoded directly;
+     the entry is NAMED in the Phase 2 probe step (candidate
+     listing + decode inspection) — until named, menu proof is
+     UNVERIFIED and Phase 4 menu step stays blocked/descopeable
+     per its rule. UNVERIFIED until probed live in Phase 2
+     step 1: XWayland stacking query + client-area inset.
+   Blank frames fail as before. This closes the floor/sprite
+   visible-window gate; the menu sub-gate remains UNVERIFIED
+   until its entry is named below.
 
 Phase 3 — Seam resolution:
+- Convention map FIRST (sourced from the Phase 0 catalogue grouped
+  by convention): per-convention adapters — single-int value;
+  multi-effect FUNCTION dict returns passed through as-is
+  (e.g. `sprite_fn45afd4` returns a dict — function-level, not
+  a param class);
+  int64-bits floats (slice 1531); arg-dependent callables
+  (`deep_scan_40fee4` probe/pack_check tables); list/bytes carriers
+  (`tls_alloc_init_45792f` `more_rets` lists; `seam_local_str`/
+  `seam_temp_bytes` bytes — lossless as bytes/list, falsified as
+  single-int); dict carriers SPLIT: (i) state-carriers (`heap_in`/
+  `slots_in`/`nodes_in` — decision rule is PER-RETURN-SITE key
+  presence: state extraction ONLY at sites whose wrapper contains
+  the carrier-state key (heap_after all sprite_fn45a7ab sites;
+   slots at :58781/:58813); sites without it (sprite_fn458be8
+   early returns :73690/:73697, sprite_fn4590b4 sole return)
+   passthrough unchanged, NO key injection/defaults (per-function
+   maps KeyError, seed-injection changes pinned key sets —
+   falsified). `links` (pool_check_44ec30) has NO links-state key
+   at any of its 6 return sites => FUNCTION passthrough (read-
+   only dict input), never state-carrier: wrapper-return alone
+   decides nothing, key presence decides. Bodies
+  copy-on-entry internally and
+  return a wrapper dict; adapter =
+  pass dict, return wrapper passthrough, per-return-site key map
+  function (absent key => no state op, never defaults); caller
+   dict NOT mutated by bodies) vs (ii) read-only
+  dict inputs (`node`/`fields`/`src` — .get-only traversal;
+  adapter = pass reference read-only, return body result as-is;
+  a copy-in/return-copy adapter here LOSES pinned int/list returns
+  — falsified). List/bytes-usage pinned ops: subscript read/store,
+  iter()/next(), len(), slice, append/extend/insert, `bytearray()`
+  conversion (iter-only NOANN seam params ~23 decl are list
+  carriers by this rule). Convention precedence: usage-called >
+  dict-usage (incl. `dict(param)`/`.copy()` copy-construction —
+  `slots_in` sole use is dict() copy :58762; annotation=dict
+  short-circuits to dict tier before usage priority) >
+  subscript-STORE usage (= workspace tier, see below)
+  > list/bytes-usage (incl. comprehension iteration —
+  `seam_results` x5 decl comprehension-only) > int-bits > value
+  (`seam_result_bits` is bits, never single-int). Per-DECLARATION
+  classification everywhere (name-level grouping forbidden:
+  `fields` decls split .get-readonly x1 vs subscript-list x6
+  (sprite_fn450744:54290 + 5 more, pins pass lists);
+  `node` 9 decls split dict-use x4). WORKSPACE tier identified by rule, not
+  fiat: params with subscript-store/in-place mutation usage
+  (grid bytearrays, `memset_core` mem — attribution walk INCLUDES
+  nested closures of boundary functions: mem stores only via
+  nested wr8, own-body walks misclassify it to list/bytes,
+  falsified; nested-helper params excluded as non-boundary) are
+  explicit mutable workspace inputs — NOT seams, retained
+  in-place, caller-visible
+  pinned; list-copy adapters on them are falsified. Bool params:
+  value class with bool passthrough. A uniform single-int
+  adapter is falsified
+  (losses A-D executed).
+- Global-address→state-field + call-order map BEFORE the coherent
+  state (TLS slot [4626b0] shared across callback/TlsGetValue/
+  TlsAlloc/TlsSetValue; `sprite_fn45adee` ThreadWrap mixes
+  lock/tls/seh/thunk seams in one 20-int signature). Coupled
+  slices have ONE integrator — no disjoint-group writers splitting
+  shared state. Parallelism: independent dual derivations only,
+  and only after the shared-state map exists. Dual derivations
+  are READ-ONLY; only the lead integrator writes runtime-state code.
 - Map IAT thunks to real calls (window, input, sound via SDL;
-  file I/O via host FS restricted to a data directory).
-- Implement heap/thread/TLS globals as one coherent runtime state
-  replacing per-slice seam parameters; keep slice tests as the
-  regression oracle (seams become injectable fixtures).
+  file I/O via host FS restricted to a data directory — this needs
+  a path-aware callable convention, since today's fopen seams
+  carry no path; the closest existing guard, `tools/blk0.py`
+  refusing writes INTO `Jogo original/`, is the reverse direction).
+- Implement heap/thread/TLS/SEH globals as one coherent runtime
+  state, retaining old slice signatures via the per-convention
+  adapters so slice tests remain the regression oracle (seams
+  become injectable fixtures per convention, not one fixture type).
 
 Phase 4 — Playable milestone:
 - Title/menu → load level from original data → move a unit →
-  save/load round-trip. Each step gated by screenshot + tests.
+  (Menu ownership is ASSIGNED to Phase 2 above: menu screen render
+  from a named .res entry under the Phase 2 X11/independent-
+  oracle gate, asserted by entry IDENTITY (entry id +
+  standalone-decoder sha256 + decoded dims AND ground-truth
+  rationale recorded by the Phase 2 probe, BLIND-RE-DERIVED: a
+  non-picker falsifier given only Ei.exe + the entry id must
+  independently find the same binary xref (pinned extraction:
+  objdump BEGTEXT reference to the entry) and confirm the
+  content description against its own standalone decode —
+  picker-recorded rationale alone is self-certifying (wrong-
+  entry mutant passes by construction, falsified); hash alone
+  proves consistency, not correctness); no menu
+  model or .res pixel oracle exists today. If Phase 2
+  descopes menu, this step is descoped in the same revision —
+  never silently deferred.)
+  save/load round-trip. Each step gated by screenshot PIXEL/content
+  asserts (not file-exists) + tests.
+- Pinned round-trip recipe: combined Map1+Scen01 level (Map1 alone
+  has entities=[]; Scen alone has no map), named unit Dexter
+  (130,71) → (124,69) via `plan_move` + `issue_order(6)` +
+  `advance_orders` WITH payload_state move seeding (full recipe
+  `tools/test_engine.py:1736-1771`, seeding `:1761-1768`; the
+  3-call shorthand alone does not move the unit — executed).
+  BEFORE save: preset EVERY entity (all 26) with DISTINCT
+  health > 255 (e.g. 1000+i, u16 — 100+i lets u8-truncating
+  writers pass, falsified), DISTINCT role (1000+i, u16 — role>255
+  likewise), DISTINCT job strings incl. ONE exactly-32-char job
+  (sgpl job[92:124] width 32; short jobs let truncating writers
+  pass), and >= 3 DISTINCT behaviour tuples per entity occupying
+  slots 0, 1 AND 2 (slot0-only and slot-trunc-2 writers pass
+  shallower presets — falsified), values non-default in EVERY
+  sgmd element at FULL-WIDTH magnitudes with PER-ELEMENT
+  distinctness formulas (element-wise broadcast must fail):
+  timer = 100000+i*7919 distinct, incl. one entity timer -123456
+  (< -32768, i16-trunc must fail; parseable executed) and one
+  > 32767; f16 = 70000+i*131 distinct (> 65535); byte26 =
+  (37*i+200)%256 distinct incl. 255 (u8 truncation/clamp must
+  fail); name/ref2/ref3 distinct EXACTLY-4 printable per
+  (entity,slot) (fmt-style %04d), target distinct <=4 via _cstr.
+  name/ref2/ref3 EXACTLY-4
+  printable ASCII (round-trip only at exactly 4 — _ref/_ascii_str
+  semantics; short presets break CORRECT writers, falsified),
+  target <= 4 via _cstr. Uniform presets let broadcast writers
+  pass
+  (falsified); the Scen01 fixture is health=0 / behaviours=[] /
+  role=0 / job='' everywhere, so uniformity is the fixture shape
+  the preset must break. Expected snapshot =
+  INDEPENDENT deep copy from the live post-move Level (never
+  extracted from save() output). Save FIRST, then disturb EVERY
+  pinned field on EVERY live entity INCLUDING in-place
+  `behaviours.append`/`clear`; assert snapshot unchanged;
+  loaded entities AND their behaviours lists must be `is not`
+  the live objects AND the snapshot/save-buffer objects (buffer-
+  aliasing loads pass identity-vs-live only — falsified);
+  mutate-loaded-then-reload probe: corrupting the loaded copy
+  must not affect a second load from the same save. Load into a
+  FRESH Level; assert count == 26 (absolute), ALL-entity equality
+  TO SNAPSHOT over pinned fields (name/tag/grid_x/grid_y/role/job/
+  room/template/health/behaviours — role and job are PINNED:
+  writers dropping either pass their exclusion, falsified),
+  Dexter absolute grid (124,69).
+  {}-defaults, discard-25, broadcast, and buffer-alias mutants
+  must FAIL (executed).
+- Format decision BEFORE coding: (a) new BLK0 sg* WRITER with
+  coverage SUPERSET of the pinned equality fields — sgpl: name,
+  tag, grid_x/y, role, health, job, template, room; sgmd: all 7
+  behaviour elements (name/timer/target/ref2/f16/ref3/byte26) per
+  slot — presets pinned WITHIN real widths (sgpl name32/tag4/
+  role u16@78/health u16@82/job[92:124]; sgmd slots <=20/entity,
+   name/ref2/ref3 exactly-4 printable (round-trip only at exactly
+   4 — _ref/_ascii_str semantics), target <=4 via _cstr,
+  timer i32 (signed, per parse_sgmd `<i`),
+  f16 u32, byte26 u8; non-default in EVERY element,
+  distinct per entity — timer-only writers pass roster-default
+  shapes, falsified) (no save writer exists today — decoders
+  only), or (b) explicitly in-memory-only round-trip (deep-copy
+  on save AND load per alias rules above) with
+  NO shipped-save compatibility claim. The draft must not imply
+  (a) while delivering (b).
 
 ## Non-goals / constraints
 
@@ -90,6 +687,10 @@ Phase 4 — Playable milestone:
 - Every integration slice keeps the per-slice protocol: targeted
   test, assets suite, fresh read-only falsifier, checkpoint every
   10 slices with parallel full-five.
+- Subagents read TRIAGE/code/binary in parallel (reads never block);
+  only the lead writes TRIAGE, commits, and pushes. Falsifier
+  batches (up to 20 parallel) for independent slices/stubs;
+  mutants only on isolated /tmp named-files copies.
 
 ## Owner decisions needed before Phase 0
 
