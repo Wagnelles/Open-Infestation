@@ -146,29 +146,214 @@ class GameDriver:
 
 def main(argv=None):
     import argparse
-    ap = argparse.ArgumentParser(description='Enemy Infestation decompiled executable (Phase 6 shell)')
+    ap = argparse.ArgumentParser(description='Enemy Infestation decompiled executable (Phase 6)')
     ap.add_argument('--workdir', default='/tmp/ei_game_work')
     ap.add_argument('--steps', type=int, default=0, help='driver frames to run (0 = until window closes)')
     args = ap.parse_args(argv)
-    workdir = Path(args.workdir)
-    build_title_assets(workdir)
-    bg = engine.SDL_BG
-    drv = GameDriver(workdir)
-    spec = title_spec(workdir, bg)
+    app = GameApp(Path(args.workdir))
     try:
-        events, last = drv.start(spec)
-        print(f'title: {last} events={events}', flush=True)
+        events, last = app.start()
+        print(f'{app.state}: {last} events={events}', flush=True)
         n = 1
         while args.steps == 0 or n < args.steps:
-            if drv.proc.poll() is not None:
+            if app.state == 'quit' or app.drv.proc.poll() is not None:
                 break
-            events, last = drv.step(spec)
+            events, last = app.step()
             n += 1
-            print(f'title frame {n}: {last} events={events}', flush=True)
+            print(f'{app.state} frame {n}: {last} events={events}', flush=True)
     finally:
-        drv.stop()
+        app.stop()
     return 0
 
 
 if __name__ == '__main__':
     sys.exit(main())
+
+# --- Phase 6 S2: menu state machine + New Game (pairing receipted in S0) ---
+# SCEN_MAP from tools/phase6_pairing.py census (unique 100% own-room map per scen).
+SCEN_MAP = {
+    'Scen00': 'Map7', 'Scen01': 'Map2', 'Scen02': 'Map1', 'Scen03': 'Map3',
+    'Scen04': 'Map2', 'Scen05': 'Map1', 'Scen06': 'Map6', 'Scen07': 'Map5',
+    'Scen08': 'Map3', 'Scen09': 'Map1', 'Scen10': 'Map2', 'Scen11': 'Map5',
+    'Scen12': 'Map3', 'Scen13': 'Map2', 'Scen14': 'Map5', 'Scen15': 'Map1',
+    'Scen16': 'Map3', 'Scen17': 'Map5', 'Scen18': 'Map2', 'Scen19': 'Map1',
+    'Scen20': 'Map3', 'Scen21': 'Map5', 'Scen22': 'Map2', 'Scen23': 'Map6',
+    'Scen24': 'Map3', 'Scen25': 'Map1', 'Scen26': 'Map2', 'Scen27': 'Map5',
+    'Scen30': 'Map5', 'Scen31': 'Map5', 'Scen32': 'Map3', 'Scen33': 'Map3',
+    'Scen34': 'Map5', 'Scen35': 'Map1', 'Scen36': 'Map2', 'Scen37': 'Map1',
+    'Scen38': 'Map6', 'Scen39': 'Map5', 'Scen61': 'Map5', 'Scen62': 'Map1',
+    'Scen63': 'Map3'}
+
+KEY_UP, KEY_DOWN, KEY_RETURN, KEY_ESCAPE = 1073741903, 1073741905, 13, 27
+SCENLIST_X, SCENLIST_Y0, SCENLIST_DY = 48, 120, 20
+
+
+def _scen_entries():
+    out = []
+    for sp in sorted(BASE.glob('Scen*.res')):
+        ar, raw = blk0.parse_file(sp)
+        e = next(x for x in ar.entries if x.type == 'scen')
+        sc = assets.parse_scen(_payload(ar, raw, e))
+        out.append((sp.stem, sc.kind, sc.title))
+    return out
+
+
+class GameApp:
+    """TITLE -> SCENLIST/HELP -> GAME state machine (driver-side).
+    Menu labels/layout/return->action mapping are ASSUMED
+    (FLOW_MAP.md UNVERIFIED); pairing (scen->map) is receipted."""
+
+    def __init__(self, workdir):
+        self.workdir = Path(workdir); self.workdir.mkdir(parents=True, exist_ok=True)
+        self.drv = GameDriver(self.workdir)
+        self.state = 'title'
+        self.selection = 0
+        self.scen_kind = 0
+        self.scen_selection = 0
+        self.scen_list = []
+        self.level = None
+        self.dexter = None
+        self.cam = (0, 0)
+        self.floor_path = None
+        self._sprite_files = {}
+        self._label_files = {}
+        self._font = None
+        build_title_assets(self.workdir)
+        self._backdrop_rows, _labels = build_title_assets(self.workdir)
+        self._make_cursor()
+
+    def _font_assets(self):
+        if self._font is None:
+            ar, raw = blk0.parse_file(BASE / 'Stdres.res')
+            fe = ar.entry('font', 15002)
+            font = assets.parse_font(_payload(ar, raw, fe))
+            se = ar.entry('cbmp', font.sheet_id)
+            sheet = assets.parse_cbmp(_payload(ar, raw, se))
+            pals = [e for e in ar.entries if e.type == 'pal0']
+            fpal = _payload(ar, raw, pals[0])
+            self._font = (font, sheet, fpal)
+        return self._font
+
+    def _text_dump(self, key, text):
+        if key not in self._label_files:
+            font, sheet, fpal = self._font_assets()
+            w, h, rows = assets.render_text(font, sheet, fpal, text)
+            fn = self.workdir / f'text_{key}.rgba'
+            fn.write_bytes(engine.sprite_dump_bytes(w, h, rows))
+            self._label_files[key] = (fn, w, rows)
+        return self._label_files[key]
+
+    def _make_cursor(self):
+        fn, _w, _rows = self._text_dump('cursor', '>')
+        return fn
+
+    # -- specs ----------------------------------------------------------
+    def _header(self):
+        bg = engine.SDL_BG
+        return f'800 600 1 {bg[0]} {bg[1]} {bg[2]}'
+
+    def title_spec(self):
+        lines = [self._header(), f'floor {self.workdir}/menu.rgba 0 0']
+        for i in range(len(MENU_LABELS_ASSUMED)):
+            lines.append(f"sprite {self.workdir}/label{i}.rgba {LABEL_X} {LABEL_Y0 + i * LABEL_DY}")
+        lines.append(f"sprite {self.workdir}/text_cursor.rgba {LABEL_X - 24} {LABEL_Y0 + self.selection * LABEL_DY}")
+        return '\n'.join(lines) + '\n'
+
+    def scenlist_spec(self):
+        lines = [self._header(), f'floor {self.workdir}/menu.rgba 0 0']
+        for i, (stem, _kind, title) in enumerate(self.scen_list):
+            fn, _w, _r = self._text_dump(f'scen_{stem}', title)
+            lines.append(f'sprite {fn} {SCENLIST_X} {SCENLIST_Y0 + i * SCENLIST_DY}')
+        lines.append(f"sprite {self.workdir}/text_cursor.rgba {SCENLIST_X - 24} {SCENLIST_Y0 + self.scen_selection * SCENLIST_DY}")
+        return '\n'.join(lines) + '\n'
+
+    def help_spec(self):
+        lines = [self._header(), f'floor {self.workdir}/menu.rgba 0 0']
+        for i, text in enumerate(['Save: save the current game (QuickSave=F2)', 'Load: load a saved game (QuickLoad=F3)', 'Help: get some help (Hotkey=F1)', 'Quit: terminate the game']):
+            fn, _w, _r = self._text_dump(f'help{i}', text)
+            lines.append(f'sprite {fn} {SCENLIST_X} {SCENLIST_Y0 + i * 24}')
+        return '\n'.join(lines) + '\n'
+
+    def game_spec(self):
+        lines = [self._header(), f'floor {self.floor_path} {self.cam[0]} {self.cam[1]}']
+        for ent in self.level.entities:
+            if 0 <= ent.grid_x < self.level.grid_w and 0 <= ent.grid_y < self.level.grid_h:
+                r, g, b = engine.entity_color(ent.template)
+                lines.append(f'{ent.grid_x} {ent.grid_y} {r} {g} {b}')
+        for dst_x, dst_y, sid, dump in engine.sprite_placements(self.level, BASE / 'Stdres.res'):
+            if sid not in self._sprite_files:
+                fn = self.workdir / f'sprite_{sid}.rgba'
+                fn.write_bytes(dump); self._sprite_files[sid] = fn
+            lines.append(f"sprite {self._sprite_files[sid]} {dst_x + self.cam[0]} {dst_y + self.cam[1]}")
+        return '\n'.join(lines) + '\n'
+
+    def spec_for_state(self):
+        return {'title': self.title_spec, 'scenlist': self.scenlist_spec,
+                'help': self.help_spec, 'game': self.game_spec}[self.state]()
+
+    # -- transitions ------------------------------------------------------
+    def start_new_game(self, scen_stem):
+        map_stem = SCEN_MAP[scen_stem]
+        maplv = engine.load_level(BASE / f'{map_stem}.res')
+        scenlv = engine.load_level(BASE / f'{scen_stem}.res')
+        self.level = engine.Level(source=f'{map_stem}+{scen_stem}', entities=scenlv.entities, title=maplv.title, grid_w=maplv.grid_w, grid_h=maplv.grid_h, rooms=maplv.rooms, room_ids=maplv.room_ids)
+        self.dexter = scenlv.entities[0]
+        self.floor_path = self.workdir / f'{map_stem}.floor.rgba'
+        if not self.floor_path.exists():
+            self.floor_path.write_bytes(engine.floor_dump_bytes(BASE / f'{map_stem}.res'))
+        gx, gy = assets.grid_to_pixel(self.dexter.grid_x, self.dexter.grid_y)
+        self.cam = (400 - gx, 300 - gy)
+        self._sprite_files = {}
+        self.state = 'game'
+
+    def _enter_scenlist(self, kind):
+        self.scen_kind = kind
+        self.scen_list = [(s, k, t) for (s, k, t) in _scen_entries() if k == kind]
+        self.scen_selection = 0
+        self.state = 'scenlist'
+
+    def _activate_title(self):
+        if self.selection == 0: self._enter_scenlist(0)
+        elif self.selection == 1: self._enter_scenlist(2)
+        elif self.selection == 2: self.state = 'help'
+        elif self.selection == 3: self.state = 'quit'
+
+    def handle_event(self, ev):
+        if ev is None: return None
+        if self.state == 'title':
+            if ev[0] == 'key':
+                if ev[1] == KEY_DOWN: self.selection = (self.selection + 1) % len(MENU_LABELS_ASSUMED)
+                elif ev[1] == KEY_UP: self.selection = (self.selection - 1) % len(MENU_LABELS_ASSUMED)
+                elif ev[1] == KEY_RETURN: self._activate_title()
+            elif ev[0] == 'mouse' and ev[3] == 1:
+                _k, x, y, _b = ev
+                for i in range(len(MENU_LABELS_ASSUMED)):
+                    if LABEL_X - 24 <= x and LABEL_Y0 + i * LABEL_DY <= y < LABEL_Y0 + (i + 1) * LABEL_DY:
+                        self.selection = i; self._activate_title()
+        elif self.state == 'scenlist':
+            if ev[0] == 'key':
+                if ev[1] == KEY_DOWN: self.scen_selection = (self.scen_selection + 1) % len(self.scen_list)
+                elif ev[1] == KEY_UP: self.scen_selection = (self.scen_selection - 1) % len(self.scen_list)
+                elif ev[1] == KEY_RETURN: self.start_new_game(self.scen_list[self.scen_selection][0])
+                elif ev[1] == KEY_ESCAPE: self.state = 'title'
+            elif ev[0] == 'mouse' and ev[3] == 1:
+                _k, x, y, _b = ev
+                if x >= SCENLIST_X - 24:
+                    idx = (y - SCENLIST_Y0) // SCENLIST_DY
+                    if 0 <= idx < len(self.scen_list): self.scen_selection = idx; self.start_new_game(self.scen_list[idx][0])
+        elif self.state == 'help':
+            if ev[0] == 'key' and ev[1] in (KEY_ESCAPE, KEY_RETURN): self.state = 'title'
+        elif self.state == 'game':
+            if ev[0] == 'key' and ev[1] == KEY_ESCAPE: self.state = 'title'
+        return self.state
+
+    def start(self):
+        return self.drv.start(self.spec_for_state())
+
+    def step(self):
+        events, last = self.drv.step(self.spec_for_state())
+        for ev in events: self.handle_event(ev)
+        return events, last
+
+    def stop(self):
+        self.drv.stop()
