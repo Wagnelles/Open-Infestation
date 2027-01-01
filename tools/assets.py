@@ -19,11 +19,12 @@ import assets_float as _assets_float
 import assets_thread as _assets_thread
 import assets_codecs as _assets_codecs
 import assets_heap as _assets_heap
+import assets_crt as _assets_crt
 
 # Defining submodules in provider-discovery order. Each Phase 1 move
 # appends its new submodule here (collision gate: no exported name
 # may be provided by two submodules).
-_PROVIDERS = [_assets_core, _assets_float, _assets_thread, _assets_codecs, _assets_heap]
+_PROVIDERS = [_assets_core, _assets_float, _assets_thread, _assets_codecs, _assets_heap, _assets_crt]
 
 
 def _is_dunder(name):
