@@ -553,13 +553,16 @@ Phase 2 — Runtime harness:
    asset decoders → scene/entity state → SDL window. Note:
    `tools/viewer.py` is a tkinter shell over headless `build_scene`,
    NOT an SDL viewer — the viewer→SDL bridge is new Phase 2 work.
-   Headless real-.res frames already exist (engine `sdl_spec` →
-   engine_sdl dummy PPM with known pixels, `tools/test_sdl.py:888-971`);
+   Headless real-.res frames already exist (engine `sdl_spec` PPM
+   pins `tools/test_sdl.py:74-88`; session/combined-floor PPM pins
+   `tools/test_sdl.py:888-971` — session_spec + combined_floor_dump,
+   floor 2752x1472 + Dexter sprite pixel asserts);
    visible-window rendering does not.
  - Visible-window screenshot mechanism must be probed/built FIRST
    (today no mapped-window capture exists; this host's
    compositor-capture feasibility is UNVERIFIED). Phase 2 also
-   delivers the title/menu screen render (named .res entry) under
+   delivers the title/menu screen render (blind-derived named
+   .res entry; see menu sub-gate) under
    the gate below — Phase 4's menu step reuses it.
  - First visible proof gate (load-bearing, serialised on the single
    display):
@@ -569,8 +572,22 @@ Phase 2 — Runtime harness:
      frame false-fails): proof run under X11 video driver on
      XWayland (`SDL_VIDEODRIVER=x11`, DISPLAY present) with a
      1920x1080 client window displaying a VIEWPORT SUBRECT of
-     the floor entry at 1:1 (spec offset so the entry subrect
-     fills the client area; full-entry coverage is proven
+     the floor entry at 1:1 (spec offset PINNED in WINDOW-PIXEL
+     DST coordinates: floor directive (-832,-392) — negative dst
+     clipped by renderer = src subrect [832:2752,392:1472] fills
+     the client (executed headless probe: floor px,py are window-
+     pixel destination with src=NULL, tools/engine_sdl.c:53,144,
+     367; literal +832,+392 shifts floor down-right and can never
+     produce the crop, falsified; (0,0) crop also executed
+     sprite-outside: Dexter dst (2048,530) 60x45 zero overlap with
+     [0:1920,0:1080)), sprite/marker directives likewise in CLIENT
+     coords (Dexter client (1216,138) = (2048,530)-(832,392)),
+     marker scale PINNED 1 in the proof spec; the proof spec is
+     HANDCRAFTED in the harness (neither session_spec nor sdl_spec
+     emitter produces a 1920x1080 header/offset; engine_sdl.c spec
+     parser accepts the 6-int header form (1920 1080 1 + bg) +
+     floor/sprite/marker lines with %d dst coords, no C change,
+     executed spec-format audit); full-entry coverage is proven
      headlessly by test_sdl PPM pins — the visible proof pins
      visibility + pixel values on the subrect).
      VISIBILITY EVIDENCE (external, bracketed): `xwininfo` +
@@ -612,7 +629,11 @@ Phase 2 — Runtime harness:
      expected pixels computed DIRECTLY from the named .res entry
      via a STANDALONE decoder in the proof harness (raw struct-
      unpack of cbmp/palette bytes, NOT importing assets transforms
-     — shared-palette mutants pass assets-oracle-vs-spec checks
+     NOR any split submodule (`assets`, `assets_codecs`,
+     `assets_engine`, `assets_core`, `assets_float`, `assets_heap`,
+     `assets_crt`, `assets_thread` — importing assets_codecs alone
+     loads the whole provider graph while leaving the facade absent
+     from sys.modules, falsified) — shared-palette mutants pass
      with 57% pixels wrong, falsified), cross-checked against
      byte-level fixtures (assets pins must agree with standalone
      decode on fixture entries; disagreement adjudicated by raw
@@ -620,8 +641,10 @@ Phase 2 — Runtime harness:
      fixture — standalone decode of the Map1 floor entry must
      match samples/map1_floor.png BEFORE any proof run (fixture
      is assets-decode lineage: regenerated pixel-exact via
-     cbmp-png --index 198; samples/ is gitignored so regenerate-
-     if-missing + record hash). It catches ONE-SIDED palette
+     cbmp-png --index 198 (PINNED sha256
+     bddf45a1b10a101058d7471b09e14771003aea6e7e87a85994ef2344349db3ff,
+     2752x1472, executed regen byte-identical); samples/ is
+     gitignored so regenerate-if-missing + verify pinned hash). It catches ONE-SIDED palette
      swaps (executed: 81.48% fixture pixels differ); shared-
      lineage RGB-order ground truth is ONLY the human visual
      verdict banked at TRIAGE:140-141/158-160 — state this
@@ -631,24 +654,42 @@ Phase 2 — Runtime harness:
      (R/B-swap mutant: 69.87% pixels differ, falsified). Compared
      to captured client area with REGION budgets DERIVED FROM
      ORACLE+SPEC (never from capture): floor region = decoded
-     entry dims, sprite bbox = decoded sprite dims at spec draw
-     position, marker quads = engine_sdl spec marker rectangles;
+     entry dims cropped to the pinned viewport subrect (floor
+     dst (-832,-392) = src [832:2752,392:1472])
+     (0.1% denominator = crop area 1920x1080), sprite bbox =
+     decoded dims of the PINNED sprite (Dexter Stdres.res id 1280
+     frame 1 at his post-step anchor dst (2048,530) 60x45 inside
+     the pinned crop, tools/test_sdl.py:957-971) at CLIENT spec
+     position (1216,138), marker quads = marker lines derived by
+     sdl_spec logic (tools/engine.py:1690-1693 in-bounds entities
+     + entity_color) on the combined level at proof-spec scale 1
+     in client (gx,gy) coords (26 markers executed; spec marker
+     count asserted == derivation count — a 0-marker spec FAILS);
      area asserts (VIEWPORT subrect area == oracle crop area,
-     sprite bbox == decoded dims at spec position — shrunk-region
+     sprite bbox == decoded dims at client spec position — shrunk-region
      painters FAIL area, falsified; full-entry area assert is
      impossible on this host, executed). Budgets within those
      regions (global 99%
      swallows whole sprites — falsified): floor wrong <= 0.1%,
-     sprite bbox wrong <= 10 px, marker quads wrong <= 2 px/quad;
+     sprite bbox wrong <= 10 px, marker quads wrong = 0 px/quad
+     at scale 1 (1x1 quads: a <=2px budget passes omitting all
+     markers arithmetically, falsified);
      per-channel
      |diff| <= 1 counts as correct (exact/full hash falsified by
      compositor scaling/blending/decorations).
      Sanity floors: unique colors >= 4, per-channel variance > 0.
-     Menu: same gate vs the menu .res entry decoded directly;
-     the entry is NAMED in the Phase 2 probe step (candidate
-     listing + decode inspection) — until named, menu proof is
-     UNVERIFIED and Phase 4 menu step stays blocked/descopeable
-     per its rule. UNVERIFIED until probed live in Phase 2
+     Menu: same gate vs the menu .res entry decoded directly,
+     BUT entry identity is established by BLIND RE-DERIVATION
+     (non-picker falsifier given only Ei.exe + bundle entry
+     listing must derive the same entry id from binary xrefs/name
+     semantics; picker-recorded rationale alone is self-certifying
+     — wrong-entry mutant passes same-entry comparison by
+     construction, falsified; same rule as the Phase 4 milestone).
+     Until blind derivation agrees, the menu sub-gate is BLOCKED/
+     UNVERIFIED and the Phase 4 menu step stays blocked/descopeable
+     per its rule; the 'delivers title/menu render' claim above is
+     satisfied only for the blind-derived entry. UNVERIFIED until
+     probed live in Phase 2
      step 1: XWayland stacking query + client-area inset.
    Blank frames fail as before. This closes the floor/sprite
    visible-window gate; the menu sub-gate remains UNVERIFIED
@@ -735,9 +776,10 @@ Phase 4 — Playable milestone:
   oracle gate, asserted by entry IDENTITY (entry id +
   standalone-decoder sha256 + decoded dims AND ground-truth
   rationale recorded by the Phase 2 probe, BLIND-RE-DERIVED: a
-  non-picker falsifier given only Ei.exe + the entry id must
-  independently find the same binary xref (pinned extraction:
-  objdump BEGTEXT reference to the entry) and confirm the
+  non-picker falsifier given only Ei.exe + the bundle entry
+  listing must independently derive the same entry id and find
+  its binary xref (pinned extraction: objdump BEGTEXT reference
+  to the derived entry) and confirm the
   content description against its own standalone decode —
   picker-recorded rationale alone is self-certifying (wrong-
   entry mutant passes by construction, falsified); hash alone
