@@ -22,6 +22,20 @@ suite_file() {
     esac
 }
 
+# Phase 1 precondition (INTEGRATION_PLAN_DRAFT.md Phase 1): exact
+# Ran-count assertions per requested suite. Exit 0 alone is NOT
+# sufficient (fake-runner mutant: Ran=2 x5 exited 0 pre-hardening).
+expected_count() {
+    case "$1" in
+        assets) echo 1717 ;;
+        engine) echo 66 ;;
+        sdl)    echo 19 ;;
+        viewer) echo 6 ;;
+        blk0)   echo 17 ;;
+        *) echo "" ;;
+    esac
+}
+
 SUITES=""
 for arg in "$@"; do
     case "$arg" in
@@ -35,6 +49,16 @@ for arg in "$@"; do
     esac
 done
 [ -z "$SUITES" ] && SUITES=" assets engine sdl viewer blk0"
+
+# Any tools/test_*.py NOT in the suite_file map FAILS the gate
+# (split-off test files must never be silently excluded).
+REG=" tools/test_assets.py tools/test_engine.py tools/test_sdl.py tools/test_viewer.py tools/test_blk0.py "
+for tf in tools/test_*.py; do
+    case "$REG" in
+        *" $tf "*) ;;
+        *) echo "UNREGISTERED test file: $tf (not in suite_file map)" >&2; exit 1 ;;
+    esac
+done
 
 declare -A LOGS PIDS
 cleanup_logs() {
@@ -56,8 +80,13 @@ done
 fail=0
 for s in $SUITES; do
     wait "${PIDS[$s]}"; rc=$?
+    exp="$(expected_count "$s")"
+    ran=$(grep -E '^Ran [0-9]+ tests' "${LOGS[$s]}" | tail -1 | sed -E 's/.*Ran ([0-9]+) tests.*/\1/')
     if [ $rc -ne 0 ]; then
         echo "SUITE $s FAILED rc=$rc"
+        fail=$((fail + 1))
+    elif [ -z "$ran" ] || [ "$ran" != "$exp" ]; then
+        echo "SUITE $s COUNT MISMATCH ran=${ran:-none} expected=$exp"
         fail=$((fail + 1))
     else
         echo "SUITE $s OK"
