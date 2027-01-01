@@ -316,23 +316,36 @@ Phase 0 — Inventory (no code change):
   parallel; lead sole writer merging catalogue + TRIAGE.
 
 Phase 1 — Subsystem split of `tools/assets.py`:
+- Pre-step (re-derived from Phase 0 catalogue, falsified before
+  moves): consumer/global/subsystem inventory extending
+  phase0_catalogue (catalogue has seam/name-tier/twin/op data only
+  — no consumer/subsystem keys): per-consumer assets.* sets,
+  shared globals + callers, duplicate-def sites, test-file map.
+  Phase 1 text below is provisional until that inventory exists
+  and survives falsification.
 - Split by banked subsystems (assets/codecs, engine, CRT/format,
    heap/pool, thread/SEH, float) into modules, preserving every test
    (count-checked: 1717 assets tests before/after; exit 0 alone is
-   not sufficient — the parallel runner prints Ran counts but does
-   not assert them, so the lead verifies the Ran lines sum to 1825
-   at every gate (runner hardening to assert counts is recommended
-   future tooling; until then lead comparison IS the gate).
+   not sufficient — runner hardening is a PRECONDITION slice
+   before any move: tools/run_suites_parallel.sh asserts exact
+   Ran counts (1717/66/19/6/17) parsed from suite logs, nonzero
+   exit on mismatch/missing suite; any tools/test_*.py not in the
+   runner suite_file map FAILS the gate (split-off files silently
+   excluded — fake-runner mutant executed exit 0 with Ran=2x5).
+   Lead comparison of printed Ran lines is the interim gate until
+   hardening lands.
  - Gate per move: `tools/run_suites_parallel.sh` (all five suites;
    any suite failure = nonzero exit) — full 1825 green after EACH
    module move, not assets-only. Shared-code definition (OPTIMIZATIONS
    item 3): any helper consumed by another suite (engine consumes 93
    `assets.*` symbols, viewer 21, test_sdl 5 via engine, test_engine
-   15 via engine.assets) gets the
+   15 via engine.assets, test_viewer 2 direct) gets the
    full-five check on the move that touches it (`lock_init_timer`
    precedent; pins now at `tools/test_assets.py:18827-18833`).
  - Facade: keep `import assets` working via a LIVE delegating
-   facade (ModuleType subclass): `__getattribute__` resolves
+   facade (ModuleType subclass, registered in sys.modules['assets']
+   at import so `import assets` returns the facade and
+   engine.assets identity holds): `__getattribute__` resolves
    exported names from defining submodules AT ACCESS TIME
    (defining-side writes and shared-global mutations — e.g.
    `_png_cache_bytes +=` in defining code — are visible through
@@ -341,14 +354,25 @@ Phase 1 — Subsystem split of `tools/assets.py`:
    `__dict__` shadow entry makes mock take its local path and
    ROLL BACK defining-side writes on patch exit (executed:
    access -> defining-write -> patch(facade) -> exit lost the
-   write 14->7). `__setattr__` dual-writes defining module +
-   facade `__dict__`; `__delattr__` dual-deletes; reads always
-   delegate live (defining-first), never consult facade `__dict__`
-   shadows for provided names. ALL dunder names (any __x__ name)
-   are served by the facade module itself, never delegated
-   (four-name exempt lists delegate __spec__/__cached__ wrongly
-   — falsified). Provider map (name->defining module) cached at
-   init, accessed via object.__getattribute__ bypass. Identity pins BOTH directions per move INCLUDING
+   write 14->7). `__setattr__` for provider-mapped names writes
+   the DEFINING module ONLY (never facade `__dict__` — shadow
+   entries roll back defining writes on REPEAT patch, executed
+   21->14 in miniature; providerless names (create=True) live in
+   facade `__dict__` only and consumer assignments to unprovided
+   names = AST gate FAIL); `__delattr__` for mapped names deletes
+   defining only (mock non-local rescue-setattr restores). Reads
+   always delegate live with LIVE provider discovery at access
+   time (defining-first search of defining modules — defining-
+   side NEW names visible immediately; frozen init maps FAIL):
+   never consult facade `__dict__` shadows for provided names.
+   Provider map (name->defining module) is a cached setattr-
+   routing hint refreshed on miss, accessed via
+   object.__getattribute__ bypass. `__dir__` returns union of
+   defining provided names + facade locals + dunders. ALL dunder
+   names (any __x__ name) are served by the facade module itself,
+   never delegated (four-name exempt lists delegate
+   __spec__/__cached__/__loader__/__all__ wrongly — falsified).
+   Identity pins BOTH directions per move INCLUDING
    the sequence access -> defining-write -> patch(facade) ->
    exit preserves the defining write: facade-assignment visible
    in defining module AND defining-module write/mutation visible
@@ -369,17 +393,112 @@ Phase 1 — Subsystem split of `tools/assets.py`:
    assignment-alias bindings (`x = assets.helper`, incl. chained
    engine.assets) in consumers or split submodules = AST gate
    FAIL (alias callers bypass patching in both directions —
-   falsified; test_assets house style has ~2043 function-LOCAL
-   aliases: ban scopes to module-level/stored aliases,
-   function-local immediate-call aliases allowed ONLY if every
-   later load is a direct Call in the same function and never
-   stored/returned/default-bound (AST-verifiable); default-arg
-   bindings, class attributes, container stores, tuple-unpack
-   targets holding split-module attributes = FAIL (executed
-   bypass forms). Dynamic FAIL list extended: __import__,
+   falsified; test_assets house style has 2043 function-LOCAL
+   single-target aliases (Name=Attribute, recheck3 census) + 1
+   tuple-unpack line (2 targets, :35303): ban scopes to
+   CALLABLE RHS only (RHS name is a FunctionDef or ClassDef in
+   some defining submodule, or a top-level Assign/AnnAssign to a
+   Lambda or inventoried callable — pre-step callable inventory;
+   class callables included, corpus PickCandidate
+   test_assets.py:2637 = ClassDef tools/assets.py:3082) at
+   module level or long-lived/stored binding; function-local
+   callable aliases allowed ONLY if every later load is (i) a
+   direct Call in the same function, (ii) loaded ONLY in
+   direct-Call func position inside a nested FunctionDef or
+   Lambda defined in the same function (Lambda treated exactly
+   as nested FunctionDef for (ii); a Name bound to such a Lambda
+   is subject to the same later-use restrictions; alias captured
+   as a Lambda default arg = FAIL; an ANONYMOUS capturing
+   Lambda/ClassDef node (no bound Name) is itself position-
+   restricted: allowed only as immediate direct-Call func
+   `(lambda...)()` (alias in Call-func position) or as argument
+   to an allowlisted pair — Return/store/container/default/
+   other-arg = FAIL, anonymous captures escape untracked,
+   falsified), where that nested name is
+   used later in the same function ONLY as a direct Call or as
+   an argument to a NON-RETAINING allowlisted facade/split
+   callee (`assets.X(...)` form; allowlist = pre-step inventory
+   of (function, formal-param) PAIRS by least fixpoint over
+   defining submodules: seed S = {(F,p): p has >=1 direct-Call-
+   func load in F}; repeatedly remove (F,p) if ANY load of p in
+   F is not direct-Call-func position or an argument bound
+   (position/kwarg at call site) to formal q of G with (G,q) in
+   S (G=F recursion allowed), where nested FunctionDef/Lambda/
+   Class nodes in F capturing p are subject to the same
+   later-use restrictions (never returned/stored/default-bound/
+   passed on except direct-Call/allowlisted-arg, and their CALL
+   RESULTS likewise only locally consumed as defined in (ii) —
+   closure-capture/class-instance/generator callees FAIL,
+   falsified; dynamic forms (eval/exec/setattr/vars/__dict__)
+   in F disqualify the pair (split submodules are consumer
+   files for the dynamic FAIL list)); fixpoint S = allowlist and
+   a consumer arg-pass qualifies only via its bound pair;
+   corpus pairs (init_apply_447ca0,leaf_fn)
+   tools/assets.py:5913-5930 + (init_apply_filtered_447cf4,
+   leaf_fn) :5933-5959 qualify, any other facade-arg pair =
+   FAIL — storing/returning/passing-on callees escape the
+   callback, falsified), and CALL RESULTS of a capturing nested
+   node are likewise only LOCALLY CONSUMED (Compare/BoolOp/
+   BinOp/UnaryOp operand, If/While test, Assert test, subscript
+   value, argument to an `assert*` method call, or RHS of a
+   plain local-Name assignment whose loads are all in those
+   positions), never Return/store-to-attr/subscript/container/
+   global/argument to any other call (class-instance K() stored
+   and generator inner() stored escapes FAIL, falsified), never
+   returned/stored/default-bound or passed to any other callee
+   (distance irrelevant; escapes
+   `return f` / `box.append(f)` / `def inner(g=f)` FAIL — alias
+   load not in Call-func position or nested name escapes; 4 corpus
+   FunctionDef-closure loads test_assets.py:4362/4383-4384,
+   13786-13787,14005-14007,14037-14038 + 2 Lambda-capture loads
+   :14125/14127,:14149/14151), or (iii) loop-iteration: alias appears only as
+   an element of a literal tuple/list iterated by a For in the
+   same function and every load of the loop variable in the loop
+   body is a direct Call (corpus gm/gc test_assets.py:5974-5978);
+   DATA/scalar RHS (module constants/tables, e.g. *_CENSUS,
+   *_WRITERS, LIST_HEADS_*, _PNG_CACHE_CAP) exempt iff every
+   later load is a pinned safe form: subscript-Load whose result
+   is NOT the func of a Call (`tab[k]()` = FAIL), len()/sorted()
+   argument, or scalar save/restore (load used only as
+   RHS of an assignment back to the same facade attribute,
+   corpus old_cap test_assets.py:18811/18819-18825) — 9 data-table
+   sites (3849,3857,3902,3923,4003,4085,4280,35005,35022) verified
+   safe-form-only; any other load form of a data alias = FAIL;
+   assignment of `tab[k]` to a Name creates a subscript-derived
+   alias site: every later load must be a data form (subscript/
+   compare/assert-argument/len/sorted) and a direct-Call load =
+   FAIL always (no (i) allowance for subscript-derived sites
+   regardless of element type; `fn=tab[k]; fn()` FAILS —
+   recheck3/4 mutants).
+   Callable aliases never stored/returned/default-bound
+   (AST-verifiable); default-arg bindings, class attributes,
+   container stores (except pinned loop-iteration form iii)
+   = FAIL; tuple-unpack targets holding split-module CALLABLE
+   attributes are alias sites allowed ONLY if every target var
+   satisfies (i)-(iii) (corpus f50,f98 test_assets.py:35303, all
+   loads direct Calls :35304-35314); untouched corpus must pass
+   literally — recheck5 segmented census (latest-site
+   attribution, method stated): 2043 single-target sites
+   (2032 callable + 11 data), 8769 direct-call loads (incl. 24
+   PickCandidate class-call loads), 11 capture-direct loads
+   (6 closure/lambda alias loads + 5 in-comprehension), 11
+   tuple-target loads, 2 loop-elem + 7 loopvar-direct loads,
+   42 nestedcap-direct + 1 allowlisted-arg loads, data loads
+   27 subscript-safe + 8 len/sorted + 2 restore, 0 loads
+   outside forms (i)-(iii)/data-safe as pinned above; direct
+   alias arg-pass to ANY callee (incl. allowlisted) intentionally
+   FAILS (only nested-name arg-pass under (ii) allowed; corpus
+   0 such loads); checker resolves facade Names by scope
+   resolution to import bindings (locally shadowed `assets` is
+   not a facade ref); executed bypass mutants
+   for each banned form FAIL the checker. Dynamic FAIL list extended: __import__,
    sys.modules access, delattr() on facade/split modules,
    getattr with non-literal name (literal-name immediate-call
-   allowed only). `del <facade>.<name>` / delattr(facade, ...)
+   allowed only; EXEMPTION: variable getattr(assets, fn) looping
+   over a literal ROWS table in the same function — corpus
+   test_assets.py:33896-33909 +9 sites, AST-resolvable via table
+   enumeration in completeness check; all other non-literal
+   getattr FAILS). `del <facade>.<name>` / delattr(facade, ...)
    in consumers = FAIL (dual-delete kills defining for all).
    Symbols with shared mutable globals (`_PNG_CACHE_CAP`,
    `_png_cache`) stay in ONE core submodule with their internal
@@ -394,11 +513,22 @@ Phase 1 — Subsystem split of `tools/assets.py`:
    COLLISION RULE: names defined more than once at top level
    (`_s32`, `_s16`, `_trunc_div` x2 — monolith last-wins for ALL
    callers) must stay co-located in ONE submodule or be renamed
-   with per-caller pins proving identical behavior; collection
-   PINNED: defs + assignment targets (incl. alias assignments
-   `_s32 = _s32_impl`) + runtime module-__dict__ intersection per
-   move (import submodules, intersect provided non-dunder names;
-   def-only AST checkers pass assignment collisions — falsified):
+   with per-caller pins proving identical behavior (rename path
+   FORBIDDEN for _trunc_div by default: bodies DIVERGE for
+   negative denominators, executed (3,-2): -2 vs -1 — co-location
+   is the default; rename only with per-caller reachable-domain
+   pins proving divergence unreachable); collection PINNED:
+   collision = same name in DEFINED-name sets of >= 2 submodules
+   (AST FunctionDef/ClassDef names + all Name ids under
+   Assign/AnnAssign targets incl. Tuple/list elements and For
+   targets, incl. alias assignments `_s32 = _s32_impl`),
+   EXCLUDING imported
+   names (Import/ImportFrom aliases — shared imports and defining-
+   module bindings intersect by construction; literal runtime-
+   __dict__ intersection FAILS every correct split, falsified)
+   and dunders; runtime check intersects (module.__dict__ ∩
+   AST-defined-names) per submodule per move (def-only AST
+   checkers pass assignment collisions — falsified):
    no exported name provided by two submodules — collision = gate
    FAIL (facade exporting one copy silently changes per-submodule
    semantics, falsified).
