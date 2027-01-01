@@ -60,10 +60,11 @@ for tf in tools/test_*.py; do
     esac
 done
 
-declare -A LOGS PIDS
+declare -A LOGS ELOGS PIDS
 cleanup_logs() {
     local s
     for s in "${!LOGS[@]}"; do rm -f "${LOGS[$s]}"; done
+    for s in "${!ELOGS[@]}"; do rm -f "${ELOGS[$s]}"; done
 }
 trap cleanup_logs EXIT
 
@@ -72,7 +73,10 @@ for s in $SUITES; do
     log="$(mktemp "${TMPDIR:-/tmp}/suites_${s}.XXXXXX.log")" || {
         echo "mktemp failed for suite $s" >&2; exit 2; }
     LOGS[$s]="$log"
-    python3 -B "$f" > "$log" 2>&1 &
+    elog="$(mktemp "${TMPDIR:-/tmp}/suites_${s}.XXXXXX.elog")" || {
+        echo "mktemp failed for suite $s" >&2; exit 2; }
+    ELOGS[$s]="$elog"
+    python3 -B "$f" > "$log" 2> "$elog" &
     PIDS[$s]=$!
     echo "=== SUITE: $s ($f) pid $! ==="
 done
@@ -81,17 +85,21 @@ fail=0
 for s in $SUITES; do
     wait "${PIDS[$s]}"; rc=$?
     exp="$(expected_count "$s")"
-    ran=$(grep -E '^Ran [0-9]+ tests' "${LOGS[$s]}" | tail -1 | sed -E 's/.*Ran ([0-9]+) tests.*/\1/')
+    # Count parse: stderr ONLY (unbuffered unittest summary; buffered
+    # stdout prints can spoof a trailing Ran line — falsifier mutant),
+    # anchored, exactly ONE Ran line required.
+    nran=$(grep -c -E '^Ran [0-9]+ tests?( |$)' "${ELOGS[$s]}" || true)
+    ran=$(grep -E '^Ran [0-9]+ tests?( |$)' "${ELOGS[$s]}" | sed -E 's/^Ran ([0-9]+) tests?.*/\1/' | tail -1)
     if [ $rc -ne 0 ]; then
         echo "SUITE $s FAILED rc=$rc"
         fail=$((fail + 1))
-    elif [ -z "$ran" ] || [ "$ran" != "$exp" ]; then
+    elif [ "$nran" != "1" ] || [ -z "$ran" ] || [ "$ran" != "$exp" ]; then
         echo "SUITE $s COUNT MISMATCH ran=${ran:-none} expected=$exp"
         fail=$((fail + 1))
     else
         echo "SUITE $s OK"
     fi
-    grep -E "Ran [0-9]+ tests|^OK$|FAILED" "${LOGS[$s]}" | tail -3
+    grep -h -E "Ran [0-9]+ tests|^OK$|FAILED" "${LOGS[$s]}" "${ELOGS[$s]}" | tail -3
 done
 cleanup_logs
 trap - EXIT
