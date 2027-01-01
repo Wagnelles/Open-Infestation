@@ -5,7 +5,7 @@ import copy, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assets  # noqa: E402
-from runtime_state import RuntimeState, build_registry, adapt_list_copy, build_thread_registry  # noqa: E402
+from runtime_state import RuntimeState, build_registry, adapt_list_copy, build_thread_registry, build_seh_registry  # noqa: E402
 
 def main():
     ok = True
@@ -83,6 +83,27 @@ def main():
     check('S1 register sets current_tid', s2.current_tid == 0xABCD and s2.thread_head == 0x7000)
     t2['sprite_fn45792f'](0, [9])
     check('S1 engine twin stores tls_slots', s2.tls_slots[0x4626B0] == 9)
+    # Phase 5 S2: SEH chain install/uninstall
+    s3 = RuntimeState(); seh = build_seh_registry(s3, assets)
+    check('S2 fs0 initial 0', s3.fs0_head == 0)
+    seh['sprite_fn457539'](0xA000, 0x01D0)
+    check('S2 install A', s3.fs0_head == 0xA000 and s3.seh_records[0xA000] == {'prev': 0x01D0, 'handler': 0x457186})
+    seh['sprite_fn457539'](0xB000, 0xA000)
+    check('S2 install B nested', s3.fs0_head == 0xB000 and s3.seh_records[0xB000]['prev'] == 0xA000)
+    seh['sprite_fn457577'](0xB000, 0xA000, 0, 0xBA5E)
+    check('S2 uninstall B LIFO', s3.fs0_head == 0xA000 and 0xB000 not in s3.seh_records and s3.seh_divergences == 0)
+    seh['sprite_fn457577'](0xA000, 0x01D0, 0, 0xBA5E)
+    check('S2 uninstall A to OLD', s3.fs0_head == 0x01D0 and s3.seh_records == {})
+    seh['sprite_fn457577'](0, 0x01D0, 0, 0xBA5E)
+    check('S2 rec0 gate0 head unchanged', s3.fs0_head == 0x01D0 and 0xBA5E not in s3.seh_disc)
+    seh['sprite_fn457577'](0, 0x01D0, 1, 0xBA5E2)
+    check('S2 rec0 gateN disc routed', s3.seh_disc[0xBA5E2] == {'base78': 2, 'base90': 2} and s3.fs0_head == 0x01D0)
+    s4 = RuntimeState(); seh4 = build_seh_registry(s4, assets)
+    seh4['sprite_fn457539'](0xA000, 0x01D0); seh4['sprite_fn457539'](0xB000, 0xA000)
+    seh4['sprite_fn457577'](0xA000, 0x01D0, 0, 0xBA5E)
+    check('S2 out-of-order divergence', s4.fs0_head == 0x01D0 and s4.seh_divergences == 1)
+    import inspect as _insp
+    check('S2 signatures retained', all(_insp.signature(seh[n]) == _insp.signature(getattr(assets, n)) for n in seh))
     # called tier in map == catalogue called members
     cmap = json.loads((Path(__file__).resolve().parent.parent / 'phase3_inventory' / 'convention_map.json').read_text())
     called = sorted(r['decl'] for r in cmap['decls'] if r['tier'] == 'called')

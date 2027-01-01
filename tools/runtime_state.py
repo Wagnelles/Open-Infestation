@@ -26,6 +26,10 @@ class RuntimeState:
         self.current_tid = None  # modelled current thread (register key space)
         self.thread_head = 0    # [472a68] thread list head (register/unregister stores)
         self.seh_flags = {}
+        self.fs0_head = 0          # fs:[0] SEH chain head (Phase 5 S2)
+        self.seh_records = {}    # rec -> {'prev','handler'}
+        self.seh_disc = {}       # seam_base -> {'base78','base90'} discard stores
+        self.seh_divergences = 0  # uninstall fs0_new != recorded prev count
         self.lock_words = {}
 
     def tls_set(self, slot, value):
@@ -44,6 +48,32 @@ class RuntimeState:
         if tid is None:
             tid = self.current_tid
         return self.tls_values.get((index & 0xFFFFFFFF, tid), default)
+
+    def extract_seh(self, wrapper, seam_base=None):
+        done = []
+        if not isinstance(wrapper, dict):
+            return done
+        stores = wrapper.get('stores') if isinstance(wrapper.get('stores'), dict) else {}
+        if 'fs0_new' not in stores and 'base54' not in stores:
+            return done
+        if 'base78' in stores or 'base90' in stores:
+            disc = {}
+            if 'base78' in stores: disc['base78'] = stores['base78']
+            if 'base90' in stores: disc['base90'] = stores['base90']
+            self.seh_disc[seam_base] = disc; done.append('seh_disc')
+        if wrapper.get('branch') == 'seh_installed':
+            rec = stores['fs0_new']
+            self.seh_records[rec] = {'prev': stores.get('rec0'), 'handler': stores.get('rec4')}
+            self.fs0_head = rec; done.append('seh_install')
+        elif 'fs0_new' in stores:
+            popped = self.fs0_head
+            recd = self.seh_records.get(popped)
+            if recd is not None and recd.get('prev') != stores['fs0_new']:
+                self.seh_divergences += 1
+            self.fs0_head = stores['fs0_new']
+            self.seh_records.pop(popped, None)
+            done.append('seh_uninstall')
+        return done
 
     def extract(self, wrapper):
         done = []
@@ -183,6 +213,25 @@ def build_thread_registry(state, assets_module):
     for fname in ('thread_find_44ec90',):
         func = getattr(assets_module, fname, None)
         if func is not None: reg[fname] = func
+    return reg
+
+
+def adapt_seh(func, state):
+    sig = inspect.signature(func)
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        result = func(*args, **kwargs)
+        bound = sig.bind_partial(*args, **kwargs)
+        state.extract_seh(result, bound.arguments.get('seam_base'))
+        return result
+    return wrapper
+
+
+def build_seh_registry(state, assets_module):
+    reg = {}
+    for fname in ('sprite_fn457539', 'sprite_fn457577'):
+        func = getattr(assets_module, fname, None)
+        if func is not None: reg[fname] = adapt_seh(func, state)
     return reg
 
 
