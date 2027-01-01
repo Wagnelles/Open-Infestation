@@ -971,6 +971,198 @@ Phase 4 — Playable milestone:
   separately required; DIR+END records required (DIR omission
   fails always-on parse, executed).
 
+
+## Phase 5 — Exact internals: TLS per-thread, SEH chain, x87 80-bit, thread-head fix
+
+Addresses the four documented shortcuts from Phases 3-4 (owner
+request 2027-01-01). No gameplay/render/save behaviour changes;
+each slice is falsifier-gated like previous phases. Execution
+order S1 TLS -> S2 SEH -> S3 x87 -> S4 thread-head. Durable-test
+count changes are NOT pre-approved: probes first (phase3_verify
+extensions + new probes); any count change updates
+tools/run_suites_parallel.sh in the same commit.
+Oracle limitation (observed 2027-01-01): Ei.exe under Wine exits
+immediately (exit 0, no window within 25s) — binary traces use
+objdump/Ghidra slice docstrings, never live original execution.
+
+### S1 TLS per-thread values (tools/runtime_state.py)
+
+Census first (probe output table): every TlsGetValue/SetValue
+consumer in the models — iat thunks 45b454/45b44e (assets_crt.py,
+PE slots TlsGetValue 0x473554/TlsAlloc 0x47354c), tls_alloc_init_
+45792f (index stored to cell [0x4626b0], loop while -1/<=2),
+crt_runtime_cb_4578d0 (ret=TlsGetValue([4626b0]) or fallback),
+tls_fallback_45963c (init gate; zero-value alloc path returns 0
+— quirk preserved), TlsSetValue thunk 45b448 setters:
+sprite_fn45797b (push ebx,[4626b0] call 45b448 disc; returns
+ret1, value is seam param), sprite_fn457a3f, thread_init_check
+tls_set_done branch, release-caller CLEAR (push 0,[4626b0]
+call 45b448 @4579f4); engine twins sprite_fn45792f (stores
+{0x4626B0:g}) and sprite_fn4578d0 (ret_eax/branch, no src);
+ThreadWrap tls1/tls2_store are [4626b4]-base MEM stores, NOT
+TlsSetValue index stores (census relabelled). PINNED DESIGN:
+RuntimeState gains tls_values: dict[(slot_index, tid)] -> int
+plus current_tid (set at thread_register extraction from
+stores.node4 key, or explicit set_current_thread(tid) call).
+tls_get_value(index, tid=None)->int returns 0 when unset
+(Windows TlsGetValue NULL-on-unset; GetLastError distinction is
+NOT modelled — slice returns carry values only). tls_set_value
+(index, tid, value) is the ONLY setter entry (clear = value 0).
+tls_slots (cell address -> allocated index) semantics UNCHANGED
+(Phase 3 pins keep passing); extract() additionally maps
+numeric stores key 0x4626B0 (engine twin sprite_fn45792f) into
+tls_slots. Registry (build_thread_registry extension): crt
+adapter records tls_values[(cell_index,current_tid)]=ret iff
+src=='lookup45b454'; engine-twin adapter records iff branch
+is the primary-lookup branch (literal pinned at execution
+census); setter adapters (45797b/457a3f/thread_init_check)
+record tls_set_value incl release-caller clear-to-0.
+sprite_fn457a3f gains NEW seam param base_4726e4 (binary:
+mov 0x4726e4,%ebp; push %ebp; call 45b448 — the pushed
+value is the [4726e4] base ptr itself, neither param nor
+store in the current model; field_da_4726e4 is the DIFFERENT
+[[4726e4]+0xda] contents) — adapter records value=base_4726e4.
+current_tid set ONLY on registered_ret1 (stores.node4;
+alloc-fail/exists paths have no stores). tid identity =
+register key space; thread_find_44ec90 walks a DIFFERENT
+list ([0x4728f0]) — same-space claim UNVERIFIED, TLS keys
+never sourced from find. No real OS threads are spawned
+(modelled tids only,
+honestly labelled). GATE probe: alloc index 7; tid=11 set 111,
+tid=22 set 222 same index; interleaved gets isolated; unset
+(index,tid) reads 0; setter clear-to-0 then get reads 0;
+register extraction sets current_tid; engine-twin
+stores{0x4626B0} populates tls_slots; Phase 3 verify PASS.
+
+### S2 SEH chain (fs:[0] install/uninstall)
+
+Census: sprite_fn457539 install (stores base54=rec, rec0=old
+fs0, rec4=handler 0x457186, fs0_new=rec; assets_engine.py:60932),
+sprite_fn457577 uninstall (restores fs0_new=rec0 when rec!=0,
+clears base54, disc stores [base+78]=2/[base+90]=2), internal
+callers sprite_fn45adee (install, return discarded) and the
+ThreadWrap exit fn (uninstall). PINNED DESIGN: RuntimeState
+gains fs0_head (int, mirrors stores.fs0_new; INITIAL := 0) and
+seh_records: rec -> {'prev': rec0, 'handler': 0x457186};
+extract_seh(wrapper, args) applies iff 'stores' contains
+fs0_new OR base54 (rec=0 uninstall stores carry NO fs0_new —
+fs0_new-only trigger would miss disc routing entirely):
+install pushes record (head=rec). Uninstall stores carry NO
+rec — derivation PINNED: LIFO head-pop (popped := fs0_head);
+stores.fs0_new is AUTHORITATIVE for the new head even if it
+diverges from the recorded prev (divergence counted, probe
+asserts the count). LIFO-only contract: out-of-order
+uninstall is the divergence probe case. Disc stores
+(base78/base90=2, only when gate456f2f!=0) are on the
+[4626b4] SEAM BASE, not the popped rec: adapter forwards
+the seam_base arg and routes disc into state.seh_disc
+[seam_base] (independent of seh_records; popped-record
+disc routing REMOVED as unattainable). Registry gains signature-retained extraction adapters
+for sprite_fn457539/457577 (build_thread_registry extension
+or new build_seh_registry). seams [4626b4] base getter stays a
+param (modelled, documented). ThreadWrap INTERNAL install/
+uninstall calls are NOT extracted (their wrappers return steps
+only, no stores) — documented fragment, not silently claimed.
+GATE probe: install A over old=0xOLD -> head A, record prev OLD;
+install B -> head B prev A; uninstall B -> head A; uninstall A
+-> head OLD, records empty; uninstall rec=0 with gate==0 leaves
+head unchanged, only base54 cleared; rec=0 with gate!=0 also
+asserts disc routing; one out-of-order uninstall asserts
+head follows stores.fs0_new and divergence count == 1.
+
+### S3 x87 exact 80-bit (new tools/x87.py)
+
+Census first: assets_float.py 19 defs (ldouble CRT cores:
+ldouble_divide_core_459978, ldouble_subnormal_459a12,
+ldouble_scale_consts/rescale/scale_both, ldouble_round_458946,
+double_to_u64_4597ea, u64_double_458a21, hex_u64_double_4589d6)
+plus every bits->float conversion consumer in engine/models
+(grep struct '<d' census in probe). Control-word census
+(executed facts): NO single global mode — ldouble divide_core
+temporarily sets PC=11/RC=00, sprite_fn451dfa forces rounding
+bits + frndint, sprite_fn4592da finit+fldcw entry,
+sprite_fn4594c4 merges caller CW via fldcw. PIN: every x87 op
+takes EXPLICIT (pc_bits, rounding) params; convenience
+defaults (64-bit, nearest-even) are API defaults only, NOT a
+claimed original global mode. IMPLEMENT: X87Float80 (sign,
+exp bias 16383, explicit integer bit + 63 fraction bits),
+encode/decode 10-byte, exact to_fraction(), from_fraction()
+with rounding modes {nearest-even, toward-zero, toward-+inf,
+toward--inf}, add/sub/mul/div/sqrt, conversions int32/uint32/
+int64/uint64/double<->ldouble, compare; specials zero/inf/NaN/
+subnormal per IEEE-extended; invalid-operation result = x87
+indefinite QNaN pattern (sign=1, exp=all-ones, mantissa
+0xC000...0) — ARCHITECTURAL pin, UNVERIFIED by slice models
+(ldouble models carry Python-double v/d; exp-edge seam
+returns None; no invalid-op pattern exists in models).
+INTEGRATION PIN: slice models in assets_float.py are NOT
+rewritten (their pins encode field-level slice semantics);
+x87 module serves runtime consumers. AGREEMENT GATE
+REDEFINED (ldouble_round_458946 works on DOUBLE bits: b_pair
+= truncation masks, a_pair = remainder via u64_double; it is
+not an 80-bit rounder): GATE = (b) only — exact Fraction
+remainder == a_pair semantics on the normal branch. Clause
+(a) pc53-toward-zero==b_pair is DROPPED as false-or-vacuous
+(x87 pc53 toward-zero on a widened double is identity;
+b_pair differs on normal-branch inputs, coincides only on
+huge/integer cases). No b_pair or nearest-rounding agreement
+is claimed or gated against ldouble_round. ORACLE:
+independent Fraction-exact probe implementation (no shared
+code path): vectors incl 1/3, 2/3, sqrt(2), tie-to-even halfway
+cases built via Fraction, max-finite/subnormal-min boundaries,
+double 0.1 exact widening, overflow-to-inf per mode.
+
+### S4 thread-head stale fix (unregister [slot] store)
+
+Step 1 (trace before code): objdump Ei.exe @4596d4-45971d plus
+release caller sprite_fn4579c8 (unregister site @4579ef) —
+confirm slot semantics: slot=&(prev->[+0]) or &head[0x472a68],
+[slot]=[node+0], node fields +0 next/+4 key/+8 blk/+0xc flag.
+The model docstring (assets_thread.py:157) already states this;
+trace wins over docstring on conflict. PINNED MECHANISM
+(falsifier may force redesign): extend thread_unregister_
+4596d4 with (key, removed_ptr, prev_ptr, is_head, next_ptr)
+params — deliberate documented signature change — where
+next_ptr := [removed node+0] (the value the binary stores
+through [slot]); found_unlink stores ECHO {'key',
+'removed_ptr','prev_ptr','slot_new': next_ptr} plus
+'head_after': next_ptr ONLY when is_head (absent = no head
+change, extractor honours per-key presence). PINNED CALLER
+DERIVATION: release caller sprite_fn4579c8 gains NEW seam
+params (seam_key_da=[block+0xda] contents binary @4579e9,
+seam_removed_ptr, seam_prev_ptr, seam_is_head, seam_next_ptr)
+— the chain walk result enters as caller-side SEAMS (the
+slice model abstracts its walk exactly as other slices
+abstract walks via seam params; derivation ownership
+explicit, walk itself not re-modelled). Blast radius
+pinned: test_sprite1448 + internal ThreadWrap-exit caller
+(assets_engine.py:71227) updated to supply the seams. TWIN: sprite_fn4596d4
+(assets_engine.py) gets the IDENTICAL extension; the splat
+test (test_sprite1521) passes new args to both twins.
+Nullary/optional backward compat explicitly REJECTED. Update
+the 2 existing test pins; suite count unchanged. RuntimeState
+tracks thread_nodes: ptr -> {'key','next'} from register
+stores (node4 key, node0=old_head ptr, head_after=new ptr)
+and applies unregister stores by ptr identity: delete
+thread_nodes[removed_ptr]; if prev_ptr, its 'next'=slot_new;
+if is_head, thread_head=slot_new via head_after key. NOTE
+thread_find_44ec90 walks a DIFFERENT head [0x4728f0] — not
+conflated with [0x472a68]. GATE probe: register A,B,C (head=C);
+unregister B (middle, prev_ptr=C): slot_new stored, NO
+head_after key, chain C->A patched by ptr; unregister C
+(head): head_after=A; unregister A: head=0; not_found path: no
+stores, state untouched. Falsifier MUST re-derive slot semantics
+from binary independently.
+
+### Phase 5 finish
+
+Probe extensions PASS (TLS/SEH/x87/head), agreement gates green,
+full five via run_suites_parallel.sh (1826 unless a count change
+was pinned+updated same-commit), fresh final falsifier VERIFIED,
+TRIAGE entry (supersedes §6 Wine-untested line with the observed
+immediate-exit evidence). Non-goals deferred to Phase 6+: sound,
+playable executable, host_fs callables, save byte-fidelity,
+field_a semantics, remaining §6 format unknowns.
 ## Non-goals / constraints
 
 - Originals in `Jogo original/` stay read-only and gitignored.
@@ -989,6 +1181,9 @@ Phase 4 — Playable milestone:
    executed (engine models + SDL window via engine_sdl.c).
 2. x87: int64-bits float seams retained as modelled (slice 1531
    convention, Phase 3 intbits tier) — no exact-80-bit emulation.
+   SUPERSEDED 2027-01-01 by owner request (Phase 5 S3 exact
+   80-bit addressing; slice models retained, x87 module +
+   agreement gates). See Phase 5 section.
 3. IAT policy: real SDL/OS calls where mapped (Phase 3 IAT map:
    window/input via SDL path, TLS/lock via RuntimeState, file via
    existing loaders); stubs/models elsewhere, honestly labelled.
