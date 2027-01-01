@@ -885,7 +885,12 @@ Phase 4 — Playable milestone:
   descopes menu, this step is descoped in the same revision —
   never silently deferred.)
   save/load round-trip. Each step gated by screenshot PIXEL/content
-  asserts (not file-exists) + tests.
+  asserts (not file-exists) + tests. Step specs PINNED: menu =
+  Phase 2 800x600 established entry; load/move steps = Phase 2
+  1920x1080 handcrafted spec (plain floor dump dst (-832,-392),
+  markers sdl_spec-logic, Dexter sprite client (1216,138) at
+  post-one-step anchor (129,71) pre-move / (1136,122) at (124,69)
+  post-move), pixels vs standalone oracle per Phase 2 budgets.
 - Pinned round-trip recipe: combined Map1+Scen01 level (Map1 alone
   has entities=[]; Scen alone has no map), named unit Dexter
   (130,71) → (124,69) via `plan_move` + `issue_order(6)` +
@@ -901,17 +906,21 @@ Phase 4 — Playable milestone:
   slots 0, 1 AND 2 (slot0-only and slot-trunc-2 writers pass
   shallower presets — falsified), values non-default in EVERY
   sgmd element at FULL-WIDTH magnitudes with PER-ELEMENT
-  distinctness formulas (element-wise broadcast must fail):
-  timer = 100000+i*7919 distinct, incl. one entity timer -123456
-  (< -32768, i16-trunc must fail; parseable executed) and one
-  > 32767; f16 = 70000+i*131 distinct (> 65535); byte26 =
-  (37*i+200)%256 distinct incl. 255 (u8 truncation/clamp must
-  fail); name/ref2/ref3 distinct EXACTLY-4 printable per
-  (entity,slot) (fmt-style %04d), target distinct <=4 via _cstr.
-  name/ref2/ref3 EXACTLY-4
-  printable ASCII (round-trip only at exactly 4 — _ref/_ascii_str
-  semantics; short presets break CORRECT writers, falsified),
-  target <= 4 via _cstr. Uniform presets let broadcast writers
+  distinctness formulas (element-wise broadcast must fail;
+  i = entity index 0..25 for sgpl fields, j = entity*3+slot
+  flattened element counter 0..77 for sgmd elements):
+  timer = 100000+j*7919 distinct per element, incl. entity0
+  slot0 timer -123456 (< -32768, i16-trunc must fail; parseable
+  executed) and all others > 32767; f16 = 70000+j*131 distinct
+  (> 65535); byte26 = (37*j+200)%256 distinct incl. 255 at
+  j=43 (entity-only i maxes 246, never 255, falsified; u8
+  truncation/clamp must fail); name/ref2/ref3 = f'{j:04d}'
+  EXACTLY-4 printable distinct per (entity,slot) (slot-only
+  %04d counter collides across entities, falsified), target =
+  f'T{j}' distinct <=4 chars via _cstr (stops at NUL only).
+  name/ref2/ref3 EXACTLY-4 printable ASCII (round-trip only at
+  exactly 4 — _ref/_ascii_str semantics; short presets break
+  CORRECT writers, falsified). Uniform presets let broadcast writers
   pass
   (falsified); the Scen01 fixture is health=0 / behaviours=[] /
   role=0 / job='' everywhere, so uniformity is the fixture shape
@@ -932,22 +941,35 @@ Phase 4 — Playable milestone:
   Dexter absolute grid (124,69).
   {}-defaults, discard-25, broadcast, and buffer-alias mutants
   must FAIL (executed).
-- Format decision BEFORE coding: (a) new BLK0 sg* WRITER with
+- Format DECISION (recorded 2027-01-01, falsifier-forced): (a)
+  PINNED — new BLK0 sg* WRITER with
   coverage SUPERSET of the pinned equality fields — sgpl: name,
   tag, grid_x/y, role, health, job, template, room; sgmd: all 7
   behaviour elements (name/timer/target/ref2/f16/ref3/byte26) per
   slot — presets pinned WITHIN real widths (sgpl name32/tag4/
-  role u16@78/health u16@82/job[92:124]; sgmd slots <=20/entity,
+  role u16@78/health u16@82/job[92:124]/template/room;
+  sgmd slots <=20/entity,
    name/ref2/ref3 exactly-4 printable (round-trip only at exactly
    4 — _ref/_ascii_str semantics), target <=4 via _cstr,
   timer i32 (signed, per parse_sgmd `<i`),
   f16 u32, byte26 u8; non-default in EVERY element,
   distinct per entity — timer-only writers pass roster-default
   shapes, falsified) (no save writer exists today — decoders
-  only), or (b) explicitly in-memory-only round-trip (deep-copy
-  on save AND load per alias rules above) with
-  NO shipped-save compatibility claim. The draft must not imply
-  (a) while delivering (b).
+  only). (b) in-memory-only deepcopy is NOT acceptable delivery
+  (passes equality/alias asserts by construction while implying
+  shipped-save compatibility, falsified): gate requires written
+  save bytes loadable via engine.load_save into a FRESH Level
+  with pinned equality. CRC GATE: written container MUST pass
+  blk0.parse_file(verify_crc=True) with verify()==[] (every
+  CRC-bearing non-SPECIAL entry crc_ok; IDAT/DIR crc_ok=None by
+  design) AND field_a in {0,2} on every non-SPECIAL entry
+  (writer pins field_a=0): CRC=0 mutants pass default parse AND
+  load_save byte-identically, falsified — verify gate is
+  load-bearing; field_a=99 with correct CRCs ALSO passes
+  verify_crc+load_save (field_a is not validated by the CRC
+  check, tools/blk0.py:155-158, falsified) — the {0,2} assert is
+  separately required; DIR+END records required (DIR omission
+  fails always-on parse, executed).
 
 ## Non-goals / constraints
 
@@ -961,8 +983,12 @@ Phase 4 — Playable milestone:
   batches (up to 20 parallel) for independent slices/stubs;
   mutants only on isolated /tmp named-files copies.
 
-## Owner decisions needed before Phase 0
+## Owner decisions (RESOLVED by execution)
 
-1. Approve/reorder phases; pick Phase 2 target (Python-first vs native).
-2. Confirm x87 emulation strictness (exact 80-bit vs double seams).
-3. Confirm IAT replacement policy (real SDL/OS calls vs stubs first).
+1. Phases executed in order 0-3; Phase 2 target = Python-first (a),
+   executed (engine models + SDL window via engine_sdl.c).
+2. x87: int64-bits float seams retained as modelled (slice 1531
+   convention, Phase 3 intbits tier) — no exact-80-bit emulation.
+3. IAT policy: real SDL/OS calls where mapped (Phase 3 IAT map:
+   window/input via SDL path, TLS/lock via RuntimeState, file via
+   existing loaders); stubs/models elsewhere, honestly labelled.
