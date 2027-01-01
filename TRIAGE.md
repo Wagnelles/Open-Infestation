@@ -36972,6 +36972,38 @@ sound = SDL_FUTURE (no audio path yet); host_fs = map-only
 guard are the current convention); TLS per-thread values not
 modelled (shared slot cell only); seh_flags inert (no SEH cell
 in sources). Full five 1825 green asserted by hardened runner.
+
+## 5g1587. Phase 4 execution complete (milestone: title/menu -> load -> move -> save/load)
+
+Owner explicitly requested Phase 4 after the Phase 3 pause
+instruction above (applied to the previous goal, completed).
+Planning falsified to VERIFIED (format (a) BLK0 writer pinned;
+CRC gate = verify_crc + verify()==[] over CRC-bearing entries
++ field_a in {0,2} writer pins 0 + DIR/END; flattened presets
+j=entity*3+slot). S1 tools/sg_writer.py: real BLK0 writer
+(sgpl 254B + sgmd 606B per entity, field_a=0, CRC-16/ARC,
+IDAT/DIR/END; validators raise on lossy input incl bytes-ASCII
+and all-NUL slot names, fixed after falsifier BLOCKING x2 and
+delta-verified). Shipped saves 20/20 load->write->load pinned
+equality. S2 tools/phase4_roundtrip.py + durable test
+(engine 66->67, runner updated same commit): combined
+Map1+Scen01 recipe Dexter (130,71)->(124,69) via plan_move +
+issue_order(6) + payload seeding, intermediate (129,71);
+presets on all 26 (health/role 1000+i, one exactly-32 job,
+3 behaviours each j-flattened, byte26 255@j43, j0 timer
+-123456); deepcopy snapshot before save, disturb live, fresh
+load_save equality + identity/isolation; mutants broadcast/
+discard-25/{}/shallow-cache all correctly FAIL. Full five
+1826 green at S2 checkpoint. S3 tools/phase4_shots.py: live
+Wayland captures intermediate sprite client (1216,138) and
+postmove (1136,122), floors oracle crop, budgets floor
+wrong20 sprite0 markers0 register0 both stages; menu step
+reuses Phase 2 established identity (Stdres cbmp16010 + pal100
+800x600, no new menu capture claimed). Final whole-Phase-4
+falsifier VERIFIED 0 blocking (reruns + CRC/field_a mutants +
+diff audit: only writer/probe/shots/+1 test/runner count).
+Open fragments unchanged from Phase 3: sound SDL_FUTURE,
+host_fs map-only, TLS per-thread values unmodelled.
 ## 6. Open questions / UNVERIVED
 ## 6. Open questions / UNVERIVED
 
