@@ -526,6 +526,13 @@ class TestRealFiles(unittest.TestCase):
     def test_cli_invalid_lookups_fail_cleanly(self):
         """Falsifier R1 slice-2 DEFECT 1/2 regressions: exit 1, no traceback."""
         import tempfile
+        # Phase 1 layout pin: assets write-refusal guard, flat tools/ depth
+        # (defining submodule assets_core.__file__ parent.parent == repo root).
+        evil = Path(__file__).resolve().parent.parent / "Jogo original" / "evil_out.png"
+        with self.assertRaises(assets.AssetsError):
+            assets._refuse_originals(evil)
+        self.assertFalse(evil.exists())
+        self.assertIsNone(assets._refuse_originals(Path(tempfile.gettempdir()) / "ok_out.png"))
         map1 = self.ROOT / "Map1.res"
         save = self.ROOT / "SAVE9999.RES"
         if not map1.exists():
