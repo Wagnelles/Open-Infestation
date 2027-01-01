@@ -51,6 +51,18 @@ def bound_names(node, stop_at_nested=True):
         def visit_MatchMapping(self, n):
             if n.rest: names.add(n.rest)
             self.generic_visit(n)
+        def _visit_comp(self, n, vals):
+            # comprehension targets bind in comp scope, NOT enclosing:
+            # skip targets; walrus targets in iter/ifs/elt bind enclosing
+            # scope and are collected via visit_Name there.
+            for g in n.generators:
+                self.visit(g.iter)
+                for c in g.ifs: self.visit(c)
+            for v in vals: self.visit(v)
+        def visit_ListComp(self, n): self._visit_comp(n, (n.elt,))
+        def visit_SetComp(self, n): self._visit_comp(n, (n.elt,))
+        def visit_GeneratorExp(self, n): self._visit_comp(n, (n.elt,))
+        def visit_DictComp(self, n): self._visit_comp(n, (n.key, n.value))
     V().visit(node)
     return names
 
@@ -172,13 +184,16 @@ def main():
 def statement_edits(stmt, name_to_module, cur_mod):
     edits = []
     def resolve(name, stack):
-        return any(name in sc for sc in stack)
+        for loc, gl in reversed(stack):
+            if name in gl: return False
+            if name in loc: return True
+        return False
     def visit(node, stack):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             loc, _gl = scope_locals(node)
             for d in node.decorator_list: visit(d, stack)
             for d in list(node.args.defaults) + [x for x in node.args.kw_defaults if x]: visit(d, stack)
-            for s in node.body: visit(s, stack + [loc])
+            for s in node.body: visit(s, stack + [(loc, _gl)])
             return
         if isinstance(node, ast.Lambda):
             loc = {a.arg for a in list(node.args.posonlyargs)+list(node.args.args)+list(node.args.kwonlyargs)}
@@ -186,7 +201,7 @@ def statement_edits(stmt, name_to_module, cur_mod):
             if node.args.kwarg: loc.add(node.args.kwarg.arg)
             loc |= bound_names(node.body)
             for d in list(node.args.defaults)+[x for x in node.args.kw_defaults if x]: visit(d, stack)
-            visit(node.body, stack+[loc])
+            visit(node.body, stack+[(loc, set())])
             return
         if isinstance(node, ast.ClassDef):
             cloc = set()
@@ -196,16 +211,16 @@ def statement_edits(stmt, name_to_module, cur_mod):
             for k in node.keywords: visit(k.value, stack)
             for s in node.body:
                 if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)): visit(s, stack)
-                else: visit(s, stack+[cloc])
+                else: visit(s, stack+[(cloc, set())])
             return
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
             loc = set()
             for g in node.generators: loc |= bound_names(g.target, stop_at_nested=False)
             for g in node.generators: visit(g.iter, stack)
             vals = (node.key, node.value) if isinstance(node, ast.DictComp) else (node.elt,)
-            for v in vals: visit(v, stack+[loc])
+            for v in vals: visit(v, stack+[(loc, set())])
             for g in node.generators:
-                for c in g.ifs: visit(c, stack+[loc])
+                for c in g.ifs: visit(c, stack+[(loc, set())])
             return
         if isinstance(node, ast.Name):
             tm = name_to_module.get(node.id)
