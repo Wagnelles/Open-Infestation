@@ -9268,15 +9268,18 @@ class TestPathfind410a08(unittest.TestCase):
                                      "nodec": 1, "node0": 0x1234,
                                      "head_after": 0x6000}})
         tu = assets.thread_unregister_4596d4
-        self.assertEqual(tu(True, True, 0x77),
+        self.assertEqual(tu(True, True, 0x77, 0xA1, 0x2000, 0x3000, False, 0x1000),
                          {"branch": "found_unlink", "ret": 0x77,
                           "steps": ["lock4626e0", "walk472a68",
                                     "free4543e4_field8", "unlink_headslot",
-                                    "free4543e4_node", "unlock4626e4"]})
-        self.assertEqual(tu(True, False, 0)["steps"],
+                                    "free4543e4_node", "unlock4626e4"],
+                          "stores": {"key": 0xA1, "removed_ptr": 0x2000,
+                                     "prev_ptr": 0x3000, "slot_new": 0x1000}})
+        self.assertEqual(tu(True, False, 0, 0xA1, 0x2000, 0, True, 0)["stores"]["head_after"], 0)
+        self.assertEqual(tu(True, False, 0, 0xA1, 0x2000, 0, True, 0)["steps"],
                          ["lock4626e0", "walk472a68", "unlink_headslot",
                           "free4543e4_node", "unlock4626e4"])
-        self.assertEqual(tu(False, True, 0x55),
+        self.assertEqual(tu(False, True, 0x55, 0xA1, 0x2000, 0, False, 0),
                          {"branch": "not_found", "ret": 0x55,
                           "steps": ["lock4626e0", "walk472a68",
                                     "unlock4626e4"]})
@@ -30329,19 +30332,19 @@ class TestPathfind410a08(unittest.TestCase):
     def test_sprite1448(self):
         # slice 1448: fn4579c8 (@4579c8-457a14)
         t = assets.sprite_fn4579c8
-        r = t(0x8000, 0xFFFFFFFF, 9, 3, 0x77, 0x99)
+        r = t(0x8000, 0xFFFFFFFF, 9, 3, 0x77, 0x99, 0xA1, 0x2000, 0, True, 0x1000)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("global_neg1", 0x8000))
-        r = t(0x8000, 5, 0, 3, 0x77, 0x99)
+        r = t(0x8000, 5, 0, 3, 0x77, 0x99, 0xA1, 0x2000, 0, True, 0x1000)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("primary_null", 0))
-        r = t(0x8000, 5, 9, 0, 0x77, 0x99)
+        r = t(0x8000, 5, 9, 0, 0x77, 0x99, 0xA1, 0x2000, 0, True, 0x1000)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("done_448", 0x77))
-        r = t(0, 5, 9, 3, 0x77, 0x99)
+        r = t(0, 5, 9, 3, 0x77, 0x99, 0xA1, 0x2000, 0, True, 0x1000)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("done_448", 0x77))
-        r = t(0x8000, 5, 9, 3, 0x77, 0x99)
+        r = t(0x8000, 5, 9, 3, 0x77, 0x99, 0xA1, 0x2000, 0, True, 0x1000)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("done_586", 0x99))
 
@@ -31885,10 +31888,10 @@ class TestPathfind410a08(unittest.TestCase):
         # slice 1521: fn4596d4 (@4596d4-45971d)
         t = assets.sprite_fn4596d4
         u = assets.thread_unregister_4596d4
-        for args in [(False, False, 0x2B),
-                     (False, True, 0),
-                     (True, True, 0x77),
-                     (True, False, 0x77)]:
+        for args in [(False, False, 0x2B, 0xA1, 0x2000, 0, True, 0x1000),
+                     (False, True, 0, 0xA1, 0x2000, 0, False, 0),
+                     (True, True, 0x77, 0xA1, 0x2000, 0x3000, False, 0x1000),
+                     (True, False, 0x77, 0xA1, 0x2000, 0, True, 0)]:
             r = t(*args)
             q = u(*args)
             self.assertEqual((r["branch"],
@@ -33647,12 +33650,14 @@ class TestPathfind410a08(unittest.TestCase):
         # slice 1643: fn45af6e (@45af6e-45af97)
         t = assets.sprite_fn45af6e
         r = t(0, 0x111, 0x222, 0x333, 0x444, 0x555,
-              0x666, 0x777, 0x888, 0x999, 0xAAA, 0xABC)
+              0x666, 0x777, 0x888, 0x999, 0xAAA, 0xABC,
+              0xA1, 0x2000, 0, True, 0x1000)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("exit_ret", 0xABC))
         self.assertIn("call4579c8_release", r["steps"])
         r = t(1, 0x111, 0x222, 0x333, 0x444, 0x555,
-              0x666, 0x777, 0x888, 0x999, 0xAAA, 0xDEF)
+              0x666, 0x777, 0x888, 0x999, 0xAAA, 0xDEF,
+              0xA1, 0x2000, 0, True, 0x1000)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("exit_ret", 0xDEF))
         self.assertNotIn("call4579c8_release", r["steps"])

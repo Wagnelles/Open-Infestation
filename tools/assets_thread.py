@@ -155,7 +155,9 @@ def thread_register_459673(arg_eax: int, arg_edx_blk: int,
                        "node0": old_head & 0xFFFFFFFF,
                        "head_after": alloc_ret & 0xFFFFFFFF}}
 def thread_unregister_4596d4(found: bool, field_c_nonzero: bool,
-                             unlock_ret: int) -> dict:
+                             unlock_ret: int, key: int,
+                             removed_ptr: int, prev_ptr: int,
+                             is_head: bool, next_ptr: int) -> dict:
     """Thread unregister @4596d4 (slice 470):
     ecx=eax key; lock [4626e0]; walk list
     [472a68] via +0 link, slot ptr ebx
@@ -172,10 +174,17 @@ def thread_unregister_4596d4(found: bool, field_c_nonzero: bool,
                 "steps": steps + ["unlock4626e4"]}
     if field_c_nonzero:
         steps = steps + ["free4543e4_field8"]
+    stores = {"key": key & 0xFFFFFFFF,
+              "removed_ptr": removed_ptr & 0xFFFFFFFF,
+              "prev_ptr": prev_ptr & 0xFFFFFFFF,
+              "slot_new": next_ptr & 0xFFFFFFFF}
+    if is_head:
+        stores["head_after"] = next_ptr & 0xFFFFFFFF
     return {"branch": "found_unlink",
             "ret": unlock_ret & 0xFFFFFFFF,
             "steps": steps + ["unlink_headslot", "free4543e4_node",
-                              "unlock4626e4"]}
+                              "unlock4626e4"],
+            "stores": stores}
 def thread_callees_census_459673() -> dict:
     """Thread-list caller census (slice 470,
     E8 scan): 459673 x2, 4596d4 x1 (@4579ef),

@@ -61623,7 +61623,12 @@ def sprite_fn4579c8(entry_eax: int,
                      seam_ret45b454: int,
                      field_de: int,
                      seam_ret45b448: int,
-                     seam_ret45b586: int) -> dict:
+                     seam_ret45b586: int,
+                     seam_key_da: int,
+                     seam_removed_ptr: int,
+                     seam_prev_ptr: int,
+                     seam_is_head: bool,
+                     seam_next_ptr: int) -> dict:
     """Rel4579c8 fn
     @4579c8 (slice 1448;
     after fn45797b ret
@@ -61662,6 +61667,13 @@ def sprite_fn4579c8(entry_eax: int,
         return {"steps": steps, "branch": "primary_null",
                 "ret_eax": 0}
     steps.append("seam4596d4_seam45b448_calls")
+    sprite_fn4596d4(True, (field_de & 0xFFFFFFFF) != 0,
+                    seam_ret45b448 & 0xFFFFFFFF,
+                    seam_key_da & 0xFFFFFFFF,
+                    seam_removed_ptr & 0xFFFFFFFF,
+                    seam_prev_ptr & 0xFFFFFFFF,
+                    bool(seam_is_head),
+                    seam_next_ptr & 0xFFFFFFFF)
     if (field_de & 0xFFFFFFFF) == 0 \
             or (entry_eax & 0xFFFFFFFF) == 0:
         steps.append("done448_ret")
@@ -66379,7 +66391,9 @@ def sprite_fn459673(entry_eax: int,
             "ret_eax": 1, "stores": stores}
 def sprite_fn4596d4(found: bool,
                      field_c_nonzero: bool,
-                     unlock_ret: int) -> dict:
+                     unlock_ret: int, key: int,
+                     removed_ptr: int, prev_ptr: int,
+                     is_head: bool, next_ptr: int) -> dict:
     """Unreg4596d4 fn
     @4596d4 (slice 1521;
     after fn459673 ret
@@ -66414,11 +66428,18 @@ def sprite_fn4596d4(found: bool,
                 "steps": steps + ["unlock4626e4"]}
     if field_c_nonzero:
         steps = steps + ["free4543e4_field8"]
+    stores = {"key": key & 0xFFFFFFFF,
+              "removed_ptr": removed_ptr & 0xFFFFFFFF,
+              "prev_ptr": prev_ptr & 0xFFFFFFFF,
+              "slot_new": next_ptr & 0xFFFFFFFF}
+    if is_head:
+        stores["head_after"] = next_ptr & 0xFFFFFFFF
     return {"branch": "found_unlink",
             "ret_eax": unlock_ret & 0xFFFFFFFF,
             "steps": steps + ["unlink_headslot",
                               "free4543e4_node",
-                              "unlock4626e4"]}
+                              "unlock4626e4"],
+            "stores": stores}
 def sprite_fn45971e(entry_eax: int, nodes,
                      seam_rets4543e4) -> dict:
     """Clear45971e fn
@@ -71204,7 +71225,12 @@ def sprite_fn45af6e(g4726e0: int, seam_4626f8_ret: int,
                       seam_rel_field_de: int,
                       seam_rel_r45b448: int,
                       seam_rel_r45b586: int,
-                      seam_45b400_ret: int) -> dict:
+                      seam_45b400_ret: int,
+                      seam_rel_key_da: int,
+                      seam_rel_removed_ptr: int,
+                      seam_rel_prev_ptr: int,
+                      seam_rel_is_head: bool,
+                      seam_rel_next_ptr: int) -> dict:
     """ThreadExit45af6e fn
     @45af6e (slice 1643;
     after fn45ae9a ret;
@@ -71231,7 +71257,12 @@ def sprite_fn45af6e(g4726e0: int, seam_4626f8_ret: int,
                         seam_rel_r45b454 & M,
                         seam_rel_field_de & M,
                         seam_rel_r45b448 & M,
-                        seam_rel_r45b586 & M)
+                        seam_rel_r45b586 & M,
+                        seam_rel_key_da & M,
+                        seam_rel_removed_ptr & M,
+                        seam_rel_prev_ptr & M,
+                        bool(seam_rel_is_head),
+                        seam_rel_next_ptr & M)
     steps.append("call45b400_exit_seam")
     return {"steps": steps, "branch": "exit_ret",
             "ret_eax": seam_45b400_ret & M}

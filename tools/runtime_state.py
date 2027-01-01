@@ -25,6 +25,7 @@ class RuntimeState:
         self.tls_values = {}  # (slot_index, tid) -> per-thread value (Phase 5 S1)
         self.current_tid = None  # modelled current thread (register key space)
         self.thread_head = 0    # [472a68] thread list head (register/unregister stores)
+        self.thread_nodes = {}  # ptr -> {'key','next'} chain (Phase 5 S4)
         self.seh_flags = {}
         self.fs0_head = 0          # fs:[0] SEH chain head (Phase 5 S2)
         self.seh_records = {}    # rec -> {'prev','handler'}
@@ -88,6 +89,13 @@ class RuntimeState:
                 self.tls_slots[0x4626B0] = stores[0x4626B0]; done.append('tls_cell')
             if 'node4' in stores and 'head_after' in stores:
                 self.current_tid = stores['node4']; done.append('current_tid')
+                self.thread_nodes[stores['head_after']] = {'key': stores['node4'], 'next': stores.get('node0', 0)}
+            if 'removed_ptr' in stores:
+                self.thread_nodes.pop(stores['removed_ptr'], None)
+                prev = stores.get('prev_ptr')
+                if prev and prev in self.thread_nodes:
+                    self.thread_nodes[prev]['next'] = stores.get('slot_new')
+                done.append('thread_unlink')
             if 'head_after' in stores:
                 self.thread_head = stores['head_after']; done.append('head_after')
             if 'branch' in wrapper and isinstance(wrapper.get('steps'), list) and any('unlock4626e4' in str(s) for s in wrapper['steps']):
