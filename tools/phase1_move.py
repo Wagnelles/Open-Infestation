@@ -180,6 +180,26 @@ def main():
     core_lines.insert(marker_idx+1, f'import {modname}  # Phase 1 move: {subsystem}')
     CORE.write_text('\n'.join(core_lines) + ('\n' if text.endswith('\n') else ''))
     print(f"wrote {module_file} ({len(seg_texts)} segments) and pruned assets_core.py")
+    # rewrite qualified assets_core.<moved> refs in already-moved siblings
+    for _p in sorted(TOOLS.glob('assets_*.py')):
+        if _p.name in (module_file, 'assets_core.py', 'assets.py'): continue
+        _txt = _p.read_text(); _lines = _txt.splitlines(); _tree = ast.parse(_txt)
+        _eds = []
+        for _n in ast.walk(_tree):
+            if isinstance(_n, ast.Attribute) and isinstance(_n.value, ast.Name) and _n.value.id == 'assets_core' and _n.attr in moved_names:
+                _eds.append((_n.lineno, _n.col_offset, _n.end_col_offset, f'{modname}.{_n.attr}'))
+        if not _eds: continue
+        _by = {}
+        for _ln, _c1, _c2, _repl in _eds: _by.setdefault(_ln, []).append((_c1, _c2, _repl))
+        for _ln, _es in _by.items():
+            _b = _lines[_ln-1].encode('utf-8')
+            for _c1, _c2, _repl in sorted(_es, reverse=True): _b = _b[:_c1] + _repl.encode('utf-8') + _b[_c2:]
+            _lines[_ln-1] = _b.decode('utf-8')
+        if f'import {modname}' not in _txt:
+            _mi = next((i for i, _l in enumerate(_lines) if HEADER_END_MARKER in _l), 0)
+            _lines.insert(_mi+1, f'import {modname}')
+        _p.write_text('\n'.join(_lines) + ('\n' if _txt.endswith('\n') else ''))
+        print(f'rewrote {len(_eds)} sibling refs in {_p.name} -> {modname}') 
 
 def statement_edits(stmt, name_to_module, cur_mod):
     edits = []

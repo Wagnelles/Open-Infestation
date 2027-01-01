@@ -54,6 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blk0  # noqa: E402
+import assets_engine
 
 import assets_codecs
 import assets_core
@@ -459,7 +460,7 @@ def vsprintf_dword_handler_4444a9(tmp: bytes, table: list,
     fallthrough reload @4444c7
     (@4444a9-c7)."""
     steps = ["handler_dword_call_atoi_4523db"]
-    r = assets_core.atoi_4523db(tmp, table)
+    r = assets_engine.atoi_4523db(tmp, table)
     steps.append("store_dword_inc_count_vararg4")
     steps.append("reload_4444c7_seam")
     return {"steps": steps, "branch": "reload",
@@ -683,11 +684,11 @@ def sprite_fn45b18f(kind: int, fmt_ptr: int,
                     seam_45b1c3_ret & M, seam_4562e1_ret & M)
     if (kind & M) == 1:
         steps.append("call455148")
-        assets_core.sprite_fn455148(0)
+        assets_engine.sprite_fn455148(0)
         ret = seam_455148_ret & M
     else:
         steps.append("call45515b")
-        assets_core.sprite_fn45515b(0)
+        assets_engine.sprite_fn45515b(0)
         ret = seam_45515b_ret & M
     steps.append("fld_value_ret")
     return {"steps": steps, "branch": "msg_ret",

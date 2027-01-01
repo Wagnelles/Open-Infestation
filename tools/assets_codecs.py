@@ -54,6 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blk0  # noqa: E402
+import assets_engine
 
 import assets_core
 import assets_float
@@ -63,30 +64,30 @@ from typing import NamedTuple
 
 
 def parse_cbmp(payload: bytes) -> Cbmp:
-    if len(payload) < assets_core.CBMP_HDR.size:
-        raise assets_core.AssetsError(f"cbmp payload too short: {len(payload)} bytes")
-    magic, inner, w, h, f12, f14, f16, f20 = assets_core.CBMP_HDR.unpack_from(payload, 0)
+    if len(payload) < assets_engine.CBMP_HDR.size:
+        raise assets_engine.AssetsError(f"cbmp payload too short: {len(payload)} bytes")
+    magic, inner, w, h, f12, f14, f16, f20 = assets_engine.CBMP_HDR.unpack_from(payload, 0)
     if magic != b"cbmp":
-        raise assets_core.AssetsError(f"bad cbmp magic {magic!r}")
-    if len(payload) != assets_core.CBMP_HDR.size + inner:
-        raise assets_core.AssetsError(f"cbmp inner size {inner} != payload-24 ({len(payload) - 24})")
+        raise assets_engine.AssetsError(f"bad cbmp magic {magic!r}")
+    if len(payload) != assets_engine.CBMP_HDR.size + inner:
+        raise assets_engine.AssetsError(f"cbmp inner size {inner} != payload-24 ({len(payload) - 24})")
     if w == 0 or h == 0:
-        raise assets_core.AssetsError(f"cbmp with zero dimension {w}x{h}")
-    c = assets_core.Cbmp(w, h, f12, f14, f16, f20, inner, "")
+        raise assets_engine.AssetsError(f"cbmp with zero dimension {w}x{h}")
+    c = assets_engine.Cbmp(w, h, f12, f14, f16, f20, inner, "")
     if f14 == 8:
         if inner != w * h:
-            raise assets_core.AssetsError(f"plain cbmp inner {inner} != {w}x{h}={w * h}")
+            raise assets_engine.AssetsError(f"plain cbmp inner {inner} != {w}x{h}={w * h}")
         c.variant = "plain"
-        c.pixels = payload[assets_core.CBMP_HDR.size:]
+        c.pixels = payload[assets_engine.CBMP_HDR.size:]
         return c
     if f14 != 776:
-        raise assets_core.AssetsError(f"cbmp with unknown field14={f14} (expected 8=plain or 776=rowtable)")
+        raise assets_engine.AssetsError(f"cbmp with unknown field14={f14} (expected 8=plain or 776=rowtable)")
     # Row-table variant.
-    if len(payload) < assets_core.CBMP_HDR.size + 4 * h:
-        raise assets_core.AssetsError(f"rowtable cbmp {w}x{h} truncated offset table")
-    offs = [struct.unpack_from("<I", payload, assets_core.CBMP_HDR.size + i * 4)[0] for i in range(h)]
+    if len(payload) < assets_engine.CBMP_HDR.size + 4 * h:
+        raise assets_engine.AssetsError(f"rowtable cbmp {w}x{h} truncated offset table")
+    offs = [struct.unpack_from("<I", payload, assets_engine.CBMP_HDR.size + i * 4)[0] for i in range(h)]
     if offs and (offs[0] != 4 * h or any(b < a for a, b in zip(offs, offs[1:])) or offs[-1] > inner):
-        raise assets_core.AssetsError(f"rowtable cbmp {w}x{h}: offset table does not validate "
+        raise assets_engine.AssetsError(f"rowtable cbmp {w}x{h}: offset table does not validate "
                           f"(first={offs[0] if offs else None}, last={offs[-1] if offs else None}, inner={inner})")
     c.variant = "rowtable"
     c.row_offsets = offs
@@ -94,36 +95,36 @@ def parse_cbmp(payload: bytes) -> Cbmp:
     pixels = bytearray()
     for i, start in enumerate(offs):
         end = offs[i + 1] if i + 1 < len(offs) else inner
-        row = payload[assets_core.CBMP_HDR.size + start:assets_core.CBMP_HDR.size + end]
+        row = payload[assets_engine.CBMP_HDR.size + start:assets_engine.CBMP_HDR.size + end]
         c.rows.append(row)
-        pixels += assets_core._decode_rle_row(row, w, f"row {i} of {w}x{h} cbmp")
+        pixels += assets_engine._decode_rle_row(row, w, f"row {i} of {w}x{h} cbmp")
     c.pixels = bytes(pixels)
     return c
 def parse_palette(payload: bytes) -> bytes:
     if len(payload) != 768:
-        raise assets_core.AssetsError(f"pal0 payload must be 768 bytes, got {len(payload)}")
+        raise assets_engine.AssetsError(f"pal0 payload must be 768 bytes, got {len(payload)}")
     return payload
 def parse_scen(payload: bytes) -> Scen:
-    if len(payload) != assets_core.SCEN_LEN:
-        raise assets_core.AssetsError(f"scen payload must be {assets_core.SCEN_LEN} bytes, got {len(payload)}")
+    if len(payload) != assets_engine.SCEN_LEN:
+        raise assets_engine.AssetsError(f"scen payload must be {assets_engine.SCEN_LEN} bytes, got {len(payload)}")
     kind = struct.unpack_from("<I", payload, 0)[0]
     title = payload[4:44].split(b"\0", 1)[0].decode("ascii", errors="strict")
     version = payload[44:44 + 32].split(b"\0", 1)[0].decode("ascii", errors="strict")
-    return assets_core.Scen(kind=kind, title=title, version=version, payload_len=len(payload))
+    return assets_engine.Scen(kind=kind, title=title, version=version, payload_len=len(payload))
 def parse_snd8(p: bytes) -> bytes:
     """snd8 payload is raw 8-bit unsigned PCM samples at 22050 Hz mono
     (format built in Ei.exe at 0x45064b: tag=1, ch=1, rate=22050, bits=8)."""
     if not p:
-        raise assets_core.AssetsError("snd8 payload is empty")
+        raise assets_engine.AssetsError("snd8 payload is empty")
     return p
 def parse_font(p: bytes) -> Font:
     """Header 4 bytes, then 10-byte records from +4:
     [char+style u16][xoff u16][yoff u16][width u16][height u16].
     Records run until a record with char byte 0; rest is zero padding."""
     if len(p) < 14 or (len(p) - 4) % 10 != 0:
-        raise assets_core.AssetsError(f"font payload size {len(p)} is not 4 + 10*k")
+        raise assets_engine.AssetsError(f"font payload size {len(p)} is not 4 + 10*k")
     sheet_id, tracking = struct.unpack_from("<HH", p, 0)
-    glyphs: list[assets_core.Glyph] = []
+    glyphs: list[assets_engine.Glyph] = []
     off = 4
     terminated = False
     while off + 10 <= len(p):
@@ -132,63 +133,63 @@ def parse_font(p: bytes) -> Font:
             off += 10  # skip terminator record (residual fields may be nonzero)
             terminated = True
             break
-        glyphs.append(assets_core.Glyph(char=chr(packed & 0xFF), advance_override=packed >> 8,
+        glyphs.append(assets_engine.Glyph(char=chr(packed & 0xFF), advance_override=packed >> 8,
                              width=w, height=h, x_offset=xoff, y_offset=yoff))
         off += 10
     if not terminated:
-        raise assets_core.AssetsError("font glyph table has no terminator record")
+        raise assets_engine.AssetsError("font glyph table has no terminator record")
     if any(p[off:]):
-        raise assets_core.AssetsError("font payload has nonzero bytes after glyph table terminator record")
-    return assets_core.Font(sheet_id=sheet_id, tracking=tracking, glyphs=glyphs)
+        raise assets_engine.AssetsError("font payload has nonzero bytes after glyph table terminator record")
+    return assets_engine.Font(sheet_id=sheet_id, tracking=tracking, glyphs=glyphs)
 def parse_sggm(p: bytes) -> Sggm:
     if len(p) != 5836:
-        raise assets_core.AssetsError(f"sggm payload must be 5836 bytes, got {len(p)}")
+        raise assets_engine.AssetsError(f"sggm payload must be 5836 bytes, got {len(p)}")
     tick = struct.unpack_from("<I", p, 0)[0]
-    title = assets_core._cstr(p[206:286], "sggm title")
+    title = assets_engine._cstr(p[206:286], "sggm title")
     comms = []
     for m in re.finditer(rb"\[\d\d:\d\d\][^\x00]{0,90}", p):
         comms.append(m.group().decode("ascii", errors="replace").rstrip())
-    return assets_core.Sggm(tick_ms=tick, title=title, comms=comms)
+    return assets_engine.Sggm(tick_ms=tick, title=title, comms=comms)
 def parse_sgpl(p: bytes) -> Sgpl:
     if len(p) != 254:
-        raise assets_core.AssetsError(f"sgpl payload must be 254 bytes, got {len(p)}")
+        raise assets_engine.AssetsError(f"sgpl payload must be 254 bytes, got {len(p)}")
     u = lambda off: struct.unpack_from("<H", p, off)[0]  # noqa: E731
-    return assets_core.Sgpl(name=assets_core._cstr(p[0:32], "sgpl name"), tag=assets_core._ascii_str(p[32:36], "sgpl tag"),
-                tag2=assets_core._ascii_str(p[36:40], "sgpl tag2"),
+    return assets_engine.Sgpl(name=assets_engine._cstr(p[0:32], "sgpl name"), tag=assets_engine._ascii_str(p[32:36], "sgpl tag"),
+                tag2=assets_engine._ascii_str(p[36:40], "sgpl tag2"),
                 weapon_ref=struct.unpack_from("<i", p, 44)[0],
                 grid_x=u(64), grid_y=u(66), sprite_a=u(68), sprite_b=u(70),
                 f76=u(76), role=u(78), f80=struct.unpack_from("<h", p, 80)[0],
-                health=u(82), f84=u(84), job=assets_core._cstr(p[92:124], "sgpl job"), rest=p[124:])
+                health=u(82), f84=u(84), job=assets_engine._cstr(p[92:124], "sgpl job"), rest=p[124:])
 def parse_sgwp(p: bytes) -> Sgwp:
     if len(p) != 62:
-        raise assets_core.AssetsError(f"sgwp payload must be 62 bytes, got {len(p)}")
+        raise assets_engine.AssetsError(f"sgwp payload must be 62 bytes, got {len(p)}")
     u = lambda off: struct.unpack_from("<H", p, off)[0]  # noqa: E731
-    return assets_core.Sgwp(wid=assets_core._ascii_str(p[0:4], "sgwp id"), room=assets_core._ascii_str(p[4:8], "sgwp room"),
-                grid_x=u(8), grid_y=u(10), type_idx=u(12), template=assets_core._ascii_str(p[14:18], "sgwp template"),
-                holder=assets_core._cstr(p[22:26], "sgwp holder"),
+    return assets_engine.Sgwp(wid=assets_engine._ascii_str(p[0:4], "sgwp id"), room=assets_engine._ascii_str(p[4:8], "sgwp room"),
+                grid_x=u(8), grid_y=u(10), type_idx=u(12), template=assets_engine._ascii_str(p[14:18], "sgwp template"),
+                holder=assets_engine._cstr(p[22:26], "sgwp holder"),
                 fields=(u(18), u(20), u(26), u(28), u(30), u(32), u(34)), rest=p[36:])
 def parse_sgpo(p: bytes) -> Sgpo:
     if len(p) != 442:
-        raise assets_core.AssetsError(f"sgpo payload must be 442 bytes, got {len(p)}")
-    return assets_core.Sgpo(oid=assets_core._ascii_str(p[0:4], "sgpo id"), f4=struct.unpack_from("<H", p, 4)[0],
+        raise assets_engine.AssetsError(f"sgpo payload must be 442 bytes, got {len(p)}")
+    return assets_engine.Sgpo(oid=assets_engine._ascii_str(p[0:4], "sgpo id"), f4=struct.unpack_from("<H", p, 4)[0],
                 x=struct.unpack_from("<H", p, 426)[0], y=struct.unpack_from("<H", p, 428)[0],
                 rest=p[6:426])
 def parse_sgex(p: bytes) -> Sgex:
     if len(p) != 10:
-        raise assets_core.AssetsError(f"sgex payload must be 10 bytes, got {len(p)}")
-    return assets_core.Sgex(name=assets_core._ascii_str(p[0:4], "sgex name"), fields=struct.unpack_from("<3H", p, 4))
+        raise assets_engine.AssetsError(f"sgex payload must be 10 bytes, got {len(p)}")
+    return assets_engine.Sgex(name=assets_engine._ascii_str(p[0:4], "sgex name"), fields=struct.unpack_from("<3H", p, 4))
 def parse_sgrm(p: bytes) -> Sgrm:
     if len(p) != 18:
-        raise assets_core.AssetsError(f"sgrm payload must be 18 bytes, got {len(p)}")
-    return assets_core.Sgrm(room=assets_core._ascii_str(p[0:4], "sgrm room"), fields=struct.unpack_from("<7H", p, 4))
+        raise assets_engine.AssetsError(f"sgrm payload must be 18 bytes, got {len(p)}")
+    return assets_engine.Sgrm(room=assets_engine._ascii_str(p[0:4], "sgrm room"), fields=struct.unpack_from("<7H", p, 4))
 def parse_sggl(p: bytes) -> Sggl:
     if len(p) != 332:
-        raise assets_core.AssetsError(f"sggl payload must be 332 bytes, got {len(p)}")
-    return assets_core.Sggl(gid=struct.unpack_from("<H", p, 0)[0],
+        raise assets_engine.AssetsError(f"sggl payload must be 332 bytes, got {len(p)}")
+    return assets_engine.Sggl(gid=struct.unpack_from("<H", p, 0)[0],
                 state=struct.unpack_from("<H", p, 2)[0], rest=p[4:])
 def parse_sgmd(p: bytes) -> Sgmd:
     if len(p) != 606:
-        raise assets_core.AssetsError(f"sgmd payload must be 606 bytes, got {len(p)}")
+        raise assets_engine.AssetsError(f"sgmd payload must be 606 bytes, got {len(p)}")
     def _ref(raw: bytes) -> str:
         if raw == b"\xff\xff\xff\xff" or not any(raw):
             return ""
@@ -197,28 +198,28 @@ def parse_sgmd(p: bytes) -> Sgmd:
     slots = []
     for i in range(20):
         s = p[6 + i * 30:6 + (i + 1) * 30]
-        slots.append(assets_core.SgmdSlot(name=assets_core._ascii_str(s[0:4], f"sgmd slot {i} name"),
+        slots.append(assets_engine.SgmdSlot(name=assets_engine._ascii_str(s[0:4], f"sgmd slot {i} name"),
                               timer=struct.unpack_from("<i", s, 4)[0],
-                              target=assets_core._cstr(s[8:12], f"sgmd slot {i} target"),
+                              target=assets_engine._cstr(s[8:12], f"sgmd slot {i} target"),
                               ref2=_ref(s[12:16]),
                               f16=struct.unpack_from("<I", s, 16)[0],
                               ref3=_ref(s[20:24]), byte26=s[26], rest=s[12:]))
-    return assets_core.Sgmd(alien_id=assets_core._ascii_str(p[0:4], "sgmd alien id"),
+    return assets_engine.Sgmd(alien_id=assets_engine._ascii_str(p[0:4], "sgmd alien id"),
                 f4=struct.unpack_from("<H", p, 4)[0], slots=slots)
 def parse_sseq(p: bytes) -> Sseq:
     if len(p) < 24 or (len(p) - 14) % 10 != 0:
-        raise assets_core.AssetsError(f"sseq payload size {len(p)} is not 24 + 10*k")
+        raise assets_engine.AssetsError(f"sseq payload size {len(p)} is not 24 + 10*k")
     sheet_id, f2, delay, f6, f8, w, h, ax, ay, f18, f20 = struct.unpack_from("<11H", p, 0)
     fd = p[22:]
     end = fd.find(b"\xff")
     if end < 0:
-        raise assets_core.AssetsError("sseq frame program has no 0xFF terminator")
+        raise assets_engine.AssetsError("sseq frame program has no 0xFF terminator")
     if any(fd[end + 1:]):
-        raise assets_core.AssetsError("sseq bytes after 0xFF terminator are nonzero (padding must be zero)")
-    return assets_core.Sseq(sheet_id=sheet_id, f2=f2, delay=delay, f6=f6, f8=f8, width=w, height=h,
+        raise assets_engine.AssetsError("sseq bytes after 0xFF terminator are nonzero (padding must be zero)")
+    return assets_engine.Sseq(sheet_id=sheet_id, f2=f2, delay=delay, f6=f6, f8=f8, width=w, height=h,
                 anchor_x=ax - 65536 if ax > 32767 else ax,
                 anchor_y=ay - 65536 if ay > 32767 else ay,
-                f18=f18, f20=f20, program=fd[:end], events=assets_core.decode_program(fd[:end]))
+                f18=f18, f20=f20, program=fd[:end], events=assets_engine.decode_program(fd[:end]))
 def rle_decode_44f7cc(src: bytes) -> bytes:
     """FUN_44f7cc RLE decode (slice 263): end =
     src+len (@0x44f7da-44f7ef); loop while src<end:

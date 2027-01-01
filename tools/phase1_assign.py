@@ -17,7 +17,11 @@ OUT = ROOT / 'phase1_inventory' / 'subsystem_map.json'
 # with internal bare callers in ONE core submodule).
 CORE_NAMES = {'cbmp_to_png_bytes', '_cbmp_to_png_bytes_orig', '_png_cache',
               '_png_cache_bytes', '_PNG_CACHE_CAP', '_refuse_originals',
-              'main', '_entries', '_payload'}
+              'main', '_entries', '_payload',
+              # duplicate-def pairs (_s32/_s16/_trunc_div x2): co-located in
+              # core per collision rule (last-wins preserved; already-moved
+              # siblings hold qualified assets_core._s32 refs)
+              '_s32', '_s16', '_trunc_div'}
 
 def headings():
     out = {}
