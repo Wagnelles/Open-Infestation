@@ -1163,6 +1163,242 @@ TRIAGE entry (supersedes §6 Wine-untested line with the observed
 immediate-exit evidence). Non-goals deferred to Phase 6+: sound,
 playable executable, host_fs callables, save byte-fidelity,
 field_a semantics, remaining §6 format unknowns.
+
+## Phase 6 — Actual playable game executable (1:1 behaviour shell)
+
+Owner definition (2027-01-01): ONE executable launches the
+decompiled game behaving like the original — title/main menu
+with selectable options, New Game starts a scenario, Load
+loads a save, gameplay loop with input. Foundations proven in
+Phases 2–4 are reused (live SDL window + event lines, menu
+backdrop identity, floor/markers/sprites rendering, orders/
+advance simulation, sg_writer saves). The original binary is
+NOT the oracle (Wine: Ei.exe exits immediately, observed) —
+behaviour oracle = slice models + objdump traces + decoders.
+Execution order: Phase 5 first, then S0→S5 below.
+
+### S0 Trace-before-code (deliverable: phase6_inventory/FLOW_MAP.md)
+
+Trace in Ei.exe (objdump) + existing slice models, with
+path:line/address receipts for every behaviour S1+ pins:
+- Title state @402cb8 (pal100/cbmp16010 loaders + centred
+  blit only, gated word45e11c — NO options inside it) and the
+  SEPARATE menu input fn @4029ac (arrow-key polls 0x25–0x28,
+  mouse rects from cells 45e15c/15e/160, returns 0..7):
+  option list + labels, option rects/hit tests, keyboard
+  selection, title state vars. The main-loop link
+  (4016db->402cb8 title draw, then 43c918/401f3c path to
+  4029ac) is UNVERIFIED until receipted here — S0 must
+  receipt it, not assume adjacency.
+- vehMenu construction (slice 341 models exist) — 'StartDlg'
+  in GLOBAL_MAP.md is an unsupported Phase-3 assertion
+  (binary strings show vehMenu/vehMenuTab, no StartDlg);
+  S0 targets the vehMenu/4029ac path, StartDlg dropped.
+- New Game flow: scenario selection semantics — Scen00–63
+  vs Map1/2/3/5/6/7 pairing (scen header kind/title/version
+  via load_level), any difficulty/option choices.
+- Load flow: save enumeration (shipped save0000–0018 +
+  SAVE9999 observed), slot selection UI, and load semantics:
+  entry-type census of a shipped save (mapd present?) and
+  WHICH map combines with load_save entities (sgpl room178
+  RM## segment mapping), missing/corrupt slot behaviour.
+- Display creation: original window/surface modes for title
+  (800x600 established) and gameplay (traced, not assumed —
+  Phase 2/4 used a probe-chosen 1920x1080 viewport).
+- In-game flows: save trigger, exit-to-title, orders input
+  mapping already modelled (engine.py ui_click_at_pixel
+  modes) confirmed against traces where feasible.
+- Tick rate: binary tick duration (animation_elapsed_ms
+  states it NOT modelled/UNVERIFIED, ms_per_tick
+  caller-supplied today; C SDL_Delay(16) is renderer
+  pacing, NOT the binary tick). S0 either receipts a tick
+  duration from timer/main-loop models or pins the rate
+  UNVERIFIED caller-supplied — 'traced rate' may not be
+  claimed without the receipt.
+- PAIRING RECEIPTS (gate for S2/S3 floors): independent
+  evidence for Map<->Scen pairing (new game) and save->map
+  pairing (load), e.g. binary loader xref/order or exact
+  spawn-in-room-POLYGON proof (Rooms carry polygons;
+  cell_walkable spawns CONTRADICT — Map1 23/26 vs Map2 26/26
+  walkable — so walkability is not the proof). Known census:
+  SAVE9999 has NO mapd/scen entries (sgex57 sgrm44 sgpl23
+  sggl14 sgmd14 sgwp11 sgpo9 sggm1); sggm title='03 - Search
+  and Rescue' (tick_ms/title/comms only); Scen01 title
+  'Prologue - Alien Arrival' vs Map1 'The greenhouse'.
+  If S0 cannot receipt pairing, S2/S3 floors are labelled
+  UNVERIFIED (entity equality gates still count).
+GATE: FLOW_MAP.md exists; every S1+ behaviour below cites an
+S0 receipt. Anything S0 cannot establish is pinned UNVERIFIED
+— menu behaviours must NOT be invented silently (S0 falsifier).
+
+### S1 Executable shell + title screen
+
+NEW tools/ei_game.py driver: spawns tools/engine_sdl.c binary
+with a FIFO spec (spec re-read every frame — C header design
+for a bidirectional session driver), following the proven
+test_sdl.py:157-188 pattern: open/write/close spec per frame
+(C reads spec to EOF; a persistent-open writer would
+deadlock), readline stdout until 'presented'. C events poll
+BEFORE present and flush all lines; SDL_QUIT handled.
+C CHANGES PINNED: (i) argv[3] frame count 0 = unbounded until
+window close (current parser rejects >3600 — observed
+'bad frame count'; 1..3600 semantics unchanged); (ii) NEW
+argv[4]='live' mode = events printing WITHOUT the synthetic
+selftest push (argv[4]='events' pushes synthetic mouse
+(26,14)+RETURN before the loop — polluting as a driver
+mode; real events print in ANY mode). Driver uses 'live'
+only. (iii) RESPAWN ON DIMS CHANGE: window is sized from
+the FIRST spec and mid-loop re-read exits 1 if gw*scale/
+gh*scale changes — single-process TITLE(800x600)->GAME is
+therefore IMPOSSIBLE as drawn; driver terminates and
+respawns engine_sdl with the new initial spec on every
+TITLE<->GAME transition, resyncing on the presented marker.
+Loop per frame: write spec -> read stdout until
+'presented' -> pump events through engine.
+pump_session_events/handle_sdl_event (engine.py:799,824;
+menu state routes clicks/keys to menu logic, game state
+to orders) -> advance simulation -> write next spec.
+Test-mode injection PINNED: fabricated event lines fed
+through pump_session_events (its docstring designs
+exactly this bidirectional driver) — NOT SDL-queue
+injection in live mode (no C push mode pinned). Title spec: 800x600, menu
+backdrop dump (cbmp16010 decoded with pal100 via assets
+parse_cbmp — Phase 2 menu probe pattern) as floor at 0,0,
+option labels drawn per S0 trace via render_text
+(assets_engine.py:601-635 -> sprite_dump_bytes-compatible
+RGB rows; FUN_402f98 is the text-resource LOADER, not the
+renderer). GATE (live Wayland): title capture vs standalone
+oracle WITH LABELS COMPOSITED IN (backdrop-only oracle
+would false-fail the label pixels) within Phase 2 menu
+budgets (wrong <=480 @ tol1, register sampled == 0),
+presenting bracket distinct frames, clean kill on close.
+
+### S2 Menu behaviour + New Game
+
+Option selection from S0 receipts ONLY: mouse hit rects and
+keyboard keys as traced; selection visual state as traced
+(if untraced, pinned minimal cursor and marked UNVERIFIED).
+New Game (pairing receipt per S0 required before the
+floor gate counts): S0-traced scenario start — combined
+Level via load_level(map)+load_level(scen) with the
+RECEIPTED pairing (spawn-in-own-room-polygon proof is
+discriminating: Scen01->Map2 26/26 vs Map1 0/26 own-room,
+cf. TRIAGE Map2 pairing — S2 follows the S0 receipt, NOT
+the Phase 4 Map1 recipe map choice, which was movement-
+mechanics evidence only; entities == scen snapshot pinned), state
+TITLE -> GAME, gameplay spec from the live level (floor
+dump + markers + sprite placements via engine.sdl_spec /
+sprite_placements). Window size follows S0-traced original
+gameplay mode; if S0 leaves it untraced, 800x600 window with
+the traced-mode question explicitly UNVERIFIED (falsifier
+judges). GATE: driver test-mode event injection (menu New
+Game selection through the same event-line path) -> GAME
+state, entity pinned equality vs scen snapshot, live frame
+pixel gate vs oracle (floor crop + markers + sprites,
+Phase 4 budgets).
+
+### S3 Load Game flow
+
+Slot enumeration: shipped saves in the game dir (READ-ONLY)
+plus the user save dir from S4. Selection -> engine.load_save
++ map combine per S0 semantics (pinned equality vs the
+load_save snapshot over name/tag/grid/health/role/job/
+template/room/behaviours; floor from the combined map).
+Missing/corrupt slot: traced behaviour if S0 establishes it,
+else pinned stay-in-menu/no-crash marked UNVERIFIED.
+GATE: test-mode Load of a shipped save (SAVE9999 class) ->
+GAME with pinned equality + live frame pixel gate vs oracle
+built from that loaded level. The floor half of the gate
+counts ONLY with an S0 pairing receipt (B5); without one
+it is labelled UNVERIFIED and entity equality alone gates.
+
+### S4 Interactive gameplay loop + in-game save
+
+Unit pick + goal cell from REAL SDL event lines via the
+modelled click pipeline (engine.pick_at_cell/
+ui_click_at_pixel, engine.py:620–768). RE-PINNED ORDER
+DERIVATION (falsifier-forced): ui_click_handler can ONLY
+return order 5/8, never 6, and apply_ui_order issues
+point=None with UNVERIFIED marshalling — so the click
+pipeline does NOT issue the move. The DRIVER derives the
+order itself: plan_move(level, ent, goal) +
+issue_order(ent, 6, point=goal). MOVE SEAMS (falsifier-
+forced honesty): census proves NO derivation exists —
+compute_move_step/move_step_head take path20/unit_w4c/
+struct_eq_pathfirst/list30stat1_nonzero/struct_eq_2c_mid/
+point_eq_dd93_ax/e210_result/check40e098_ax/step_ax as
+SEAM inputs (Entity has no unit+0x20/0x4c/0x30/0x2c/0x7c
+fields; e210_result/check40e098_ax/list30stat1 have no
+stored-state source; run_fn_b has NO move handling).
+PINNED: driver seam function make_move_seams(level, ent,
+goal, node_index, enabled=True) returns the Phase-4-
+executed constant values (step_ax flips on the last path
+node, computable from path length) — DRIVER-SEAM-SUPPLIED
+constants, labelled seams exactly like the pick seams
+(engine.py:689-701), NOT claimed derivations. GATE:
+(enabled) arrival at goal with orders cleared; (negative
+control, enabled=False -> {}) advance pops the order and
+position is UNCHANGED — both asserted. Embedding the
+constants under a derivation claim is explicitly rejected.
+Mind tick via engine.tick at the S0-receipted rate, or
+UNVERIFIED caller-supplied ms_per_tick if S0 finds none
+(never claim 'traced' without the receipt); sprite
+animation frames via tick_animation_frames/
+animation_elapsed_ms. Save: S0-traced trigger ->
+sg_writer.write_save into the USER save dir ONLY
+(sg_writer itself has NO originals guard — the DRIVER
+refuses any save path under 'Jogo original/' itself;
+_refuse_originals covers assets loaders only); slot naming per S0 trace or
+pinned save-family names in the user dir), readable back by
+S3 Load. GATE (test-mode scripted session): TITLE -> New
+Game -> click Dexter -> click goal cell -> advance to
+arrival (124,69), orders cleared -> Save -> title -> Load
+slot -> pinned equality vs pre-save snapshot; one live
+mid-move capture pixel gate (Phase 4 oracle pattern).
+
+### S5 Sound (snd8 -> SDL audio)
+
+Census first: parse_snd8 raw PCM (22050 Hz, 8-bit unsigned,
+mono; assets_codecs.py:114, SND8_RATE assets_engine.py:581,
+WAVEFORMATEX @45064b) and every sound-trigger model
+(real modelled triggers: ui_click_handler sound returns
+assets_engine.py:2259,2269-2275; find44334c_snd8
+@15342 is a snd_ctor FIND step, not a trigger — do not
+cite it as one). PINNED
+MECHANISM: engine_sdl.c gains optional SDL audio (argv/env
+flag): SDL_Init(SDL_INIT_AUDIO), device spec 22050/U8/mono
+as shipped buffers are built, spec line 'sound <dump>'
+(driver writes dump from parse_snd8 payload; format pinned
+in C+driver same commit) queues playback — sound line
+included for ONE frame only (spec is re-read every frame;
+a persistent sound line would replay the clip each frame). Trigger pin:
+ONLY triggers S5 census traces in the original (menu select
+/ order ack candidates) — mechanism proven on traced
+triggers; all other triggers explicitly deferred. The -m
+preset conversion semantics (TRIAGE §6) stay UNVERIFIED and
+out of scope: native 22050/U8 playback as built. GATE:
+dummy-audio test (SDL_AUDIODRIVER=dummy) queued bytes ==
+parse_snd8 payload of the chosen shipped entry; live run
+opens a real device (honestly labelled: audibility itself
+is operator-verified, not probe-verified).
+
+### Phase 6 finish
+
+ei_game executable demonstrably: launches to title, menu
+options selectable, New Game and Load both enter GAME,
+click-to-move gameplay advances, in-game save loads back.
+Plus ONE live-input gate: a real pointer/keyboard event
+reaches the SDL window and drives a menu selection
+(transport as available at execution; if no live transport
+reaches the Wayland window, the gate downgrades to
+test-mode with live-input marked UNVERIFIED — stated, not
+hidden). Live + test-mode evidence, full five green (count policy as
+Phase 5), fresh final falsifier VERIFIED, TRIAGE entry.
+Non-goals: pixel-perfect original UI beyond traced
+behaviour, multiplayer, §6 unknowns not needed by these
+flows (field_a semantics, clut role, goal arrays beyond
+traced use), Wine/original-binary parity claims.
+
 ## Non-goals / constraints
 
 - Originals in `Jogo original/` stay read-only and gitignored.
