@@ -36942,3 +36942,7 @@ handcrafted-spec mechanic pixel-exact headless). Live probe
   (rooms/doors/exits/elevators/roofs per map).
 - Whether `Ei.exe` runs under modern Wine at all (untested — no Wine).
 - GLCache provenance (assumed modern-wrapper residue; untouched).
+- OWNER PAUSE INSTRUCTION (2027-01-01): after Phase 3 execution
+  finishes, set goal max_goal_rounds near the then-current
+  roundsStarted so the goal pauses by itself. Extremely
+  important — do not continue past Phase 3 without owner.

@@ -701,17 +701,23 @@ Phase 2 — Runtime harness:
      semantics; picker-recorded rationale alone is self-certifying
      — wrong-entry mutant passes same-entry comparison by
      construction, falsified; same rule as the Phase 4 milestone).
-     Until blind derivation agrees, the menu sub-gate is BLOCKED/
-     UNVERIFIED and the Phase 4 menu step stays blocked/descopeable
-     per its rule; the 'delivers title/menu render' claim above is
-     satisfied only for the blind-derived entry. UNVERIFIED until
-     probed live in Phase 2
-     step 1: native-Wayland bracket + template registration
-     (floor/sprite gate executed PASS via tools/phase2_probe.py;
-     menu entry itself pending blind derivation above).
+     ESTABLISHED (executed, two independent derivations converged
+     after picker concession): Stdres.res DIR idx3501 cbmp id16010
+     group21 800x600, runtime palette pal0 id100 group2 (idx3500) —
+     title-draw FUN_402cb8 loader immediates (pal100 @402ce4,
+     cbmp16010 @402cf3) in main loop before menu handling, every
+     title-state iteration; picker candidate 11300 (StartDlg
+     inferred field) CONCEDED WRONG on traced-consumption check.
+     Menu gate EXECUTED PASS (tools/phase2_menu_probe.py: standalone
+     raw decode == CLI fixture RGB == assets indices exact,
+     pal100 exact; live Wayland window 800x600 registered origin
+     (1320,434) sampled 0 wrong, full-compare wrong 17/480 budget,
+     presenting throughout ~12s bracket). 'Delivers title/menu
+     render' claim satisfied for this established entry; Phase 4
+     menu step reuses this identity+gate (no longer blocked).
    Blank frames fail as before. This closes the floor/sprite
-   visible-window gate; the menu sub-gate remains UNVERIFIED
-   until its entry is blind-derived above.
+   visible-window gate AND the menu sub-gate (entry established
+   above, live PASS executed).
 
 Phase 3 — Seam resolution:
 - Convention map FIRST (sourced from the Phase 0 catalogue grouped
