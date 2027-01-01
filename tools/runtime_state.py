@@ -22,6 +22,7 @@ class RuntimeState:
         self.slots = None
         self.nodes = None
         self.tls_slots = {}   # slot address/id -> stored int (TLS [4626b0] shared)
+        self.thread_head = 0    # [472a68] thread list head (register/unregister stores)
         self.seh_flags = {}
         self.lock_words = {}
 
@@ -37,6 +38,13 @@ class RuntimeState:
             for key, attr in STATE_KEYS.items():
                 if key in wrapper:
                     setattr(self, attr, wrapper[key]); done.append(key)
+            if 'slot' in wrapper:
+                self.tls_slots[0x4626B0] = wrapper['slot']; done.append('slot')
+            stores = wrapper.get('stores') if isinstance(wrapper.get('stores'), dict) else {}
+            if 'head_after' in stores:
+                self.thread_head = stores['head_after']; done.append('head_after')
+            if 'branch' in wrapper and isinstance(wrapper.get('steps'), list) and any('unlock4626e4' in str(s) for s in wrapper['steps']):
+                self.lock_words[0x4626E0] = 0; done.append('unlock4626e4')
         return done
 
 
@@ -79,6 +87,29 @@ def adapt_list_copy(func, param_name):
             return result
         return func(*args, **kwargs)  # bytes/tuple/other: passthrough
     return wrapper
+
+
+def adapt_thread(func, state):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        result = func(*args, **kwargs)
+        state.extract(result)
+        return result
+    return wrapper
+
+
+THREAD_FUNCS = ('tls_alloc_init_45792f', 'thread_register_459673', 'thread_unregister_4596d4')
+
+
+def build_thread_registry(state, assets_module):
+    reg = {}
+    for fname in THREAD_FUNCS:
+        func = getattr(assets_module, fname, None)
+        if func is not None: reg[fname] = adapt_thread(func, state)
+    for fname in ('thread_find_44ec90',):
+        func = getattr(assets_module, fname, None)
+        if func is not None: reg[fname] = func
+    return reg
 
 
 def build_registry(state, assets_module, map_path=None):

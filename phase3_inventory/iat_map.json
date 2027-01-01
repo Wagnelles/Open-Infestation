@@ -1,0 +1,1372 @@
+{
+ "counts": {
+  "host_fs": 18,
+  "host_other": 75,
+  "host_tls_lock": 11,
+  "sdl_sound": 12,
+  "sdl_window_input": 27,
+  "unmapped": 8
+ },
+ "import_slots": 139,
+ "thunks": [
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.DLL",
+   "import": "TlsGetValue",
+   "line": 97,
+   "slot": "0x473554",
+   "status": "RUNTIME_STATE",
+   "thunk": "iat_slot_45b454"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "SetFilePointer",
+   "line": 128,
+   "slot": "0x473544",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "iat_setfilepointer_45b4b4"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "FindFirstFileA",
+   "line": 290,
+   "slot": "0x4734d8",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "iat_findfirstfilea_45b5a4"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "FindClose",
+   "line": 304,
+   "slot": "0x4734d4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "iat_findclose_45b59e"
+  },
+  {
+   "category": "unmapped",
+   "dll": null,
+   "import": null,
+   "line": 494,
+   "slot": null,
+   "status": "UNMAPPED",
+   "thunk": "sprite_fn45b05c"
+  },
+  {
+   "category": "unmapped",
+   "dll": null,
+   "import": null,
+   "line": 515,
+   "slot": "0x45e01c",
+   "status": "UNMAPPED",
+   "thunk": "sprite_fn45b066"
+  },
+  {
+   "category": "unmapped",
+   "dll": null,
+   "import": null,
+   "line": 596,
+   "slot": "0x462a74",
+   "status": "UNMAPPED",
+   "thunk": "sprite_fn45b141"
+  },
+  {
+   "category": "unmapped",
+   "dll": null,
+   "import": null,
+   "line": 609,
+   "slot": null,
+   "status": "UNMAPPED",
+   "thunk": "sprite_fn45b147"
+  },
+  {
+   "category": "unmapped",
+   "dll": null,
+   "import": null,
+   "line": 646,
+   "slot": "0x462a74",
+   "status": "UNMAPPED",
+   "thunk": "sprite_fn45b18f"
+  },
+  {
+   "category": "unmapped",
+   "dll": null,
+   "import": null,
+   "line": 698,
+   "slot": null,
+   "status": "UNMAPPED",
+   "thunk": "sprite_fn45b1c3"
+  },
+  {
+   "category": "unmapped",
+   "dll": null,
+   "import": null,
+   "line": 722,
+   "slot": "0x4626b8",
+   "status": "UNMAPPED",
+   "thunk": "sprite_fn45b1e2"
+  },
+  {
+   "category": "unmapped",
+   "dll": null,
+   "import": null,
+   "line": 808,
+   "slot": null,
+   "status": "UNMAPPED",
+   "thunk": "sprite_fn45b26f"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "FormatMessageA",
+   "line": 821,
+   "slot": "0x4731d4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b274"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GetLastError",
+   "line": 831,
+   "slot": "0x4731e0",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b27a"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mmioSetInfo",
+   "line": 841,
+   "slot": "0x473134",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b280"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mmioAdvance",
+   "line": 851,
+   "slot": "0x473114",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b286"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mmioGetInfo",
+   "line": 861,
+   "slot": "0x473124",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b28c"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mmioAscend",
+   "line": 871,
+   "slot": "0x473118",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b292"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mmioRead",
+   "line": 881,
+   "slot": "0x47312c",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b298"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mmioOpenA",
+   "line": 891,
+   "slot": "0x473128",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b29e"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mmioDescend",
+   "line": 901,
+   "slot": "0x473120",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b2a4"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mmioSeek",
+   "line": 911,
+   "slot": "0x473130",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b2aa"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mmioClose",
+   "line": 921,
+   "slot": "0x47311c",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b2b0"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GlobalReAlloc",
+   "line": 931,
+   "slot": "0x473200",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2b6"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.dll",
+   "import": "DeleteCriticalSection",
+   "line": 941,
+   "slot": "0x4731c8",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b2bc"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "CloseHandle",
+   "line": 951,
+   "slot": "0x4731bc",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2c2"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "WaitForSingleObject",
+   "line": 961,
+   "slot": "0x47321c",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2c8"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "SetEvent",
+   "line": 971,
+   "slot": "0x473214",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2ce"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "CreateThread",
+   "line": 981,
+   "slot": "0x4731c4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2d4"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "CreateEventA",
+   "line": 991,
+   "slot": "0x4731c0",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2da"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.dll",
+   "import": "InitializeCriticalSection",
+   "line": 1001,
+   "slot": "0x473208",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b2e0"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "lstrcpyA",
+   "line": 1011,
+   "slot": "0x473220",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2e6"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GetComputerNameA",
+   "line": 1021,
+   "slot": "0x4731d8",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2ec"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "lstrlenA",
+   "line": 1031,
+   "slot": "0x473224",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2f2"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GlobalLock",
+   "line": 1041,
+   "slot": "0x4731f8",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2f8"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GlobalAlloc",
+   "line": 1051,
+   "slot": "0x4731ec",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b2fe"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "ExitThread",
+   "line": 1061,
+   "slot": "0x4731d0",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b304"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "WaitForMultipleObjects",
+   "line": 1071,
+   "slot": "0x473218",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b30a"
+  },
+  {
+   "category": "host_other",
+   "dll": "ole32.dll",
+   "import": "CoCreateInstance",
+   "line": 1081,
+   "slot": "0x473304",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b310"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GlobalFree",
+   "line": 1091,
+   "slot": "0x4731f0",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b316"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GlobalUnlock",
+   "line": 1101,
+   "slot": "0x473204",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b31c"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GlobalHandle",
+   "line": 1111,
+   "slot": "0x4731f4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b322"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.dll",
+   "import": "LeaveCriticalSection",
+   "line": 1121,
+   "slot": "0x47320c",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b328"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.dll",
+   "import": "EnterCriticalSection",
+   "line": 1131,
+   "slot": "0x4731cc",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b32e"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "GetAsyncKeyState",
+   "line": 1141,
+   "slot": "0x4732a4",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b334"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "GetMessageA",
+   "line": 1151,
+   "slot": "0x4732b0",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b33a"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GetDiskFreeSpaceA",
+   "line": 1161,
+   "slot": "0x4731dc",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b340"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GetTickCount",
+   "line": 1171,
+   "slot": "0x4731e8",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b346"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "GetFocus",
+   "line": 1181,
+   "slot": "0x4732a8",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b34c"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "DispatchMessageA",
+   "line": 1191,
+   "slot": "0x47329c",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b352"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "TranslateMessage",
+   "line": 1201,
+   "slot": "0x4732e4",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b358"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "PeekMessageA",
+   "line": 1211,
+   "slot": "0x4732c8",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b35e"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "SetWindowPos",
+   "line": 1221,
+   "slot": "0x4732dc",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b364"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mciGetErrorStringA",
+   "line": 1231,
+   "slot": "0x47310c",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b36a"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "WINMM.dll",
+   "import": "mciSendStringA",
+   "line": 1241,
+   "slot": "0x473110",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b370"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "OutputDebugStringA",
+   "line": 1251,
+   "slot": "0x473210",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b376"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "WaitMessage",
+   "line": 1261,
+   "slot": "0x4732ec",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b37c"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "SetCursorPos",
+   "line": 1271,
+   "slot": "0x4732d8",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b382"
+  },
+  {
+   "category": "host_other",
+   "dll": "ole32.dll",
+   "import": "CoUninitialize",
+   "line": 1281,
+   "slot": "0x47330c",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b388"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.dll",
+   "import": "GlobalMemoryStatus",
+   "line": 1291,
+   "slot": "0x4731fc",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b38e"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "PostQuitMessage",
+   "line": 1301,
+   "slot": "0x4732cc",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b394"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "EndPaint",
+   "line": 1311,
+   "slot": "0x4732a0",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b39a"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "BeginPaint",
+   "line": 1321,
+   "slot": "0x473290",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3a0"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "GetForegroundWindow",
+   "line": 1331,
+   "slot": "0x4732ac",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3a6"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "InvalidateRect",
+   "line": 1341,
+   "slot": "0x4732b4",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3ac"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "IsIconic",
+   "line": 1351,
+   "slot": "0x4732b8",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3b2"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "DefWindowProcA",
+   "line": 1361,
+   "slot": "0x473298",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3b8"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "SetCursor",
+   "line": 1371,
+   "slot": "0x4732d4",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3be"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "UpdateWindow",
+   "line": 1381,
+   "slot": "0x4732e8",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3c4"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "ShowWindow",
+   "line": 1391,
+   "slot": "0x4732e0",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3ca"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "CreateWindowExA",
+   "line": 1401,
+   "slot": "0x473294",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3d0"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "RegisterClassA",
+   "line": 1411,
+   "slot": "0x4732d0",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3d6"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "GDI32.dll",
+   "import": "GetStockObject",
+   "line": 1421,
+   "slot": "0x473144",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3dc"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "LoadCursorA",
+   "line": 1431,
+   "slot": "0x4732bc",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3e2"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "LoadIconA",
+   "line": 1441,
+   "slot": "0x4732c0",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3e8"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.dll",
+   "import": "GetModuleFileNameA",
+   "line": 1451,
+   "slot": "0x4731e4",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b3ee"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.dll",
+   "import": "MessageBoxA",
+   "line": 1461,
+   "slot": "0x4732c4",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b3f4"
+  },
+  {
+   "category": "host_other",
+   "dll": "ole32.dll",
+   "import": "CoInitialize",
+   "line": 1471,
+   "slot": "0x473308",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b3fa"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "ExitThread",
+   "line": 1481,
+   "slot": "0x4734c8",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b400"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "CreateThread",
+   "line": 1491,
+   "slot": "0x4734b8",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b406"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "CreateEventA",
+   "line": 1501,
+   "slot": "0x4734ac",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b40c"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetCurrentThread",
+   "line": 1511,
+   "slot": "0x4734f4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b412"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "SetEvent",
+   "line": 1521,
+   "slot": "0x473540",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b418"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "VirtualFree",
+   "line": 1531,
+   "slot": "0x473560",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b41e"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "WriteConsoleA",
+   "line": 1541,
+   "slot": "0x473568",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b424"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "SetConsoleMode",
+   "line": 1551,
+   "slot": "0x473538",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b42a"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetConsoleMode",
+   "line": 1561,
+   "slot": "0x4734e4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b430"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "ReadConsoleInputA",
+   "line": 1571,
+   "slot": "0x473528",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b436"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "VirtualAlloc",
+   "line": 1581,
+   "slot": "0x47355c",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b43c"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.DLL",
+   "import": "TlsFree",
+   "line": 1591,
+   "slot": "0x473550",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b442"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.DLL",
+   "import": "TlsSetValue",
+   "line": 1601,
+   "slot": "0x473558",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b448"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.DLL",
+   "import": "TlsAlloc",
+   "line": 1611,
+   "slot": "0x47354c",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b44e"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.DLL",
+   "import": "TlsGetValue",
+   "line": 1621,
+   "slot": "0x473554",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b454"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.DLL",
+   "import": "ReleaseMutex",
+   "line": 1631,
+   "slot": "0x473530",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b45a"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "WaitForSingleObject",
+   "line": 1641,
+   "slot": "0x473564",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b460"
+  },
+  {
+   "category": "host_tls_lock",
+   "dll": "KERNEL32.DLL",
+   "import": "CreateMutexA",
+   "line": 1651,
+   "slot": "0x4734b4",
+   "status": "RUNTIME_STATE",
+   "thunk": "sprite_fn45b466"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetCurrentThreadId",
+   "line": 1661,
+   "slot": "0x4734f0",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b46c"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetStdHandle",
+   "line": 1671,
+   "slot": "0x473514",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b472"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "SetStdHandle",
+   "line": 1681,
+   "slot": "0x473548",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b478"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetProcAddress",
+   "line": 1691,
+   "slot": "0x473510",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b47e"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "LoadLibraryA",
+   "line": 1701,
+   "slot": "0x473520",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b484"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.DLL",
+   "import": "GetActiveWindow",
+   "line": 1711,
+   "slot": "0x473320",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b48a"
+  },
+  {
+   "category": "sdl_window_input",
+   "dll": "USER32.DLL",
+   "import": "wsprintfA",
+   "line": 1721,
+   "slot": "0x473324",
+   "status": "SDL_VIA_ENGINE_SDL",
+   "thunk": "sprite_fn45b490"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "SetConsoleCtrlHandler",
+   "line": 1731,
+   "slot": "0x473534",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b496"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetTimeZoneInformation",
+   "line": 1741,
+   "slot": "0x473518",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b49c"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "WriteFile",
+   "line": 1751,
+   "slot": "0x47356c",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b4a2"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "ReadFile",
+   "line": 1761,
+   "slot": "0x47352c",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b4a8"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "SetCurrentDirectoryA",
+   "line": 1771,
+   "slot": "0x47353c",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b4ae"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "SetFilePointer",
+   "line": 1781,
+   "slot": "0x473544",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b4b4"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetCurrentProcessId",
+   "line": 1791,
+   "slot": "0x4734ec",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b4ba"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "LocalFileTimeToFileTime",
+   "line": 1801,
+   "slot": "0x473524",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b4c0"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "DosDateTimeToFileTime",
+   "line": 1811,
+   "slot": "0x4734c0",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b4c6"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "FileTimeToDosDateTime",
+   "line": 1821,
+   "slot": "0x4734cc",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b4cc"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "FileTimeToLocalFileTime",
+   "line": 1831,
+   "slot": "0x4734d0",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b4d2"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetLastError",
+   "line": 1841,
+   "slot": "0x473500",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b4d8"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetModuleHandleA",
+   "line": 1851,
+   "slot": "0x47350c",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b4de"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetVersion",
+   "line": 1861,
+   "slot": "0x47351c",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b4e4"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetCommandLineA",
+   "line": 1871,
+   "slot": "0x4734e0",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b4ea"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "GetModuleFileNameA",
+   "line": 1881,
+   "slot": "0x473508",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b4f0"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetEnvironmentStrings",
+   "line": 1891,
+   "slot": "0x4734f8",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b4f6"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "ExitProcess",
+   "line": 1901,
+   "slot": "0x4734c4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b4fc"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "GetLocalTime",
+   "line": 1911,
+   "slot": "0x473504",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b502"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackNextFrame@4",
+   "line": 1921,
+   "slot": "0x4733a4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b508"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackToBufferRect@8",
+   "line": 1931,
+   "slot": "0x4733b8",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b50e"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackDoFrame@4",
+   "line": 1941,
+   "slot": "0x4733a0",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b514"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackBlitSetPalette@12",
+   "line": 1951,
+   "slot": "0x473390",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b51a"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackRestoreCursor@4",
+   "line": 1961,
+   "slot": "0x4733ac",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b520"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackBlit@44",
+   "line": 1971,
+   "slot": "0x47337c",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b526"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackBlitClear@32",
+   "line": 1981,
+   "slot": "0x473380",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b52c"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackCheckCursor@20",
+   "line": 1991,
+   "slot": "0x473394",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b532"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackBlitClose@4",
+   "line": 2001,
+   "slot": "0x473384",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b538"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackClose@4",
+   "line": 2011,
+   "slot": "0x473398",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b53e"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackWait@4",
+   "line": 2021,
+   "slot": "0x4733c0",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b544"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackBlitSetFlags@8",
+   "line": 2031,
+   "slot": "0x47338c",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b54a"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackDDSurfaceType@4",
+   "line": 2041,
+   "slot": "0x47339c",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b550"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackBlitOpen@4",
+   "line": 2051,
+   "slot": "0x473388",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b556"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackToBuffer@28",
+   "line": 2061,
+   "slot": "0x4733b4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b55c"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_radmalloc@4",
+   "line": 2071,
+   "slot": "0x4733c4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b562"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackOpen@12",
+   "line": 2081,
+   "slot": "0x4733a8",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b568"
+  },
+  {
+   "category": "sdl_sound",
+   "dll": "smackw32.dll",
+   "import": "_SmackSoundUseDirectSound@4",
+   "line": 2091,
+   "slot": "0x4733b0",
+   "status": "SDL_FUTURE",
+   "thunk": "sprite_fn45b56e"
+  },
+  {
+   "category": "host_other",
+   "dll": "smackw32.dll",
+   "import": "_SmackUseMMX@4",
+   "line": 2101,
+   "slot": "0x4733bc",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b574"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "GetCurrentDirectoryA",
+   "line": 2111,
+   "slot": "0x4734e8",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b57a"
+  },
+  {
+   "category": "host_other",
+   "dll": "DSOUND.dll",
+   "import": "ORD1",
+   "line": 2121,
+   "slot": "0x4733d4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b580"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "CloseHandle",
+   "line": 2131,
+   "slot": "0x4734a8",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b586"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "GetFileType",
+   "line": 2141,
+   "slot": "0x4734fc",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b58c"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "CreateFileA",
+   "line": 2151,
+   "slot": "0x4734b0",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b592"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "FindNextFileA",
+   "line": 2161,
+   "slot": "0x4734dc",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b598"
+  },
+  {
+   "category": "host_other",
+   "dll": "KERNEL32.DLL",
+   "import": "FindClose",
+   "line": 2171,
+   "slot": "0x4734d4",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b59e"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "FindFirstFileA",
+   "line": 2181,
+   "slot": "0x4734d8",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b5a4"
+  },
+  {
+   "category": "host_fs",
+   "dll": "KERNEL32.DLL",
+   "import": "DeleteFileA",
+   "line": 2191,
+   "slot": "0x4734bc",
+   "status": "HOST_FS_PATHAWARE",
+   "thunk": "sprite_fn45b5aa"
+  },
+  {
+   "category": "host_other",
+   "dll": "DDRAW.dll",
+   "import": "DirectDrawCreate",
+   "line": 2201,
+   "slot": "0x47357c",
+   "status": "UNMAPPED_HOST",
+   "thunk": "sprite_fn45b5b0"
+  }
+ ]
+}

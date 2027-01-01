@@ -5,7 +5,7 @@ import copy, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assets  # noqa: E402
-from runtime_state import RuntimeState, build_registry, adapt_list_copy  # noqa: E402
+from runtime_state import RuntimeState, build_registry, adapt_list_copy, build_thread_registry  # noqa: E402
 
 def main():
     ok = True
@@ -52,6 +52,14 @@ def main():
     check('list copy-back syncs', n == 3 and lst == [1, 2, 99])
     # TLS coherent state
     state.tls_set(0x4626b0, 7); check('tls slot4626b0', state.tls_get(0x4626b0) == 7 and state.tls_get(0x999) == 0)
+    # thread registry extraction (tls_alloc_init slot + register head/lock)
+    treg = build_thread_registry(state, assets)
+    rt = treg['tls_alloc_init_45792f'](5, 0, [])
+    check('tls_alloc extracted slot', rt == {'slot': 5, 'ret': 1} and state.tls_slots[0x4626B0] == 5)
+    rr = treg['thread_register_459673'](7, 0x5000, 0x6000, 0, 0xAB, 0)
+    check('register branch', rr['branch'] == 'registered_ret1')
+    check('thread head extracted', state.thread_head == 0x6000)
+    check('lock released recorded', state.lock_words[0x4626E0] == 0)
     # called tier in map == catalogue called members
     cmap = json.loads((Path(__file__).resolve().parent.parent / 'phase3_inventory' / 'convention_map.json').read_text())
     called = sorted(r['decl'] for r in cmap['decls'] if r['tier'] == 'called')

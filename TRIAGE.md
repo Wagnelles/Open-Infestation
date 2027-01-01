@@ -36944,6 +36944,34 @@ pal100 exact; live Wayland 800x600 window registered origin
 (1320,434), wrong 17/480 budget, presenting throughout.
 Execution falsifier VERIFIED (probe rerun + independent
 recompute 17 exact). Phase 4 menu step reuses this identity.
+
+## 5g1586. Phase 3 execution complete (seam resolution)
+
+S1 convention map (tools/phase3_inventory.py): 1725 catalogue
+decls classified by Phase 3 precedence with corrected ops
+(subtree rule + forwarding fixpoint + alias may + string-key/
+variable-key adjudication): value1333 dict15 called4 list99
+intbits273 str1 workspace0. Falsifier-verified (independent
+strict classifier diff 0, deterministic reruns).
+S2 coherent runtime state (tools/runtime_state.py):
+RuntimeState heap/slots/nodes + TLS slot cell + thread head/
+lock; per-convention adapters (state-carrier extraction iff
+wrapper contains carrier-state key; readonly/workspace/called/
+value/str/intbits passthrough identity; list copy-in/copy-back).
+Registry over 15 catalogue carriers: 6 extraction, 9 passthrough.
+Probe PASS on real fixtures (heap/slots/nodes extract, caller
+unmutated, early-return no-op, links passthrough).
+S3 IAT map (tools/phase3_iat.py): 151 thunks, 139 PE import
+slots exact vs objdump (host_tls_lock11 host_fs18 sdl_window27
+sdl_sound12 host_other75 unmapped8 pre-IAT helpers). TLS/thread
+extraction wired (tls_alloc_init slot, register head/lock).
+GLOBAL_MAP.md: shared cells + call orders, single-integrator.
+Final falsifier VERIFIED 0 blocking. Honest open fragments:
+sound = SDL_FUTURE (no audio path yet); host_fs = map-only
+(no new path-aware callable; existing loaders + blk0 reverse
+guard are the current convention); TLS per-thread values not
+modelled (shared slot cell only); seh_flags inert (no SEH cell
+in sources). Full five 1825 green asserted by hardened runner.
 ## 6. Open questions / UNVERIVED
 ## 6. Open questions / UNVERIVED
 
