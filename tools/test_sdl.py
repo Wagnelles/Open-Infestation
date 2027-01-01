@@ -149,10 +149,19 @@ class TestSdlSkeleton(unittest.TestCase):
             self.assertEqual(len(pixels), 4 * 4 * 3)
             self.assertEqual(tuple(pixels[(3 * 4 + 3) * 3:(3 * 4 + 3) * 3 + 3]),
                              (255, 64, 64))
-            for bad in ("0", "abc", "2x", "-1"):
+            for bad in ("abc", "2x", "-1", "3601"):
                 rb = subprocess.run([exe, str(ppm), str(tiny), bad],
                                     env=env, capture_output=True, text=True)
                 self.assertEqual(rb.returncode, 1, bad)
+            # frame count 0 = unbounded: presents, then terminate
+            proc0 = subprocess.Popen([exe, str(ppm), str(tiny), "0"],
+                                     env=env, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True)
+            try:
+                self.assertIn("presented", proc0.stdout.readline())
+            finally:
+                proc0.terminate()
+                proc0.wait(timeout=10)
 
     def test_live_fifo(self):
         """Slice 164: spec re-read every frame — a FIFO feed lets

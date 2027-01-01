@@ -231,18 +231,20 @@ int main(int argc, char **argv)
         char *end = NULL;
         frames = strtol(argv[3], &end, 10);
         if (!end || *end != '\0' || end == argv[3] ||
-            frames < 1 || frames > 3600) {
+            frames < 0 || frames > 3600) {
             fprintf(stderr, "bad frame count: %s\n", argv[3]);
             return 1;
         }
+        if (frames == 0) frames = 0x3fffffff;  /* 0 = unbounded until quit */
     }
     int selftest_events = 0;
     if (argc > 4) {
-        if (strcmp(argv[4], "events") != 0) {
+        if (strcmp(argv[4], "events") == 0) {
+            selftest_events = 1;
+        } else if (strcmp(argv[4], "live") != 0) {
             fprintf(stderr, "unknown argv[4] mode: %s\n", argv[4]);
             return 1;
         }
-        selftest_events = 1;
     }
     int gw = DEF_GRID_W, gh = DEF_GRID_H, scale = DEF_SCALE;
     unsigned char bg[3] = {16, 16, 24};
