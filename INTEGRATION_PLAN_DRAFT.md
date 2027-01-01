@@ -569,8 +569,17 @@ Phase 2 — Runtime harness:
    * MECHANISM (redesigned twice — CaptureArea+hash falsified;
      native full-entry frame 2752x1472 CANNOT fit the 1440-high
      output: executed oversize probe bottom=1572>1440, legit
-     frame false-fails): proof run under X11 video driver on
-     XWayland (`SDL_VIDEODRIVER=x11`, DISPLAY present) with a
+     frame false-fails): proof run under NATIVE WAYLAND driver
+     (`SDL_VIDEODRIVER=wayland`; X11 driver hangs in
+     SDL_CreateWindow ONLY while the output is DPMS-blanked
+     (executed stage-trace, synthetic+proof, window IsUnMapped;
+     after pointer-nudge wake X11 presents normally — falsifier-
+     executed 1920x1080 mapped window — so the earlier unqualified
+     X11 rejection was WRONG and is corrected here; tkinter X11
+     maps throughout). Wayland is pinned because its
+     capture+bracket path executed PASS deterministically (3/3
+     probe reruns) without XWayland map-state dependence)
+     with a
      1920x1080 client window displaying a VIEWPORT SUBRECT of
      the floor entry at 1:1 (spec offset PINNED in WINDOW-PIXEL
      DST coordinates: floor directive (-832,-392) — negative dst
@@ -590,41 +599,48 @@ Phase 2 — Runtime harness:
      executed spec-format audit); full-entry coverage is proven
      headlessly by test_sdl PPM pins — the visible proof pins
      visibility + pixel values on the subrect).
-     VISIBILITY EVIDENCE (external, bracketed): `xwininfo` +
-     `_NET_CLIENT_LIST_STACKING` sampled IMMEDIATELY BEFORE and
-     AFTER capture (timestamps recorded, bracket <= 1s): same
-     window id, Map State IsViewable, geometry unchanged, stacking
-     read bottom->top as documented (tree order is top-first —
-     never read backwards), no window whose FRAME rect (client
-     geometry + `_NET_FRAME_EXTENTS` (wire order left,right,top,
-     bottom; live SDL value 0,0,28,0), e.g. top=28 measured live)
-     overlaps the target client rect above it in the stack.
-     Minimized-between-brackets FAILS the after-sample. Native
-     Wayland toplevels are invisible to the X tree: residual
-     occlusion risk is closed by pixel content (painter pixels !=
-     oracle) inside the bracket; an adversarial painter
+     VISIBILITY EVIDENCE (bracketed, Wayland-native): binary
+     stdout frame-presented log sampled IMMEDIATELY BEFORE and
+     AFTER the capture invocation (timestamps + frame counters;
+     spectacle portal capture takes ~11-12s executed, window
+     presents continuously ~60fps throughout, same PID alive both
+     samples — bracket = capture interval, frame counter advances
+     (executed ~100 frames over ~12s portal capture; a stall
+     spanning either sample FAILS, a freeze strictly between
+     samples resuming with identical static content is
+     content-equivalent). Native Wayland toplevels are invisible to the X
+     tree (xwininfo has no window to sample — executed): residual
+     occlusion/minimize risk is closed by pixel content — pixels
+     within budgets over the FULL client rect cannot be produced
+     by a substantially occluded/minimized/blanked window
+     (executed black/desktop negatives; quantified epsilon:
+     46x46 occluder fails floor budget, 45x45 passes within the
+     0.1% tolerance); an adversarial painter
      reproducing the oracle pattern is OUT OF THREAT MODEL
      (accidental occlusion/minimize is the threat — stated).
+     Output wake FIRST (xdotool pointer nudge, no clicks/keys —
+     executed: DPMS-blanked output captures all-black, falsified
+     without wake).
      Capture: `spectacle -b -f` full-screen grab (interactive -r
-     FORBIDDEN), cropped in harness to the CLIENT rect = xwininfo
-     absolute geometry DIRECTLY (xwininfo already reports client
-     origin — subtracting frame extents again double-counts top:
-     executed dy+28 inset breaks a legit frame, dy=0 exact).
-     Frame rect when needed = (x-left, y-top, w+left+right,
-     h+top+bottom) from _NET_FRAME_EXTENTS; values logged per run.
-     Output pinned: window rect must lie FULLY within the
-     scale-1.0 output rect (3440x1440 DP-2 bounds recorded from
-     kscreen-doctor/wayland-info in the probe log) — a root-dims
-     assert alone is FALSE assurance (XWayland root is the union
-     regardless of placement, falsified). On this host only one
-     ENABLED output exists (DP-2 3440x1440 scale 1.0; eDP-1
-     connected-disabled 1536x864 scale 1.25) — the 1.25 premise
-     is unprobed here and the rect-in-output check is what
-     generalizes (multi-enabled hosts UNVERIFIED). In-process
-     readback
-     and `CaptureWindow` are NOT proof. Real driver (NOT dummy/
-     offscreen); `SDL_RENDER_DRIVER=software` set in the proof-run
-     env (renderer creation NULL does not pin it — env pin req'd).
+     FORBIDDEN), client rect REGISTERED by template-matching the
+     expected crop in the capture (coarse-to-fine search, sampled
+     wrong==0 required at registered origin — executed origin
+     (760,194) on DP-2; registration aligns origin only, budgets/
+     regions remain oracle+spec-derived, never capture-derived).
+     Output pinned: capture dims == scale-1.0 output rect
+     (3440x1440 DP-2 recorded in probe log) AND registered rect
+     (origin + 1920x1080) lies FULLY within capture — executed
+     true. On this host only one ENABLED output exists (DP-2
+     3440x1440 scale 1.0; eDP-1 connected-disabled 1536x864 scale
+     1.25) — the 1.25 premise is unprobed here and the
+     rect-in-capture check is what generalizes (multi-enabled
+     hosts UNVERIFIED). In-process readback and `CaptureWindow`
+     are NOT proof. Real driver (NOT dummy/offscreen);
+     `SDL_RENDER_DRIVER=software` set in the proof-run env
+     (renderer creation NULL does not pin it — env pin req'd).
+     Executable probe: tools/phase2_probe.py (executed PASS:
+     presenting throughout, registered origin (760,194) sampled
+     0 wrong, floor wrong 18/2073, sprite 0, markers 0/26).
    * CONTENT PROOF (independent oracle, no same-spec hash):
      expected pixels computed DIRECTLY from the named .res entry
      via a STANDALONE decoder in the proof harness (raw struct-
@@ -690,10 +706,12 @@ Phase 2 — Runtime harness:
      per its rule; the 'delivers title/menu render' claim above is
      satisfied only for the blind-derived entry. UNVERIFIED until
      probed live in Phase 2
-     step 1: XWayland stacking query + client-area inset.
+     step 1: native-Wayland bracket + template registration
+     (floor/sprite gate executed PASS via tools/phase2_probe.py;
+     menu entry itself pending blind derivation above).
    Blank frames fail as before. This closes the floor/sprite
    visible-window gate; the menu sub-gate remains UNVERIFIED
-   until its entry is named below.
+   until its entry is blind-derived above.
 
 Phase 3 — Seam resolution:
 - Convention map FIRST (sourced from the Phase 0 catalogue grouped
@@ -772,7 +790,7 @@ Phase 3 — Seam resolution:
 Phase 4 — Playable milestone:
 - Title/menu → load level from original data → move a unit →
   (Menu ownership is ASSIGNED to Phase 2 above: menu screen render
-  from a named .res entry under the Phase 2 X11/independent-
+  from a named .res entry under the Phase 2 Wayland/independent-
   oracle gate, asserted by entry IDENTITY (entry id +
   standalone-decoder sha256 + decoded dims AND ground-truth
   rationale recorded by the Phase 2 probe, BLIND-RE-DERIVED: a

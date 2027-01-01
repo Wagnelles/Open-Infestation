@@ -36872,6 +36872,62 @@ when Phase 0 execution completes, stop and remind owner
 to falsify Phase 1 planning against this catalogue,
 then Phase 2, in sequence. No Phase 1 execution yet.
 
+## 5g1583. Phase 1 execution complete (subsystem split + facade)
+
+Precondition: parallel runner hardened (exact Ran counts
+1717/66/19/6/17 asserted from stderr-only log, exactly one
+anchored Ran line; unregistered tools/test_*.py FAILs;
+buffered-stdout spoof mutants executed FAIL). Pre-step
+inventory (tools/phase1_inventory.py): consumers engine93/
+viewer21/test_engine chained15/test_sdl5/test_viewer2,
+duplicate defs exactly _trunc_div/_s32/_s16, PNG globals,
+52 shared globals, test map — falsifier VERIFIED.
+Moves (each full-five 1825 green + fresh falsifier VERIFIED):
+Move 0 live delegating facade + verbatim assets_core;
+Move 1 float (19 stmts -> assets_float); Move 2 thread (9);
+Move 3 codecs (23); Move 4 heap (88); Move 5 crt (164,
+139-range thunks); Move 6 engine (2695 -> assets_engine;
+dup pairs _s32/_s16/_trunc_div stay co-located in core).
+Scope-aware qualification tool (tools/phase1_move.py) fixed
+across moves (locals/class-scope/binding-store/comp-target/
+nested-global latent holes, each falsifier-proved + fixed).
+Layout pin: _refuse_originals refusal asserted in existing
+CLI test (flat tools/ depth, count unchanged). Final whole-
+phase falsifier VERIFIED: census 3013 defined names ==
+monolith (797ae4c), zero cross-provider collisions, facade
+patch identity both directions, alias/from-import/dynamic
+gates clean, consumers untouched (test_assets +7 pin lines).
+
+## 5g1584. Phase 2 step 1: live visible-window probe PASS
+
+Planning falsified vs Phase 1 split (p2plan4 VERIFIED:
+handcrafted-spec mechanic pixel-exact headless). Live probe
+(tools/phase2_probe.py) executed findings:
+- SDL X11 driver hangs inside SDL_CreateWindow ONLY while
+  output DPMS-blanked (stage-traced; awake X11 presents
+  normally, falsifier-executed; tkinter maps throughout).
+  Earlier unqualified X11 rejection was wrong, corrected in
+  plan + probe. Wayland pinned: executed PASS deterministically.
+- Wake step required (xdotool pointer nudge): blanked output
+  captures all-black (spectacle fullscreen ~11-12s portal).
+- Native Wayland window 1920x1080 at registered origin
+  (760,194) on DP-2 3440x1440; template registration sampled
+  wrong==0; full compare vs standalone oracle crop
+  [832:2752,392:1472] + markers + Dexter sprite: floor wrong
+  18-20 of 2073 budget, sprite 0/10, markers 0/26.
+- Standalone raw cbmp decode (struct-only BLK0 walk +
+  cbmp/palette) == fixture pixels exact (sha256 pinned
+  bddf45a1...db3ff) == assets indices exact; palette mutants
+  discriminating (BGR flip 81.48% differ).
+- Bracket: frame-presented log advances throughout capture
+  (~100 frames/12s); stall spanning a sample FAILS; small
+  occluder epsilon inside 0.1% tolerance disclosed.
+- Menu sub-gate still BLOCKED pending blind re-derivation
+  (non-picker, Ei.exe + bundle listing -> same entry id xref);
+  no menu entry picked anywhere yet. DOC_DRIFT residue:
+  stale ~60fps phrase in plan bracket sentence (gate needs
+  only counter advance).
+
 ## 6. Open questions / UNVERIVED
 ## 6. Open questions / UNVERIVED
 
