@@ -183,17 +183,23 @@ def main():
 
 def statement_edits(stmt, name_to_module, cur_mod):
     edits = []
+    # stack entries: (locals, globals_decl, is_class_scope). Class scope
+    # is sequential (assigned-so-far set, mutated as body executes) and
+    # invisible inside nested function/lambda/comprehension bodies
+    # (except method decorators/defaults and comp outermost iter).
     def resolve(name, stack):
-        for loc, gl in reversed(stack):
+        for loc, gl, _isc, _kind in reversed(stack):
             if name in gl: return False
             if name in loc: return True
         return False
+    def strip_class(stack):
+        return [e for e in stack if not e[2]]
     def visit(node, stack):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             loc, _gl = scope_locals(node)
             for d in node.decorator_list: visit(d, stack)
             for d in list(node.args.defaults) + [x for x in node.args.kw_defaults if x]: visit(d, stack)
-            for s in node.body: visit(s, stack + [(loc, _gl)])
+            for s in node.body: visit(s, stack + [(loc, _gl, False, 'func')])
             return
         if isinstance(node, ast.Lambda):
             loc = {a.arg for a in list(node.args.posonlyargs)+list(node.args.args)+list(node.args.kwonlyargs)}
@@ -201,28 +207,54 @@ def statement_edits(stmt, name_to_module, cur_mod):
             if node.args.kwarg: loc.add(node.args.kwarg.arg)
             loc |= bound_names(node.body)
             for d in list(node.args.defaults)+[x for x in node.args.kw_defaults if x]: visit(d, stack)
-            visit(node.body, stack+[(loc, set())])
+            visit(node.body, strip_class(stack) + [(loc, set(), False, 'lambda')])
             return
         if isinstance(node, ast.ClassDef):
-            cloc = set()
-            for _s in node.body: cloc |= bound_names(_s)
+            outer = strip_class(stack)
             for d in node.decorator_list: visit(d, stack)
             for b in node.bases: visit(b, stack)
             for k in node.keywords: visit(k.value, stack)
+            assigned = set()
             for s in node.body:
-                if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)): visit(s, stack)
-                else: visit(s, stack+[(cloc, set())])
+                cs = outer + [(assigned, set(), True, 'class')]
+                if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    for d in s.decorator_list: visit(d, cs)
+                    for d in list(s.args.defaults)+[x for x in s.args.kw_defaults if x]: visit(d, cs)
+                    loc2, gl2 = scope_locals(s)
+                    for b in s.body: visit(b, outer + [(loc2, gl2, False, 'func')])
+                    assigned.add(s.name)
+                elif isinstance(s, ast.ClassDef):
+                    visit(s, cs)
+                    assigned.add(s.name)
+                else:
+                    visit(s, cs)
+                    assigned |= bound_names(s)
             return
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
-            loc = set()
-            for g in node.generators: loc |= bound_names(g.target, stop_at_nested=False)
-            for g in node.generators: visit(g.iter, stack)
+            tlocs = [bound_names(g.target, stop_at_nested=False) for g in node.generators]
+            stripped = strip_class(stack)
+            for ki, g in enumerate(node.generators):
+                if ki == 0:
+                    visit(g.iter, stack)
+                else:
+                    prior = set().union(*tlocs[:ki]) if ki else set()
+                    visit(g.iter, stripped + [(prior, set(), False, 'comp')])
+            allloc = set().union(*tlocs) if tlocs else set()
             vals = (node.key, node.value) if isinstance(node, ast.DictComp) else (node.elt,)
-            for v in vals: visit(v, stack+[(loc, set())])
+            for v in vals: visit(v, stripped + [(allloc, set(), False, 'comp')])
             for g in node.generators:
-                for c in g.ifs: visit(c, stack+[(loc, set())])
+                for c in g.ifs: visit(c, stripped + [(allloc, set(), False, 'comp')])
             return
         if isinstance(node, ast.Name):
+            if isinstance(node.ctx, (ast.Store, ast.Del)):
+                # binding occurrence: binds innermost func/lambda scope;
+                # qualify ONLY if global-declared there (true global store)
+                _qual = False
+                for _loc, _gl2, _isc2, _kind2 in reversed(stack):
+                    if _kind2 in ('comp', 'class'): continue
+                    _qual = node.id in _gl2
+                    break
+                if not _qual: return
             tm = name_to_module.get(node.id)
             if tm is None or tm == cur_mod: return
             if resolve(node.id, stack): return
@@ -232,7 +264,6 @@ def statement_edits(stmt, name_to_module, cur_mod):
         for ch in ast.iter_child_nodes(node): visit(ch, stack)
     visit(stmt, [])
     return edits
-
 def prune_globals(tree, lines, name_to_module, rows, subsystem, modname):
     row_by_start = {r['start']: r for r in rows}
     def stmt_start(n):
