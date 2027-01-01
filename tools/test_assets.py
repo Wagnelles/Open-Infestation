@@ -30361,7 +30361,7 @@ class TestPathfind410a08(unittest.TestCase):
     def test_sprite1450(self):
         # slice 1450: fn457a3f (@457a3f-457b57)
         t = assets.sprite_fn457a3f
-        r = t(0x1234, 0xB000, 0x2B)
+        r = t(0x1234, 0xB000, 0x2B, 0x4726E4)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("init_done", 0x2B))
         self.assertEqual(r["stores"], {
@@ -33623,11 +33623,11 @@ class TestPathfind410a08(unittest.TestCase):
         t = assets.sprite_fn45ae9a
         r = t(0x111, 0x12345, 0x222, 0xFFFFFFFF, 0,
               [0xFFFFFFFF], 0, 0, 0, 0x333, 0x444, 0x555,
-              0x777, 0x888)
+              0x777, 0x888, 0x99)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("init_fail", 0xFFFFFFFF))
         r = t(0x111, 0x12345, 0x222, 0, 0, [], 0, 0, 0,
-              0x333, 0x444, 0x555, 0x777, 0x888)
+              0x333, 0x444, 0x555, 0x777, 0x888, 0x99)
         self.assertEqual((r["branch"], r["ret_eax"],
                           r["aligned_stack"], r["copied9"],
                           r["slot28"], r["slot30"],
@@ -33635,11 +33635,11 @@ class TestPathfind410a08(unittest.TestCase):
                          ("created", 0x888, 0x13000,
                           b"__bgnthd\x00", 0x333, 0x555, 0x777))
         r = t(0x111, 0x12345, 0x222, 0, 0, [], 0, 0, 0,
-              0x333, 0x444, 0x555, 0, 0x888)
+              0x333, 0x444, 0x555, 0, 0x888, 0x99)
         self.assertEqual((r["branch"], r["ret_eax"]),
                          ("create_fail", 0xFFFFFFFF))
         r = t(0x111, 0x2222, 0x222, 0xFFFFFFFF, 0, [0x2],
-              0xDA, 1, 2, 0x333, 0x444, 0x555, 0x777, 0x888)
+              0xDA, 1, 2, 0x333, 0x444, 0x555, 0x777, 0x888, 0x99)
         self.assertEqual((r["branch"], r["aligned_stack"]),
                          ("created", 0x3000))
 

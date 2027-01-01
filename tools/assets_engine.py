@@ -61703,7 +61703,8 @@ def sprite_fn457a15(global_4626b0: int,
             "stores": {0x4626B0: 0xFFFFFFFF}}
 def sprite_fn457a3f(field_da_4726e4: int,
                      seam_ret45b466: int,
-                     seam_ret45b448: int) -> dict:
+                     seam_ret45b448: int,
+                     base_4726e4: int) -> dict:
     """Init457a3f fn
     @457a3f (slice 1450;
     after fn457a15 ret
@@ -71105,7 +71106,8 @@ def sprite_fn45ae9a(entry_eax: int, entry_ebx: int,
                       seam_458e0a_value: int,
                       seam_45b40c_ret: int,
                       seam_45b406_ret: int,
-                      seam_thrdaddr_out: int) -> dict:
+                      seam_thrdaddr_out: int,
+                      seam_init_base_4726e4: int) -> dict:
     """CreateWrap45ae9a fn
     @45ae9a (slice 1642;
     after fn45adee ret;
@@ -71166,7 +71168,8 @@ def sprite_fn45ae9a(entry_eax: int, entry_ebx: int,
         steps.append("call457a3f_init")
         sprite_fn457a3f(seam_init_field_da & M,
                         seam_init_r45b466 & M,
-                        seam_init_r45b448 & M)
+                        seam_init_r45b448 & M,
+                        seam_init_base_4726e4 & M)
     steps.append("align_stack_arg")
     steps.append("call45b412_seam")
     slot28 = seam_45b412_ret & M
