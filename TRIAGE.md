@@ -37004,6 +37004,41 @@ falsifier VERIFIED 0 blocking (reruns + CRC/field_a mutants +
 diff audit: only writer/probe/shots/+1 test/runner count).
 Open fragments unchanged from Phase 3: sound SDL_FUTURE,
 host_fs map-only, TLS per-thread values unmodelled.
+
+## 5g1588. Phase 5 + Phase 6 execution complete (exact internals + playable executable)
+
+Phase 5 (3810e11/4940d27/04d86e5/36f7095): S1 TLS per-thread
+values in RuntimeState (tls_values[(index,tid)], getters/
+setters/clear adapters incl TlsSetValue 45b448 paths + new
+base_4726e4 seam on sprite_fn457a3f); S2 SEH chain (fs0_head,
+LIFO pop, stores-authoritative divergence count, disc routed
+to seam_base); S3 exact x87 80-bit module tools/x87.py
+(explicit pc/rounding, Fraction-oracle probe incl ldouble
+remainder agreement gate; slice models untouched); S4
+thread-head slot-unlink (unregister twins+caller seam
+params, ptr-keyed RuntimeState chain; binary-traced [slot] 
+semantics). Each slice fresh-falsifier VERIFIED (S3 needed
+sqrt midpoint/zero-sign/validation fixes + delta).
+Phase 6 (2796d42..3c3bef1): S0 FLOW_MAP receipts (title/menu
+input @4029ac trace, vehMenu/Stdres UI strings, polygon
+pairing census: every Scen has exactly one 100% map;
+save->scen->map by normalised sggm title); S1 ei_game driver
+(FIFO spec, live mode, frames0, respawn; title gate wrong
+17/480 live); S2 menu/New Game (Map2+Scen01 live gate PASS);
+S3 Load Game (SAVE9999 title-pairing, corrupt stays in menu,
+live PASS); S4 interactive play (click pick/order, driver-
+seam move advance with negative control, F2 save via sg_writer
++sggm title entry, F3 reload; live PASS); S5 snd8 SDL audio
+(Sound.res ids, traced UI triggers 0x16/ack-6-assumed; dummy
+byte-exact + live queued). Final whole-phase falsifier
+VERIFIED 0 blocking (all 8 probes rerun live by falsifier).
+Honest UNVERIFIED (labelled, not hidden): title labels/
+layout/action mapping, gameplay display mode, tick rate,
+ack-sound-6 mapping, save->map for unpaired titles, -m
+preset conversions, §6 format unknowns. Wine note: Ei.exe
+under Wine exits immediately (observed 2027-01-01) — the
+§6 'untested (no Wine)' line is superseded by that evidence.
+Full five 1826 green (counts unchanged throughout).
 ## 6. Open questions / UNVERIVED
 ## 6. Open questions / UNVERIVED
 
