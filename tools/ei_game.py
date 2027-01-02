@@ -15,7 +15,7 @@ action mapping are NOT receipted from the original. MENU_LABELS
 and LABEL_LAYOUT below are driver-ASSUMED placeholders (veh item
 names + Stdres menu strings as guidance), labelled as such.
 Backdrop identity IS receipted (cbmp16010 + pal100, Phase 2)."""
-import os, subprocess, sys, time
+import os, re, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,7 +24,7 @@ BASE = ROOT / 'Jogo original' / 'Enemy Infestation'
 sys.path.insert(0, str(TOOLS))
 import assets, blk0, engine  # noqa: E402
 
-MENU_LABELS_ASSUMED = ['Single Player', 'Multiplayer', 'Help', 'Quit']
+MENU_LABELS_ASSUMED = ['Single Player', 'Multiplayer', 'Load Game', 'Help', 'Quit']
 LABEL_X, LABEL_Y0, LABEL_DY = 48, 430, 36   # ASSUMED layout (UNVERIFIED)
 TITLE_W, TITLE_H = 800, 600
 
@@ -215,6 +215,9 @@ class GameApp:
         self.dexter = None
         self.cam = (0, 0)
         self.floor_path = None
+        self.load_selection = 0
+        self.load_list = []
+        self.load_error = None
         self._sprite_files = {}
         self._label_files = {}
         self._font = None
@@ -287,8 +290,18 @@ class GameApp:
             lines.append(f"sprite {self._sprite_files[sid]} {dst_x + self.cam[0]} {dst_y + self.cam[1]}")
         return '\n'.join(lines) + '\n'
 
+    def loadlist_spec(self):
+        lines = [self._header(), f'floor {self.workdir}/menu.rgba 0 0']
+        for i, (_path, title) in enumerate(self.load_list):
+            import hashlib as _hl
+            fn, _w, _r = self._text_dump('load_' + _hl.sha256(str(_path).encode()).hexdigest()[:16], title)
+            lines.append(f'sprite {fn} {SCENLIST_X} {SCENLIST_Y0 + i * SCENLIST_DY}')
+        lines.append(f"sprite {self.workdir}/text_cursor.rgba {SCENLIST_X - 24} {SCENLIST_Y0 + self.load_selection * SCENLIST_DY}")
+        return '\n'.join(lines) + '\n'
+
     def spec_for_state(self):
         return {'title': self.title_spec, 'scenlist': self.scenlist_spec,
+                'loadlist': self.loadlist_spec,
                 'help': self.help_spec, 'game': self.game_spec}[self.state]()
 
     # -- transitions ------------------------------------------------------
@@ -315,8 +328,61 @@ class GameApp:
     def _activate_title(self):
         if self.selection == 0: self._enter_scenlist(0)
         elif self.selection == 1: self._enter_scenlist(2)
-        elif self.selection == 2: self.state = 'help'
-        elif self.selection == 3: self.state = 'quit'
+        elif self.selection == 2: self._enter_loadlist()
+        elif self.selection == 3: self.state = 'help'
+        elif self.selection == 4: self.state = 'quit'
+
+    def _save_title(self, path):
+        try:
+            ar, raw = blk0.parse_file(path)
+            e = next(x for x in ar.entries if x.type == 'sggm')
+            return assets.parse_sggm(_payload(ar, raw, e)).title
+        except Exception:
+            return None
+
+    def _enter_loadlist(self):
+        paths = sorted(BASE.glob('save*.res')) + sorted(BASE.glob('SAVE*.RES'))
+        userdir = self.workdir / 'saves'
+        if userdir.exists():
+            paths += sorted(userdir.glob('*.res'))
+        self.load_list = [(p, self._save_title(p) or p.name) for p in paths]
+        self.load_selection = 0
+        self.load_error = None
+        self.state = 'loadlist'
+
+    def start_load_game(self, path):
+        try:
+            sv = engine.load_save(path)
+            title = self._save_title(path)
+        except Exception as ex:
+            self.load_error = f'{type(ex).__name__}: {ex}'
+            return False
+        if title is None:
+            self.load_error = 'no sggm title in save'
+            return False
+        base_title = re.sub(r' \(\d+:\d+\)$', '', title)
+        scen = None
+        for stem, _kind, t in _scen_entries():
+            norm = t[len('Episode '):] if t.startswith('Episode ') else t
+            if norm == base_title:
+                scen = stem
+                break
+        if scen is None:
+            self.load_error = f'unpaired save title: {title!r}'
+            return False
+        map_stem = SCEN_MAP[scen]
+        maplv = engine.load_level(BASE / f'{map_stem}.res')
+        self.level = engine.Level(source=f'{map_stem}+{Path(path).name}', entities=sv.entities, title=title, grid_w=maplv.grid_w, grid_h=maplv.grid_h, rooms=maplv.rooms, room_ids=maplv.room_ids)
+        self.dexter = sv.entities[0] if sv.entities else None
+        self.floor_path = self.workdir / f'{map_stem}.floor.rgba'
+        if not self.floor_path.exists():
+            self.floor_path.write_bytes(engine.floor_dump_bytes(BASE / f'{map_stem}.res'))
+        if self.dexter is not None:
+            gx, gy = assets.grid_to_pixel(self.dexter.grid_x, self.dexter.grid_y)
+            self.cam = (400 - gx, 300 - gy)
+        self._sprite_files = {}
+        self.state = 'game'
+        return True
 
     def handle_event(self, ev):
         if ev is None: return None
@@ -341,6 +407,17 @@ class GameApp:
                 if x >= SCENLIST_X - 24:
                     idx = (y - SCENLIST_Y0) // SCENLIST_DY
                     if 0 <= idx < len(self.scen_list): self.scen_selection = idx; self.start_new_game(self.scen_list[idx][0])
+        elif self.state == 'loadlist':
+            if ev[0] == 'key':
+                if ev[1] == KEY_DOWN: self.load_selection = (self.load_selection + 1) % len(self.load_list)
+                elif ev[1] == KEY_UP: self.load_selection = (self.load_selection - 1) % len(self.load_list)
+                elif ev[1] == KEY_RETURN: self.start_load_game(self.load_list[self.load_selection][0])
+                elif ev[1] == KEY_ESCAPE: self.state = 'title'
+            elif ev[0] == 'mouse' and ev[3] == 1:
+                _k, x, y, _b = ev
+                if x >= SCENLIST_X - 24:
+                    idx = (y - SCENLIST_Y0) // SCENLIST_DY
+                    if 0 <= idx < len(self.load_list): self.load_selection = idx; self.start_load_game(self.load_list[idx][0])
         elif self.state == 'help':
             if ev[0] == 'key' and ev[1] in (KEY_ESCAPE, KEY_RETURN): self.state = 'title'
         elif self.state == 'game':
