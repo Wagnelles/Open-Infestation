@@ -102,6 +102,9 @@ static int marker(SDL_Renderer *r, int gx, int gy, int scale,
     return SDL_RenderFillRect(r, &rect) ? 0 : -1;
 }
 
+static unsigned char *g_sound = NULL;
+static size_t g_sound_len = 0;
+
 /* Parse spec file into dims + marker array + sprite array.
  * Returns 0 on success; on failure any partial arrays are freed
  * and *out/*sout are left untouched (callers NULL them first). */
@@ -137,6 +140,21 @@ static int read_spec(const char *path, int *gw, int *gh, int *scale,
     }
     while (fgets(line, sizeof(line), f)) {
         if (line[strspn(line, " \t\r\n")] == '\0') continue;  /* blank */
+        if (strncmp(line, "sound ", 6) == 0) {
+            char spath[512];
+            if (sscanf(line + 6, "%511s", spath) != 1) goto bad;
+            FILE *sf = fopen(spath, "rb");
+            if (!sf) { perror("fopen sound"); goto bad; }
+            if (fseek(sf, 0, SEEK_END) != 0) { fclose(sf); goto bad; }
+            long slen = ftell(sf);
+            if (slen < 0 || fseek(sf, 0, SEEK_SET) != 0) { fclose(sf); goto bad; }
+            unsigned char *sbuf = malloc((size_t)slen + 1);
+            if (!sbuf) { fclose(sf); goto bad; }
+            if (slen > 0 && fread(sbuf, 1, (size_t)slen, sf) != (size_t)slen) { free(sbuf); fclose(sf); goto bad; }
+            fclose(sf);
+            free(g_sound); g_sound = sbuf; g_sound_len = (size_t)slen;
+            continue;
+        }
         int is_floor = strncmp(line, "floor ", 6) == 0;
         if (is_floor || strncmp(line, "sprite ", 7) == 0) {
             char spath[512];
@@ -238,6 +256,8 @@ int main(int argc, char **argv)
         if (frames == 0) frames = 0x3fffffff;  /* 0 = unbounded until quit */
     }
     int selftest_events = 0;
+    SDL_AudioStream *astream = NULL;
+    SDL_AudioDeviceID adev = 0;
     if (argc > 4) {
         if (strcmp(argv[4], "events") == 0) {
             selftest_events = 1;
@@ -268,7 +288,12 @@ int main(int argc, char **argv)
     }
     int win_w = gw * scale, win_h = gh * scale;
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+    unsigned int init_flags = SDL_INIT_VIDEO;
+    {
+        const char *ei_audio = getenv("EI_AUDIO");
+        if (ei_audio && strcmp(ei_audio, "0") != 0) init_flags |= SDL_INIT_AUDIO;
+    }
+    if (!SDL_Init(init_flags)) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         free(heap_markers ? markers : NULL); free_sprites(sprites, n_sprites); free_sprites(floors, n_floors);
         return 1;
@@ -291,6 +316,20 @@ int main(int argc, char **argv)
     }
     if (make_textures(ren, floors, n_floors) != 0) goto fail;
     if (make_textures(ren, sprites, n_sprites) != 0) goto fail;
+    if (init_flags & SDL_INIT_AUDIO) {
+        SDL_AudioSpec want = {SDL_AUDIO_U8, 1, 22050};
+        adev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want);
+        if (!adev) {
+            fprintf(stderr, "audio unavailable: %s\n", SDL_GetError());
+        } else {
+            astream = SDL_CreateAudioStream(&want, &want);
+            if (!astream || !SDL_BindAudioStreams(adev, &astream, 1)) {
+                fprintf(stderr, "audio unavailable: %s\n", SDL_GetError());
+                if (astream) { SDL_DestroyAudioStream(astream); astream = NULL; }
+                SDL_CloseAudioDevice(adev); adev = 0;
+            }
+        }
+    }
     if (selftest_events) {
         SDL_Event sev;
         memset(&sev, 0, sizeof(sev));
@@ -383,6 +422,14 @@ int main(int argc, char **argv)
                         goto fail;
                 }
             }
+            if (astream && g_sound) {
+                if (SDL_PutAudioStreamData(astream, g_sound, (int)g_sound_len))
+                    fprintf(stderr, "sound queued %zu bytes\n", g_sound_len);
+                else
+                    fprintf(stderr, "sound queue failed: %s\n", SDL_GetError());
+                fflush(stderr);
+                free(g_sound); g_sound = NULL; g_sound_len = 0;
+            }
             SDL_RenderPresent(ren);
             printf("frame %ld/%ld presented %dx%d\n", fi + 1, frames,
                    win_w, win_h);
@@ -425,12 +472,18 @@ int main(int argc, char **argv)
                SDL_VERSIONNUM_MICRO(v), win_w, win_h, out);
         fflush(stdout);
     }
+    if (astream) SDL_DestroyAudioStream(astream);
+    if (adev) SDL_CloseAudioDevice(adev);
+    free(g_sound); g_sound = NULL;
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     SDL_Quit();
     free(heap_markers ? markers : NULL); free_sprites(sprites, n_sprites); free_sprites(floors, n_floors);
     return 0;
 fail:
+    if (astream) SDL_DestroyAudioStream(astream);
+    if (adev) SDL_CloseAudioDevice(adev);
+    free(g_sound); g_sound = NULL;
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
     SDL_Quit();

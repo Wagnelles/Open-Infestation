@@ -15,7 +15,7 @@ action mapping are NOT receipted from the original. MENU_LABELS
 and LABEL_LAYOUT below are driver-ASSUMED placeholders (veh item
 names + Stdres menu strings as guidance), labelled as such.
 Backdrop identity IS receipted (cbmp16010 + pal100, Phase 2)."""
-import os, re, subprocess, sys, time
+import hashlib, os, re, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -137,10 +137,14 @@ class GameDriver:
         return self._read_until_presented()
 
     def stop(self):
-        if self.proc is not None and self.proc.poll() is None:
-            self.proc.terminate()
-            try: self.proc.wait(timeout=5)
-            except Exception: self.proc.kill()
+        self.last_stderr = ''
+        if self.proc is not None:
+            if self.proc.poll() is None:
+                self.proc.terminate()
+                try: self.proc.wait(timeout=5)
+                except Exception: self.proc.kill(); self.proc.wait(timeout=5)
+            try: self.last_stderr = self.proc.stderr.read() or ''
+            except Exception: pass
         self.proc = None
 
 
@@ -242,6 +246,7 @@ class GameApp:
         self.scen_core = ''
         self.started_at = None
         self.last_save_path = None
+        self.pending_sound_id = None  # one-frame sound trigger (S5)
         self._sprite_files = {}
         self._label_files = {}
         self._font = None
@@ -308,6 +313,14 @@ class GameApp:
             self._placements_cache = engine.sprite_placements(self.level, BASE / 'Stdres.res')
         return self._placements_cache
 
+    def _sound_path(self, sid):
+        fn = self.workdir / f'snd{sid}.pcm'
+        if not fn.exists():
+            ar, raw = blk0.parse_file(BASE / 'Sound.res')
+            e = ar.entry('snd8', sid)
+            fn.write_bytes(assets.parse_snd8(_payload(ar, raw, e)))
+        return fn
+
     def game_spec(self):
         lines = [self._header(), f'floor {self.floor_path} {self.cam[0]} {self.cam[1]}']
         for ent in self.level.entities:
@@ -319,6 +332,8 @@ class GameApp:
                 fn = self.workdir / f'sprite_{sid}.rgba'
                 fn.write_bytes(dump); self._sprite_files[sid] = fn
             lines.append(f"sprite {self._sprite_files[sid]} {dst_x + self.cam[0]} {dst_y + self.cam[1]}")
+        if self.pending_sound_id is not None:
+            lines.append(f'sound {self._sound_path(self.pending_sound_id)}')
         return '\n'.join(lines) + '\n'
 
     def loadlist_spec(self):
@@ -478,7 +493,11 @@ class GameApp:
                 if idx is not None:
                     self.selected = self.level.entities[idx]
                 elif self.selected is not None and (gx, gy) != (self.selected.grid_x, self.selected.grid_y):
-                    self._issue_move(self.selected, (gx, gy))
+                    # traced UI sounds (ui_click_handler): order ack 6 on
+                    # issued move; error 0x16 when no order could issue.
+                    self.pending_sound_id = 6 if self._issue_move(self.selected, (gx, gy)) else 0x16
+                elif self.selected is None:
+                    self.pending_sound_id = 0x16
         return self.state
 
     def start(self):
@@ -528,6 +547,7 @@ class GameApp:
 
     def step(self):
         events, last = self.drv.step(self.spec_for_state())
+        self.pending_sound_id = None  # one-frame sound line consumed by C re-read
         for ev in events: self.handle_event(ev)
         if self.state == 'game':
             self._advance_game_frame()
