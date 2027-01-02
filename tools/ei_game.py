@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / 'tools'
 BASE = ROOT / 'Jogo original' / 'Enemy Infestation'
 sys.path.insert(0, str(TOOLS))
-import assets, blk0, engine  # noqa: E402
+import assets, blk0, engine, sg_writer  # noqa: E402
 
 MENU_LABELS_ASSUMED = ['Single Player', 'Multiplayer', 'Load Game', 'Help', 'Quit']
 LABEL_X, LABEL_Y0, LABEL_DY = 48, 430, 36   # ASSUMED layout (UNVERIFIED)
@@ -185,7 +185,25 @@ SCEN_MAP = {
     'Scen63': 'Map3'}
 
 KEY_UP, KEY_DOWN, KEY_RETURN, KEY_ESCAPE = 1073741903, 1073741905, 13, 27
+KEY_F2, KEY_F3 = 1073741883, 1073741884  # SDL3 keycodes (QuickSave/QuickLoad per Stdres strings)
 SCENLIST_X, SCENLIST_Y0, SCENLIST_DY = 48, 120, 20
+
+
+def make_move_seams(level, ent, goal, node_index=0, total_nodes=None, enabled=True):
+    """Driver-SEAM move payload constants (Phase 6 S4, falsifier-pinned
+    honesty): census proved no stored-state derivation exists in the
+    models (Entity has no unit+0x20/0x4c/... fields; e210_result /
+    check40e098_ax / list30stat1_nonzero are seam inputs only).
+    Values are the Phase-4 executed recipe constants, supplied as
+    named seams exactly like pick seams. enabled=False -> {} is the
+    negative control (advance pops the order without moving)."""
+    if not enabled:
+        return {}
+    step_ax = 1 if (total_nodes is not None and node_index >= total_nodes - 1) else 0
+    return {'path20': 1, 'unit_w4c': 1, 'struct_eq_pathfirst': True,
+            'list30stat1_nonzero': True, 'struct_eq_2c_mid': True,
+            'point_eq_dd93_ax': 0, 'e210_result': 2, 'check40e098_ax': 1,
+            'step_ax': step_ax}
 
 
 def _scen_entries():
@@ -218,6 +236,12 @@ class GameApp:
         self.load_selection = 0
         self.load_list = []
         self.load_error = None
+        self.selected = None
+        self.move_progress = {}
+        self.scen_stem = None
+        self.scen_core = ''
+        self.started_at = None
+        self.last_save_path = None
         self._sprite_files = {}
         self._label_files = {}
         self._font = None
@@ -277,13 +301,20 @@ class GameApp:
             lines.append(f'sprite {fn} {SCENLIST_X} {SCENLIST_Y0 + i * 24}')
         return '\n'.join(lines) + '\n'
 
+    def _placements(self):
+        sig = tuple((e.template, e.role, e.grid_x, e.grid_y) for e in self.level.entities)
+        if getattr(self, '_placements_sig', None) != sig:
+            self._placements_sig = sig
+            self._placements_cache = engine.sprite_placements(self.level, BASE / 'Stdres.res')
+        return self._placements_cache
+
     def game_spec(self):
         lines = [self._header(), f'floor {self.floor_path} {self.cam[0]} {self.cam[1]}']
         for ent in self.level.entities:
             if 0 <= ent.grid_x < self.level.grid_w and 0 <= ent.grid_y < self.level.grid_h:
                 r, g, b = engine.entity_color(ent.template)
                 lines.append(f'{ent.grid_x} {ent.grid_y} {r} {g} {b}')
-        for dst_x, dst_y, sid, dump in engine.sprite_placements(self.level, BASE / 'Stdres.res'):
+        for dst_x, dst_y, sid, dump in self._placements():
             if sid not in self._sprite_files:
                 fn = self.workdir / f'sprite_{sid}.rgba'
                 fn.write_bytes(dump); self._sprite_files[sid] = fn
@@ -306,6 +337,7 @@ class GameApp:
 
     # -- transitions ------------------------------------------------------
     def start_new_game(self, scen_stem):
+        self._note_scen(scen_stem)
         map_stem = SCEN_MAP[scen_stem]
         maplv = engine.load_level(BASE / f'{map_stem}.res')
         scenlv = engine.load_level(BASE / f'{scen_stem}.res')
@@ -317,7 +349,17 @@ class GameApp:
         gx, gy = assets.grid_to_pixel(self.dexter.grid_x, self.dexter.grid_y)
         self.cam = (400 - gx, 300 - gy)
         self._sprite_files = {}
+        self.selected = self.dexter
+        self.move_progress = {}
         self.state = 'game'
+
+    def _note_scen(self, scen_stem):
+        self.scen_stem = scen_stem
+        for stem, _k, t in _scen_entries():
+            if stem == scen_stem:
+                self.scen_core = t[len('Episode '):] if t.startswith('Episode ') else t
+                break
+        self.started_at = time.monotonic()
 
     def _enter_scenlist(self, kind):
         self.scen_kind = kind
@@ -381,6 +423,9 @@ class GameApp:
             gx, gy = assets.grid_to_pixel(self.dexter.grid_x, self.dexter.grid_y)
             self.cam = (400 - gx, 300 - gy)
         self._sprite_files = {}
+        self._note_scen(scen)
+        self.selected = self.dexter
+        self.move_progress = {}
         self.state = 'game'
         return True
 
@@ -421,15 +466,71 @@ class GameApp:
         elif self.state == 'help':
             if ev[0] == 'key' and ev[1] in (KEY_ESCAPE, KEY_RETURN): self.state = 'title'
         elif self.state == 'game':
-            if ev[0] == 'key' and ev[1] == KEY_ESCAPE: self.state = 'title'
+            if ev[0] == 'key':
+                if ev[1] == KEY_ESCAPE: self.state = 'title'
+                elif ev[1] == KEY_F2: self.save_game()
+                elif ev[1] == KEY_F3: self._enter_loadlist()
+            elif ev[0] == 'mouse' and ev[3] == 1:
+                _k, x, y, _b = ev
+                gx = (x - self.cam[0]) // 16
+                gy = (y - self.cam[1]) // 8
+                _buf0, idx = engine.pick_at_cell(self.level, gx, gy)
+                if idx is not None:
+                    self.selected = self.level.entities[idx]
+                elif self.selected is not None and (gx, gy) != (self.selected.grid_x, self.selected.grid_y):
+                    self._issue_move(self.selected, (gx, gy))
         return self.state
 
     def start(self):
         return self.drv.start(self.spec_for_state())
 
+    def _issue_move(self, ent, goal):
+        if not engine.plan_move(self.level, ent, goal):
+            return False
+        path = ent.payload_state.get('move', {}).get('path', [])
+        self.move_progress[id(ent)] = [len(path), 0]
+        ent.orders, ent.phases = [], []
+        engine.issue_order(ent, 6, 0, 0, goal, flags=1)
+        return True
+
+    def _advance_game_frame(self):
+        for ent in self.level.entities:
+            prog = self.move_progress.get(id(ent))
+            if ent.orders and prog is not None:
+                total, idx = prog
+                ent.payload_state.setdefault('move', {}).update(
+                    make_move_seams(self.level, ent, None, idx, total))
+                prog[1] += 1
+        engine.advance_orders(self.level)
+        engine.tick(self.level)
+        for ent in self.level.entities:
+            if not ent.orders:
+                self.move_progress.pop(id(ent), None)
+
+    def save_game(self):
+        userdir = self.workdir / 'saves'
+        userdir.mkdir(parents=True, exist_ok=True)
+        slot = 0
+        while (userdir / f'save{slot:04d}.res').exists():
+            slot += 1
+        target = userdir / f'save{slot:04d}.res'
+        base_res = BASE.resolve()
+        if target.resolve() == base_res or base_res in target.resolve().parents:
+            self.load_error = 'refusing to save into originals directory'
+            return False
+        elapsed = int(time.monotonic() - (self.started_at or time.monotonic()))
+        mm, ss = divmod(elapsed, 60)
+        title = f'{self.scen_core} ({mm:02d}:{ss:02d})'
+        tick_ms = int((time.monotonic() - (self.started_at or time.monotonic())) * 1000) & 0xFFFFFFFF
+        sg_writer.write_save(self.level.entities, target, title=title, tick_ms=tick_ms)
+        self.last_save_path = target
+        return True
+
     def step(self):
         events, last = self.drv.step(self.spec_for_state())
         for ev in events: self.handle_event(ev)
+        if self.state == 'game':
+            self._advance_game_frame()
         return events, last
 
     def stop(self):

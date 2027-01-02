@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blk0  # noqa: E402
 
 SGPL_SIZE = 254
+SGMP_SIZE = 5836
 SGMD_SIZE = 606
 SGMD_SLOTS = 20
 SLOT_SIZE = 30
@@ -124,7 +125,14 @@ def _entry_bytes(type4, payload, rid, group, special=False):
     return header + data
 
 
-def save_bytes(entities) -> bytes:
+def build_sggm_payload(title, tick_ms=0) -> bytes:
+    p = bytearray(SGMP_SIZE)
+    struct.pack_into('<I', p, 0, tick_ms & 0xFFFFFFFF)
+    p[206:286] = _cstr_field(title, 80, 'sggm title')
+    return bytes(p)
+
+
+def save_bytes(entities, title=None, tick_ms=0) -> bytes:
     entities = list(entities)
     tags = [_exact4(e.tag, 'sgpl tag') for e in entities]
     if len(set(tags)) != len(tags):
@@ -134,10 +142,14 @@ def save_bytes(entities) -> bytes:
     for t in ('sgpl', 'sgmd') if entities else ():
         if t not in types:
             types.append(t)
+    if title is not None and 'sggm' not in types:
+        types.append('sggm')
     chunks = []          # (type4, id, bytes) before DIR, incl IDAT
     for i, e in enumerate(entities):
         chunks.append((b'sgpl', i, _entry_bytes(b'sgpl', build_sgpl_payload(e), i, 0)))
         chunks.append((b'sgmd', i, _entry_bytes(b'sgmd', build_sgmd_payload(e), i, 0)))
+    if title is not None:
+        chunks.append((b'sggm', 0, _entry_bytes(b'sggm', build_sggm_payload(title, tick_ms), 0, 0)))
     idat_payload = b''.join(t.encode('ascii') for t in types)
     chunks.append((b'IDAT', 0, _entry_bytes(b'IDAT', idat_payload, 0, 0, special=True)))
     offset = blk0.HEADER.size
@@ -155,7 +167,7 @@ def save_bytes(entities) -> bytes:
     return header + bytes(body) + dir_blob + end_blob
 
 
-def write_save(entities, path) -> Path:
+def write_save(entities, path, title=None, tick_ms=0) -> Path:
     out = Path(path)
-    out.write_bytes(save_bytes(entities))
+    out.write_bytes(save_bytes(entities, title=title, tick_ms=tick_ms))
     return out
